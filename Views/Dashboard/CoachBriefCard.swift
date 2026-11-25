@@ -80,49 +80,42 @@ struct CoachInsightCard: View {
         .glassCard(cornerRadius: 16)
     }
 
+    // Carte d'information, sans action : la destination d'origine (onglet Intelligence)
+    // a été supprimée par b0901f74 → l'appui ne menait nulle part. Message en entier.
     @ViewBuilder
     private func coachContent(_ brief: MorningBriefData) -> some View {
-        Button {
-            AppState.shared.pendingDeepLink = "intelligence"
-        } label: {
-            HStack(alignment: .top, spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.forge.opacity(0.14))
-                        .frame(width: 42, height: 42)
-                    Image(systemName: "brain.head.profile")
-                        .font(.appHeadline.weight(.semibold))
-                        .foregroundColor(Color.forge)
-                }
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack {
-                        Text(contextLabel)
-                            .font(.appMicro.weight(.black))
-                            .foregroundColor(Color.forge)
-                            .textCase(.uppercase)
-                            .tracking(1.5)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.appCaption.weight(.medium))
-                            .foregroundColor(Color.appTextMuted)
-                    }
-                    Text(brief.message)
-                        .font(.appBody.weight(.medium))
-                        .foregroundColor(Color.appOnSurface)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .lineSpacing(2)
-                }
+        HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.forge.opacity(0.14))
+                    .frame(width: 42, height: 42)
+                Image(systemName: "brain.head.profile")
+                    .font(.appHeadline.weight(.semibold))
+                    .foregroundColor(Color.forge)
             }
-            .padding(16)
-            .background(Color.forge.opacity(0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.forge.opacity(0.20), lineWidth: 1)
-            )
-            .cornerRadius(16)
-            .glassCard(cornerRadius: 16)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(contextLabel)
+                    .font(.appMicro.weight(.black))
+                    .foregroundColor(Color.forge)
+                    .textCase(.uppercase)
+                    .tracking(1.5)
+                Text(brief.message)
+                    .font(.appBody.weight(.medium))
+                    .foregroundColor(Color.appOnSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .padding(16)
+        .background(Color.forge.opacity(0.05))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.forge.opacity(0.20), lineWidth: 1)
+        )
+        .cornerRadius(16)
+        .glassCard(cornerRadius: 16)
     }
 }
