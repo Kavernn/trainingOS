@@ -58,7 +58,6 @@ struct CoachInsightCard: View {
                 Text(alert.message)
                     .font(.appLabel)
                     .foregroundColor(Color.appTextSecondary)
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
