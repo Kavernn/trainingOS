@@ -729,6 +729,17 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(EveningHero.resolve(eveningSchedule: "Yoga", pushedCount: 3), .planned("Yoga"))
     }
 
+    /// Lien profond inconnu (ex. l'ancien « intelligence ») : avertissement nommant le lien,
+    /// aucun onglet ; les liens connus routent sans avertir.
+    func testUnknownDeepLinkWarnsAndDoesNotRoute() {
+        var warned: [String] = []
+        XCTAssertNil(DeepLinkRouter.tab(for: "intelligence", warn: { warned.append($0) }))
+        XCTAssertEqual(warned, ["intelligence"])
+        XCTAssertEqual(DeepLinkRouter.tab(for: "dashboard", warn: { warned.append($0) }), 0)
+        XCTAssertEqual(DeepLinkRouter.tab(for: "more", warn: { warned.append($0) }), 4)
+        XCTAssertEqual(warned.count, 1)
+    }
+
     // MARK: - SafeString
 
     func testSafeStringFromString() throws {

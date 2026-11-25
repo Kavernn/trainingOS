@@ -1683,24 +1683,6 @@ struct NoProgramEmptyState: View {
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.forge.opacity(0.25), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-
-                Button {
-                    AppState.shared.pendingDeepLink = "intelligence"
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "brain.head.profile")
-                            .font(.system(size: 14))
-                        Text("Demander au Coach")
-                            .font(.appBody.weight(.medium))
-                    }
-                    .foregroundColor(.statusPurple)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.statusPurple.opacity(0.1))
-                    .cornerRadius(14)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.statusPurple.opacity(0.25), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 40)

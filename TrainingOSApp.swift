@@ -13,7 +13,8 @@ struct OpenMorningRitualIntent: AppIntent {
     static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult {
-        await MainActor.run { AppState.shared.pendingDeepLink = "intelligence" }
+        // Le rituel (« Engagements ») vit dans l'onglet Plus depuis le retrait de l'onglet Intelligence.
+        await MainActor.run { AppState.shared.pendingDeepLink = "more" }
         return .result()
     }
 }
@@ -51,7 +52,8 @@ private final class AppNotificationDelegate: NSObject, UNUserNotificationCenterD
                 || id == "ritual.morning.reminder" || id == "ritual.streak.risk"
                 || id == "ritual.demon.haunting" || id == "ritual.evening.reminder"
                 || id == "weekly.recap.sunday" {
-                AppState.shared.pendingDeepLink = "intelligence"
+                // Ex-onglet Intelligence (retiré, b0901f74) → Aujourd'hui.
+                AppState.shared.pendingDeepLink = "dashboard"
             } else if id.hasPrefix("war_room") {
                 AppState.shared.pendingDeepLink = "warroom"
             } else if id == "nutrition.daily.reminder" {
@@ -66,7 +68,8 @@ private final class AppNotificationDelegate: NSObject, UNUserNotificationCenterD
             } else if id == "restTimer" || id.hasPrefix("et_notif_") {
                 AppState.shared.pendingDeepLink = "seance"
             } else if id == "routine.stricte.bedtime" {
-                AppState.shared.pendingDeepLink = "intelligence"
+                // Routine du soir (EveningSleepCard) sur Aujourd'hui.
+                AppState.shared.pendingDeepLink = "dashboard"
             } else if id == "streak.danger.daily" {
                 AppState.shared.pendingDeepLink = "seance"
             }

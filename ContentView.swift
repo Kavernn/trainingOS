@@ -1,6 +1,28 @@
 import SwiftUI
 import Combine
 import UIKit
+import OSLog
+
+/// Liens profonds → onglet. Un lien inconnu n'est plus avalé en silence : avertissement
+/// nommant le lien, aucun changement d'onglet, pas de crash.
+enum DeepLinkRouter {
+    static let logger = Logger(subsystem: "TrainingOS", category: "deeplink")
+
+    static func tab(for link: String,
+                    warn: (String) -> Void = { logger.warning("Lien profond inconnu ignoré : \($0, privacy: .public)") }) -> Int? {
+        switch link {
+        case "warroom":   return 4
+        case "dashboard": return 0
+        case "seance":    return 1
+        case "programme": return 2
+        case "recovery":  return 3
+        case "more":      return 4
+        default:
+            warn(link)
+            return nil
+        }
+    }
+}
 
 struct ContentView: View {
     let themeToken: UUID
@@ -120,15 +142,7 @@ private struct iOSContentView: View {
         .globalActionFeedback()
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: sync.offlineToast)
         .onReceive(appState.$pendingDeepLink.compactMap { $0 }) { link in
-            switch link {
-            case "warroom":   selectedTab = 4
-            case "dashboard": selectedTab = 0
-            case "seance":    selectedTab = 1
-            case "programme": selectedTab = 2
-            case "recovery":  selectedTab = 3
-            case "more":      selectedTab = 4
-            default: break
-            }
+            if let tab = DeepLinkRouter.tab(for: link) { selectedTab = tab }
             appState.pendingDeepLink = nil
         }
     }

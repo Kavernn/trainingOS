@@ -14,7 +14,6 @@ struct DNAEvolutionSheet: View {
     let event: DNAEvolutionEvent
     let onDismiss: () -> Void
 
-    @ObservedObject private var appState = AppState.shared
     @State private var showHelix = false
 
     private var newKey: String   { event.dna.archetype.key }
@@ -103,20 +102,8 @@ struct DNAEvolutionSheet: View {
 
                 // CTAs
                 VStack(spacing: 12) {
-                    Button {
-                        appState.pendingDeepLink = "intelligence"
-                        onDismiss()
-                    } label: {
-                        Text("Voir mon DNA complet")
-                            .font(.appBody.weight(.bold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(newAccent)
-                            .cornerRadius(14)
-                    }
-                    .buttonStyle(SpringButtonStyle())
-
+                    // « Voir mon DNA complet » retiré : il menait à l'onglet Intelligence,
+                    // supprimé (b0901f74) — WorkoutDNAView n'est plus monté nulle part.
                     Button(action: onDismiss) {
                         Text("Fermer")
                             .font(.appBody)
