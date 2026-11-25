@@ -15,6 +15,7 @@ struct DNAEvolutionSheet: View {
     let onDismiss: () -> Void
 
     @State private var showHelix = false
+    @State private var showFullDNA = false
 
     private var newKey: String   { event.dna.archetype.key }
     private var newAccent: Color { _archetypeAccent(newKey) }
@@ -102,8 +103,21 @@ struct DNAEvolutionSheet: View {
 
                 // CTAs
                 VStack(spacing: 12) {
-                    // « Voir mon DNA complet » retiré : il menait à l'onglet Intelligence,
-                    // supprimé (b0901f74) — WorkoutDNAView n'est plus monté nulle part.
+                    // Présente l'écran DNA directement (l'ancien lien profond « intelligence »
+                    // visait l'onglet retiré par b0901f74). Même écran que Stats.
+                    Button {
+                        showFullDNA = true
+                    } label: {
+                        Text("Voir mon DNA complet")
+                            .font(.appBody.weight(.bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(newAccent)
+                            .cornerRadius(14)
+                    }
+                    .buttonStyle(SpringButtonStyle())
+
                     Button(action: onDismiss) {
                         Text("Fermer")
                             .font(.appBody)
@@ -115,6 +129,16 @@ struct DNAEvolutionSheet: View {
             }
         }
         .onAppear { showHelix = true }
+        .sheet(isPresented: $showFullDNA) {
+            NavigationStack {
+                WorkoutDNASection()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Fermer") { showFullDNA = false }
+                        }
+                    }
+            }
+        }
     }
 }
 
