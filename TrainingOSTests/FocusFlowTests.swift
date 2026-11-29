@@ -281,12 +281,17 @@ final class FocusFlowTests: XCTestCase {
         var updates = 0
         let watch = owner.$logResults.dropFirst().sink { _ in updates += 1 }
         defer { watch.cancel() }
+        let bytesBefore = self.card(exercise).rawData()
         try await transition("edit")
         let card = try XCTUnwrap(active(exercise))
         XCTAssertTrue(card.isEditing)
         let before = card.sets[1].reps
         card.sets[1].reps = "3"                                       // valeur changée en modification
+        try await Task.sleep(nanoseconds: 800_000_000)                // écriture différée de la modification
+        XCTAssertNotEqual(self.card(exercise).rawData(), bytesBefore, "la modification a bien écrit le brouillon")
         try await transition("cancelEdit")
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(self.card(exercise).rawData(), bytesBefore, "octets de la clé identiques à avant « Modifier »")
         XCTAssertFalse(card.isEditing, "retour à la Transition")
         XCTAssertEqual(card.sets[1].reps, before, "valeurs du log restaurées")
         XCTAssertEqual(card.sets.count, 2)

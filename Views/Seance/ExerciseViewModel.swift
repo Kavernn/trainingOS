@@ -245,6 +245,20 @@ struct ExerciseDraftPersistence {
         return saved && loadCard()?.mobilityChecked == checked
     }
 
+    /// Contenu brut de la clé (nil = absente) : copie exacte pour l'annulation d'une modification.
+    func rawData() -> Data? { UserDefaults.standard.data(forKey: key) }
+
+    /// Remet la clé EXACTEMENT dans l'état copié (octets identiques, ou supprimée si elle était absente),
+    /// par le même chemin autorisé que save/clear (provenance Day Composer).
+    @discardableResult
+    func restoreRaw(_ data: Data?) -> LocalPersistenceResult {
+        guard authorizationIsValid else { return .rejectedContext }
+        let done = DayComposerProvenanceStore.shared.mutate(date: date, sessionType: sessionType, authorization: authorization) {
+            if let data { UserDefaults.standard.set(data, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        return done && UserDefaults.standard.data(forKey: key) == data ? .accepted : .failed
+    }
+
     @discardableResult
     func clear() -> LocalPersistenceResult {
         guard authorizationIsValid else { return .rejectedContext }
@@ -512,7 +526,43 @@ final class ExerciseViewModel: ObservableObject {
     @Published var currentSetIndex: Int = 0
     @Published var showWarmup: Bool = false
     @Published var isLogged = false
-    @Published var isEditing = false
+    @Published var isEditing = false {
+        didSet { if !isEditing { editSnapshot = nil } }   // mise à jour acceptée ou annulée : plus rien à restaurer
+    }
+
+    /// État copié au début d'une modification (Focus « Modifier » / « + Ajouter une série », crayon de la Liste).
+    private struct EditSnapshot { let sets: [SetInput]; let index: Int; let setBySetMode: Bool; let draft: Data? }
+    private var editSnapshot: EditSnapshot?
+    var canCancelEdit: Bool { isEditing && editSnapshot != nil }
+
+    /// Début d'une modification d'un exercice loggé — mécanisme UNIQUE (Focus et Liste).
+    func beginEdit() {
+        editSnapshot = EditSnapshot(sets: sets, index: currentSetIndex, setBySetMode: setBySetMode,
+                                    draft: draftStore.rawData())
+        isEditing = true
+    }
+
+    /// Annulation : aucune écriture en attente, séries restaurées sans réarmer d'écriture, clé du brouillon
+    /// remise à l'identique (ou supprimée). Aucun envoi. Refus d'écriture → modification conservée, issue signalée.
+    @discardableResult
+    func cancelEdit() -> LocalPersistenceResult {
+        guard isEditing, let snapshot = editSnapshot else { return .accepted }
+        guard !isRetired else { return ignoredRetiredWrite("cancelEdit") }
+        let permission = writePermission()
+        guard permission == .accepted else { recordPersistenceResult(permission); return permission }
+        cancelSetsDraftDebounce()
+        defer { installSetsDraftDebounce() }
+        isHydratingRecovery = true
+        sets = snapshot.sets
+        currentSetIndex = snapshot.index
+        setBySetMode = snapshot.setBySetMode
+        isHydratingRecovery = false
+        let result = draftStore.restoreRaw(snapshot.draft)
+        recordPersistenceResult(result)
+        establishHydratedBaseline()                   // référence d'égalité = état restauré (pas une saisie)
+        isEditing = false
+        return result
+    }
     @Published var isSkipped = false
 
     /// Existing in-memory skip state; never creates a log or touches entered sets.

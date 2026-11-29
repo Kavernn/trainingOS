@@ -244,26 +244,22 @@ extension ExerciseCard {
     private func focusEdit(addSet: Bool) {
         guard allowAction(), !evm.sets.isEmpty else { return }
         if addSet && evm.sets.count >= 12 { return }
-        focusEditSnapshot = (evm.sets, evm.currentSetIndex)   // valeurs du log, restaurées par « Annuler »
+        evm.beginEdit()                               // copie séries + clé du brouillon AVANT l'ajout (mécanisme partagé)
         if addSet { evm.sets.append(SetInput()) }
         undoTask?.cancel(); showUndo = false          // sinon doLog refuse la mise à jour pendant l'undo
         focusTransitionRIR = nil
         evm.setBySetMode = true
         evm.currentSetIndex = evm.sets.count - 1
-        evm.isEditing = true
     }
 
-    /// « Annuler la modification » : retour à la Transition, AUCUN envoi, valeurs du log restaurées.
+    /// « Annuler la modification » : retour à la Transition, AUCUN envoi, état d'avant « Modifier » restauré.
     fileprivate func focusCancelEdit() {
-        guard evm.isEditing, let snapshot = focusEditSnapshot, allowAction() else { return }
-        evm.sets = snapshot.sets
-        evm.currentSetIndex = snapshot.index
-        evm.isEditing = false
-        focusEditSnapshot = nil
+        guard allowAction() else { return }
+        evm.cancelEdit()
     }
 
     @ViewBuilder fileprivate var focusCancelEditButton: some View {
-        if evm.isEditing && focusEditSnapshot != nil {
+        if evm.canCancelEdit {
             Button(action: focusCancelEdit) {
                 Label("Annuler la modification", systemImage: "xmark")
                     .font(.appLabel.weight(.semibold))
@@ -643,8 +639,6 @@ struct ExerciseCard: View {
     @State private var focusTransitionRIR: Int?? = nil
     /// Log retiré par CETTE carte (removeLog) : le onChange(logResult == nil) n'a rien à nettoyer.
     @State private var selfRemovedLog = false
-    /// 4.6 : séries et série courante avant « Modifier » / « + Ajouter une série » (nil hors modification).
-    @State private var focusEditSnapshot: (sets: [SetInput], index: Int)? = nil
     @State private var undoCountdown = 8
     @State private var undoTask: Task<Void, Never>?
     // Draft saved indicator
@@ -2032,9 +2026,6 @@ struct ExerciseCard: View {
         .onChange(of: logResult == nil) { _, unlogged in
             if unlogged { focusTransitionRIR = nil }   // undo du log : plus de choix en attente
         }
-        .onChange(of: evm.isEditing) { _, editing in
-            if !editing { focusEditSnapshot = nil }    // mise à jour acceptée ou annulée : plus rien à restaurer
-        }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPrimaryAction)) { _ in
             guard presentation == .focus else { return }
@@ -2239,7 +2230,7 @@ struct ExerciseCard: View {
                 if logResult != nil {
                     Button {
                         guard allowAction() else { return }
-                        evm.isEditing = true
+                        evm.beginEdit()
                         if !isExpanded { onToggle() }
                     } label: {
                         Image(systemName: "pencil")
@@ -2275,7 +2266,7 @@ struct ExerciseCard: View {
                 }
                 Button {
                     guard allowAction() else { return }
-                    evm.isEditing = true
+                    evm.beginEdit()
                     if !isExpanded { onToggle() }
                 } label: {
                     Image(systemName: "pencil.circle")
@@ -2535,7 +2526,7 @@ struct ExerciseCard: View {
             .padding(.vertical, 8).padding(.horizontal, 12)
             .background(Color.appSuccess.opacity(0.08)).cornerRadius(8)
             .contextMenu {
-                Button { guard allowAction() else { return }; evm.isEditing = true } label: { Label("Modifier", systemImage: "pencil") }
+                Button { guard allowAction() else { return }; evm.beginEdit() } label: { Label("Modifier", systemImage: "pencil") }
                 Button(role: .destructive) {
                     _ = removeLog()
                 } label: { Label("Réinitialiser", systemImage: "arrow.counterclockwise") }
@@ -2994,7 +2985,7 @@ struct ExerciseCard: View {
                 }
             }
             if evm.isEditing {
-                Button(action: { guard allowAction() else { return }; evm.isEditing = false }) {
+                Button(action: { guard allowAction() else { return }; evm.cancelEdit() }) {
                     Text("Annuler")
                         .font(.appCaption).fontWeight(.medium).foregroundColor(.gray.opacity(0.5))
                 }

@@ -133,4 +133,46 @@ final class SetDoneStateTests: XCTestCase {
         try await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertEqual(store.loadCard()?.sets.first?.reps, "6")
     }
+
+    // MARK: - Annuler la modification (mécanisme partagé Focus + crayon de la Liste)
+
+    private func loggedVM() -> ExerciseViewModel {
+        let v = vm()
+        v.initializeSets()
+        for i in v.sets.indices { v.sets[i].weight = "80"; v.sets[i].reps = "5" }
+        XCTAssertNotNil(v.logExercise(alreadyLoggedViaBinding: false))
+        return v
+    }
+
+    /// Chemin Liste (crayon → Annuler) sans brouillon préalable : clé absente avant ET après.
+    func testCancelEditRestoresAbsentKey() async throws {
+        let v = loggedVM()
+        let before = store.rawData()
+        XCTAssertNil(before)
+        v.beginEdit()
+        v.sets[0].reps = "9"
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertNotNil(store.rawData(), "la modification écrit le brouillon")
+        XCTAssertEqual(v.cancelEdit(), .accepted)
+        try await Task.sleep(nanoseconds: 800_000_000)               // aucune écriture réarmée par la restauration
+        XCTAssertEqual(store.rawData(), before)
+        XCTAssertEqual(v.sets[0].reps, "5")
+        XCTAssertFalse(v.isEditing)
+        v.retire()
+        XCTAssertEqual(store.rawData(), before, "retire() ne réécrit rien")
+    }
+
+    /// Clé présente avant la modification : octets EXACTEMENT identiques après Annuler.
+    func testCancelEditRestoresExactBytes() async throws {
+        let v = loggedVM()
+        XCTAssertTrue(store.save([DraftSet(weight: "77", reps: "4", rir: 2, duration: 0)], sessionNote: "note"))
+        let before = try XCTUnwrap(store.rawData())
+        v.beginEdit()
+        v.sets[1].weight = "90"
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertNotEqual(store.rawData(), before)
+        v.cancelEdit()
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(store.rawData(), before)
+    }
 }
