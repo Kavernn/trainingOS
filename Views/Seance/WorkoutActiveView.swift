@@ -2564,6 +2564,9 @@ struct WorkoutSeanceView: View {
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugToggleEditMode)) { _ in toggleEditMode() }
+        .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugShowList)) { _ in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { focusShowsList = true }
+        }
         #endif
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) {

@@ -194,8 +194,11 @@ extension ExerciseCard {
         let i = focusSetIndex
         guard focusMissing == nil, allowAction(), let before = evm.fillDisplayedValues(at: i) else { return }
         let wasLogged = evm.isLogged || logResult != nil
+        let wasEditing = evm.isEditing
         advanceSet()
+        // Avancée = série faite, 1er log, ou mise à jour acceptée (4.6 : markLogAccepted remet isEditing à false).
         let advanced = (evm.sets.indices.contains(i) && evm.sets[i].done) || (!wasLogged && (evm.isLogged || logResult != nil))
+            || (wasEditing && !evm.isEditing)
         // Avancée refusée (anti-rebond, journée invalidée, log bloqué) : rien n'a été validé → valeurs d'avant.
         if !advanced, evm.sets.indices.contains(i) {
             evm.sets[i].weight = before.weight
@@ -203,8 +206,60 @@ extension ExerciseCard {
         }
     }
 
-    /// 4.4c : exercice loggé (pas sauté) → Transition à la place de l'Effort.
-    fileprivate var focusShowsTransition: Bool { !evm.isSkipped && (evm.isLogged || logResult != nil) }
+    /// 4.4c : exercice loggé (pas sauté) → Transition à la place de l'Effort ; 4.6 : en modification → Effort.
+    fileprivate var focusShowsTransition: Bool { !evm.isSkipped && !evm.isEditing && (evm.isLogged || logResult != nil) }
+
+    // MARK: Transition (4.6) — Modifier, + Ajouter une série, RIR de la dernière série
+
+    /// RIR de la dernière série tel que loggé (nil si non saisi).
+    private var focusLoggedLastRIR: Int? { logResult?.sets.last?["rir"] as? Int }
+
+    /// Tuiles RIR de la Transition : choix en attente (focusTransitionRIR), sinon la valeur loggée.
+    /// Rien n'est écrit dans evm.sets avant la sortie → aucun brouillon pour un exercice loggé.
+    private var focusTransitionRIRBinding: Binding<Int?> {
+        Binding(get: { focusTransitionRIR ?? focusLoggedLastRIR },
+                set: { focusTransitionRIR = .some($0) })
+    }
+
+    /// Sortie de la Transition (Suivant, Liste, récap, disparition, arrière-plan) : UNE mise à jour du log si le RIR
+    /// de la dernière série a changé, par le même chemin que « Mettre à jour l'exercice » (isEditing + persistLog).
+    /// Idempotent : après la mise à jour, valeur loggée = valeur choisie → plus rien à envoyer.
+    fileprivate func flushTransitionRIR() {
+        guard presentation == .focus, focusShowsTransition, let chosen = focusTransitionRIR,
+              chosen != focusLoggedLastRIR, let last = evm.sets.indices.last, mayEdit else { return }
+        undoTask?.cancel(); showUndo = false          // la fenêtre d'undo bloquerait doLog ; la mise à jour la clôt
+        evm.sets[last].rir = chosen
+        evm.isEditing = true
+        if persistLog() { focusTransitionRIR = nil } else { evm.isEditing = false }
+    }
+
+    /// « Modifier » (dernière série) ou « + Ajouter une série » : même ajout que la liste (`evm.sets.append`,
+    /// max 12), puis Effort de cette série ; la dernière « Série terminée » refait le log en mise à jour.
+    private func focusEdit(addSet: Bool) {
+        guard allowAction(), !evm.sets.isEmpty else { return }
+        if addSet {
+            guard evm.sets.count < 12 else { return }
+            evm.sets.append(SetInput())
+        }
+        undoTask?.cancel(); showUndo = false          // sinon doLog refuse la mise à jour pendant l'undo
+        focusTransitionRIR = nil
+        evm.setBySetMode = true
+        evm.currentSetIndex = evm.sets.count - 1
+        evm.isEditing = true
+    }
+
+    private func focusSecondaryButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.appLabel.weight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .foregroundColor(.appTextPrimary)
+                .background(Color.appSurfaceInset)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(SpringButtonStyle(scale: 0.95))
+    }
 
     /// Séries enregistrées, charge TOTALE (« 90 × 11 ») — valeurs du brouillon loggé, rien d'inventé.
     private var focusLoggedLines: [String] {
@@ -229,6 +284,19 @@ extension ExerciseCard {
             Text(focusLoggedLines.joined(separator: " · "))
                 .font(.appFocusFamily(size: 22)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
+            if let last = evm.sets.indices.last {
+                Text("RIR S\(last + 1)").font(.appLabel.weight(.semibold)).foregroundColor(Color.appTextSecondary)
+                    .padding(.top, 8)
+                RPEHelper.RIRTiles(rir: focusTransitionRIRBinding, showLabels: true, allowsDeselect: true)
+                    .accessibilityLabel("RIR de la série \(last + 1)")
+            }
+            HStack(spacing: 8) {
+                focusSecondaryButton("Modifier", systemImage: "pencil") { focusEdit(addSet: false) }
+                if evm.sets.count < 12 {
+                    focusSecondaryButton("Ajouter une série", systemImage: "plus") { focusEdit(addSet: true) }
+                }
+            }
+            .padding(.top, 8)
             // Undo sous le récap, ≥ 48 pt au-dessus de « Suivant » (geste le plus probable).
             if showUndo { logUndoButton }
             Spacer(minLength: 48)
@@ -404,6 +472,10 @@ enum FocusSwitch {
     static let debugFocusPairUndo = Notification.Name("trainingos.focusSwitch.debugFocusPairUndo")
     /// Seam de test (4.5) : Repos affiché — object Int = tuile RIR touchée ; "reps+" / "reps-" = reps de S(n) ; "undo".
     static let debugFocusRest = Notification.Name("trainingos.focusSwitch.debugFocusRest")
+    /// Seam de test (4.6) : Transition affichée — object Int = tuile RIR ; "edit" = Modifier ; "add" = Ajouter une série.
+    static let debugFocusTransition = Notification.Name("trainingos.focusSwitch.debugFocusTransition")
+    /// Seam de test (4.6) : même action que le bouton « Liste » du chrome Focus.
+    static let debugShowList = Notification.Name("trainingos.focusSwitch.debugShowList")
     #endif
 
     @MainActor static func perform(_ change: () -> Void) {
@@ -508,6 +580,8 @@ struct ExerciseCard: View {
     @State private var logFlash = false
     // Undo window
     @State private var showUndo = false
+    /// 4.6 : RIR de la dernière série choisi en Transition, pas encore envoyé (nil = aucun choix en attente).
+    @State private var focusTransitionRIR: Int?? = nil
     @State private var undoCountdown = 8
     @State private var undoTask: Task<Void, Never>?
     // Draft saved indicator
@@ -853,18 +927,7 @@ struct ExerciseCard: View {
     private func doLog() {
         guard mayEdit else { return }
         guard !showUndo, !logFlash else { return }
-        let loggedEquipment = evm.equipmentType
-        if requiresAcceptance {
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            guard let onSubmitLogCandidate else {
-                evm.recordPersistenceResult(.failed)
-                return
-            }
-            guard evm.submitLog(alreadyLoggedViaBinding: logResult != nil, submit: onSubmitLogCandidate) == .accepted else { return }
-        } else if let result = evm.logExercise(alreadyLoggedViaBinding: logResult != nil) {
-            logResult = result
-        } else { return }
-        if preparesEditors { editorController.acceptedEquipmentLog(loggedEquipment) }
+        guard persistLog() else { return }
         if !requiresAcceptance { onLogged?() }
         triggerNotificationFeedback(.success)
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -886,6 +949,24 @@ struct ExerciseCard: View {
             flashAcceptedLog()
             onLogged?() // Parent may advance only after persistence AND cleanup.
         }
+    }
+
+    /// Écriture du log, création ou mise à jour (isEditing) — partagée par doLog (« Logger » / « Mettre à jour
+    /// l'exercice ») et la mise à jour du RIR de la dernière série en Transition Focus (4.6).
+    private func persistLog() -> Bool {
+        let loggedEquipment = evm.equipmentType
+        if requiresAcceptance {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            guard let onSubmitLogCandidate else {
+                evm.recordPersistenceResult(.failed)
+                return false
+            }
+            guard evm.submitLog(alreadyLoggedViaBinding: logResult != nil, submit: onSubmitLogCandidate) == .accepted else { return false }
+        } else if let result = evm.logExercise(alreadyLoggedViaBinding: logResult != nil) {
+            logResult = result
+        } else { return false }
+        if preparesEditors { editorController.acceptedEquipmentLog(loggedEquipment) }
+        return true
     }
 
     private func flashAcceptedLog() {
@@ -1865,13 +1946,21 @@ struct ExerciseCard: View {
             onSetChange?(evm.currentSetIndex, count)
         }
         .onDisappear {
+            flushTransitionRIR()                     // 4.6 : sortie (fermeture, onglet) avant retrait
             clearSetUndo()
             sourceRegistration?.disappear(editorController)
             if preparesEditors { editorController.detach() }
             evm.retire()   // en dernier : la mise de côté Day Composer lit l'état d'avant
         }
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.flushDrafts)) { _ in
+            flushTransitionRIR()                     // 4.6 : Suivant, Liste, récap passent par la porte
             evm.flushPendingDraft()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            flushTransitionRIR()                     // 4.6 : passage en arrière-plan
+        }
+        .onChange(of: logResult == nil) { _, unlogged in
+            if unlogged { focusTransitionRIR = nil }   // undo du log : plus de choix en attente
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPrimaryAction)) { _ in
@@ -1887,6 +1976,14 @@ struct ExerciseCard: View {
                 focusRestStep(at: i, reps: true, step == "reps+" ? 1 : -1)
             } else if note.object as? String == "undo" {
                 undoSetAdvance()                         // même action que « Annuler · S(n) »
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusTransition)) { note in
+            guard presentation == .focus, focusShowsTransition else { return }
+            if let rir = note.object as? Int {           // même effet qu'un appui sur la tuile
+                focusTransitionRIRBinding.wrappedValue = focusTransitionRIRBinding.wrappedValue == rir ? nil : rir
+            } else if let action = note.object as? String {
+                focusEdit(addSet: action == "add")       // "edit" = Modifier, "add" = Ajouter une série
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPairUndo)) { _ in

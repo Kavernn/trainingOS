@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import UIKit
+import Combine
 @testable import TrainingOS
 
 /// 4.4a/c bout en bout dans la vraie WorkoutSeanceView : « Série terminée » activé via l'accessibilité
@@ -174,6 +175,73 @@ final class FocusFlowTests: XCTestCase {
         try await Task.sleep(nanoseconds: 1_000_000_000)
         try await settle()
         XCTAssertNotNil(owner.logResults[exercise])
+    }
+
+    // MARK: - 4.6 : Transition — RIR de la dernière série, Modifier, + Ajouter une série
+
+    private func transition(_ object: Any) async throws {
+        NotificationCenter.default.post(name: FocusSwitch.debugFocusTransition, object: object)
+        try await settle()
+    }
+    /// Exercice seul 2x8-10 sans repos, mené jusqu'à la Transition.
+    private func logToTransition() async throws -> SeanceViewModel {
+        let owner = try await mountSingleWithRest(autoRest: false)
+        try await step(); try await step()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await settle()
+        XCTAssertNotNil(owner.logResults[exercise])
+        return owner
+    }
+    private func lastRIR(_ owner: SeanceViewModel) -> Int? { owner.logResults[exercise]?.sets.last?["rir"] as? Int }
+
+    /// RIR changé puis sortie par « Liste » → une seule mise à jour du log, avec ce RIR.
+    func testTransitionRIRChangedSendsOneUpdateOnListExit() async throws {
+        let owner = try await logToTransition()
+        XCTAssertNil(lastRIR(owner))
+        var updates = 0
+        let watch = owner.$logResults.dropFirst().sink { _ in updates += 1 }
+        defer { watch.cancel() }
+        try await transition(2)
+        XCTAssertEqual(updates, 0, "rien n'est envoyé avant la sortie")
+        NotificationCenter.default.post(name: FocusSwitch.debugShowList, object: nil)
+        try await settle(6)
+        XCTAssertEqual(updates, 1, "une seule mise à jour à la sortie")
+        XCTAssertEqual(lastRIR(owner), 2)
+        XCTAssertEqual(owner.logResults[exercise]?.reps.split(separator: ",").count, 2)
+    }
+
+    /// RIR inchangé (choisi puis désélectionné) → aucune mise à jour à la sortie.
+    func testTransitionRIRUnchangedSendsNothing() async throws {
+        let owner = try await logToTransition()
+        var updates = 0
+        let watch = owner.$logResults.dropFirst().sink { _ in updates += 1 }
+        defer { watch.cancel() }
+        try await transition(2)
+        try await transition(2)                                       // re-tap = désélection → inchangé
+        NotificationCenter.default.post(name: FocusSwitch.debugShowList, object: nil)
+        try await settle(6)
+        XCTAssertEqual(updates, 0)
+    }
+
+    /// « + Ajouter une série » → Effort S3 → log mis à jour à 3 séries ; « Modifier » → Effort S3 → Transition.
+    func testTransitionAddSetThenModifyRelogs() async throws {
+        let owner = try await logToTransition()
+        try await transition("add")
+        XCTAssertEqual(active(exercise)?.sets.count, 3)
+        XCTAssertEqual(active(exercise)?.currentSetIndex, 2)
+        try await step()                                              // « Série terminée » S3 → mise à jour
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try await settle()
+        XCTAssertEqual(owner.logResults[exercise]?.reps.split(separator: ",").count, 3)
+        XCTAssertEqual(active(exercise)?.isEditing, false)
+        try await transition("edit")                                  // Modifier : Effort de la dernière série
+        XCTAssertEqual(active(exercise)?.isEditing, true)
+        try await step()
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try await settle()
+        XCTAssertEqual(active(exercise)?.isEditing, false, "mise à jour acceptée → Transition")
+        XCTAssertEqual(owner.logResults[exercise]?.reps.split(separator: ",").count, 3)
+        XCTAssertNil(active("Shrug"), "toujours épinglé sur l'exercice")
     }
 
     // MARK: - 4.4d : superset A ↔ B
