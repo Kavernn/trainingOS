@@ -571,6 +571,8 @@ struct ExerciseCard: View {
     var onLogged: (() -> Void)? = nil
     private let onSkippedChanged: ((Bool) -> Void)?
     private let onSetChange: ((Int, Int) -> Void)?
+    /// Lot 0 : première vraie saisie de la carte (même garde que l'écriture du brouillon).
+    private let onFirstInput: (() -> Void)?
     private let onSubmitLogCandidate: ((ExerciseLogResult?) -> LocalPersistenceResult)?
     private let onPersistenceRefused: ((LocalPersistenceResult) -> Void)?
     private let requiresAcceptance: Bool
@@ -674,6 +676,7 @@ struct ExerciseCard: View {
          sourceRegistration: DayComposerCardRegistration? = nil,
          onSkippedChanged: ((Bool) -> Void)? = nil,
          onSetChange: ((Int, Int) -> Void)? = nil,
+         onFirstInput: (() -> Void)? = nil,
          occurrenceKey: String? = nil,
          presentation: ExerciseCardPresentation = .list,
          focusContinue: FocusContinue? = nil,
@@ -691,6 +694,7 @@ struct ExerciseCard: View {
         self.pendingPairUndo = pendingPairUndo
         self.onSkippedChanged = onSkippedChanged
         self.onSetChange = onSetChange
+        self.onFirstInput = onFirstInput
         self.sourceRegistration = sourceRegistration
         self.preparesEditors = editorPreparation != nil || sourceRegistration != nil
         _editorController = StateObject(wrappedValue: editorPreparation ?? ExerciseEditorPreparationController())
@@ -1991,6 +1995,7 @@ struct ExerciseCard: View {
         }
         .animation(.easeInOut(duration: 0.25), value: alreadyLogged)
         .onAppear {
+            evm.onLocalEdit = onFirstInput
             evm.reactivate()
             if let recoveredInitialState {
                 evm.initializeRecovery(recoveredInitialState)

@@ -1,5 +1,8 @@
 import SwiftUI
 import Combine
+import OSLog
+
+private let bonusLogger = Logger(subsystem: "TrainingOS", category: "seance_bonus")
 
 // Presentation only. Results continue to live in SeanceViewModel.logResults.
 struct BonusRecoveryConfiguration {
@@ -107,7 +110,12 @@ class BonusSeanceViewModel: SeanceViewModel {
     func refreshBonusDashboard() async { await APIService.shared.fetchDashboard() }
 
     func recordBonusWorkout() async {
-        await HealthKitService.shared.saveStrengthWorkout(startDate: sessionStart, endDate: Date())
+        // sessionStart lit le chrono (Lot 0), démarré au 1er log bonus via persistDraftIfNeeded → startSession.
+        guard let start = sessionStart else {
+            bonusLogger.warning("HealthKit bonus ignoré : heure de début inconnue")
+            return
+        }
+        await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: Date())
     }
 
     override func retryFinish(comment: String) async {
@@ -146,7 +154,6 @@ class BonusSeanceViewModel: SeanceViewModel {
             isResuming = false
             _ = chrono.stop()
             chrono.elapsedSeconds = 0
-            sessionStart = Date()
             SessionDraftStore.clear(date: date, sessionType: "bonus")
         }
         return bonus

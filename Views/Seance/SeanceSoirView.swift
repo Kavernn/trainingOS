@@ -47,7 +47,12 @@ class SeanceSoirViewModel: SeanceViewModel {
     }
 
     func recordEveningWorkout() async {
-        await HealthKitService.shared.saveStrengthWorkout(startDate: sessionStart, endDate: Date())
+        // Même source que la durée : sans heure de début connue, aucun entraînement HealthKit inventé.
+        guard let start = sessionStart else {
+            seanceSoirLogger.warning("HealthKit soir ignoré : heure de début inconnue")
+            return
+        }
+        await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: Date())
     }
     /// Explicit PM planning name from Dashboard/Programme. Without a name,
     /// the server resolves the evening slot, including exercises sent from AM.

@@ -2529,6 +2529,93 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(card.setStateVersion, ExerciseViewModel.setStateVersion)
     }
 
+    // MARK: Lot 0 — heure de début = première vraie saisie (bannière prioritaire, idempotent)
+
+    /// Carte câblée comme dans WorkoutSeanceView (onFirstInput → startSession).
+    private func lot0Card(_ session: SeanceViewModel, date: String, scheme: String) -> ExerciseViewModel {
+        let card = ExerciseViewModel(name: "Bench Press", scheme: scheme, weightData: nil, sessionDate: date)
+        card.onLocalEdit = { session.startSession() }
+        card.initializeSets()
+        return card
+    }
+
+    private func lot0Cleanup(_ vm: SeanceViewModel, _ date: String) {
+        _ = vm.chrono.stop()
+        SessionDraftStore.clear(date: date, sessionType: "morning")
+        ExerciseDraftPersistence(date: date, sessionType: "morning", exerciseName: "Bench Press").clear()
+    }
+
+    func testLot0FirstInputWithoutBannerStartsAtThatInput() throws {
+        let date = "lot0-first-\(UUID().uuidString)"
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        defer { lot0Cleanup(vm, date) }
+        vm.seanceData = try extraData(date)
+        let card = lot0Card(vm, date: date, scheme: "3x5")
+        XCTAssertNil(vm.chrono.startedAt, "l'affichage de la carte ne démarre rien")
+        XCTAssertFalse(vm.sessionStarted)
+        let before = Date()
+        card.sets[0].weight = "100"            // 1re saisie, série 1 non terminée
+        let start = try XCTUnwrap(vm.chrono.startedAt)
+        XCTAssertTrue(vm.sessionStarted)
+        XCTAssertGreaterThanOrEqual(start, before)
+        XCTAssertEqual(card.currentSetIndex, 0, "démarrage avant la fin de la série 1")
+        XCTAssertEqual(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning")?.timeIntervalSince1970,
+                       start.timeIntervalSince1970, accuracy: 0.001, "persistée en session_started_at_*")
+        XCTAssertEqual(vm.sessionStart, start, "sessionStart lit la source unique")
+        XCTAssertEqual(card.markSet(0, done: true), .accepted)
+        card.currentSetIndex = 1                // fin de la série 1 : ne réécrit pas
+        XCTAssertEqual(vm.chrono.startedAt, start)
+    }
+
+    func testLot0BannerThenInputKeepsBannerTime() async throws {
+        let date = "lot0-banner-\(UUID().uuidString)"
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        defer { lot0Cleanup(vm, date) }
+        vm.seanceData = try extraData(date)
+        let card = lot0Card(vm, date: date, scheme: "3x5")
+        vm.startSession()                       // tap bannière
+        let bannerTime = try XCTUnwrap(vm.chrono.startedAt)
+        try await Task.sleep(nanoseconds: 1_100_000_000)
+        card.sets[0].reps = "5"
+        vm.logResults["Bench Press"] = ExerciseLogResult(name: "Bench Press", weight: 100, reps: "5")
+        XCTAssertEqual(vm.chrono.startedAt, bannerTime)
+        XCTAssertEqual(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning")?.timeIntervalSince1970,
+                       bannerTime.timeIntervalSince1970, accuracy: 0.001)
+    }
+
+    func testLot0SingleSetExerciseStartsAtFirstInputNotAtLog() async throws {
+        let date = "lot0-single-\(UUID().uuidString)"
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        defer { lot0Cleanup(vm, date) }
+        vm.seanceData = try extraData(date)
+        let card = lot0Card(vm, date: date, scheme: "1x5")
+        XCTAssertEqual(card.sets.count, 1)
+        card.sets[0].weight = "120"
+        let start = try XCTUnwrap(vm.chrono.startedAt, "démarrage à la saisie, l'index reste 0")
+        try await Task.sleep(nanoseconds: 1_100_000_000)
+        vm.logResults["Bench Press"] = ExerciseLogResult(name: "Bench Press", weight: 120, reps: "5")
+        XCTAssertEqual(vm.chrono.startedAt, start, "le log ne réécrit pas l'heure de début")
+    }
+
+    func testLot0RestoreAfterRelaunchKeepsSavedStart() throws {
+        let date = "lot0-restore-\(UUID().uuidString)"
+        let saved = Date(timeIntervalSince1970: 1_800_000_000)
+        SessionDraftStore.saveStartedAt(date: date, sessionType: "morning", startedAt: saved)
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        defer { lot0Cleanup(vm, date) }
+        let data = try extraData(date)
+        vm.seanceData = data
+        vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: false)
+        XCTAssertTrue(vm.sessionStarted)
+        XCTAssertEqual(vm.chrono.startedAt, saved)
+        let card = lot0Card(vm, date: date, scheme: "3x5")
+        card.sets[0].weight = "90"
+        vm.startSession()
+        XCTAssertEqual(vm.chrono.startedAt, saved)
+        XCTAssertEqual(vm.sessionStart, saved)
+        XCTAssertEqual(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning"), saved)
+    }
+
     func testLegacyExerciseCardDraftRestoresWithoutNote() throws {
         let date = "legacy-card-test-\(UUID().uuidString)"
         let exerciseName = "Legacy draft"

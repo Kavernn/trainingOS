@@ -599,7 +599,12 @@ final class ExerciseViewModel: ObservableObject {
     @Published var logError: String? = nil
     private var setsDraftDebounceCancellable: AnyCancellable?
     private(set) var hasPendingSetsPersistence = false
-    private(set) var localEditGeneration: UInt64 = 0
+    /// Incrémenté uniquement par une vraie saisie (jamais à l'hydratation ni à l'initialisation des séries) :
+    /// c'est le signal qui arme la première écriture du brouillon (cebfa2e2). Lot 0 : démarre aussi la séance.
+    private(set) var localEditGeneration: UInt64 = 0 {
+        didSet { onLocalEdit?() }
+    }
+    var onLocalEdit: (() -> Void)?
     private let flushIdentity = UUID()
     private var baselineEditor: Data?
     private var baselineDraft: ExerciseLocalFlushReceipt.DraftState = .absent
@@ -1466,6 +1471,8 @@ final class WorkoutChronoViewModel: ObservableObject {
     private var persistDate: String?
     private var persistSessionType: String?
     var hasTimingContext: Bool { startTime != nil }
+    /// Source unique de l'heure de début (Séance normale, soir, supplémentaire), persistée en session_started_at_*.
+    var startedAt: Date? { startTime }
 
     func start(date: String, sessionType: String) {
         persistDate = date
@@ -1475,6 +1482,7 @@ final class WorkoutChronoViewModel: ObservableObject {
         totalPausedDuration = 0
         isPaused = false
         elapsedSeconds = 0
+        SessionDraftStore.saveStartedAt(date: date, sessionType: sessionType, startedAt: now)
         SessionDraftStore.saveChronoPausedDuration(date: date, sessionType: sessionType, duration: 0)
         SessionDraftStore.saveChronoIsPaused(date: date, sessionType: sessionType, isPaused: false)
         SessionDraftStore.saveChronoPausedAt(date: date, sessionType: sessionType, pausedAt: nil)
@@ -1541,7 +1549,11 @@ final class WorkoutChronoViewModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         isPaused = false
-        return hasTimingContext ? netDurationMinutes : nil
+        guard hasTimingContext else {
+            exerciseLogger.warning("chrono.stop : heure de début inconnue (\(self.persistSessionType ?? "?", privacy: .public)) → duration_min nil")
+            return nil
+        }
+        return netDurationMinutes
     }
 
     private func resumeTimer() {
@@ -1845,7 +1857,8 @@ class SeanceViewModel: ObservableObject {
         return true
     }
 
-    var sessionStart = Date()
+    /// Lecture de la source unique (chrono). nil = heure de début inconnue, jamais inventée.
+    var sessionStart: Date? { chrono.startedAt }
     @Published private(set) var sessionStarted = false
     var draftSessionType: String {
         didSet { if let context = localExecutionContext { draftSessionType = context.source } }
@@ -2027,8 +2040,7 @@ class SeanceViewModel: ObservableObject {
         restored.merge(localRecovery(date: data.todayDate)) { _, local in local }
         // Restore sessionStart BEFORE assigning logResults — persistDraftIfNeeded() fires on
         // didSet and would overwrite T0 with Date() if sessionStarted is still false at that point.
-        if let saved = SessionDraftStore.loadStartedAt(date: data.todayDate, sessionType: draftSessionType) {
-            sessionStart = saved
+        if SessionDraftStore.loadStartedAt(date: data.todayDate, sessionType: draftSessionType) != nil {
             sessionStarted = true
             chrono.restore(date: data.todayDate, sessionType: draftSessionType)
         }
@@ -2199,8 +2211,8 @@ class SeanceViewModel: ObservableObject {
         } else {
             applyCompletedSessionRecoveryPolicy()
             BehaviorTracker.shared.record(.sessionEnd)
-            if hasPerformedTrackedWork && chrono.hasTimingContext {
-                await HealthKitService.shared.saveStrengthWorkout(startDate: sessionStart, endDate: Date())
+            if hasPerformedTrackedWork, let start = sessionStart {
+                await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: Date())
             }
             showSuccess = true
         }
@@ -2211,13 +2223,13 @@ class SeanceViewModel: ObservableObject {
         sessionStarted = false
     }
 
+    /// Point d'entrée UNIQUE du démarrage : bannière, première saisie, premier log. Idempotent — une heure de
+    /// début fixée n'est jamais réécrite (seule la restauration la recharge, depuis session_started_at_*).
     func startSession() {
         guard !isDayComposerLocal else { return }
         guard !sessionStarted else { return }
-        sessionStart = Date()
         sessionStarted = true
         if let date = seanceData?.todayDate {
-            SessionDraftStore.saveStartedAt(date: date, sessionType: draftSessionType, startedAt: sessionStart)
             chrono.start(date: date, sessionType: draftSessionType)
         }
     }
@@ -2236,16 +2248,11 @@ class SeanceViewModel: ObservableObject {
             }
             return
         }
-        if !isDayComposerLocal && !sessionStarted {
-            sessionStart = Date()
-            sessionStarted = true
-            SessionDraftStore.saveStartedAt(date: date, sessionType: draftSessionType, startedAt: sessionStart)
-            chrono.start(date: date, sessionType: draftSessionType)
-        }
+        startSession()   // premier log sans saisie préalable : même point d'entrée (no-op si déjà démarrée)
         let values = persistedLogValues()
         SessionDraftStore.save(date: date, sessionType: draftSessionType, values: values, authorization: provenanceAuthorization)
-        if !isDayComposerLocal && chrono.hasTimingContext {   // heure de début inconnue : jamais persistée
-            SessionDraftStore.saveStartedAt(date: date, sessionType: draftSessionType, startedAt: sessionStart)
+        if !isDayComposerLocal, let start = chrono.startedAt {   // heure de début inconnue : jamais persistée
+            SessionDraftStore.saveStartedAt(date: date, sessionType: draftSessionType, startedAt: start)
         }
     }
 

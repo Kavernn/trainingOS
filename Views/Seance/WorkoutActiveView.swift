@@ -740,6 +740,15 @@ struct WorkoutSeanceView: View {
     }
     private var focusShown: Bool { focusPresentedName != nil }
 
+    /// Lot 0 : bannière non touchée → la séance démarre à la première vraie saisie (même signal que la
+    /// première écriture du brouillon). startSession() est idempotent ; la bannière reste prioritaire.
+    private func startOnFirstInput() {
+        guard !vm.sessionStarted else { return }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) {
+            vm.startSession()
+        }
+    }
+
     // MARK: - Focus superset (étape 4.4d)
 
     /// Partenaire de superset encore à faire (ni loggé, ni sauté), sinon nil.
@@ -1147,6 +1156,7 @@ struct WorkoutSeanceView: View {
                 let store = ExerciseDraftPersistence(date: data.todayDate, sessionType: vm.draftSessionType, exerciseName: name)
                 if store.saveMobilityChecked(checked) {
                     if checked { mobilityChecked.insert(name) } else { mobilityChecked.remove(name) }
+                    startOnFirstInput()   // case cochée = saisie (brouillon écrit)
                 }
             },
             sessionDate: data.todayDate,
@@ -1161,12 +1171,8 @@ struct WorkoutSeanceView: View {
             },
             onSetChange: name == currentExerciseName ? { idx, count in
                 activeSetProgress = (idx, count)
-                if idx > 0 && !vm.sessionStarted && !vm.isResuming {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) {
-                        vm.startSession()
-                    }
-                }
             } : nil,
+            onFirstInput: startOnFirstInput,
             presentation: presentation,
             focusContinue: presentation == .focus ? focusContinue : nil,
             pairPartnerPending: presentation == .focus && pendingPartner(of: name) != nil,
