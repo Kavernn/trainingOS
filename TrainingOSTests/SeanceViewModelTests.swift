@@ -2622,8 +2622,9 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertTrue(vm.sessionStarted)
         XCTAssertGreaterThanOrEqual(start, before)
         XCTAssertEqual(card.currentSetIndex, 0, "démarrage avant la fin de la série 1")
-        XCTAssertEqual(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning")?.timeIntervalSince1970,
-                       start.timeIntervalSince1970, accuracy: 0.001, "persistée en session_started_at_*")
+        let persisted = try XCTUnwrap(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning"))
+        XCTAssertEqual(persisted.timeIntervalSince1970, start.timeIntervalSince1970, accuracy: 0.001,
+                       "persistée en session_started_at_*")
         XCTAssertEqual(vm.sessionStart, start, "sessionStart lit la source unique")
         XCTAssertEqual(card.markSet(0, done: true), .accepted)
         card.currentSetIndex = 1                // fin de la série 1 : ne réécrit pas
@@ -2642,8 +2643,8 @@ final class SeanceViewModelTests: XCTestCase {
         card.sets[0].reps = "5"
         vm.logResults["Bench Press"] = ExerciseLogResult(name: "Bench Press", weight: 100, reps: "5")
         XCTAssertEqual(vm.chrono.startedAt, bannerTime)
-        XCTAssertEqual(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning")?.timeIntervalSince1970,
-                       bannerTime.timeIntervalSince1970, accuracy: 0.001)
+        let persisted = try XCTUnwrap(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning"))
+        XCTAssertEqual(persisted.timeIntervalSince1970, bannerTime.timeIntervalSince1970, accuracy: 0.001)
     }
 
     func testLot0SingleSetExerciseStartsAtFirstInputNotAtLog() async throws {

@@ -125,7 +125,9 @@ final class SessionRecapTests: XCTestCase {
         let history = (1...7).map { h(String(format: "2026-11-%02d", $0), [s(100, $0)]) }
         let line = SessionRecapBuilder.sparkline(today: [s(100, 10), s(110, 5)], history: history, date: today)
         // 1RM estimé (Epley) de la meilleure série : 5 séances précédentes (reps 3…7) puis aujourd'hui (100 × 10).
-        let expected = [3, 4, 5, 6, 7].map { 100 * (1 + Double($0) / 30) } + [100 * (1 + 10.0 / 30)]
+        let prior: [Double] = [3.0, 4.0, 5.0, 6.0, 7.0].map { (reps: Double) -> Double in 100 * (1 + reps / 30) }
+        let todayBest: Double = 100 * (1 + 10.0 / 30)
+        let expected: [Double] = prior + [todayBest]
         XCTAssertEqual(line.count, 6)
         for (a, b) in zip(line, expected) { XCTAssertEqual(a, b, accuracy: 0.0001) }
     }
