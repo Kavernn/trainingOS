@@ -302,6 +302,115 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertTrue(c.setsOnCommonExercises)
     }
 
+    // MARK: Lot 4 — récap depuis les données ENREGISTRÉES seules (sans instantané)
+
+    /// Payload enregistré : forme réelle de /api/seance_data (sets_json, reps CSV, session_type).
+    private func savedData(_ weightsJSON: String, order: [String], program: [String],
+                           schedule: [String: String] = [:],
+                           fullProgram extra: [String: [String: SafeString]] = [:]) throws -> SeanceData {
+        let weights = try JSONDecoder().decode([String: WeightData].self, from: Data(weightsJSON.utf8))
+        var full = extra
+        full["Pull B"] = Dictionary(uniqueKeysWithValues: program.map { ($0, SafeString("3x10")) })
+        return SeanceData(today: "Pull B", todayDate: today, alreadyLogged: true, schedule: schedule,
+                          fullProgram: full, weights: weights, week: 1,
+                          inventoryTypes: [:],
+                          inventoryTracking: ["Cable Row": "reps", "Deadhang": "time", "Farmer's Carry": "carry",
+                                              "Curl": "reps"],
+                          exerciseOrder: ["Pull B": order])
+    }
+
+    private func session(_ json: String) throws -> SessionEntry {
+        try JSONDecoder().decode(SessionEntry.self, from: Data(json.utf8))
+    }
+
+    private let savedWeights = """
+    {
+      "Cable Row": {"history": [
+        {"date": "2026-11-29", "weight": 150, "reps": "10,8", "session_type": "morning",
+         "sets": [{"weight": 150, "reps": "10", "rir": 2}, {"weight": 150, "reps": "8", "rir": 1}]},
+        {"date": "2026-11-22", "weight": 140, "reps": "10,10",
+         "sets": [{"weight": 140, "reps": "10"}, {"weight": 140, "reps": "10"}]}]},
+      "Deadhang": {"history": [
+        {"date": "2026-11-29", "weight": 0, "reps": "60", "session_type": "morning",
+         "sets": [{"reps": "60", "weight": 0, "set_volume": 0.0, "total_weight": 0.0}]}]},
+      "Farmer's Carry": {"history": [
+        {"date": "2026-11-29", "weight": 225, "reps": "20,40", "session_type": "morning",
+         "sets": [{"weight": 225, "distance_m": 20}, {"weight": 225, "distance_m": 40}]}]},
+      "Curl": {"history": [
+        {"date": "2026-11-29", "weight": 30, "reps": "12", "session_type": "bonus",
+         "sets": [{"weight": 30, "reps": "12", "rir": 0}]}]}
+    }
+    """
+
+    func testRecapBuildsFromSavedDataAloneWithoutSnapshot() throws {
+        let data = try savedData(savedWeights, order: ["Deadhang", "Cable Row", "Farmer's Carry"],
+                                 program: ["Cable Row", "Deadhang", "Farmer's Carry"])
+        let today = try session(#"{"exos": ["Cable Row", "Deadhang", "Farmer's Carry", "Curl"], "duration_min": 52, "rpe": 7.5, "session_count": 1}"#)
+        let recap = try XCTUnwrap(SessionRecapBuilder.build(saved: data, session: today, muscles: [:], sessions: [:]))
+        XCTAssertEqual(recap.exercises.map(\.name), ["Deadhang", "Cable Row", "Farmer's Carry", "Curl"],
+                       "ordre du programme, puis hors programme")
+        let text = { (n: String) in
+            SessionRecapBuilder.setsText(recap.exercises.first { $0.name == n }!.todaySets,
+                                         tracking: recap.exercises.first { $0.name == n }!.tracking, weight: self.f)
+        }
+        XCTAssertEqual(text("Cable Row"), "150 × 10 · 8")
+        XCTAssertEqual(text("Deadhang"), "60 s")
+        XCTAssertEqual(text("Farmer's Carry"), "20 m · 40 m", "porté : distances du reps CSV")
+        XCTAssertEqual(recap.durationMin, 52, "durée de la séance serveur")
+        XCTAssertEqual(recap.effort, .rir(1), "RIR enregistré (2, 1, 0) prioritaire sur le RPE")
+        XCTAssertEqual(recap.volume, 150 * 18 + 30 * 12)
+        XCTAssertEqual(recap.setCount, 2 + 1 + 2 + 1)
+        XCTAssertEqual(recap.bonusCount, 1)
+        XCTAssertEqual(recap.records.first?.exercise, "Cable Row", "record recalculé depuis l'historique")
+        XCTAssertNotNil(recap.comparison, "dernière Pull B du 22 nov. comparée")
+    }
+
+    func testSavedRecapHidesWhatIsNotStored() throws {
+        let data = try savedData(savedWeights, order: ["Deadhang"], program: ["Deadhang"])
+        // Multi-créneaux : le RPE scalaire n'est que celui du créneau principal → masqué. Durée inconnue → masquée.
+        let today = try session(#"{"exos": ["Deadhang"], "rpe": 8, "session_count": 2, "slots": [{"type": "morning", "label": "AM"}, {"type": "evening", "label": "PM"}]}"#)
+        let recap = try XCTUnwrap(SessionRecapBuilder.build(saved: data, session: today, muscles: [:], sessions: [:]))
+        XCTAssertNil(recap.durationMin)
+        XCTAssertNotEqual(recap.effort, .rpe(8))
+        let empty = try savedData("{}", order: [], program: [])
+        XCTAssertNil(SessionRecapBuilder.build(saved: empty, session: nil, muscles: [:], sessions: [:]))
+    }
+
+    func testFinishRemainingRecapCoversBothParts() throws {
+        // 1re partie enregistrée (Cable Row, Deadhang, Carry) ; reprise « Finir la séance » : seul Face Pull dans l'instantané.
+        let data = try savedData(savedWeights, order: ["Cable Row", "Deadhang", "Farmer's Carry", "Face Pull"],
+                                 program: ["Cable Row", "Deadhang", "Farmer's Carry", "Face Pull"])
+        let facePull = ExerciseLogResult(name: "Face Pull", weight: 50, reps: "15,15",
+                                         sets: [["weight": 50.0, "reps": "15"], ["weight": 50.0, "reps": "15"]],
+                                         trackingType: "reps")
+        let snapshot = SessionRecapSnapshot(sessionName: "Pull B",
+            coachingContext: .init(date: today, sessionType: "morning", sessionName: "Pull B"),
+            durationMin: 12, logResults: ["Face Pull": facePull], exercises: ["Face Pull"], rpe: nil,
+            comment: "", energyPre: nil, previousVolume: nil)
+        let recap = SessionRecapBuilder.build(snapshot: snapshot, data: data, tracking: data.inventoryTracking,
+                                              muscles: [:], sessions: [:], sessionType: "morning")
+        XCTAssertEqual(Set(recap.exercises.map(\.name)), ["Cable Row", "Deadhang", "Farmer's Carry", "Face Pull"],
+                       "les deux parties ; le Curl du créneau bonus n'entre pas")
+        XCTAssertEqual(recap.setCount, 2 + 1 + 2 + 2)
+    }
+
+    // MARK: Demain (planning effectif)
+
+    func testTomorrowFollowsMovedSession() throws {
+        let program: [String: [String: SafeString]] = [
+            "Legs": ["Squat": SafeString("5x5"), "RDL": SafeString("3x8")],
+            "Push A": ["Bench": SafeString("5x5")]]
+        // 29 nov. 2026 = dimanche → demain lundi 30. Legs déplacée du mardi au lundi dans le planning.
+        let moved = TomorrowPlan.resolve(todayDate: today, schedule: ["Lun": "Legs", "Mar": "Push A"], program: program)
+        XCTAssertEqual(moved, TomorrowPlan(kind: .session(name: "Legs", exerciseCount: 2), weekday: "LUN", day: 30))
+        // Calculé depuis la date du payload, pas l'heure de l'appareil.
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: "2026-11-30", schedule: ["Mar": "Push A"], program: program)?.kind,
+                       .session(name: "Push A", exerciseCount: 1))
+        // Séance hors programme actif → repos (même règle que sessions_for_date).
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: today, schedule: ["Lun": "Ancienne"], program: program)?.kind, .rest)
+        XCTAssertNil(TomorrowPlan.resolve(todayDate: today, schedule: [:], program: program), "planning inconnu → carte masquée")
+    }
+
     func testBonusCount() {
         let recap = SessionRecapBuilder.build(input([exo("Bench", today: [s(200, 8)]),
                                                      exo("Curl", today: [s(30, 10)], bonus: true)],

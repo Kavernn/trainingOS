@@ -335,7 +335,8 @@ struct WorkoutSeanceView: View {
                 snapshot: snap, data: data,
                 tracking: inventoryTracking.isEmpty ? data.inventoryTracking : inventoryTracking,
                 muscles: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:],
-                sessions: APIService.shared.dashboard?.sessions ?? [:]))
+                sessions: APIService.shared.dashboard?.sessions ?? [:],
+                sessionType: vm.draftSessionType))
         }
     }
 

@@ -562,21 +562,126 @@ extension SessionRecapBuilder {
     }
 
     /// Récap post-fin depuis l'instantané figé et le payload de séance.
+    /// Reprise (« Finir la séance ») : les exercices déjà ENREGISTRÉS aujourd'hui dans ce créneau
+    /// (`sessionType`) et absents de l'instantané sont ajoutés — récap de toute la séance, pas du reste seul.
     static func build(snapshot: SessionRecapSnapshot, data: SeanceData,
                       tracking: [String: String],
                       muscles: [String: ExerciseMuscleMetadata],
-                      sessions: [String: SessionEntry]) -> SessionRecap {
+                      sessions: [String: SessionEntry],
+                      sessionType: String = "morning") -> SessionRecap {
         let names = snapshot.exercises.filter { snapshot.logResults[$0] != nil }
             + snapshot.logResults.keys.filter { !snapshot.exercises.contains($0) }.sorted()
-        let exercises = names.compactMap { name -> RecapExerciseInput? in
+        let fromSnapshot = names.compactMap { name -> RecapExerciseInput? in
             guard let log = snapshot.logResults[name] else { return nil }
             return exerciseInput(name: name, log: log, tracking: tracking[name] ?? log.trackingType ?? "reps",
                                  history: history(from: data.weights[name]), muscle: primaryMuscle(muscles[name]))
         }
+        let earlier = savedInputs(data: data, tracking: tracking, muscles: muscles, sessionType: sessionType,
+                                  extraNames: [], excluding: Set(names))
         return build(SessionRecapInput(
             sessionName: snapshot.sessionName, date: data.todayDate,
             programExercises: Array((data.fullProgram[data.today] ?? [:]).keys),
-            exercises: exercises, durationMin: snapshot.durationMin, sessionRPE: snapshot.rpe,
+            exercises: earlier + fromSnapshot, durationMin: snapshot.durationMin, sessionRPE: snapshot.rpe,
             pastSessionMeta: sessions.mapValues { RecapSessionMeta(durationMin: $0.durationMin, rpe: $0.rpe) }))
+    }
+
+    // MARK: Récap reconstruit depuis les données ENREGISTRÉES seules (onglet Séance, relance, hors ligne)
+
+    /// Toute la journée (tous créneaux) : historique du jour (`data.weights`) + séance serveur du jour
+    /// (`session` = dashboard.sessions[todayDate]). Aucun instantané. nil = aucun exercice enregistré.
+    /// Masqué faute de donnée enregistrée : gauche/droite des unilatéraux (une valeur par série en base) ;
+    /// RPE en multi-créneaux (le serveur n'expose que celui du créneau principal).
+    static func build(saved data: SeanceData, session: SessionEntry?,
+                      muscles: [String: ExerciseMuscleMetadata],
+                      sessions: [String: SessionEntry]) -> SessionRecap? {
+        let exercises = savedInputs(data: data, tracking: data.inventoryTracking, muscles: muscles,
+                                    sessionType: nil, extraNames: session?.exos ?? [], excluding: [])
+        guard !exercises.isEmpty else { return nil }
+        let multiSlot = (session?.slots?.count ?? 0) > 1
+        return build(SessionRecapInput(
+            sessionName: data.today, date: data.todayDate,
+            programExercises: Array((data.fullProgram[data.today] ?? [:]).keys),
+            exercises: exercises,
+            durationMin: session?.durationMin.flatMap { $0 > 0 ? $0 : nil },
+            sessionRPE: multiSlot ? nil : session?.rpe,
+            pastSessionMeta: sessions.mapValues { RecapSessionMeta(durationMin: $0.durationMin, rpe: $0.rpe) }))
+    }
+
+    /// Entrées du récap pour les exercices enregistrés aujourd'hui (ordre du programme, puis alphabétique).
+    /// `sessionType` nil = tous créneaux. `extraNames` : exercices que le serveur dit faits sans entrée
+    /// d'historique (→ « Fait »). Une entrée sans `session_type` (cache ancien) compte comme « morning ».
+    static func savedInputs(data: SeanceData, tracking: [String: String],
+                            muscles: [String: ExerciseMuscleMetadata], sessionType: String?,
+                            extraNames: [String], excluding: Set<String>) -> [RecapExerciseInput] {
+        var entries: [String: [WeightHistoryEntry]] = [:]
+        for (name, weight) in data.weights where !excluding.contains(name) {
+            let today = (weight.history ?? []).filter {
+                $0.date == data.todayDate && (sessionType == nil || ($0.sessionType ?? "morning") == sessionType)
+            }
+            if !today.isEmpty { entries[name] = today }
+        }
+        let names = Set(entries.keys).union(extraNames.filter { !excluding.contains($0) })
+        let order = data.exerciseOrder[data.today] ?? []
+        let ordered = order.filter(names.contains) + names.subtracting(order).sorted()
+        return ordered.map { name in
+            let kind = tracking[name] ?? "reps"
+            let pieces = (entries[name] ?? []).map { savedSets($0, tracking: kind) }
+            let sets = pieces.flatMap(\.sets)
+            if sets.isEmpty && !["protocol", "mobility"].contains(kind) {
+                recapLogger.warning("récap enregistré : séries illisibles pour \(name, privacy: .public) (\(kind, privacy: .public)) → « Fait »")
+            }
+            return RecapExerciseInput(name: name, tracking: kind,
+                                      isBonus: (entries[name] ?? []).contains { $0.sessionType == "bonus" },
+                                      todaySets: sets, history: history(from: data.weights[name]),
+                                      primaryMuscle: primaryMuscle(muscles[name]),
+                                      rawSetCount: pieces.reduce(0) { $0 + $1.raw })
+        }
+    }
+
+    /// Séries d'une entrée d'historique enregistrée. Porté : distances = `reps` CSV (sets_json ne garde pas
+    /// la distance côté app). Sinon `sets` (reps, ou secondes), à défaut `reps` CSV × charge moyenne.
+    /// `raw` = nombre d'entrées brutes, pour compter un exercice fait au format illisible.
+    static func savedSets(_ entry: WeightHistoryEntry, tracking: String) -> (sets: [RecapSet], raw: Int) {
+        let csv = (entry.reps ?? "").split(separator: ",")
+            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.filter { $0 > 0 }
+        let stored = entry.sets ?? []
+        if tracking == "carry" {
+            let sets = csv.map { RecapSet(weight: entry.weight ?? 0, reps: 0, rir: nil, distance: $0) }
+            return (sets, max(stored.count, csv.count))
+        }
+        if !stored.isEmpty {
+            let sets = stored.compactMap { s -> RecapSet? in
+                guard let reps = Int(s.reps.trimmingCharacters(in: .whitespaces)), reps > 0 else { return nil }
+                return RecapSet(weight: s.weight, reps: reps, rir: s.rir)
+            }
+            return (sets, stored.count)
+        }
+        return (csv.map { RecapSet(weight: entry.weight ?? 0, reps: $0, rir: nil) }, csv.count)
+    }
+}
+
+// MARK: - Demain (planning effectif)
+
+/// Séance du lendemain. Même règle que `sessions_for_date` (api/planner.py) : planning hebdo du programme
+/// actif ; l'override daté ne vaut que pour AUJOURD'HUI (get_session_override), donc demain = planning.
+/// Calculé depuis `todayDate` du payload (pas l'heure de l'appareil).
+struct TomorrowPlan: Equatable {
+    enum Kind: Equatable { case session(name: String, exerciseCount: Int), rest }
+    let kind: Kind
+    let weekday: String   // « MAR »
+    let day: Int          // 1
+
+    /// nil = planning inconnu (aucun jour planifié, date illisible) → carte masquée.
+    static func resolve(todayDate: String, schedule: [String: String],
+                        program: [String: [String: SafeString]]) -> TomorrowPlan? {
+        guard !schedule.isEmpty, let today = DateFormatter.isoDate.date(from: todayDate),
+              let tomorrow = Calendar.mtl.date(byAdding: .day, value: 1, to: today) else { return nil }
+        let dayName = TrainingDoctrine.dayName(on: tomorrow)
+        let weekday = dayName.uppercased()
+        let day = Calendar.mtl.component(.day, from: tomorrow)
+        guard let name = schedule[dayName], name != "Repos", let exercises = program[name] else {
+            return TomorrowPlan(kind: .rest, weekday: weekday, day: day)
+        }
+        return TomorrowPlan(kind: .session(name: name, exerciseCount: exercises.count), weekday: weekday, day: day)
     }
 }
