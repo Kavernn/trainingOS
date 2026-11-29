@@ -700,6 +700,59 @@ extension SessionRecapBuilder {
     }
 }
 
+// MARK: - Mémo du récap enregistré (onglet Séance) : un calcul par changement des données sources
+
+/// Garde le dernier récap et la clé de ses sources. Même clé ⇒ aucun recalcul (donc un seul
+/// avertissement « muscles sans zone » par calcul). Classe tenue en @State : la muter ne redessine pas.
+final class SessionRecapMemo {
+    private(set) var buildCount = 0
+    private var key: Int?
+    private var value: SessionRecap?
+
+    func recap(key: Int, build: () -> SessionRecap?) -> SessionRecap? {
+        if key == self.key { return value }
+        buildCount += 1
+        self.key = key
+        value = build()
+        return value
+    }
+}
+
+extension SessionRecapBuilder {
+    /// Empreinte de TOUT ce que lit `build(saved:)` : séance du jour, programme, suivi, historique
+    /// (dont les entrées du jour), séance serveur, métadonnées musculaires, méta des séances passées.
+    /// Parcours léger (aucun calcul de récap) ; stable dans un même processus (Hasher).
+    static func savedSourceKey(data: SeanceData, session: SessionEntry?,
+                               muscles: [String: ExerciseMuscleMetadata],
+                               sessions: [String: SessionEntry]) -> Int {
+        var h = Hasher()
+        func combine(_ m: ExerciseMuscleMetadata?) {
+            h.combine(m?.muscleGroup); h.combine(m?.muscleSpecific)
+            h.combine(m?.secondaryMuscles); h.combine(m?.legacyMuscles)
+        }
+        h.combine(data.today); h.combine(data.todayDate)
+        h.combine(data.exerciseOrder[data.today] ?? [])
+        h.combine((data.fullProgram[data.today] ?? [:]).keys.sorted())
+        for name in data.weights.keys.sorted() {
+            h.combine(name)
+            h.combine(data.inventoryTracking[name])
+            combine(muscles[name])
+            for entry in data.weights[name]?.history ?? [] {
+                h.combine(entry.date); h.combine(entry.weight); h.combine(entry.reps); h.combine(entry.sessionType)
+                for s in entry.sets ?? [] { h.combine(s.weight); h.combine(s.reps); h.combine(s.rir) }
+            }
+        }
+        for name in (session?.exos ?? []) {
+            h.combine(name); h.combine(data.inventoryTracking[name]); combine(muscles[name])
+        }
+        h.combine(session?.durationMin); h.combine(session?.rpe); h.combine(session?.slots?.count)
+        for date in sessions.keys.sorted() {
+            h.combine(date); h.combine(sessions[date]?.durationMin); h.combine(sessions[date]?.rpe)
+        }
+        return h.finalize()
+    }
+}
+
 // MARK: - Demain (planning effectif)
 
 /// Séance du lendemain. Même règle que `sessions_for_date` (api/planner.py) : planning hebdo du programme

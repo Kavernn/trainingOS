@@ -77,11 +77,19 @@ struct AlreadyLoggedSeanceView: View {
 
     /// Récap reconstruit depuis les données enregistrées (historique du jour + séance serveur) :
     /// marche après relance et hors ligne avec le cache ; couvre une reprise « Finir la séance ».
+    /// Mémo : le récap n'est recalculé que si l'empreinte des sources change (données du jour,
+    /// historique, séance serveur…). body ne fait qu'une lecture.
+    @State private var recapMemo = SessionRecapMemo()
+
     private var recap: SessionRecap? {
         let dash = APIService.shared.dashboard
-        return SessionRecapBuilder.build(saved: data, session: todaySession,
-                                         muscles: dash?.exerciseMuscleMetadata ?? [:],
-                                         sessions: dash?.sessions ?? [:])
+        let muscles = dash?.exerciseMuscleMetadata ?? [:]
+        let sessions = dash?.sessions ?? [:]
+        let session = todaySession
+        let key = SessionRecapBuilder.savedSourceKey(data: data, session: session, muscles: muscles, sessions: sessions)
+        return recapMemo.recap(key: key) {
+            SessionRecapBuilder.build(saved: data, session: session, muscles: muscles, sessions: sessions)
+        }
     }
 
     private var recovery: SeanceDoneRecovery {

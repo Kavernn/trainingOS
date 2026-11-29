@@ -479,6 +479,37 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertNil(MuscleMapper.zone(for: "Fléchisseurs des doigts"))
     }
 
+    // MARK: Mémo — un seul calcul tant que les données sources ne changent pas
+
+    func testSavedRecapComputedOncePerSourceChange() throws {
+        let memo = SessionRecapMemo()
+        let data = try savedData(savedWeights, order: ["Cable Row"], program: ["Cable Row"])
+        let today = try session(#"{"exos": ["Cable Row"], "duration_min": 52, "session_count": 1}"#)
+        // Ce que fait la vue à chaque rendu : clé des sources, puis lecture du mémo.
+        func render(_ d: SeanceData, _ s: SessionEntry?) -> SessionRecap? {
+            let key = SessionRecapBuilder.savedSourceKey(data: d, session: s, muscles: [:], sessions: [:])
+            return memo.recap(key: key) { SessionRecapBuilder.build(saved: d, session: s, muscles: [:], sessions: [:]) }
+        }
+        let first = render(data, today)
+        let second = render(data, today)
+        XCTAssertEqual(memo.buildCount, 1, "deux rendus sans changement ⇒ un seul calcul (un seul avertissement)")
+        XCTAssertEqual(first, second)
+
+        // Données du jour modifiées (série ajoutée) ⇒ recalcul.
+        let edited = try savedData(savedWeights.replacingOccurrences(of: #""reps": "10,8""#, with: #""reps": "10,8,6""#)
+            .replacingOccurrences(of: #"{"weight": 150, "reps": "8", "rir": 1}]"#,
+                                  with: #"{"weight": 150, "reps": "8", "rir": 1}, {"weight": 150, "reps": "6", "rir": 0}]"#),
+            order: ["Cable Row"], program: ["Cable Row"])
+        let third = render(edited, today)
+        XCTAssertEqual(memo.buildCount, 2)
+        XCTAssertNotEqual(third?.setCount, first?.setCount)
+
+        // Séance serveur modifiée (durée) ⇒ recalcul ; puis stable.
+        let longer = try session(#"{"exos": ["Cable Row"], "duration_min": 60, "session_count": 1}"#)
+        _ = render(edited, longer); _ = render(edited, longer)
+        XCTAssertEqual(memo.buildCount, 3)
+    }
+
     func testBonusCount() {
         let recap = SessionRecapBuilder.build(input([exo("Bench", today: [s(200, 8)]),
                                                      exo("Curl", today: [s(30, 10)], bonus: true)],
