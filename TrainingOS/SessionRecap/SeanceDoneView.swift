@@ -231,7 +231,7 @@ struct SeanceDoneContent<Continuation: View>: View {
                                 value: recovery.proteinTarget.map { "\(Int(consumed)) / \(Int($0)) g" } ?? "\(Int(consumed)) g")
                 }
                 if let hrv = recovery.hrv {
-                    recoveryRow(label: "HRV du matin", value: "\(Int(hrv.rounded())) ms")
+                    recoveryRow(label: "HRV du jour", value: "\(Int(hrv.rounded())) ms")
                 }
             }
             .padding(.appCardInsetH)
