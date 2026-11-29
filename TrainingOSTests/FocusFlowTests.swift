@@ -244,6 +244,28 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertNil(active("Shrug"), "toujours épinglé sur l'exercice")
     }
 
+    /// « Modifier », une valeur changée, « Annuler la modification » → Transition, log inchangé, aucun envoi.
+    func testTransitionCancelEditRestoresLogWithoutUpdate() async throws {
+        let owner = try await logToTransition()
+        let loggedReps = owner.logResults[exercise]?.reps
+        var updates = 0
+        let watch = owner.$logResults.dropFirst().sink { _ in updates += 1 }
+        defer { watch.cancel() }
+        try await transition("edit")
+        let card = try XCTUnwrap(active(exercise))
+        XCTAssertTrue(card.isEditing)
+        let before = card.sets[1].reps
+        card.sets[1].reps = "3"                                       // valeur changée en modification
+        try await transition("cancelEdit")
+        XCTAssertFalse(card.isEditing, "retour à la Transition")
+        XCTAssertEqual(card.sets[1].reps, before, "valeurs du log restaurées")
+        XCTAssertEqual(card.sets.count, 2)
+        NotificationCenter.default.post(name: FocusSwitch.debugShowList, object: nil)   // sortie : rien à envoyer
+        try await settle(6)
+        XCTAssertEqual(updates, 0, "aucun envoi")
+        XCTAssertEqual(owner.logResults[exercise]?.reps, loggedReps)
+    }
+
     // MARK: - 4.4d : superset A ↔ B
 
     private var restTimer: RestTimerManager { RestTimerManager.shared }

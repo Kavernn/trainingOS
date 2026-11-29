@@ -163,6 +163,7 @@ extension ExerciseCard {
             setStateRefusalBanner
             setUndoButton
             pairUndoButton
+            focusCancelEditButton
             focusCompleteButton
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -237,15 +238,36 @@ extension ExerciseCard {
     /// max 12), puis Effort de cette série ; la dernière « Série terminée » refait le log en mise à jour.
     private func focusEdit(addSet: Bool) {
         guard allowAction(), !evm.sets.isEmpty else { return }
-        if addSet {
-            guard evm.sets.count < 12 else { return }
-            evm.sets.append(SetInput())
-        }
+        if addSet && evm.sets.count >= 12 { return }
+        focusEditSnapshot = (evm.sets, evm.currentSetIndex)   // valeurs du log, restaurées par « Annuler »
+        if addSet { evm.sets.append(SetInput()) }
         undoTask?.cancel(); showUndo = false          // sinon doLog refuse la mise à jour pendant l'undo
         focusTransitionRIR = nil
         evm.setBySetMode = true
         evm.currentSetIndex = evm.sets.count - 1
         evm.isEditing = true
+    }
+
+    /// « Annuler la modification » : retour à la Transition, AUCUN envoi, valeurs du log restaurées.
+    fileprivate func focusCancelEdit() {
+        guard evm.isEditing, let snapshot = focusEditSnapshot, allowAction() else { return }
+        evm.sets = snapshot.sets
+        evm.currentSetIndex = snapshot.index
+        evm.isEditing = false
+        focusEditSnapshot = nil
+    }
+
+    @ViewBuilder fileprivate var focusCancelEditButton: some View {
+        if evm.isEditing && focusEditSnapshot != nil {
+            Button(action: focusCancelEdit) {
+                Label("Annuler la modification", systemImage: "xmark")
+                    .font(.appLabel.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundColor(Color.appTextSecondary)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private func focusSecondaryButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
@@ -472,7 +494,7 @@ enum FocusSwitch {
     static let debugFocusPairUndo = Notification.Name("trainingos.focusSwitch.debugFocusPairUndo")
     /// Seam de test (4.5) : Repos affiché — object Int = tuile RIR touchée ; "reps+" / "reps-" = reps de S(n) ; "undo".
     static let debugFocusRest = Notification.Name("trainingos.focusSwitch.debugFocusRest")
-    /// Seam de test (4.6) : Transition affichée — object Int = tuile RIR ; "edit" = Modifier ; "add" = Ajouter une série.
+    /// Seam de test (4.6) : Transition affichée — object Int = tuile RIR ; "edit" = Modifier ; "add" = Ajouter une série ; "cancelEdit" = Annuler la modification.
     static let debugFocusTransition = Notification.Name("trainingos.focusSwitch.debugFocusTransition")
     /// Seam de test (4.6) : même action que le bouton « Liste » du chrome Focus.
     static let debugShowList = Notification.Name("trainingos.focusSwitch.debugShowList")
@@ -582,6 +604,8 @@ struct ExerciseCard: View {
     @State private var showUndo = false
     /// 4.6 : RIR de la dernière série choisi en Transition, pas encore envoyé (nil = aucun choix en attente).
     @State private var focusTransitionRIR: Int?? = nil
+    /// 4.6 : séries et série courante avant « Modifier » / « + Ajouter une série » (nil hors modification).
+    @State private var focusEditSnapshot: (sets: [SetInput], index: Int)? = nil
     @State private var undoCountdown = 8
     @State private var undoTask: Task<Void, Never>?
     // Draft saved indicator
@@ -1962,6 +1986,9 @@ struct ExerciseCard: View {
         .onChange(of: logResult == nil) { _, unlogged in
             if unlogged { focusTransitionRIR = nil }   // undo du log : plus de choix en attente
         }
+        .onChange(of: evm.isEditing) { _, editing in
+            if !editing { focusEditSnapshot = nil }    // mise à jour acceptée ou annulée : plus rien à restaurer
+        }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPrimaryAction)) { _ in
             guard presentation == .focus else { return }
@@ -1979,6 +2006,7 @@ struct ExerciseCard: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusTransition)) { note in
+            if presentation == .focus, note.object as? String == "cancelEdit" { focusCancelEdit(); return }
             guard presentation == .focus, focusShowsTransition else { return }
             if let rir = note.object as? Int {           // même effet qu'un appui sur la tuile
                 focusTransitionRIRBinding.wrappedValue = focusTransitionRIRBinding.wrappedValue == rir ? nil : rir
