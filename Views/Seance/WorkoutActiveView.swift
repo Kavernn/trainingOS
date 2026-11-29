@@ -1514,7 +1514,8 @@ struct WorkoutSeanceView: View {
     }
 
     private var contextSummaryText: String {
-        var parts: [String] = ["⚡\(energyPre)"]
+        // Énergie du jour seulement (jamais le 3 par défaut ni la valeur d'un autre jour).
+        var parts: [String] = sessionEnergy.map { ["⚡\($0)"] } ?? []
         if let score = readiness?.score {
             parts.append("readiness \(score)")
         }
