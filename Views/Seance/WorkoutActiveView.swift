@@ -318,7 +318,6 @@ struct WorkoutSeanceView: View {
 
     /// Suite du flux après le récap (ou à sa place, sans instantané) : Coaching puis onDidFinish / vm.load().
     private func recapDismissed() {
-        vm.prCelebrations = []
         if trackedResults.isEmpty { progressionFlow.finish() }
         else { Task { await progressionFlow.fetch { await APIService.shared.fetchProgressionSuggestions(context: $0) } } }
     }

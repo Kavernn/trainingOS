@@ -187,7 +187,7 @@ class BonusSeanceViewModel: SeanceViewModel {
         prepareFinishRetry(rpe: rpe, comment: comment, durationMin: durationMin, energyPre: energyPre,
                            sessionName: sessionName, bonusSession: bonusSession, closeSession: closeSession)
         let (exos, exerciseLogs) = WorkoutPayloadBuilder.summaries(logResults)
-        guard await saveExercisesForFinish(isSecond: false, isBonus: true, collectPRs: false) else { return }
+        guard await saveExercisesForFinish(isSecond: false, isBonus: true) else { return }
 
         do {
             let outcome = try await sendBonusSession(exos: exos, rpe: rpe, comment: comment,

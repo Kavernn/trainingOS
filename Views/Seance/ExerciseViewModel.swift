@@ -1723,7 +1723,6 @@ class SeanceViewModel: ObservableObject {
     // (SeanceSoirViewModel, BonusSeanceViewModel) doivent pouvoir set le
     // guard de double-submit symétrique au parent.
     @Published var isFinishing = false
-    @Published var prCelebrations: [(name: String, oneRM: Double)] = []
     @Published private(set) var failedExerciseNames: [String] = []
     private struct FinishExerciseSave {
         enum State { case accepted, failed }
@@ -1793,7 +1792,7 @@ class SeanceViewModel: ObservableObject {
     }
 
     /// No persistent success IDs: after recreation all restored logs can be safely upserted again.
-    func saveExercisesForFinish(isSecond: Bool? = nil, isBonus: Bool? = nil, collectPRs: Bool = true) async -> Bool {
+    func saveExercisesForFinish(isSecond: Bool? = nil, isBonus: Bool? = nil) async -> Bool {
         guard !rejectLocalFinalization() else { return false }
         submitError = nil
         finishSourceDate = seanceData?.todayDate
@@ -1818,11 +1817,8 @@ class SeanceViewModel: ObservableObject {
                 do {
                     let outcome = try await sendExerciseForFinish(result)
                     switch outcome {
-                    case .confirmed(let response):
+                    case .confirmed:
                         invalidations.append(.exerciseLogged(isSecond: result.isSecond, isBonus: result.isBonus))
-                        if collectPRs, response.isPR == true {
-                            prCelebrations.append((name: result.name, oneRM: response.oneRM ?? 0))
-                        }
                     case .queuedOffline: break
                     }
                     finishExerciseSaves[key] = FinishExerciseSave(payload: result, fingerprint: fingerprint, state: .accepted)
