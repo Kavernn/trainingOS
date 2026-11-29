@@ -17,6 +17,19 @@ struct SessionRecapSnapshot {
     let previousVolume: Double?
 }
 
+/// Lot 1 bug 1 : jamais de feuille de récap vide. Sans instantané : log explicite, et la suite du flux
+/// (`continueFlow`) s'enchaîne comme à la fermeture du récap.
+enum RecapPresentationGate {
+    static func shouldPresent(_ snapshot: SessionRecapSnapshot?, continueFlow: () -> Void) -> Bool {
+        guard snapshot != nil else {
+            logger.warning("récap non présenté : aucun recapSnapshot (fin hors porte unique) — suite enchaînée")
+            continueFlow()
+            return false
+        }
+        return true
+    }
+}
+
 enum WeightTrend {
     case up(Double)
     case down(Double)
@@ -36,6 +49,9 @@ struct WorkoutSeanceView: View {
     /// Nil pour AM/soir (parent stable). Set en bonus pour fermer ExtraSessionSheet
     /// après le récap, pas pendant (fix race showSuccess vs showRecap).
     var onDidFinish: (() -> Void)? = nil
+    /// Lot 1 bug 1 : un parent (« Sauvegarder », « Retour ») demande la fin ; elle passe par la porte
+    /// unique de cet écran (finishSheet → performFinishSubmit), qui remplit recapSnapshot.
+    var finishRequested: Binding<Bool> = .constant(false)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -312,6 +328,13 @@ struct WorkoutSeanceView: View {
             let delta: Double? = prev > 0 ? logged - prev : nil
             return (name: pr.name, deltaWeight: delta)
         }
+    }
+
+    /// Suite du flux après le récap (ou à sa place, sans instantané) : Coaching puis onDidFinish / vm.load().
+    private func recapDismissed() {
+        vm.prCelebrations = []
+        if trackedResults.isEmpty { progressionFlow.finish() }
+        else { Task { await progressionFlow.fetch { await APIService.shared.fetchProgressionSuggestions(context: $0) } } }
     }
 
     // ponytail: hoisté du sheet builder pour dégager le type-checker (body déjà lourd).
@@ -2401,6 +2424,11 @@ struct WorkoutSeanceView: View {
             showFinish = true
         }
         .sheet(isPresented: $showFinish) { finishSheet }
+        .onChange(of: finishRequested.wrappedValue) { _, requested in
+            guard requested else { return }
+            finishRequested.wrappedValue = false
+            showFinish = true
+        }
         .onChange(of: vm.logResults.count) { count in
             guard count > 0 else { completionGlow = false; return }
             triggerImpact(style: .light)
@@ -2427,13 +2455,9 @@ struct WorkoutSeanceView: View {
                 if let onDidFinish { onDidFinish() }
                 else { Task { await vm.load() } }
             }
-            showRecap = true
+            showRecap = RecapPresentationGate.shouldPresent(recapSnapshot, continueFlow: recapDismissed)
         }
-        .sheet(isPresented: $showRecap, onDismiss: {
-            vm.prCelebrations = []
-            if trackedResults.isEmpty { progressionFlow.finish() }
-            else { Task { await progressionFlow.fetch { await APIService.shared.fetchProgressionSuggestions(context: $0) } } }
-        }) {
+        .sheet(isPresented: $showRecap, onDismiss: recapDismissed) {
             recapSheetContent
         }
         .sheet(isPresented: $showProgressionSheet, onDismiss: { progressionFlow.finish() }) { progressionSheet }

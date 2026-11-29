@@ -2559,6 +2559,19 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(card.setStateVersion, ExerciseViewModel.setStateVersion)
     }
 
+    // MARK: Lot 1 bug 1 — jamais de feuille de récap vide
+
+    func testRecapGateWithoutSnapshotPresentsNothingAndContinuesFlow() {
+        var continued = 0
+        XCTAssertFalse(RecapPresentationGate.shouldPresent(nil) { continued += 1 }, "pas de snapshot → pas de feuille")
+        XCTAssertEqual(continued, 1, "la suite (Coaching puis onDidFinish / vm.load) s'enchaîne une fois")
+        let snapshot = SessionRecapSnapshot(sessionName: "Push",
+            coachingContext: .init(date: "2098-10-08", sessionType: "morning", sessionName: "Push"),
+            durationMin: 30, logResults: [:], exercises: [], rpe: nil, comment: "", energyPre: 0, previousVolume: nil)
+        XCTAssertTrue(RecapPresentationGate.shouldPresent(snapshot) { continued += 1 })
+        XCTAssertEqual(continued, 1, "avec snapshot : la suite attend la fermeture du récap")
+    }
+
     // MARK: Lot 0 — heure de début = première vraie saisie (bannière prioritaire, idempotent)
 
     /// Carte câblée comme dans WorkoutSeanceView (onFirstInput → startSession).

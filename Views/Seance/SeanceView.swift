@@ -1312,8 +1312,10 @@ struct ExtraSessionSheet: View {
     @State private var isLoading = false
     @State private var loadError: String? = nil
 
-    @State private var showFinishFromExit = false
-    @State private var exitRpe: Double? = nil   // aucun RPE inventé (5b)
+    /// Lot 1 bug 1 : « Retour » avec logs → fin par la porte unique de WorkoutSeanceView (récap rempli).
+    @State private var finishRequested = false
+
+    private func isSpecial(_ session: String) -> Bool { session == "Yoga / Tai Chi" || session == "Recovery" }
 
     private var sessionList: [String] {
         let known  = TrainingDoctrine.canonicalSeanceOrder.filter { data.fullProgram[$0] != nil }
@@ -1369,10 +1371,11 @@ struct ExtraSessionSheet: View {
                 Color.appBg.ignoresSafeArea()
                 if let bonus = bonusData, let session = selectedSession {
                     Group {
-                        if session == "Yoga / Tai Chi" || session == "Recovery" {
+                        if isSpecial(session) {
                             SpecialSeanceView(sessionType: session, vm: extraVM)
                         } else {
-                            WorkoutSeanceView(data: bonus, vm: extraVM, isBonusSession: true, onDidFinish: { dismiss() })
+                            WorkoutSeanceView(data: bonus, vm: extraVM, isBonusSession: true, onDidFinish: { dismiss() },
+                                              finishRequested: $finishRequested)
                         }
                     }
                 } else if isLoading {
@@ -1392,8 +1395,10 @@ struct ExtraSessionSheet: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(bonusData != nil ? "Retour" : "Fermer") {
                         if bonusData != nil {
-                            if !extraVM.showSuccess && !extraVM.logResults.isEmpty {
-                                showFinishFromExit = true
+                            // SpecialSeanceView n'écrit pas logResults et n'écoute pas finishRequested.
+                            if !extraVM.showSuccess && !extraVM.logResults.isEmpty,
+                               let session = selectedSession, !isSpecial(session) {
+                                finishRequested = true
                             } else {
                                 bonusData = nil
                                 selectedSession = nil
@@ -1405,25 +1410,8 @@ struct ExtraSessionSheet: View {
                     .foregroundColor(Color.forge)
                 }
             }
-            .sheet(isPresented: $showFinishFromExit) {
-                FinishSessionSheet(
-                    exercises: Array(extraVM.logResults.keys),
-                    logResults: extraVM.logResults,
-                    elapsedMin: extraVM.chrono.knownElapsedMinutes,
-                    rpe: $exitRpe,
-                    comment: $extraVM.sessionComment,
-                    onSubmit: { energy, chosenRPE in
-                        let dur = extraVM.chrono.stop().map(Double.init)
-                        Task { await extraVM.finish(rpe: chosenRPE, comment: extraVM.sessionComment, durationMin: dur, energyPre: energy, bonusSession: true) }
-                    }
-                )
-            }
-            .onChange(of: extraVM.showSuccess) { success in
-                guard success else { return }
-                showFinishFromExit = false
-                // Dismiss déferré : WorkoutSeanceView appelle onDidFinish après récap fermé
-                // (fix race parent-dismiss vs child-showRecap → "not in window hierarchy").
-            }
+            // Dismiss déferré : WorkoutSeanceView appelle onDidFinish après récap fermé
+            // (fix race parent-dismiss vs child-showRecap → "not in window hierarchy").
         }
     }
 
@@ -1493,10 +1481,8 @@ struct FinishRemainingSheet: View {
     @StateObject private var finishVM: SeanceViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var showExitAlert = false
-    @State private var exitRpe: Double? = nil   // aucun RPE inventé (5b)
-    @State private var showFinishFromExit = false
-    @AppStorage("energy_pre_date") private var energyPreDate = ""
-    @AppStorage("energy_pre_value") private var energyPreValue: Int = 3
+    /// Lot 1 bug 1 : « Sauvegarder » → fin par la porte unique de WorkoutSeanceView (récap rempli).
+    @State private var finishRequested = false
 
     init(data: SeanceData, remaining: [(String, String)], sessionType: String = "morning", onDone: @escaping () async -> Void) {
         self.data = data
@@ -1547,7 +1533,7 @@ struct FinishRemainingSheet: View {
                 WorkoutSeanceView(data: patchedData, vm: finishVM, onDidFinish: {
                     dismiss()
                     Task { await onDone() }
-                })
+                }, finishRequested: $finishRequested)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if !loggedExercises.isEmpty {
                             VStack(spacing: 0) {
@@ -1602,25 +1588,11 @@ struct FinishRemainingSheet: View {
                 }
             }
             .alert("Exercices non sauvegardés", isPresented: $showExitAlert) {
-                Button("Sauvegarder") { showFinishFromExit = true }
+                Button("Sauvegarder") { finishRequested = true }
                 Button("Abandonner", role: .destructive) { dismiss() }
                 Button("Continuer", role: .cancel) {}
             } message: {
                 Text("Tu as \(finishVM.logResults.count) exercice(s) loggé(s) non sauvegardés.")
-            }
-            .sheet(isPresented: $showFinishFromExit) {
-                FinishSessionSheet(
-                    exercises: remaining.map(\.0),
-                    logResults: finishVM.logResults,
-                    elapsedMin: finishVM.chrono.knownElapsedMinutes,
-                    rpe: $exitRpe, comment: $finishVM.sessionComment,
-                    preEnergy: energyPreDate == data.todayDate ? energyPreValue : nil,
-                    onSubmit: { energy, chosenRPE in
-                        showFinishFromExit = false
-                        let dur = finishVM.chrono.stop().map(Double.init)
-                        Task { await finishVM.finish(rpe: chosenRPE, comment: finishVM.sessionComment, durationMin: dur, energyPre: energy, sessionName: data.today) }
-                    }
-                )
             }
         }
 
