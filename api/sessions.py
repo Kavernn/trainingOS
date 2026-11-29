@@ -125,21 +125,21 @@ def log_bonus_session(
     # session_volume / total_reps / total_sets are computed fields removed from
     # workout_sessions schema — do NOT include in Supabase patch
 
-    try:
-        existing = db.get_workout_session_bonus(date)
-        if existing:
-            db.update_workout_session_bonus(date, patch)
-        else:
-            db.create_workout_session(
-                date,
-                rpe=rpe,
-                comment=comment,
-                duration_min=duration_min,
-                energy_pre=energy_pre,
-                session_type="bonus",
-            )
-    except Exception as e:
-        logger.error("log_bonus_session failed for %s: %s", date, e)
+    # Pas d'exception avalée : un échec d'écriture remonte (la route répond 500 explicite).
+    existing = db.get_workout_session_bonus(date)
+    if existing:
+        written = db.update_workout_session_bonus(date, patch)
+    else:
+        written = db.create_workout_session(
+            date,
+            rpe=rpe,
+            comment=comment,
+            duration_min=duration_min,
+            energy_pre=energy_pre,
+            session_type="bonus",
+        )
+    if not written:
+        raise RuntimeError(f"log_bonus_session: séance bonus du {date} non écrite")
 
 
 def get_last_sessions(n: int = 10) -> list:

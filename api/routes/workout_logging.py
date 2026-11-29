@@ -553,9 +553,16 @@ def api_log_session():
             "session_name": session_name,
         }
         if bonus_session:
-            log_bonus_session(today, rpe, comment, exos, duration_min, energy_pre,
-                              blocks=blocks, **vol_stats)
-            _db.complete_workout_session_bonus(today, patch=session_patch)
+            # Même exigence que matin/soir : pas de success sans séance bonus écrite ET marquée terminée.
+            # Idempotent : une 2e fin identique met à jour la ligne existante et réussit.
+            try:
+                log_bonus_session(today, rpe, comment, exos, duration_min, energy_pre,
+                                  blocks=blocks, **vol_stats)
+            except Exception as e:
+                logger.error("log_session bonus %s : écriture refusée : %s", today, e)
+                return jsonify({"error": "Impossible d'enregistrer la séance bonus"}), 500
+            if not _db.complete_workout_session_bonus(today, patch=session_patch):
+                return jsonify({"error": "Impossible de marquer la séance bonus comme terminée"}), 500
         elif second_session:
             # Volet H : log_second_session supprimé (vestige KV — écrivait
             # extra_sessions (colonne morte) et déclenchait save_sessions →

@@ -299,6 +299,40 @@ class TestLogSession(BaseRouteTest):
         complete.assert_called_once()
         self.assertEqual([], self.evening_calls)
 
+    # Lot 1 bug 3 : la branche bonus n'annonce plus un succès sans séance écrite et terminée.
+    def test_bonus_completion_not_marked_returns_json_500(self):
+        with patch.object(sys.modules["db"], "complete_workout_session_bonus", return_value=False):
+            response = self.post("/api/log_session", {"date": TODAY, "bonus_session": True, "rpe": 6})
+        self.assertEqual(500, response.status_code)
+        self.assertIn("error", self.json(response))
+        self.assertNotIn("success", self.json(response))
+
+    def test_bonus_write_refused_returns_json_500(self):
+        with patch.object(sys.modules["db"], "create_workout_session", return_value={}):
+            with patch.object(sys.modules["db"], "complete_workout_session_bonus", return_value=True) as complete:
+                response = self.post("/api/log_session", {"date": TODAY, "bonus_session": True, "rpe": 6})
+        self.assertEqual(500, response.status_code)
+        self.assertEqual("Impossible d'enregistrer la séance bonus", self.json(response).get("error"))
+        complete.assert_not_called()
+
+    def test_bonus_write_exception_is_not_swallowed(self):
+        with patch.object(sys.modules["db"], "create_workout_session", side_effect=RuntimeError("DB down")):
+            response = self.post("/api/log_session", {"date": TODAY, "bonus_session": True})
+        self.assertEqual(500, response.status_code)
+        self.assertNotIn("success", self.json(response))
+
+    def test_bonus_second_identical_finish_stays_success(self):
+        db = sys.modules["db"]
+        with patch.object(db, "get_workout_session_bonus", return_value={"id": "b1", "completed": True}):
+            with patch.object(db, "update_workout_session_bonus", return_value=True, create=True) as update:
+                with patch.object(db, "complete_workout_session_bonus", return_value=True):
+                    body = {"date": TODAY, "bonus_session": True, "rpe": 6, "comment": "Bonus"}
+                    first = self.post("/api/log_session", body)
+                    second = self.post("/api/log_session", body)
+        self.assertEqual((200, 200), (first.status_code, second.status_code))
+        self.assertEqual({"success": True}, self.json(second))
+        self.assertEqual(2, update.call_count)
+
     def test_log_session_success(self):
         r = self.post("/api/log_session", {
             "date": TODAY, "rpe": 7, "comment": "good",
