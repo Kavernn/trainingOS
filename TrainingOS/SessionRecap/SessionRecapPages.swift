@@ -33,8 +33,8 @@ private enum RecapFormat {
         return out.string(from: date)
     }
 
-    static func sets(_ sets: [RecapSet]) -> String {
-        SessionRecapBuilder.setsText(sets) { units.inputStr($0) }
+    static func sets(_ sets: [RecapSet], tracking: String) -> String {
+        SessionRecapBuilder.setsText(sets, tracking: tracking) { units.inputStr($0) }
     }
 
     static func effort(_ effort: RecapEffort) -> String {
@@ -79,9 +79,9 @@ private enum RecapFormat {
         }
     }
 
-    static func comparisonLabel(_ kind: RecapComparisonRow.Kind) -> String {
+    static func comparisonLabel(_ kind: RecapComparisonRow.Kind, commonOnly: Bool) -> String {
         switch kind {
-        case .volume: return "Volume"
+        case .volume: return commonOnly ? "Volume (exercices communs)" : "Volume"
         case .sets: return "Séries"
         case .duration: return "Durée"
         case .effort: return "Effort"
@@ -132,7 +132,8 @@ struct RecapVerdictPage: View {
         if let volume = recap.volume {
             let delta = recap.volumeDeltaPct.map { d -> String in
                 let r = Int(d.rounded())
-                return r == 0 ? "= dernière fois" : "\(r > 0 ? "+" : "−")\(abs(r)) % vs dernière fois"
+                let scope = recap.volumeDeltaOnCommonExercises ? " · à exercices égaux" : ""
+                return (r == 0 ? "= dernière fois" : "\(r > 0 ? "+" : "−")\(abs(r)) % vs dernière fois") + scope
             }
             out.append(KPI(id: "volume", label: "VOLUME TOTAL", value: RecapFormat.units.formatTonnage(volume),
                            detail: delta, detailIsAccent: true))
@@ -401,7 +402,7 @@ struct RecapDetailPage: View {
                     }
                     ForEach(c.rows, id: \.kind) { row in
                         GridRow {
-                            Text(RecapFormat.comparisonLabel(row.kind))
+                            Text(RecapFormat.comparisonLabel(row.kind, commonOnly: c.volumeOnCommonExercises))
                                 .font(.appLabel).foregroundColor(.appTextSecondary)
                             Text(RecapFormat.comparison(row, row.previous))
                                 .font(.appLabel).foregroundColor(.appTextPrimary)
@@ -451,17 +452,20 @@ private struct RecapExerciseCard: View {
                         Text("BONUS").font(.appMicro.weight(.bold)).foregroundColor(.forge)
                     }
                 }
-                Text(RecapFormat.sets(line.todaySets))
+                // Charges variables : 2 lignes max, jamais tronqué (réduction raisonnable).
+                Text(RecapFormat.sets(line.todaySets, tracking: line.tracking))
                     .font(.appCardMetric)
                     .foregroundColor(.appTextPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let last = line.lastTimeSets {
-                    Text("dernière fois \(RecapFormat.sets(last))")
+                    Text("dernière fois \(RecapFormat.sets(last, tracking: line.tracking))")
                         .font(.appCaption)
                         .foregroundColor(.appTextSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)
@@ -471,7 +475,7 @@ private struct RecapExerciseCard: View {
                         .frame(width: 72, height: 28)
                         .accessibilityHidden(true)
                 }
-                if let badge = line.badge { RecapBadgeView(badge: badge) }
+                if let badge = line.badge { RecapBadgeView(badge: badge, trend: line.badgeTrend ?? .stable) }
             }
         }
         .padding(.appCardInsetH)
@@ -482,8 +486,9 @@ private struct RecapExerciseCard: View {
 
 private struct RecapBadgeView: View {
     let badge: RecapBadge
+    let trend: RecapTrend
     private var color: Color {
-        switch badge.trend {
+        switch trend {
         case .up: return .forge
         case .stable: return .appTextSecondary
         case .down: return Color.appDanger.opacity(0.85)

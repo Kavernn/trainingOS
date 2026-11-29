@@ -48,16 +48,9 @@ struct SessionRecapInput {
 
 enum RecapTrend: Equatable { case up, stable, down }
 
+/// Texte du badge (charge, puis reps). Sa COULEUR vient du 1RM estimé : voir `badgeTrend`.
 enum RecapBadge: Equatable {
     case heavier(Double), lighter(Double), moreReps(Int), fewerReps(Int), same, new
-
-    var trend: RecapTrend {
-        switch self {
-        case .heavier, .moreReps, .new: return .up
-        case .lighter, .fewerReps: return .down
-        case .same: return .stable
-        }
-    }
 }
 
 enum RecapEffort: Equatable {
@@ -79,11 +72,13 @@ struct RecapRecord: Equatable {
 
 struct RecapExerciseLine: Equatable {
     let name: String
+    let tracking: String
     let isBonus: Bool
     let todaySets: [RecapSet]
     let lastTimeSets: [RecapSet]?   // firstPriorHistoryEntry, nil = jamais fait
     let badge: RecapBadge?          // nil = exercice non chargé (temps, protocole…)
-    let sparkline: [Double]         // meilleure série (charge × reps), chronologique, aujourd'hui en dernier
+    let badgeTrend: RecapTrend?     // couleur, même métrique que la courbe (1RM estimé)
+    let sparkline: [Double]         // 1RM estimé de la meilleure série, chronologique, aujourd'hui en dernier
 }
 
 struct RecapMuscleLine: Equatable {
@@ -102,6 +97,7 @@ struct RecapComparisonRow: Equatable {
 struct RecapComparison: Equatable {
     let previousDate: String
     let rows: [RecapComparisonRow]
+    let volumeOnCommonExercises: Bool   // la ligne Volume ne porte que sur les exercices communs
 }
 
 enum RecapVerdict: Equatable {
@@ -122,7 +118,8 @@ struct SessionRecap: Equatable {
     let sessionName: String
     let date: String
     let volume: Double?             // nil = aucune série chargée
-    let volumeDeltaPct: Double?     // vs dernière séance du même nom
+    let volumeDeltaPct: Double?     // vs dernière séance du même nom, sur les exercices communs
+    let volumeDeltaOnCommonExercises: Bool  // le périmètre commun diffère d'une des deux séances
     let durationMin: Double?
     let setCount: Int
     let exerciseCount: Int
@@ -144,26 +141,32 @@ enum SessionRecapBuilder {
 
     static func build(_ input: SessionRecapInput) -> SessionRecap {
         let loaded = input.exercises.filter { $0.tracking == "reps" }
-        let todayVolume: Double? = loaded.contains { !$0.todaySets.isEmpty }
-            ? loaded.flatMap(\.todaySets).reduce(0) { $0 + $1.volume } : nil
+        let todayVolumes = Self.todayVolumes(loaded)
+        // Volume affiché : complet (toutes les séries chargées du jour).
+        let todayVolume: Double? = todayVolumes.isEmpty ? nil : todayVolumes.values.reduce(0, +)
+        // Séries : UNE définition — toutes les séries faites, chronométrées incluses (case ET comparatif).
+        let setCount = input.exercises.reduce(0) { $0 + $1.todaySets.count }
 
         let past = pastSessions(input)
         let last = past.first
-        let deltaPct = Self.deltaPercent(today: todayVolume, previous: last?.volume)
+        // Delta et verdict : exercices communs aux deux séances uniquement.
+        let lastPair = last.flatMap { Self.commonVolumes(todayVolumes, $0) }
+        let deltaPct = Self.deltaPercent(today: lastPair?.today, previous: lastPair?.past)
         let todayEffort = Self.effort(sets: loaded.flatMap(\.todaySets), sessionRPE: input.sessionRPE)
         let records = input.exercises.compactMap { Self.record(for: $0, today: input.date) }
-        let verdictValue = Self.verdict(today: todayVolume, past: past, recordCount: records.count, date: input.date)
+        let verdictValue = Self.verdict(today: todayVolumes, past: past, recordCount: records.count, date: input.date)
         let comparisonValue = last.map {
-            Self.comparison(input: input, last: $0, todayVolume: todayVolume, effort: todayEffort)
+            Self.comparison(input: input, last: $0, todayVolumes: todayVolumes, setCount: setCount, effort: todayEffort)
         }
 
         return SessionRecap(
-            sessionName: input.sessionName,
+            sessionName: SessionNameFormat.display(input.sessionName),
             date: input.date,
             volume: todayVolume,
             volumeDeltaPct: deltaPct,
+            volumeDeltaOnCommonExercises: lastPair?.partial ?? false,
             durationMin: input.durationMin,
-            setCount: input.exercises.reduce(0) { $0 + $1.todaySets.count },
+            setCount: setCount,
             exerciseCount: input.exercises.filter { !$0.todaySets.isEmpty }.count,
             bonusCount: input.exercises.filter { $0.isBonus && !$0.todaySets.isEmpty }.count,
             effort: todayEffort,
@@ -173,6 +176,7 @@ enum SessionRecapBuilder {
             comparison: comparisonValue,
             verdict: verdictValue,
             verdictSubtitle: subtitle(records: records.count, deltaPct: deltaPct,
+                                      onCommonExercises: lastPair?.partial ?? false,
                                       todayDuration: input.durationMin,
                                       lastDuration: last.flatMap { input.pastSessionMeta[$0.date]?.durationMin })
         )
@@ -182,9 +186,26 @@ enum SessionRecapBuilder {
 
     struct PastSession: Equatable {
         let date: String
-        let volume: Double
-        let setCount: Int
-        let sets: [RecapSet]
+        let volumes: [String: Double]   // par exercice chargé
+        let setCount: Int               // toutes les séries faites ce jour-là (chronométrées incluses)
+        let sets: [RecapSet]            // séries chargées (effort)
+        var volume: Double { volumes.values.reduce(0, +) }
+    }
+
+    static func todayVolumes(_ loaded: [RecapExerciseInput]) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for e in loaded where !e.todaySets.isEmpty { out[e.name, default: 0] += e.todaySets.reduce(0) { $0 + $1.volume } }
+        return out
+    }
+
+    /// Volumes du jour et de la séance passée sur les exercices COMMUNS ; nil si aucun.
+    /// `partial` = le périmètre commun diffère d'au moins une des deux séances.
+    static func commonVolumes(_ today: [String: Double], _ past: PastSession)
+        -> (today: Double, past: Double, partial: Bool)? {
+        let common = Set(today.keys).intersection(past.volumes.keys)
+        guard !common.isEmpty else { return nil }
+        let partial = common.count != today.count || common.count != past.volumes.count
+        return (common.reduce(0) { $0 + (today[$1] ?? 0) }, common.reduce(0) { $0 + (past.volumes[$1] ?? 0) }, partial)
     }
 
     /// Dates antérieures où ≥ 50 % des exercices chargés du programme ont été faits (même règle que le fantôme).
@@ -207,8 +228,14 @@ enum SessionRecapBuilder {
                 recapLogger.info("séance du \(date, privacy: .public) écartée : séries absentes de l'historique")
                 return nil
             }
-            let sets = entries.flatMap(\.sets)
-            return PastSession(date: date, volume: sets.reduce(0) { $0 + $1.volume }, setCount: sets.count, sets: sets)
+            var volumes: [String: Double] = [:]
+            for (exercise, entry) in zip(loaded, loaded.map { e in e.history.first { $0.date == date } }) {
+                if let entry { volumes[exercise.name, default: 0] += entry.sets.reduce(0) { $0 + $1.volume } }
+            }
+            let allSets = input.exercises.reduce(0) { acc, e in
+                acc + e.history.filter { $0.date == date }.reduce(0) { $0 + $1.sets.count }
+            }
+            return PastSession(date: date, volumes: volumes, setCount: allSets, sets: entries.flatMap(\.sets))
         }
         .sorted { $0.date > $1.date }
     }
@@ -286,35 +313,64 @@ enum SessionRecapBuilder {
         return .same
     }
 
-    /// Meilleure série (charge × reps) des 6 dernières séances, aujourd'hui inclus, ordre chronologique.
+    /// 1RM estimé (Epley) : charge × (1 + reps / 30).
+    static func e1rm(_ set: RecapSet) -> Double { set.weight * (1 + Double(set.reps) / 30) }
+    static func bestE1RM(_ sets: [RecapSet]) -> Double? { sets.map(e1rm).max() }
+
+    /// Couleur du badge = tendance du 1RM estimé de la meilleure série (même métrique que la courbe).
+    /// Texte et 1RM en désaccord (charge ↑ mais 1RM ↓, ou l'inverse) → neutre.
+    static func badgeTrend(_ badge: RecapBadge, today: [RecapSet], last: [RecapSet]?) -> RecapTrend {
+        if case .new = badge { return .up }
+        guard let t = bestE1RM(today), let last, let l = bestE1RM(last) else { return .stable }
+        let e1rmTrend: RecapTrend = t > l ? .up : (t < l ? .down : .stable)
+        switch (badge, e1rmTrend) {
+        case (.heavier, .down), (.lighter, .up): return .stable
+        default: return e1rmTrend
+        }
+    }
+
+    /// 1RM estimé de la meilleure série des 6 dernières séances, aujourd'hui inclus, ordre chronologique.
     static func sparkline(today: [RecapSet], history: [RecapHistoryEntry], date: String) -> [Double] {
         let prior = history.filter { $0.date < date && !$0.sets.isEmpty }
             .sorted { $0.date > $1.date }.prefix(5)
-            .reversed().map { $0.sets.map(\.volume).max() ?? 0 }
-        guard let todayBest = today.map(\.volume).max() else { return Array(prior) }
+            .reversed().compactMap { bestE1RM($0.sets) }
+        guard let todayBest = bestE1RM(today) else { return Array(prior) }
         return Array(prior) + [todayBest]
     }
 
     static func line(for exercise: RecapExerciseInput, today: String) -> RecapExerciseLine {
         let last = lastTime(exercise.history, today: today)
         let loaded = exercise.tracking == "reps"
+        // Chronométrés : ni badge ni courbe (aucune métrique de durée existante).
+        let badgeValue = loaded ? badge(today: exercise.todaySets, last: last?.sets) : nil
         return RecapExerciseLine(
             name: exercise.name,
+            tracking: exercise.tracking,
             isBonus: exercise.isBonus,
             todaySets: exercise.todaySets,
             lastTimeSets: last.map(\.sets).flatMap { $0.isEmpty ? nil : $0 },
-            badge: loaded ? badge(today: exercise.todaySets, last: last?.sets) : nil,
+            badge: badgeValue,
+            badgeTrend: badgeValue.map { badgeTrend($0, today: exercise.todaySets, last: last?.sets) },
             sparkline: loaded ? sparkline(today: exercise.todaySets, history: exercise.history, date: today) : []
         )
     }
 
-    /// « 195 × 8 · 8 · 6 » si charge unique, sinon « 195 × 8 · 185 × 6 ». `weight` formate l'unité.
-    static func setsText(_ sets: [RecapSet], weight: (Double) -> String) -> String {
-        guard let first = sets.first else { return "" }
-        if sets.allSatisfy({ $0.weight == first.weight }) {
-            return "\(weight(first.weight)) × " + sets.map { String($0.reps) }.joined(separator: " · ")
+    /// Chargé : charges consécutives regroupées — « 195 × 8 · 8 · 6 », « 110 × 10 · 120 × 12 · 12 ».
+    /// Sans charge : reps seules. Chronométré : « 30 s · 30 s ». Jamais « 0 × ». `weight` formate l'unité.
+    static func setsText(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> String {
+        switch tracking {
+        case "time": return sets.map { "\($0.reps) s" }.joined(separator: " · ")
+        case "protocol", "mobility": return sets.isEmpty ? "" : "Fait"
+        default: break
         }
-        return sets.map { "\(weight($0.weight)) × \($0.reps)" }.joined(separator: " · ")
+        if sets.allSatisfy({ $0.weight <= 0 }) { return sets.map { String($0.reps) }.joined(separator: " · ") }
+        var parts: [String] = []
+        var previous: Double?
+        for set in sets {
+            parts.append(set.weight == previous ? String(set.reps) : "\(weight(set.weight)) × \(set.reps)")
+            previous = set.weight
+        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Muscles du jour (muscle principal, séries faites)
@@ -331,16 +387,15 @@ enum SessionRecapBuilder {
 
     // MARK: Comparatif
 
-    static func comparison(input: SessionRecapInput, last: PastSession, todayVolume: Double?,
-                           effort today: RecapEffort?) -> RecapComparison {
+    static func comparison(input: SessionRecapInput, last: PastSession, todayVolumes: [String: Double],
+                           setCount: Int, effort today: RecapEffort?) -> RecapComparison {
         var rows: [RecapComparisonRow] = []
-        if let todayVolume {
-            rows.append(.init(kind: .volume, previous: last.volume, today: todayVolume, effortIsRIR: false))
+        let pair = commonVolumes(todayVolumes, last)
+        if let pair {
+            rows.append(.init(kind: .volume, previous: pair.past, today: pair.today, effortIsRIR: false))
         }
-        let todaySets = input.exercises.filter { $0.tracking == "reps" && Set(input.programExercises).contains($0.name) }
-            .reduce(0) { $0 + $1.todaySets.count }
-        if todaySets > 0 {
-            rows.append(.init(kind: .sets, previous: Double(last.setCount), today: Double(todaySets), effortIsRIR: false))
+        if setCount > 0, last.setCount > 0 {
+            rows.append(.init(kind: .sets, previous: Double(last.setCount), today: Double(setCount), effortIsRIR: false))
         }
         let meta = input.pastSessionMeta[last.date]
         if let previous = meta?.durationMin, let now = input.durationMin {
@@ -352,29 +407,33 @@ enum SessionRecapBuilder {
         case let (.rpe(p)?, .rpe(t)?): rows.append(.init(kind: .effort, previous: p, today: t, effortIsRIR: false))
         default: break   // nature différente ou absente : ligne masquée
         }
-        return RecapComparison(previousDate: last.date, rows: rows)
+        return RecapComparison(previousDate: last.date, rows: rows, volumeOnCommonExercises: pair?.partial ?? false)
     }
 
     // MARK: Verdict (règles déterministes, dans l'ordre)
 
-    static func verdict(today: Double?, past: [PastSession], recordCount: Int, date: String) -> RecapVerdict? {
-        guard let today else { return nil }
-        guard let last = past.first else { return .first }
-        if past.allSatisfy({ today > $0.volume }) { return .best }
-        if today > last.volume, recordCount >= 1,
-           let older = past.first(where: { $0.volume >= today }),
-           let days = daysBetween(older.date, date), days / 7 >= 1 {
+    /// Chaque comparaison porte sur les exercices communs au jour et à la séance comparée.
+    static func verdict(today: [String: Double], past: [PastSession], recordCount: Int, date: String) -> RecapVerdict? {
+        guard !today.isEmpty else { return nil }
+        let pairs = past.compactMap { p in commonVolumes(today, p).map { (session: p, today: $0.today, past: $0.past) } }
+        guard let last = pairs.first else { return .first }
+        if pairs.allSatisfy({ $0.today > $0.past }) { return .best }
+        if last.today > last.past, recordCount >= 1,
+           let older = pairs.first(where: { $0.past >= $0.today }),
+           let days = daysBetween(older.session.date, date), days / 7 >= 1 {
             return .bestSince(weeks: days / 7)
         }
-        if today >= last.volume * 0.98 { return .inLine }
+        if last.today >= last.past * 0.98 { return .inLine }
         return .lighter
     }
 
-    static func subtitle(records: Int, deltaPct: Double?, todayDuration: Double?, lastDuration: Double?) -> String {
+    static func subtitle(records: Int, deltaPct: Double?, onCommonExercises: Bool = false,
+                         todayDuration: Double?, lastDuration: Double?) -> String {
         var parts = [records == 0 ? "Aucun record" : "\(records) record\(records > 1 ? "s" : "")"]
         if let deltaPct {
             let rounded = Int(deltaPct.rounded())
-            parts.append(rounded == 0 ? "volume identique" : "volume \(rounded > 0 ? "+" : "−")\(abs(rounded)) %")
+            let scope = onCommonExercises ? " à exercices égaux" : ""
+            parts.append((rounded == 0 ? "volume identique" : "volume \(rounded > 0 ? "+" : "−")\(abs(rounded)) %") + scope)
         }
         if let todayDuration, let lastDuration {
             parts.append("\(Int(todayDuration)) min vs \(Int(lastDuration)) min")
@@ -390,6 +449,21 @@ enum SessionRecapBuilder {
         f.dateFormat = "yyyy-MM-dd"
         guard let a = f.date(from: from), let b = f.date(from: to) else { return nil }
         return Calendar(identifier: .gregorian).dateComponents([.day], from: a, to: b).day
+    }
+}
+
+// MARK: - Nom de séance affiché (sans préfixe de jour de semaine ; données stockées inchangées)
+
+enum SessionNameFormat {
+    private static let weekdays: Set<String> = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+    /// « Vendredi Pull B » → « Pull B ». Un nom qui n'est QUE le jour reste tel quel.
+    static func display(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard let space = trimmed.firstIndex(of: " ") else { return trimmed }
+        let head = trimmed[..<space].lowercased()
+        let rest = trimmed[space...].trimmingCharacters(in: .whitespaces)
+        return weekdays.contains(head) && !rest.isEmpty ? rest : trimmed
     }
 }
 

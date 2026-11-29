@@ -45,24 +45,25 @@ final class SessionRecapTests: XCTestCase {
     // MARK: Verdict
 
     private func past(_ date: String, _ volume: Double) -> SessionRecapBuilder.PastSession {
-        .init(date: date, volume: volume, setCount: 3, sets: [])
+        .init(date: date, volumes: ["Bench": volume], setCount: 3, sets: [])
     }
+    private func v(_ volume: Double) -> [String: Double] { ["Bench": volume] }
 
     func testVerdictRules() {
         typealias B = SessionRecapBuilder
-        XCTAssertEqual(B.verdict(today: 1000, past: [], recordCount: 0, date: today), .first)
-        XCTAssertEqual(B.verdict(today: 1000, past: [past("2026-11-22", 900), past("2026-11-01", 950)],
+        XCTAssertEqual(B.verdict(today: v(1000), past: [], recordCount: 0, date: today), .first)
+        XCTAssertEqual(B.verdict(today: v(1000), past: [past("2026-11-22", 900), past("2026-11-01", 950)],
                                  recordCount: 0, date: today), .best)
         // > dernière, ≥ 1 record, séance de volume ≥ il y a 28 jours → 4 semaines
-        XCTAssertEqual(B.verdict(today: 1000, past: [past("2026-11-22", 900), past("2026-11-01", 1100)],
+        XCTAssertEqual(B.verdict(today: v(1000), past: [past("2026-11-22", 900), past("2026-11-01", 1100)],
                                  recordCount: 1, date: today), .bestSince(weeks: 4))
         // > dernière sans record → dans la lignée
-        XCTAssertEqual(B.verdict(today: 1000, past: [past("2026-11-22", 900), past("2026-11-01", 1100)],
+        XCTAssertEqual(B.verdict(today: v(1000), past: [past("2026-11-22", 900), past("2026-11-01", 1100)],
                                  recordCount: 0, date: today), .inLine)
         // à 2 % près sous la dernière
-        XCTAssertEqual(B.verdict(today: 985, past: [past("2026-11-22", 1000)], recordCount: 0, date: today), .inLine)
-        XCTAssertEqual(B.verdict(today: 970, past: [past("2026-11-22", 1000)], recordCount: 3, date: today), .lighter)
-        XCTAssertNil(B.verdict(today: nil, past: [past("2026-11-22", 1000)], recordCount: 0, date: today))
+        XCTAssertEqual(B.verdict(today: v(985), past: [past("2026-11-22", 1000)], recordCount: 0, date: today), .inLine)
+        XCTAssertEqual(B.verdict(today: v(970), past: [past("2026-11-22", 1000)], recordCount: 3, date: today), .lighter)
+        XCTAssertNil(B.verdict(today: [:], past: [past("2026-11-22", 1000)], recordCount: 0, date: today))
         XCTAssertEqual(RecapVerdict.bestSince(weeks: 4).title("Push A"), "Meilleure Push A depuis 4 semaines")
     }
 
@@ -113,8 +114,6 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertEqual(B.badge(today: [s(195, 5)], last: [s(195, 8)]), .fewerReps(3))
         XCTAssertEqual(B.badge(today: [s(195, 8)], last: [s(195, 8)]), .same)
         XCTAssertEqual(B.badge(today: [s(195, 8)], last: nil), .new)
-        XCTAssertEqual(RecapBadge.fewerReps(3).trend, .down)
-        XCTAssertEqual(RecapBadge.same.trend, .stable)
     }
 
     func testLastTimeIsFirstPriorEntryLikeFocus() {
@@ -125,7 +124,10 @@ final class SessionRecapTests: XCTestCase {
     func testSparklineSixSessionsChronologicalTodayLast() {
         let history = (1...7).map { h(String(format: "2026-11-%02d", $0), [s(100, $0)]) }
         let line = SessionRecapBuilder.sparkline(today: [s(100, 10), s(110, 5)], history: history, date: today)
-        XCTAssertEqual(line, [300, 400, 500, 600, 700, 1000])
+        // 1RM estimé (Epley) de la meilleure série : 5 séances précédentes (reps 3…7) puis aujourd'hui (100 × 10).
+        let expected = [3, 4, 5, 6, 7].map { 100 * (1 + Double($0) / 30) } + [100 * (1 + 10.0 / 30)]
+        XCTAssertEqual(line.count, 6)
+        for (a, b) in zip(line, expected) { XCTAssertEqual(a, b, accuracy: 0.0001) }
     }
 
     func testSetsText() {
@@ -162,6 +164,86 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertEqual(c.previousDate, "2026-11-22")
         // durée absente côté dernière séance ; effort RIR (jour) vs RPE (dernière) → ligne masquée
         XCTAssertEqual(c.rows.map(\.kind), [.volume, .sets])
+    }
+
+    // MARK: Retour terrain Pull B du 29 nov.
+
+    /// 1. Séries : une seule définition (chronométrées incluses), case ET comparatif, séance précédente aussi.
+    func testFieldSetCountIncludesTimedSetsEverywhere() throws {
+        let rope = exo("Rope Hammer Curl", today: [s(150, 7), s(150, 8)],
+                       history: [h("2026-11-22", [s(140, 12), s(140, 12), s(140, 12)])])
+        let hang = exo("Deadhang", today: [s(0, 30), s(0, 30)],
+                       history: [h("2026-11-22", [s(0, 60)])], tracking: "time")
+        let recap = SessionRecapBuilder.build(input([rope, hang]))
+        XCTAssertEqual(recap.setCount, 4)
+        let sets = try XCTUnwrap(recap.comparison?.rows.first { $0.kind == .sets })
+        XCTAssertEqual(sets.today, 4, "même chiffre que la case Séries")
+        XCTAssertEqual(sets.previous, 4, "séance précédente : 3 + 1 chronométrée")
+    }
+
+    /// 2. Rope Hammer Curl : 140 × 12·12·12 → 150 × 7·8 ⇒ « +10 lbs » en neutre, courbe en baisse.
+    func testFieldRopeHammerHeavierButLowerE1RMIsNeutral() throws {
+        let last = [s(140, 12), s(140, 12), s(140, 12)]
+        let today = [s(150, 7), s(150, 8)]
+        let badge = SessionRecapBuilder.badge(today: today, last: last)
+        XCTAssertEqual(badge, .heavier(10))
+        XCTAssertEqual(SessionRecapBuilder.badgeTrend(badge, today: today, last: last), .stable)
+        let line = SessionRecapBuilder.line(for: exo("Rope Hammer Curl", today: today,
+                                                      history: [h("2026-11-22", last)]), today: self.today)
+        XCTAssertEqual(line.badgeTrend, .stable)
+        XCTAssertEqual(line.sparkline.count, 2)
+        XCTAssertLessThan(try XCTUnwrap(line.sparkline.last), try XCTUnwrap(line.sparkline.first), "courbe en baisse")
+        XCTAssertEqual(SessionRecapBuilder.badgeTrend(.moreReps(2), today: [s(140, 14)], last: [s(140, 12)]), .up)
+        XCTAssertEqual(SessionRecapBuilder.badgeTrend(.fewerReps(3), today: [s(140, 9)], last: [s(140, 12)]), .down)
+    }
+
+    /// 3. Delta et verdict sur les exercices communs ; Cable Row « Nouveau » hors comparaison.
+    func testFieldVolumeDeltaOnCommonExercisesOnly() throws {
+        let rope = exo("Rope Hammer Curl", today: [s(150, 8)], history: [h("2026-11-22", [s(140, 10)])])  // 1200 vs 1400
+        let row = exo("Cable Row", today: [s(100, 10)])                                                     // nouveau
+        let recap = SessionRecapBuilder.build(input([rope, row]))
+        XCTAssertEqual(recap.volume, 2200, "volume affiché complet")
+        XCTAssertEqual(try XCTUnwrap(recap.volumeDeltaPct), (1200.0 - 1400) / 1400 * 100, accuracy: 0.0001)
+        XCTAssertTrue(recap.volumeDeltaOnCommonExercises)
+        XCTAssertTrue(recap.verdictSubtitle.contains("à exercices égaux"), recap.verdictSubtitle)
+        XCTAssertEqual(recap.verdict, .lighter, "1200 < 1400 × 0,98 sur le périmètre commun")
+        XCTAssertEqual(recap.exercises.first { $0.name == "Cable Row" }?.badge, .new)
+        XCTAssertEqual(recap.comparison?.rows.first { $0.kind == .volume }?.today, 1200)
+        XCTAssertNil(SessionRecapBuilder.commonVolumes(["Cable Row": 1000],
+                     .init(date: "2026-11-22", volumes: ["Rope Hammer Curl": 1400], setCount: 1, sets: [])),
+                     "aucun exercice commun → pas de delta")
+    }
+
+    /// 4. Deadhang chronométré : « 30 s · 30 s », dernière fois « 60 s », ni badge ni courbe.
+    func testFieldDeadhangTimedFormatWithoutBadge() {
+        let line = SessionRecapBuilder.line(for: exo("Deadhang", today: [s(0, 30), s(0, 30)],
+                                                      history: [h("2026-11-22", [s(0, 60)])], tracking: "time"),
+                                            today: today)
+        let f: (Double) -> String = { String(Int($0)) }
+        XCTAssertEqual(SessionRecapBuilder.setsText(line.todaySets, tracking: "time", weight: f), "30 s · 30 s")
+        XCTAssertEqual(SessionRecapBuilder.setsText(line.lastTimeSets ?? [], tracking: "time", weight: f), "60 s")
+        XCTAssertNil(line.badge); XCTAssertNil(line.badgeTrend)
+        XCTAssertTrue(line.sparkline.isEmpty)
+        XCTAssertEqual(SessionRecapBuilder.setsText([s(0, 12), s(0, 10)], weight: f), "12 · 10", "jamais « 0 × »")
+    }
+
+    /// 5. Bayesian, charges variables : regroupement des charges consécutives.
+    func testFieldBayesianVariableLoadsFormat() {
+        let f: (Double) -> String = { String(Int($0)) }
+        XCTAssertEqual(SessionRecapBuilder.setsText([s(110, 10), s(120, 12), s(120, 12)], weight: f),
+                       "110 × 10 · 120 × 12 · 12")
+    }
+
+    /// 6. Nom : préfixe du jour retiré (verdict, en-tête, comparatif lisent recap.sessionName).
+    func testFieldSessionNameWithoutWeekday() {
+        XCTAssertEqual(SessionNameFormat.display("Vendredi Pull B"), "Pull B")
+        XCTAssertEqual(SessionNameFormat.display("Pull B"), "Pull B")
+        XCTAssertEqual(SessionNameFormat.display("Lundi"), "Lundi")
+        let recap = SessionRecapBuilder.build(SessionRecapInput(sessionName: "Vendredi Pull B", date: today,
+            programExercises: ["Row"], exercises: [exo("Row", today: [s(100, 10)])],
+            durationMin: nil, sessionRPE: nil, pastSessionMeta: [:]))
+        XCTAssertEqual(recap.sessionName, "Pull B")
+        XCTAssertEqual(recap.verdictTitle, "Première Pull B enregistrée")
     }
 
     func testBonusCount() {
