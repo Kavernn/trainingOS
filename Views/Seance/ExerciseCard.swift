@@ -154,6 +154,11 @@ extension ExerciseCard {
                 Text(["cible \(target)", rirLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.appLabel).foregroundColor(Color.appTextSecondary)
             }
+            if let last = evm.lastTimeSet(at: focusSetIndex) {      // 4.7 : rien si la série n'existait pas
+                Text("Dernière fois : \(focusLoadText(last.totalLbs)) × \(last.reps)")
+                    .font(.appHeadline).foregroundColor(Color.appTextSecondary)
+                    .padding(.top, 4)
+            }
             // Écart ≥ 48 pt entre les +/− et « Série terminée » : pas d'appui accidentel.
             Spacer(minLength: 48)
             if let error = evm.logError {
@@ -412,6 +417,13 @@ extension ExerciseCard {
                 .frame(maxWidth: .infinity)
                 focusStepButton(plus: true, caption: nil, accessibility: "Une répétition de plus à la série \(i + 1)") { focusRestStep(at: i, reps: true, 1) }
             }
+            if let last = evm.lastTimeSet(at: i), let reps = Int(done.reps) {   // 4.7 : progression vs la dernière fois
+                let verdict = FocusProgress.verdict(current: (total ?? 0, reps), last: (last.totalLbs, last.reps),
+                                                    weight: { units.inputStr($0) }, unit: units.label)
+                Text(verdict)
+                    .font(.appHeadline).foregroundColor(.appTextPrimary)
+                    .accessibilityLabel("Par rapport à la dernière fois : \(verdict)")
+            }
             // RIR de S(n) : mêmes tuiles que la liste, vides par défaut, re-tap = désélection.
             RPEHelper.RIRTiles(rir: controlled($evm.sets[i].rir), showLabels: true, allowsDeselect: true)
                 .padding(.top, 8)
@@ -429,6 +441,11 @@ extension ExerciseCard {
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Charge TOTALE affichée comme dans l'Effort ; poids du corps sans lest → « PDC ».
+    private func focusLoadText(_ totalLbs: Double) -> String {
+        evm.equipmentType == "bodyweight" && totalLbs == 0 ? "PDC" : units.inputStr(totalLbs)
     }
 
     /// « lbs · 80/côté » sous le total (règle E point 1 : par côté toujours suffixé).
@@ -452,6 +469,24 @@ private struct FocusProposedOutline: ViewModifier {
                 }
             }
             .accessibilityValue(active ? "proposé" : "")
+    }
+}
+
+/// 4.7 : progression d'une série par rapport à la même série la dernière fois. Pur, testable.
+/// Charge identique (même texte affiché) → verdict reps seul ; charge différente → les deux écarts, jamais les reps seules.
+enum FocusProgress {
+    static func repsDelta(_ d: Int) -> String {
+        d == 0 ? "=" : "\(d > 0 ? "+" : "−")\(abs(d)) rep\(abs(d) > 1 ? "s" : "")"
+    }
+
+    /// `weight` : texte affiché d'une charge totale (« 205 ») ; `unit` : « lbs » / « kg ».
+    static func verdict(current: (total: Double, reps: Int), last: (total: Double, reps: Int),
+                        weight: (Double) -> String, unit: String) -> String {
+        let reps = repsDelta(current.reps - last.reps)
+        guard weight(current.total) != weight(last.total) else { return reps }
+        let diff = current.total - last.total
+        let load = "\(diff > 0 ? "+" : "−")\(weight(abs(diff))) \(unit)"
+        return "\(load) · \(reps == "=" ? "= reps" : reps)"
     }
 }
 

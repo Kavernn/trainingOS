@@ -117,4 +117,35 @@ final class FocusEffortActionTests: XCTestCase {
         // Aller-retour kg → lbs (stockage) → kg : le bruit de conversion ne s'affiche pas.
         XCTAssertEqual(UnitSettings.decimalString((61.25 / 0.453592) * 0.453592), "61.25")
     }
+
+    // MARK: - 4.7 : progression par rapport à la dernière fois
+
+    func testProgressVerdictSameLoadGivesRepsOnly() {
+        let w: (Double) -> String = { UnitSettings.decimalString($0) }
+        XCTAssertEqual(FocusProgress.verdict(current: (205, 8), last: (205, 7), weight: w, unit: "lbs"), "+1 rep")
+        XCTAssertEqual(FocusProgress.verdict(current: (205, 7), last: (205, 7), weight: w, unit: "lbs"), "=")
+        XCTAssertEqual(FocusProgress.verdict(current: (205, 5), last: (205, 7), weight: w, unit: "lbs"), "−2 reps")
+    }
+
+    func testProgressVerdictDifferentLoadGivesBothDeltas() {
+        let w: (Double) -> String = { UnitSettings.decimalString($0) }
+        XCTAssertEqual(FocusProgress.verdict(current: (210, 6), last: (205, 7), weight: w, unit: "lbs"), "+5 lbs · −1 rep")
+        XCTAssertEqual(FocusProgress.verdict(current: (200, 7), last: (205, 7), weight: w, unit: "lbs"), "−5 lbs · = reps")
+    }
+
+    /// Source : dernière séance d'un jour ANTÉRIEUR (la séance du jour est ignorée) ; charge = SetEntry.weight (total).
+    func testLastTimeSetUsesPriorDayAndTotalWeight() throws {
+        let data = try APIService.decoder.decode(WeightData.self, from: Data("""
+            {"current_weight": 205, "last_reps": "9,9", "last_logged": "2026-11-29", "history": [
+              {"date": "2026-11-29", "weight": 215, "reps": "9,9", "sets": [{"weight": 215, "reps": "9"}, {"weight": 215, "reps": "9"}]},
+              {"date": "2026-11-25", "weight": 205, "reps": "7,6", "sets": [{"weight": 205, "reps": "7", "total_weight": 205}, {"weight": 200, "reps": "6"}]}
+            ]}
+            """.utf8))
+        let v = ExerciseViewModel(name: "Pendlay Row", scheme: "3x5-8", weightData: data, equipmentType: "barbell",
+                                  sessionDate: "2026-11-29")
+        XCTAssertEqual(v.lastTimeSet(at: 0)?.totalLbs, 205)
+        XCTAssertEqual(v.lastTimeSet(at: 0)?.reps, 7)
+        XCTAssertEqual(v.lastTimeSet(at: 1)?.totalLbs, 200)
+        XCTAssertNil(v.lastTimeSet(at: 2), "série absente la dernière fois → rien")
+    }
 }

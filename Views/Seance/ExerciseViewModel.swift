@@ -686,6 +686,15 @@ final class ExerciseViewModel: ObservableObject {
         return history.first(where: { ($0.date ?? "") < sessionDate })
     }
 
+    /// 4.7 : même série la dernière fois — même base que la surcharge (firstPriorHistoryEntry, jour antérieur).
+    /// Charge = SetEntry.weight, déjà TOTALE (payload iOS `setTotal`, serveur total_weight = weight). Nil si la
+    /// série n'existait pas ou si ses reps ne sont pas lisibles.
+    func lastTimeSet(at index: Int) -> (totalLbs: Double, reps: Int)? {
+        guard let sets = firstPriorHistoryEntry()?.sets, sets.indices.contains(index),
+              let reps = Int(sets[index].reps.trimmingCharacters(in: .whitespaces)) else { return nil }
+        return (sets[index].weight, reps)
+    }
+
     /// Feature désactivée pour tracking par temps uniquement.
     /// Bodyweight pur : target volume nil (v=0), overload reste actif sur les reps.
     /// Bodyweight lesté : target volume et reps disponibles via sets_json historiques.
