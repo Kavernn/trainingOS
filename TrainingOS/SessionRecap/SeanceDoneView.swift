@@ -181,11 +181,9 @@ struct SeanceDoneContent<Continuation: View>: View {
                             Text(line.name)
                                 .font(.appLabel.weight(.semibold))
                                 .foregroundColor(.appTextPrimary)
-                            Text(RecapFormat.sets(line.todaySets, tracking: line.tracking))
-                                .font(.appCaption)
-                                .foregroundColor(.appTextSecondary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.8)
+                            RecapSetsLine(groups: RecapFormat.groups(line.todaySets, tracking: line.tracking),
+                                          font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85),
+                                          color: .appTextSecondary)
                         }
                         .accessibilityElement(children: .combine)
                         Spacer(minLength: 8)

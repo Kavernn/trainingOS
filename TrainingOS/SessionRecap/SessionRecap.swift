@@ -140,6 +140,7 @@ struct SessionRecap: Equatable {
     let exercises: [RecapExerciseLine]
     let muscles: [RecapMuscleLine]  // vide = section masquée
     let zoneSets: [MuscleZone: Int] // silhouette : séries faites par zone du muscle principal ; vide = masquée
+    let musclesWithoutZone: [String] // muscles des barres absents de la silhouette (loggés en warning)
     let comparison: RecapComparison?
     let verdict: RecapVerdict?      // nil = aucun volume comparable
     let verdictSubtitle: String
@@ -186,6 +187,7 @@ enum SessionRecapBuilder {
             exercises: input.exercises.map { line(for: $0, today: input.date) },
             muscles: muscles(input.exercises),
             zoneSets: zoneSets(input.exercises),
+            musclesWithoutZone: musclesWithoutZone(input.exercises),
             comparison: comparisonValue,
             verdict: verdictValue,
             verdictSubtitle: subtitle(records: records.count, deltaPct: deltaPct,
@@ -333,16 +335,19 @@ enum SessionRecapBuilder {
     static func e1rm(_ set: RecapSet) -> Double { set.weight * (1 + Double(set.reps) / 30) }
     static func bestE1RM(_ sets: [RecapSet]) -> Double? { sets.map(e1rm).max() }
 
-    /// Couleur du badge = tendance du 1RM estimé de la meilleure série (même métrique que la courbe).
-    /// Texte et 1RM en désaccord (charge ↑ mais 1RM ↓, ou l'inverse) → neutre.
+    /// Couleur du badge. Neutre UNIQUEMENT si le texte et le 1RM estimé (meilleure série, même métrique
+    /// que la courbe) vont en sens opposés. 1RM égal → le sens du texte décide (« +4 reps » à 1RM égal = hausse).
     static func badgeTrend(_ badge: RecapBadge, today: [RecapSet], last: [RecapSet]?) -> RecapTrend {
-        if case .new = badge { return .up }
-        guard let t = bestE1RM(today), let last, let l = bestE1RM(last) else { return .stable }
-        let e1rmTrend: RecapTrend = t > l ? .up : (t < l ? .down : .stable)
-        switch (badge, e1rmTrend) {
-        case (.heavier, .down), (.lighter, .up): return .stable
-        default: return e1rmTrend
+        let text: RecapTrend
+        switch badge {
+        case .new: return .up
+        case .heavier, .moreReps: text = .up
+        case .lighter, .fewerReps: text = .down
+        case .same: return .stable   // « = » n'a pas de sens : neutre
         }
+        guard let t = bestE1RM(today), let last, let l = bestE1RM(last) else { return text }
+        let e1rmTrend: RecapTrend = t > l ? .up : (t < l ? .down : .stable)
+        return e1rmTrend == .stable || e1rmTrend == text ? text : .stable
     }
 
     /// 1RM estimé de la meilleure série des 6 dernières séances, aujourd'hui inclus, ordre chronologique.
@@ -375,27 +380,34 @@ enum SessionRecapBuilder {
     /// Chargé : charges consécutives regroupées — « 195 × 8 · 8 · 6 », « 110 × 10 · 120 × 12 · 12 ».
     /// Sans charge : reps seules. Chronométré : « 30 s · 30 s ». Jamais « 0 × ». `weight` formate l'unité.
     static func setsText(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> String {
+        setsGroups(sets, tracking: tracking, weight: weight).joined(separator: " · ")
+    }
+
+    /// Groupes insécables du format : un par charge consécutive (« 110 × 10 », « 120 × 12 · 12 »).
+    /// Un seul groupe hors charges variables. La vue ne coupe qu'ENTRE deux groupes.
+    static func setsGroups(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> [String] {
         // Exercice fait mais séries illisibles (ou protocole / mobilité) : « Fait », jamais d'omission.
-        guard !sets.isEmpty else { return "Fait" }
+        guard !sets.isEmpty else { return ["Fait"] }
         switch tracking {
         case "time":
-            return sets.map { set in
+            return [sets.map { set in
                 if let l = set.left, let r = set.right { return "G \(l) s · D \(r) s" }
                 return "\(set.reps) s"
-            }.joined(separator: " · ")
+            }.joined(separator: " · ")]
         case "carry":
-            return sets.map { "\($0.distance ?? 0) m" }.joined(separator: " · ")
-        case "protocol", "mobility": return "Fait"
+            return [sets.map { "\($0.distance ?? 0) m" }.joined(separator: " · ")]
+        case "protocol", "mobility": return ["Fait"]
         default: break
         }
-        if sets.allSatisfy({ $0.weight <= 0 }) { return sets.map { String($0.reps) }.joined(separator: " · ") }
-        var parts: [String] = []
+        if sets.allSatisfy({ $0.weight <= 0 }) { return [sets.map { String($0.reps) }.joined(separator: " · ")] }
+        var groups: [[String]] = []
         var previous: Double?
         for set in sets {
-            parts.append(set.weight == previous ? String(set.reps) : "\(weight(set.weight)) × \(set.reps)")
+            if set.weight == previous { groups[groups.count - 1].append(String(set.reps)) }
+            else { groups.append(["\(weight(set.weight)) × \(set.reps)"]) }
             previous = set.weight
         }
-        return parts.joined(separator: " · ")
+        return groups.map { $0.joined(separator: " · ") }
     }
 
     // MARK: Muscles du jour (muscle principal, séries faites)
@@ -416,6 +428,17 @@ enum SessionRecapBuilder {
         for exercise in exercises where exercise.doneSetCount > 0 {
             guard let zone = exercise.zone else { continue }
             out[zone, default: 0] += exercise.doneSetCount
+        }
+        return out
+    }
+
+    /// Muscles présents dans les barres mais sans zone sur la silhouette (ex. avant-bras : l'image n'a
+    /// pas de zone avant-bras). Jamais silencieux : log explicite.
+    static func musclesWithoutZone(_ exercises: [RecapExerciseInput]) -> [String] {
+        let names = Set(exercises.filter { $0.doneSetCount > 0 && $0.zone == nil }.compactMap(\.primaryMuscle))
+        let out = names.sorted()
+        if !out.isEmpty {
+            recapLogger.warning("silhouette : muscles sans zone \(out.joined(separator: ", "), privacy: .public) (barres seules)")
         }
         return out
     }

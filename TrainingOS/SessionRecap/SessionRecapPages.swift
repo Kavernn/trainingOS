@@ -39,6 +39,10 @@ enum RecapFormat {
         SessionRecapBuilder.setsText(sets, tracking: tracking) { units.inputStr($0) }
     }
 
+    static func groups(_ sets: [RecapSet], tracking: String) -> [String] {
+        SessionRecapBuilder.setsGroups(sets, tracking: tracking) { units.inputStr($0) }
+    }
+
     static func effort(_ effort: RecapEffort) -> String {
         switch effort {
         case .rir(let v): return "RIR " + decimal(v)
@@ -461,20 +465,11 @@ private struct RecapExerciseCard: View {
                         Text("BONUS").font(.appMicro.weight(.bold)).foregroundColor(.forge)
                     }
                 }
-                // Charges variables : 2 lignes max, jamais tronqué (réduction raisonnable).
-                Text(RecapFormat.sets(line.todaySets, tracking: line.tracking))
-                    .font(.appCardMetric)
-                    .foregroundColor(.appTextPrimary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .fixedSize(horizontal: false, vertical: true)
+                RecapSetsLine(groups: RecapFormat.groups(line.todaySets, tracking: line.tracking),
+                              font: { .appCardMetric(scale: $0) }, color: .appTextPrimary)
                 if let last = line.lastTimeSets {
-                    Text("dernière fois \(RecapFormat.sets(last, tracking: line.tracking))")
-                        .font(.appCaption)
-                        .foregroundColor(.appTextSecondary)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true)
+                    RecapSetsLine(groups: RecapFormat.groups(last, tracking: line.tracking), prefix: "dernière fois ",
+                                  font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85), color: .appTextSecondary)
                 }
             }
             Spacer(minLength: 8)
@@ -493,23 +488,74 @@ private struct RecapExerciseCard: View {
     }
 }
 
+/// Séries sur UNE ligne, jamais coupée à l'intérieur d'un groupe : d'abord la ligne entière à taille
+/// décroissante (`scales`), puis seulement une coupure ENTRE groupes de charge (une ligne par groupe,
+/// aucune ne commence par « · »). Un groupe seul ne se coupe jamais : il rétrécit.
+struct RecapSetsLine: View {
+    let groups: [String]
+    var prefix: String = ""
+    let font: (CGFloat) -> Font
+    var scales: (CGFloat, CGFloat, CGFloat) = (1, 0.8, 0.6)
+    let color: Color
+
+    private var full: String { prefix + groups.joined(separator: " · ") }
+
+    private func single(_ scale: CGFloat) -> some View {
+        Text(full).font(font(scale)).lineLimit(1)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            single(scales.0)
+            single(scales.1)
+            single(scales.2)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    Text((index == 0 ? prefix : "") + group)
+                        .font(font(scales.2))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+        }
+        .foregroundColor(color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(full)
+    }
+}
+
+/// 4 états distincts au premier coup d'œil : hausse = plein accent ; neutre = gris ; baisse = rouge
+/// atténué ; « Nouveau » = contour accent sans remplissage.
 private struct RecapBadgeView: View {
     let badge: RecapBadge
     let trend: RecapTrend
-    private var color: Color {
+
+    private var isNew: Bool { badge == .new }
+    private var fg: Color {
+        if isNew { return .forge }
         switch trend {
-        case .up: return .forge
-        case .stable: return .appTextSecondary
-        case .down: return Color.appDanger.opacity(0.85)
+        case .up: return .onAccent
+        case .stable: return .appTextPrimary
+        case .down: return .appDanger
         }
     }
+    private var fill: Color {
+        if isNew { return .clear }
+        switch trend {
+        case .up: return .forge
+        case .stable: return Color.appTextMuted.opacity(0.35)
+        case .down: return Color.appDanger.opacity(0.16)
+        }
+    }
+
     var body: some View {
         Text(RecapFormat.badge(badge))
             .font(.appCaption.weight(.bold))
-            .foregroundColor(color)
+            .foregroundColor(fg)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Capsule().fill(color.opacity(0.14)))
+            .background(Capsule().fill(fill))
+            .overlay(Capsule().stroke(isNew ? Color.forge : .clear, lineWidth: 1.5))
             .accessibilityLabel(RecapFormat.badgeAccessibility(badge))
     }
 }

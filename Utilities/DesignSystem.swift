@@ -47,8 +47,11 @@ extension Font {
     }
 
     /// Métrique hero compact (preview) — heroNumberSize - 6, mêmes poids/design
-    static var appCardMetric: Font {
-        .system(size: AppTheme.shared.heroNumberSize - 6, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+    static var appCardMetric: Font { appCardMetric(scale: 1) }
+
+    /// appCardMetric réduit (paliers d'ajustement d'une ligne qui ne doit jamais passer à la ligne).
+    static func appCardMetric(scale: CGFloat) -> Font {
+        .system(size: (AppTheme.shared.heroNumberSize - 6) * scale, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// 17pt semibold — noms d'exercices, titres de vues
@@ -62,6 +65,8 @@ extension Font {
 
     /// 11pt regular — timestamps, metadata, notes secondaires
     static let appCaption = Font.system(size: 11, weight: .regular, design: .default)
+    /// appCaption réduit (mêmes usages que appCardMetric(scale:)).
+    static func appCaption(scale: CGFloat) -> Font { .system(size: 11 * scale, weight: .regular, design: .default) }
 
     /// 9pt regular — badges, tags, indicateurs très discrets
     static let appMicro = Font.system(size: 9, weight: .regular, design: .default)

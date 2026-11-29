@@ -426,6 +426,59 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertTrue(recap.muscles.contains { $0.muscle == "Fléchisseurs du poignet" }, "barre conservée sans zone")
     }
 
+    // MARK: Page 2 — règle de couleur du badge (neutre seulement si texte et 1RM s'opposent)
+
+    func testBadgeColorFieldCases() {
+        typealias B = SessionRecapBuilder
+        // Single-Arm Lat Pulldown 280 × 12·12·8 → 12·12·12 : 1RM égal, texte en hausse ⇒ hausse.
+        let latLast = [s(280, 12), s(280, 12), s(280, 8)], latToday = [s(280, 12), s(280, 12), s(280, 12)]
+        XCTAssertEqual(B.badge(today: latToday, last: latLast), .moreReps(4))
+        XCTAssertEqual(B.badgeTrend(.moreReps(4), today: latToday, last: latLast), .up)
+        // Rope Hammer 140 × 12·12·12 → 150 × 7·8 : charge ↑, 1RM ↓ ⇒ neutre.
+        let ropeLast = [s(140, 12), s(140, 12), s(140, 12)], ropeToday = [s(150, 7), s(150, 8)]
+        XCTAssertEqual(B.badgeTrend(B.badge(today: ropeToday, last: ropeLast), today: ropeToday, last: ropeLast), .stable)
+        // Reverse curls (réel, 21 → 29 nov.) 80 × 15·15·9 → 80 × 12·10·10 : « −7 reps », 1RM ↓ ⇒ baisse.
+        let revLast = [s(80, 15), s(80, 15), s(80, 9)], revToday = [s(80, 12), s(80, 10), s(80, 10)]
+        XCTAssertEqual(B.badge(today: revToday, last: revLast), .fewerReps(7))
+        XCTAssertEqual(B.badgeTrend(.fewerReps(7), today: revToday, last: revLast), .down)
+        // 1RM égal, texte en baisse ⇒ baisse (symétrique du Lat Pulldown).
+        XCTAssertEqual(B.badgeTrend(.fewerReps(4), today: latLast, last: latToday), .down)
+        XCTAssertEqual(B.badgeTrend(.same, today: latToday, last: latToday), .stable)
+        XCTAssertEqual(B.badgeTrend(.new, today: latToday, last: nil), .up)
+    }
+
+    // MARK: Page 2 — format : groupes insécables, coupure seulement entre charges
+
+    func testSetsGroupsBreakOnlyBetweenLoads() {
+        typealias B = SessionRecapBuilder
+        XCTAssertEqual(B.setsGroups([s(110, 10), s(120, 12), s(120, 12)], weight: f), ["110 × 10", "120 × 12 · 12"])
+        XCTAssertEqual(B.setsGroups([s(195, 8), s(195, 8), s(195, 6)], weight: f), ["195 × 8 · 8 · 6"], "charge unique : un groupe")
+        XCTAssertEqual(B.setsGroups([s(0, 12), s(0, 10)], weight: f), ["12 · 10"])
+        XCTAssertEqual(B.setsGroups([RecapSet(weight: 0, reps: 30, rir: nil), RecapSet(weight: 0, reps: 30, rir: nil)],
+                                    tracking: "time", weight: f), ["30 s · 30 s"])
+        XCTAssertEqual(B.setsGroups([], weight: f), ["Fait"])
+        let groups = B.setsGroups([s(100, 10), s(110, 8), s(110, 8), s(120, 6)], weight: f)
+        XCTAssertFalse(groups.contains { $0.hasPrefix("·") || $0.hasPrefix(" ") }, "aucune ligne ne commence par « · »")
+        XCTAssertEqual(groups.joined(separator: " · "),
+                       B.setsText([s(100, 10), s(110, 8), s(110, 8), s(120, 6)], weight: f), "même texte sur une ligne")
+    }
+
+    // MARK: Page 2 — tout muscle des barres a une zone, sinon il est listé (et loggé)
+
+    func testEveryBarMuscleHasZoneOrIsReportedWithoutZone() {
+        var lat = exo("Lat Pulldown", today: [s(160, 10)], muscle: "Grand dorsal")
+        lat.zone = MuscleMapper.zone(for: "Grand dorsal")
+        let rev = exo("Reverse curls", today: [s(80, 12)], muscle: "Brachioradialis")
+        let grip = exo("Gripper", today: [s(0, 20)], muscle: "Fléchisseurs des doigts")
+        let recap = SessionRecapBuilder.build(input([lat, rev, grip]))
+        XCTAssertEqual(recap.musclesWithoutZone, ["Brachioradialis", "Fléchisseurs des doigts"],
+                       "avant-bras : l'image n'a pas de zone avant-bras")
+        let withZone = Set([lat].compactMap(\.primaryMuscle))
+        XCTAssertEqual(Set(recap.muscles.map(\.muscle)), withZone.union(recap.musclesWithoutZone))
+        XCTAssertNil(MuscleMapper.zone(for: "Brachioradialis"))
+        XCTAssertNil(MuscleMapper.zone(for: "Fléchisseurs des doigts"))
+    }
+
     func testBonusCount() {
         let recap = SessionRecapBuilder.build(input([exo("Bench", today: [s(200, 8)]),
                                                      exo("Curl", today: [s(30, 10)], bonus: true)],
