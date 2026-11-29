@@ -12,8 +12,11 @@ private let recapLogger = Logger(subsystem: "TrainingOS", category: "session_rec
 
 struct RecapSet: Equatable {
     let weight: Double   // lbs, charge totale
-    let reps: Int
+    let reps: Int        // reps, ou secondes pour un chronométré bilatéral ; 0 si sans objet
     let rir: Int?
+    var left: Int? = nil      // chronométré unilatéral : secondes côté gauche
+    var right: Int? = nil     // … côté droit
+    var distance: Int? = nil  // porté : mètres
     var volume: Double { weight * Double(reps) }
 }
 
@@ -29,6 +32,11 @@ struct RecapExerciseInput: Equatable {
     let todaySets: [RecapSet]     // séries du jour (tous trackings ; reps = secondes hors "reps")
     let history: [RecapHistoryEntry]
     let primaryMuscle: String?    // libellé du muscle principal, nil = pas de mapping
+    /// Séries du log non lisibles (todaySets vide) : nombre d'entrées brutes, pour la case Séries.
+    var rawSetCount: Int = 0
+
+    /// Séries faites : lues, sinon entrées brutes du log (exercice fait mais format illisible).
+    var doneSetCount: Int { todaySets.isEmpty ? rawSetCount : todaySets.count }
 }
 
 struct RecapSessionMeta: Equatable {
@@ -98,6 +106,7 @@ struct RecapComparison: Equatable {
     let previousDate: String
     let rows: [RecapComparisonRow]
     let volumeOnCommonExercises: Bool   // la ligne Volume ne porte que sur les exercices communs
+    let setsOnCommonExercises: Bool     // idem pour la ligne Séries
 }
 
 enum RecapVerdict: Equatable {
@@ -145,7 +154,7 @@ enum SessionRecapBuilder {
         // Volume affiché : complet (toutes les séries chargées du jour).
         let todayVolume: Double? = todayVolumes.isEmpty ? nil : todayVolumes.values.reduce(0, +)
         // Séries : UNE définition — toutes les séries faites, chronométrées incluses (case ET comparatif).
-        let setCount = input.exercises.reduce(0) { $0 + $1.todaySets.count }
+        let setCount = input.exercises.reduce(0) { $0 + $1.doneSetCount }
 
         let past = pastSessions(input)
         let last = past.first
@@ -156,7 +165,7 @@ enum SessionRecapBuilder {
         let records = input.exercises.compactMap { Self.record(for: $0, today: input.date) }
         let verdictValue = Self.verdict(today: todayVolumes, past: past, recordCount: records.count, date: input.date)
         let comparisonValue = last.map {
-            Self.comparison(input: input, last: $0, todayVolumes: todayVolumes, setCount: setCount, effort: todayEffort)
+            Self.comparison(input: input, last: $0, todayVolumes: todayVolumes, effort: todayEffort)
         }
 
         return SessionRecap(
@@ -167,11 +176,11 @@ enum SessionRecapBuilder {
             volumeDeltaOnCommonExercises: lastPair?.partial ?? false,
             durationMin: input.durationMin,
             setCount: setCount,
-            exerciseCount: input.exercises.filter { !$0.todaySets.isEmpty }.count,
-            bonusCount: input.exercises.filter { $0.isBonus && !$0.todaySets.isEmpty }.count,
+            exerciseCount: input.exercises.count,
+            bonusCount: input.exercises.filter(\.isBonus).count,
             effort: todayEffort,
             records: records,
-            exercises: input.exercises.filter { !$0.todaySets.isEmpty }.map { line(for: $0, today: input.date) },
+            exercises: input.exercises.map { line(for: $0, today: input.date) },
             muscles: muscles(input.exercises),
             comparison: comparisonValue,
             verdict: verdictValue,
@@ -187,9 +196,10 @@ enum SessionRecapBuilder {
     struct PastSession: Equatable {
         let date: String
         let volumes: [String: Double]   // par exercice chargé
-        let setCount: Int               // toutes les séries faites ce jour-là (chronométrées incluses)
+        let setCounts: [String: Int]    // par exercice : toutes les séries faites ce jour-là (chronométrées incluses)
         let sets: [RecapSet]            // séries chargées (effort)
         var volume: Double { volumes.values.reduce(0, +) }
+        var setCount: Int { setCounts.values.reduce(0, +) }
     }
 
     static func todayVolumes(_ loaded: [RecapExerciseInput]) -> [String: Double] {
@@ -232,10 +242,12 @@ enum SessionRecapBuilder {
             for (exercise, entry) in zip(loaded, loaded.map { e in e.history.first { $0.date == date } }) {
                 if let entry { volumes[exercise.name, default: 0] += entry.sets.reduce(0) { $0 + $1.volume } }
             }
-            let allSets = input.exercises.reduce(0) { acc, e in
-                acc + e.history.filter { $0.date == date }.reduce(0) { $0 + $1.sets.count }
+            var setCounts: [String: Int] = [:]
+            for e in input.exercises {
+                let n = e.history.filter { $0.date == date }.reduce(0) { $0 + $1.sets.count }
+                if n > 0 { setCounts[e.name] = n }
             }
-            return PastSession(date: date, volumes: volumes, setCount: allSets, sets: entries.flatMap(\.sets))
+            return PastSession(date: date, volumes: volumes, setCounts: setCounts, sets: entries.flatMap(\.sets))
         }
         .sorted { $0.date > $1.date }
     }
@@ -340,7 +352,8 @@ enum SessionRecapBuilder {
 
     static func line(for exercise: RecapExerciseInput, today: String) -> RecapExerciseLine {
         let last = lastTime(exercise.history, today: today)
-        let loaded = exercise.tracking == "reps"
+        // Séries illisibles (« Fait ») : rien à comparer, ni badge ni courbe.
+        let loaded = exercise.tracking == "reps" && !exercise.todaySets.isEmpty
         // Chronométrés : ni badge ni courbe (aucune métrique de durée existante).
         let badgeValue = loaded ? badge(today: exercise.todaySets, last: last?.sets) : nil
         return RecapExerciseLine(
@@ -358,9 +371,17 @@ enum SessionRecapBuilder {
     /// Chargé : charges consécutives regroupées — « 195 × 8 · 8 · 6 », « 110 × 10 · 120 × 12 · 12 ».
     /// Sans charge : reps seules. Chronométré : « 30 s · 30 s ». Jamais « 0 × ». `weight` formate l'unité.
     static func setsText(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> String {
+        // Exercice fait mais séries illisibles (ou protocole / mobilité) : « Fait », jamais d'omission.
+        guard !sets.isEmpty else { return "Fait" }
         switch tracking {
-        case "time": return sets.map { "\($0.reps) s" }.joined(separator: " · ")
-        case "protocol", "mobility": return sets.isEmpty ? "" : "Fait"
+        case "time":
+            return sets.map { set in
+                if let l = set.left, let r = set.right { return "G \(l) s · D \(r) s" }
+                return "\(set.reps) s"
+            }.joined(separator: " · ")
+        case "carry":
+            return sets.map { "\($0.distance ?? 0) m" }.joined(separator: " · ")
+        case "protocol", "mobility": return "Fait"
         default: break
         }
         if sets.allSatisfy({ $0.weight <= 0 }) { return sets.map { String($0.reps) }.joined(separator: " · ") }
@@ -377,9 +398,9 @@ enum SessionRecapBuilder {
 
     static func muscles(_ exercises: [RecapExerciseInput]) -> [RecapMuscleLine] {
         var counts: [String: Int] = [:]
-        for exercise in exercises where !exercise.todaySets.isEmpty {
+        for exercise in exercises where exercise.doneSetCount > 0 {
             guard let muscle = exercise.primaryMuscle else { continue }
-            counts[muscle, default: 0] += exercise.todaySets.count
+            counts[muscle, default: 0] += exercise.doneSetCount
         }
         return counts.map { RecapMuscleLine(muscle: $0.key, sets: $0.value) }
             .sorted { ($0.sets, $1.muscle) > ($1.sets, $0.muscle) }
@@ -388,14 +409,22 @@ enum SessionRecapBuilder {
     // MARK: Comparatif
 
     static func comparison(input: SessionRecapInput, last: PastSession, todayVolumes: [String: Double],
-                           setCount: Int, effort today: RecapEffort?) -> RecapComparison {
+                           effort today: RecapEffort?) -> RecapComparison {
         var rows: [RecapComparisonRow] = []
         let pair = commonVolumes(todayVolumes, last)
         if let pair {
             rows.append(.init(kind: .volume, previous: pair.past, today: pair.today, effortIsRIR: false))
         }
-        if setCount > 0, last.setCount > 0 {
-            rows.append(.init(kind: .sets, previous: Double(last.setCount), today: Double(setCount), effortIsRIR: false))
+        // Séries : même règle que le Volume — exercices communs aux deux séances.
+        var todaySetCounts: [String: Int] = [:]
+        for e in input.exercises where e.doneSetCount > 0 { todaySetCounts[e.name, default: 0] += e.doneSetCount }
+        let commonSets = Set(todaySetCounts.keys).intersection(last.setCounts.keys)
+        let setsPartial = commonSets.count != todaySetCounts.count || commonSets.count != last.setCounts.count
+        if !commonSets.isEmpty {
+            rows.append(.init(kind: .sets,
+                              previous: Double(commonSets.reduce(0) { $0 + (last.setCounts[$1] ?? 0) }),
+                              today: Double(commonSets.reduce(0) { $0 + (todaySetCounts[$1] ?? 0) }),
+                              effortIsRIR: false))
         }
         let meta = input.pastSessionMeta[last.date]
         if let previous = meta?.durationMin, let now = input.durationMin {
@@ -407,7 +436,8 @@ enum SessionRecapBuilder {
         case let (.rpe(p)?, .rpe(t)?): rows.append(.init(kind: .effort, previous: p, today: t, effortIsRIR: false))
         default: break   // nature différente ou absente : ligne masquée
         }
-        return RecapComparison(previousDate: last.date, rows: rows, volumeOnCommonExercises: pair?.partial ?? false)
+        return RecapComparison(previousDate: last.date, rows: rows, volumeOnCommonExercises: pair?.partial ?? false,
+                               setsOnCommonExercises: !commonSets.isEmpty && setsPartial)
     }
 
     // MARK: Verdict (règles déterministes, dans l'ordre)
@@ -470,9 +500,18 @@ enum SessionNameFormat {
 // MARK: - Adaptateurs depuis les modèles existants
 
 extension SessionRecapBuilder {
-    /// Séries d'un log du jour (payload `sets`) ; une série sans reps lisible est ignorée.
-    static func sets(from log: ExerciseLogResult) -> [RecapSet] {
-        log.sets.compactMap { raw in
+    /// Séries d'un log du jour (payload `sets`), selon le suivi : unilatéral chronométré (left/right.time),
+    /// porté (distance_m), sinon reps (ou secondes). Une série illisible est ignorée.
+    static func sets(from log: ExerciseLogResult, tracking: String? = nil) -> [RecapSet] {
+        let kind = tracking ?? log.trackingType ?? "reps"
+        return log.sets.compactMap { raw in
+            if kind == "time", let l = sideSeconds(raw["left"]), let r = sideSeconds(raw["right"]) {
+                return RecapSet(weight: 0, reps: 0, rir: nil, left: l, right: r)
+            }
+            if kind == "carry" {
+                guard let d = positiveInt(raw["distance_m"]) else { return nil }
+                return RecapSet(weight: number(raw["weight"]) ?? 0, reps: 0, rir: nil, distance: d)
+            }
             guard let repsText = raw.repsString(),
                   let reps = Int(repsText.trimmingCharacters(in: .whitespaces)), reps > 0 else { return nil }
             let weight = (raw["weight"] as? Double) ?? (raw["weight"] as? Int).map(Double.init)
@@ -480,6 +519,29 @@ extension SessionRecapBuilder {
             let rir = (raw["rir"] as? Int) ?? (raw["rir"] as? Double).map { Int($0) }
             return RecapSet(weight: weight, reps: reps, rir: rir)
         }
+    }
+
+    private static func number(_ v: Any?) -> Double? {
+        (v as? Double) ?? (v as? Int).map(Double.init) ?? (v as? String).flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+    }
+    private static func positiveInt(_ v: Any?) -> Int? {
+        guard let n = number(v), n > 0 else { return nil }
+        return Int(n)
+    }
+    private static func sideSeconds(_ v: Any?) -> Int? {
+        positiveInt((v as? [String: Any])?["time"] ?? (v as? [String: Int])?["time"])
+    }
+
+    /// Entrée du récap pour un exercice loggé : JAMAIS omis. Séries illisibles → « Fait » + log explicite.
+    static func exerciseInput(name: String, log: ExerciseLogResult, tracking: String,
+                              history: [RecapHistoryEntry], muscle: String?) -> RecapExerciseInput {
+        let parsed = sets(from: log, tracking: tracking)
+        let silent: Set<String> = ["protocol", "mobility"]   // « fait » par définition, pas une anomalie
+        if parsed.isEmpty && !silent.contains(tracking) {
+            recapLogger.warning("récap : séries illisibles pour \(name, privacy: .public) (\(tracking, privacy: .public), \(log.sets.count) entrée(s)) → « Fait »")
+        }
+        return RecapExerciseInput(name: name, tracking: tracking, isBonus: log.isBonus, todaySets: parsed,
+                                  history: history, primaryMuscle: muscle, rawSetCount: log.sets.count)
     }
 
     static func history(from data: WeightData?) -> [RecapHistoryEntry] {
@@ -508,10 +570,8 @@ extension SessionRecapBuilder {
             + snapshot.logResults.keys.filter { !snapshot.exercises.contains($0) }.sorted()
         let exercises = names.compactMap { name -> RecapExerciseInput? in
             guard let log = snapshot.logResults[name] else { return nil }
-            return RecapExerciseInput(name: name, tracking: tracking[name] ?? log.trackingType ?? "reps",
-                                      isBonus: log.isBonus, todaySets: sets(from: log),
-                                      history: history(from: data.weights[name]),
-                                      primaryMuscle: primaryMuscle(muscles[name]))
+            return exerciseInput(name: name, log: log, tracking: tracking[name] ?? log.trackingType ?? "reps",
+                                 history: history(from: data.weights[name]), muscle: primaryMuscle(muscles[name]))
         }
         return build(SessionRecapInput(
             sessionName: snapshot.sessionName, date: data.todayDate,

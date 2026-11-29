@@ -79,10 +79,10 @@ private enum RecapFormat {
         }
     }
 
-    static func comparisonLabel(_ kind: RecapComparisonRow.Kind, commonOnly: Bool) -> String {
+    static func comparisonLabel(_ kind: RecapComparisonRow.Kind, _ c: RecapComparison) -> String {
         switch kind {
-        case .volume: return commonOnly ? "Volume (exercices communs)" : "Volume"
-        case .sets: return "Séries"
+        case .volume: return c.volumeOnCommonExercises ? "Volume (exercices communs)" : "Volume"
+        case .sets: return c.setsOnCommonExercises ? "Séries (exercices communs)" : "Séries"
         case .duration: return "Durée"
         case .effort: return "Effort"
         }
@@ -402,7 +402,7 @@ struct RecapDetailPage: View {
                     }
                     ForEach(c.rows, id: \.kind) { row in
                         GridRow {
-                            Text(RecapFormat.comparisonLabel(row.kind, commonOnly: c.volumeOnCommonExercises))
+                            Text(RecapFormat.comparisonLabel(row.kind, c))
                                 .font(.appLabel).foregroundColor(.appTextSecondary)
                             Text(RecapFormat.comparison(row, row.previous))
                                 .font(.appLabel).foregroundColor(.appTextPrimary)

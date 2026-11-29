@@ -45,7 +45,7 @@ final class SessionRecapTests: XCTestCase {
     // MARK: Verdict
 
     private func past(_ date: String, _ volume: Double) -> SessionRecapBuilder.PastSession {
-        .init(date: date, volumes: ["Bench": volume], setCount: 3, sets: [])
+        .init(date: date, volumes: ["Bench": volume], setCounts: ["Bench": 3], sets: [])
     }
     private func v(_ volume: Double) -> [String: Double] { ["Bench": volume] }
 
@@ -210,7 +210,7 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertEqual(recap.exercises.first { $0.name == "Cable Row" }?.badge, .new)
         XCTAssertEqual(recap.comparison?.rows.first { $0.kind == .volume }?.today, 1200)
         XCTAssertNil(SessionRecapBuilder.commonVolumes(["Cable Row": 1000],
-                     .init(date: "2026-11-22", volumes: ["Rope Hammer Curl": 1400], setCount: 1, sets: [])),
+                     .init(date: "2026-11-22", volumes: ["Rope Hammer Curl": 1400], setCounts: ["Rope Hammer Curl": 1], sets: [])),
                      "aucun exercice commun → pas de delta")
     }
 
@@ -244,6 +244,62 @@ final class SessionRecapTests: XCTestCase {
             durationMin: nil, sessionRPE: nil, pastSessionMeta: [:]))
         XCTAssertEqual(recap.sessionName, "Pull B")
         XCTAssertEqual(recap.verdictTitle, "Première Pull B enregistrée")
+    }
+
+    // MARK: Aucun exercice fait ne disparaît ; Séries du comparatif sur les exercices communs
+
+    private let f: (Double) -> String = { String(Int($0)) }
+
+    func testUnilateralTimedExerciseAppearsWithNativeFormat() {
+        let log = ExerciseLogResult(name: "Copenhagen", weight: 0, reps: "",
+            sets: [["left": ["time": 30], "right": ["time": 30]], ["left": ["time": 25], "right": ["time": 30]]],
+            trackingType: "time")
+        let e = SessionRecapBuilder.exerciseInput(name: "Copenhagen", log: log, tracking: "time", history: [], muscle: nil)
+        let recap = SessionRecapBuilder.build(input([e]))
+        let line = recap.exercises.first { $0.name == "Copenhagen" }
+        XCTAssertNotNil(line)
+        XCTAssertEqual(SessionRecapBuilder.setsText(line?.todaySets ?? [], tracking: "time", weight: f),
+                       "G 30 s · D 30 s · G 25 s · D 30 s")
+        XCTAssertNil(line?.badge); XCTAssertEqual(line?.sparkline, [])
+        XCTAssertEqual(recap.setCount, 2)
+    }
+
+    func testCarryAppearsWithDistanceAndCountsInSets() {
+        let log = ExerciseLogResult(name: "Farmer Carry", weight: 100, reps: "",
+            sets: [["weight": 100.0, "distance_m": 40], ["weight": 100.0, "distance_m": 40]], trackingType: "carry")
+        let e = SessionRecapBuilder.exerciseInput(name: "Farmer Carry", log: log, tracking: "carry", history: [], muscle: nil)
+        let recap = SessionRecapBuilder.build(input([e]))
+        let line = recap.exercises.first { $0.name == "Farmer Carry" }
+        XCTAssertEqual(SessionRecapBuilder.setsText(line?.todaySets ?? [], tracking: "carry", weight: f), "40 m · 40 m")
+        XCTAssertNil(line?.badge)
+        XCTAssertEqual(recap.setCount, 2)
+        XCTAssertNil(recap.volume, "un porté n'entre pas dans le volume charge × reps")
+    }
+
+    func testUnreadableLogStillAppearsAsDone() {
+        // Format inattendu : l'exercice reste visible (« Fait ») ; un log warning est émis (non vérifiable ici).
+        let log = ExerciseLogResult(name: "Mystère", weight: 0, reps: "", sets: [["foo": 1]], trackingType: "reps")
+        let e = SessionRecapBuilder.exerciseInput(name: "Mystère", log: log, tracking: "reps", history: [], muscle: nil)
+        XCTAssertTrue(e.todaySets.isEmpty)
+        let recap = SessionRecapBuilder.build(input([e]))
+        let line = recap.exercises.first { $0.name == "Mystère" }
+        XCTAssertNotNil(line, "jamais d'omission silencieuse")
+        XCTAssertEqual(SessionRecapBuilder.setsText(line?.todaySets ?? [], tracking: "reps", weight: f), "Fait")
+        XCTAssertNil(line?.badge)
+        XCTAssertEqual(recap.exerciseCount, 1)
+        XCTAssertEqual(recap.setCount, 1, "entrées brutes du log")
+    }
+
+    func testComparisonSetsOnCommonExercises() throws {
+        let rope = exo("Rope Hammer Curl", today: [s(150, 7), s(150, 8)],
+                       history: [h("2026-11-22", [s(140, 12), s(140, 12), s(140, 12)])])
+        let row = exo("Cable Row", today: [s(100, 10)])   // Nouveau : hors périmètre commun
+        let recap = SessionRecapBuilder.build(input([rope, row]))
+        XCTAssertEqual(recap.setCount, 3, "case du haut : total complet du jour")
+        let c = try XCTUnwrap(recap.comparison)
+        let sets = try XCTUnwrap(c.rows.first { $0.kind == .sets })
+        XCTAssertEqual(sets.today, 2); XCTAssertEqual(sets.previous, 3)
+        XCTAssertTrue(c.setsOnCommonExercises)
     }
 
     func testBonusCount() {
