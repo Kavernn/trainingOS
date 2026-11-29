@@ -194,6 +194,36 @@ final class FocusFlowTests: XCTestCase {
     }
     private func lastRIR(_ owner: SeanceViewModel) -> Int? { owner.logResults[exercise]?.sets.last?["rir"] as? Int }
 
+    /// Log Focus (valeurs affichées remplies juste avant le log) : aucun brouillon ne reste.
+    func testFocusLogLeavesNoDraft() async throws {
+        _ = try await logToTransition()
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(card(exercise).presence(), .absent)
+    }
+
+    /// (b) Retrait EXTERNE (le parent vide logResults) → resetAfterClear comme avant : brouillon effacé.
+    func testExternalLogRemovalStillClearsDraft() async throws {
+        let owner = try await logToTransition()
+        let store = card(exercise)
+        XCTAssertTrue(store.save([DraftSet(weight: "85", reps: "10", rir: nil, duration: 0)]))
+        owner.logResults[exercise] = nil
+        try await settle(6)
+        XCTAssertEqual(store.presence(), .absent, "retrait externe : nettoyage exécuté")
+        XCTAssertEqual(active(exercise)?.isLogged, false)
+    }
+
+    /// (c) Undo simple en Liste → inchangé : log retiré, brouillon effacé, exercice non loggé.
+    func testListLogUndoUnchanged() async throws {
+        let owner = try await logToTransition()
+        NotificationCenter.default.post(name: FocusSwitch.debugShowList, object: nil)
+        try await settle(6)
+        NotificationCenter.default.post(name: FocusSwitch.debugLogUndo, object: exercise)
+        try await settle(6)
+        XCTAssertNil(owner.logResults[exercise])
+        XCTAssertEqual(card(exercise).presence(), .absent)
+        XCTAssertEqual(active(exercise)?.isLogged, false)
+    }
+
     /// RIR changé puis sortie par « Liste » → une seule mise à jour du log, avec ce RIR.
     func testTransitionRIRChangedSendsOneUpdateOnListExit() async throws {
         let owner = try await logToTransition()
@@ -395,6 +425,8 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertEqual(dips.currentSetIndex, 0)
         XCTAssertEqual(dips.sets.first?.reps, "10", "séries du log restaurées")
         XCTAssertEqual(card("Dips").loadCard()?.sets.first?.reps, "10")
+        try await Task.sleep(nanoseconds: 800_000_000)                // (a) « app tuée » : la clé relue reste
+        XCTAssertEqual(card("Dips").loadCard()?.sets.first?.reps, "10", "brouillon de B persistant après l'undo croisé")
 
         try await step()                                              // B S1 → log + repos → A
         XCTAssertNotNil(owner.logResults["Dips"])

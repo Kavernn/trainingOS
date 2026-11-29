@@ -904,11 +904,11 @@ final class ExerciseViewModel: ObservableObject {
             recordPersistenceResult(result)
             guard result == .accepted else { return result }
         }
-        if draftAuthorization != nil {
+        // Écriture différée armée avant l'effacement (saisie < 0,5 s avant le log, remplissage Focus) : annulée
+        // pour TOUTES les séances, sinon elle réécrit un brouillon après le log (diagnostic 2026-11-29).
+        if result == .accepted {
             cancelSetsDraftDebounce()
             installSetsDraftDebounce()
-        } else if result == .accepted {
-            draftEpoch += 1
         }
         sessionNote = ""
         if result == .accepted {

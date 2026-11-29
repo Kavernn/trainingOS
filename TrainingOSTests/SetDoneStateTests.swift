@@ -107,4 +107,30 @@ final class SetDoneStateTests: XCTestCase {
         let log = try XCTUnwrap(a.logExercise(alreadyLoggedViaBinding: false))
         XCTAssertFalse(log.sets.contains { $0["done"] != nil })
     }
+
+    // MARK: - Aucun brouillon après un log (écriture différée annulée par clearDraft)
+
+    /// Saisie < 0,5 s avant le log → +0,8 s → retire() : aucun brouillon (ni par l'écriture différée, ni par le flush).
+    func testNoDraftAfterLogEvenWithPendingWriteAndRetire() async throws {
+        let v = vm()
+        v.initializeSets()
+        for i in v.sets.indices { v.sets[i].weight = "80"; v.sets[i].reps = "5" }   // dernière saisie : écriture armée
+        XCTAssertNotNil(v.logExercise(alreadyLoggedViaBinding: false))
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(store.presence(), .absent, "écriture différée annulée par le log")
+        v.retire()
+        XCTAssertEqual(store.presence(), .absent, "retire() ne réécrit rien")
+    }
+
+    /// Après le log, une vraie saisie (modification) écrit toujours le brouillon : l'écriture est réarmée.
+    func testDraftWriteStillArmedAfterLog() async throws {
+        let v = vm()
+        v.initializeSets()
+        for i in v.sets.indices { v.sets[i].weight = "80"; v.sets[i].reps = "5" }
+        XCTAssertNotNil(v.logExercise(alreadyLoggedViaBinding: false))
+        v.isEditing = true
+        v.sets[0].reps = "6"
+        try await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertEqual(store.loadCard()?.sets.first?.reps, "6")
+    }
 }

@@ -533,6 +533,8 @@ enum FocusSwitch {
     static let debugFocusTransition = Notification.Name("trainingos.focusSwitch.debugFocusTransition")
     /// Seam de test (4.6) : même action que le bouton « Liste » du chrome Focus.
     static let debugShowList = Notification.Name("trainingos.focusSwitch.debugShowList")
+    /// Seam de test : même action que « Annuler le log » de la carte (liste ou Transition) ; object = nom de l'exercice.
+    static let debugLogUndo = Notification.Name("trainingos.focusSwitch.debugLogUndo")
     #endif
 
     @MainActor static func perform(_ change: () -> Void) {
@@ -639,6 +641,8 @@ struct ExerciseCard: View {
     @State private var showUndo = false
     /// 4.6 : RIR de la dernière série choisi en Transition, pas encore envoyé (nil = aucun choix en attente).
     @State private var focusTransitionRIR: Int?? = nil
+    /// Log retiré par CETTE carte (removeLog) : le onChange(logResult == nil) n'a rien à nettoyer.
+    @State private var selfRemovedLog = false
     /// 4.6 : séries et série courante avant « Modifier » / « + Ajouter une série » (nil hors modification).
     @State private var focusEditSnapshot: (sets: [SetInput], index: Int)? = nil
     @State private var undoCountdown = 8
@@ -1046,7 +1050,14 @@ struct ExerciseCard: View {
             if preparesEditors { editorController.removedEquipmentLog() }
             return true
         }
-        logResult = nil
+        // Retrait fait ICI : le onChange(logResult == nil) ne doit pas refaire resetAfterClear (il effacerait
+        // le brouillon que l'undo croisé 4.4d vient de restaurer). Drapeau levé seulement si le nil est
+        // effectivement écrit (sinon aucun onChange ne viendrait le baisser).
+        if logResult != nil {
+            selfRemovedLog = true
+            logResult = nil
+            if logResult != nil { selfRemovedLog = false }
+        }
         if undo { evm.undoLog() } else { evm.resetAfterClear() }
         if preparesEditors { editorController.removedEquipmentLog() }
         return true
@@ -2040,6 +2051,9 @@ struct ExerciseCard: View {
                 undoSetAdvance()                         // même action que « Annuler · S(n) »
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugLogUndo)) { note in
+            if note.object as? String == name { undoLogTapped() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusTransition)) { note in
             if presentation == .focus, note.object as? String == "cancelEdit" { focusCancelEdit(); return }
             guard presentation == .focus, focusShowsTransition else { return }
@@ -2063,8 +2077,10 @@ struct ExerciseCard: View {
             evm.syncSetsCount()
         }
         .onChange(of: logResult == nil) { _, isNil in
+            let selfRemoved = selfRemovedLog
+            selfRemovedLog = false                  // baissé à CHAQUE changement (nil ou non), jamais laissé levé
             guard mayEdit else { return }
-            if isNil && !requiresAcceptance {
+            if isNil && !requiresAcceptance && !selfRemoved {   // retrait externe : nettoyage comme avant
                 evm.resetAfterClear()
                 if preparesEditors { editorController.removedEquipmentLog() }
             }
@@ -2929,14 +2945,16 @@ struct ExerciseCard: View {
     }
 
     /// Undo du log (8 s) : liste (logSection) et Transition Focus (4.4c).
+    private func undoLogTapped() {
+        guard removeLog(undo: true) else { return }
+        // Le log ne lance plus de repos (Build G) : l'undo ne touche pas au repos en cours,
+        // qu'il soit manuel ou issu de l'avant-dernière série.
+        undoTask?.cancel(); undoTask = nil
+        withAnimation(.easeOut(duration: 0.25)) { showUndo = false }
+    }
+
     private var logUndoButton: some View {
-        Button {
-            guard removeLog(undo: true) else { return }
-            // Le log ne lance plus de repos (Build G) : l'undo ne touche pas au repos en cours,
-            // qu'il soit manuel ou issu de l'avant-dernière série.
-            undoTask?.cancel(); undoTask = nil
-            withAnimation(.easeOut(duration: 0.25)) { showUndo = false }
-        } label: {
+        Button(action: undoLogTapped) {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.uturn.backward.circle.fill")
                     .font(.appBody)
