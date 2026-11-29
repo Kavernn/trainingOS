@@ -114,6 +114,10 @@ private struct RoundIconButton: View {
 struct RecapVerdictPage: View {
     let recap: SessionRecap
     let close: () -> Void
+    /// false dans les #Preview : aucune vibration.
+    var haptics: Bool = true
+    /// Vibration succès une seule fois par ouverture (l'état survit au push/pop de la page 2).
+    @State private var recordsShown = false
 
     private struct KPI: Identifiable {
         let id: String
@@ -248,6 +252,8 @@ struct RecapVerdictPage: View {
                     RecapRecordCard(record: record, featured: index == 0)
                 }
             }
+            .onAppear { if haptics { recordsShown = true } }
+            .sensoryFeedback(.success, trigger: recordsShown) { _, shown in shown }
         }
     }
 
@@ -561,7 +567,7 @@ private extension SessionRecap {
 }
 
 #Preview("Récap · Verdict") {
-    NavigationStack { RecapVerdictPage(recap: .preview, close: {}) }
+    NavigationStack { RecapVerdictPage(recap: .preview, close: {}, haptics: false) }
 }
 
 #Preview("Récap · Ce que tu as fait") {
