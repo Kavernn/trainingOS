@@ -13,7 +13,7 @@ struct SessionRecapSnapshot {
     let exercises: [String]
     let rpe: Double?   // nil = aucun RPE de séance envoyé (5b)
     let comment: String
-    let energyPre: Int
+    let energyPre: Int?   // nil = non renseignée
     let previousVolume: Double?
 }
 
@@ -164,6 +164,11 @@ struct WorkoutSeanceView: View {
     @State private var showEnergyPreSheet = false
     @AppStorage("energy_pre_date") private var energyPreDate = ""
     @State private var energyConfirmed = false
+    /// Énergie retenue à l'envoi (feuille de fin > saisie du jour > nil), gardée pour l'alerte de durée.
+    @State private var finishEnergy: Int? = nil
+    private var sessionEnergy: Int? {
+        FinishEnergy.sessionValue(stored: energyPre, storedDate: energyPreDate, today: data.todayDate)
+    }
 
     // Session override (calendrier)
     @State private var showSessionPicker = false
@@ -1699,9 +1704,10 @@ struct WorkoutSeanceView: View {
             elapsedMin: vm.chrono.knownElapsedMinutes,
             rpe: $rpe,
             comment: commentBinding,
-            preEnergy: energyPre,
-            onSubmit: { _, chosenRPE in
+            preEnergy: sessionEnergy,
+            onSubmit: { energy, chosenRPE in
                 rpe = chosenRPE   // exactement la valeur affichée sur le bouton de fin
+                finishEnergy = energy   // énergie résolue par la feuille, jamais la valeur stockée brute
                 let dur = vm.chrono.stop().map(Double.init)   // nil = heure de début inconnue
                 // Garde-fou chrono oublié : > 180 min → confirmation éditable
                 // avant d'envoyer. Backend rejette > 300 min (fail-loud), ici
@@ -1747,10 +1753,10 @@ struct WorkoutSeanceView: View {
             exercises: trackedExercises.map(\.0),
             rpe: trackedResults.isEmpty ? nil : rpe,
             comment: comment,
-            energyPre: energyPre,
+            energyPre: finishEnergy,
             previousVolume: ghostData?.volume
         )
-        Task { await vm.finish(rpe: rpe, comment: comment, durationMin: dur, energyPre: energyPre, sessionName: data.today, bonusSession: isBonusSession) }
+        Task { await vm.finish(rpe: rpe, comment: comment, durationMin: dur, energyPre: finishEnergy, sessionName: data.today, bonusSession: isBonusSession) }
     }
 
     private var progressionSheet: some View {

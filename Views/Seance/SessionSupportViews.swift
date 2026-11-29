@@ -163,6 +163,16 @@ struct WorkoutSummarySheet: View {
     }
 }
 
+// MARK: - Énergie avant séance envoyée à la fin (plus jamais 3 par défaut)
+enum FinishEnergy {
+    /// Saisie pendant la séance, seulement si elle date d'aujourd'hui (@AppStorage persiste d'un jour à l'autre).
+    static func sessionValue(stored: Int, storedDate: String, today: String) -> Int? {
+        !today.isEmpty && storedDate == today && (1...5).contains(stored) ? stored : nil
+    }
+    /// Choix dans la feuille de fin, sinon saisie du jour pendant la séance, sinon nil (rien n'est envoyé).
+    static func resolve(choice: Int?, session: Int?) -> Int? { choice ?? session }
+}
+
 // MARK: - Finish Sheet
 struct FinishSessionSheet: View {
     let exercises: [String]
@@ -177,7 +187,7 @@ struct FinishSessionSheet: View {
     var onSubmit: (Int?, Double?) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    @State private var energyPre: Int = 3
+    @State private var energyChoice: Int? = nil   // aucune énergie inventée
     @State private var confirmDiscard = false
     @State private var showConfirmSubmit = false
     @State private var pendingEnergy: Int? = nil
@@ -190,7 +200,7 @@ struct FinishSessionSheet: View {
     private var rpeSuffix: String { submitRPE.map { " · RPE \(RPEHelper.display($0))" } ?? "" }
     @State private var showExtras = false
 
-    private var hasUnsavedData: Bool { !comment.isEmpty || energyPre != 3 }
+    private var hasUnsavedData: Bool { !comment.isEmpty || energyChoice != nil }
 
     var loggedCount: Int { logResults.count }
 
@@ -342,17 +352,17 @@ struct FinishSessionSheet: View {
                                     HStack {
                                         Text("ÉNERGIE AVANT LA SÉANCE").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
                                         Spacer()
-                                        Text(energyLabel(energyPre))
+                                        Text(energyChoice.map(energyLabel) ?? "Non renseignée")
                                             .font(.appLabel).fontWeight(.bold)
-                                            .foregroundColor(energyColor(energyPre))
+                                            .foregroundColor(energyChoice.map(energyColor) ?? .gray)
                                     }
                                     HStack(spacing: 8) {
                                         ForEach(1...5, id: \.self) { i in
-                                            Button(action: { energyPre = i }) {
+                                            Button(action: { energyChoice = i }) {
                                                 VStack(spacing: 4) {
-                                                    Image(systemName: i <= energyPre ? "bolt.fill" : "bolt")
+                                                    Image(systemName: i <= (energyChoice ?? 0) ? "bolt.fill" : "bolt")
                                                         .font(.appTitle)
-                                                        .foregroundColor(i <= energyPre ? energyColor(energyPre) : .gray.opacity(0.3))
+                                                        .foregroundColor(i <= (energyChoice ?? 0) ? energyColor(energyChoice ?? 0) : .gray.opacity(0.3))
                                                     Text("\(i)").font(.appMicro).foregroundColor(.gray)
                                                 }
                                             }
@@ -380,7 +390,7 @@ struct FinishSessionSheet: View {
                         // Soumission partielle — visible si des exercices ne sont pas loggués
                         if loggedCount < exercises.count && loggedCount > 0 {
                             Button(action: {
-                                pendingEnergy = preEnergy ?? energyPre
+                                pendingEnergy = FinishEnergy.resolve(choice: energyChoice, session: preEnergy)
                                 pendingRPE = submitRPE
                                 showConfirmSubmit = true
                             }) {
@@ -399,7 +409,7 @@ struct FinishSessionSheet: View {
                         }
 
                         Button(action: {
-                            pendingEnergy = preEnergy ?? energyPre
+                            pendingEnergy = FinishEnergy.resolve(choice: energyChoice, session: preEnergy)
                             pendingRPE = submitRPE
                             showConfirmSubmit = true
                         }) {

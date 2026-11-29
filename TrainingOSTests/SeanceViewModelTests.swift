@@ -2559,6 +2559,26 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(card.setStateVersion, ExerciseViewModel.setStateVersion)
     }
 
+    // MARK: Énergie avant séance — plus jamais 3 par défaut
+
+    func testFinishEnergySheetChoiceWins() {
+        XCTAssertEqual(FinishEnergy.resolve(choice: 4, session: nil), 4)
+        XCTAssertEqual(FinishEnergy.resolve(choice: 1, session: 5), 1, "choix de la feuille de fin prioritaire")
+    }
+
+    func testFinishEnergyKeepsSameDaySessionValue() {
+        let session = FinishEnergy.sessionValue(stored: 2, storedDate: "2026-11-29", today: "2026-11-29")
+        XCTAssertEqual(session, 2)
+        XCTAssertEqual(FinishEnergy.resolve(choice: nil, session: session), 2)
+    }
+
+    func testFinishEnergyWithoutAnyInputIsNil() {
+        // @AppStorage vaut 3 par défaut, ou la valeur d'un autre jour : jamais envoyée.
+        XCTAssertNil(FinishEnergy.sessionValue(stored: 3, storedDate: "", today: "2026-11-29"))
+        XCTAssertNil(FinishEnergy.sessionValue(stored: 5, storedDate: "2026-11-28", today: "2026-11-29"))
+        XCTAssertNil(FinishEnergy.resolve(choice: nil, session: nil))
+    }
+
     // MARK: Lot 1 bug 1 — jamais de feuille de récap vide
 
     func testRecapGateWithoutSnapshotPresentsNothingAndContinuesFlow() {
