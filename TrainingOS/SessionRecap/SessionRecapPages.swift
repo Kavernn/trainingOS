@@ -6,18 +6,20 @@ import SwiftUI
 
 struct SessionRecapSheet: View {
     let recap: SessionRecap
+    /// false à la réouverture depuis l'onglet Séance : la vibration record ne vaut que juste après la séance.
+    var haptics: Bool = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            RecapVerdictPage(recap: recap, close: { dismiss() })
+            RecapVerdictPage(recap: recap, close: { dismiss() }, haptics: haptics)
         }
     }
 }
 
-// MARK: - Formatage (aucun calcul)
+// MARK: - Formatage (aucun calcul) — partagé avec l'onglet Séance terminée
 
-private enum RecapFormat {
+enum RecapFormat {
     static var units: UnitSettings { UnitSettings.shared }
 
     static func dayLabel(_ iso: String) -> String {

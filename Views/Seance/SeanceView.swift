@@ -1,4 +1,7 @@
 import SwiftUI
+import os
+
+private let seanceDoneLogger = Logger(subsystem: "TrainingOS", category: "seance_done")
 
 
 
@@ -53,34 +56,48 @@ struct SeanceView: View {
     }
 }
 
-// MARK: - Already Logged → Recap + Tomorrow Preview + Extra
+// MARK: - Already Logged → séance terminée (Lot 4 : même modèle SessionRecap que le récap de fin)
 struct AlreadyLoggedSeanceView: View {
     let data: SeanceData
     @ObservedObject var vm: SeanceViewModel
     @State private var showExtra = false
     @State private var showEditSheet = false
+    @State private var showRecap = false
     @State private var confirmReset = false
-    @State private var animateHeader = false
     @State private var showFinishRemaining = false
     @State private var showSeanceSoir = false
     @State private var isResetPending = false
     @State private var isResetQueued = false
     @State private var resetErrorMessage: String?
+    @State private var hrvToday: Double?
 
     var todaySession: SessionEntry? {
         APIService.shared.dashboard?.sessions[data.todayDate]
     }
 
-    private var exerciseMuscleMetadata: [String: ExerciseMuscleMetadata] {
-        APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:]
+    /// Récap reconstruit depuis les données enregistrées (historique du jour + séance serveur) :
+    /// marche après relance et hors ligne avec le cache ; couvre une reprise « Finir la séance ».
+    private var recap: SessionRecap? {
+        let dash = APIService.shared.dashboard
+        return SessionRecapBuilder.build(saved: data, session: todaySession,
+                                         muscles: dash?.exerciseMuscleMetadata ?? [:],
+                                         sessions: dash?.sessions ?? [:])
     }
 
-    private var loggedMuscleResult: MuscleMappingResult {
-        let exerciseNames = todaySession?.exos ?? []
-        let metadata = exerciseNames.compactMap {
-            exerciseMuscleMetadata[$0]
-        }
-        return MuscleMapper.aggregate(metadata)
+    private var recovery: SeanceDoneRecovery {
+        let dash = APIService.shared.dashboard
+        return SeanceDoneRecovery(totals: dash?.nutritionTotals, settings: dash?.nutritionSettings,
+                                  targetCalories: dash?.targetCalories, hrv: hrvToday)
+    }
+
+    private var tomorrow: TomorrowPlan? {
+        TomorrowPlan.resolve(todayDate: data.todayDate, schedule: data.schedule, program: data.fullProgram)
+    }
+
+    private var tomorrowExercises: [(String, String)] {
+        guard case .session(let name, _) = tomorrow?.kind, let program = data.fullProgram[name] else { return [] }
+        let order = data.exerciseOrder[name] ?? program.keys.sorted()
+        return order.compactMap { n in program[n].map { (n, $0.value) } }
     }
 
     var unloggedExercises: [(String, String)] {
@@ -90,41 +107,6 @@ struct AlreadyLoggedSeanceView: View {
             guard let scheme = program[name], WorkoutCompletion.tracks(data.inventoryTracking[name]) else { return nil }
             let loggedToday = data.weights[name]?.history?.first?.date == data.todayDate
             return loggedToday ? nil : (name, scheme.value)
-        }
-    }
-
-    var sessionColor: Color {
-        switch data.today {
-        case "Push A", "Push B":           return .statusOrange
-        case "Pull A", "Pull B + Full Body": return .statusCyan
-        case "Legs":                       return .statusYellow
-        case "Yoga / Tai Chi":             return .statusPurple
-        case "Recovery":                   return .statusGreen
-        default:                           return .gray
-        }
-    }
-
-    var tomorrowType: String {
-        TrainingDoctrine.tomorrowSessionName(from: data.schedule)
-    }
-
-    var tomorrowColor: Color {
-        switch tomorrowType {
-        case "Push A", "Push B":           return .statusOrange
-        case "Pull A", "Pull B + Full Body": return .statusCyan
-        case "Legs":                       return .statusYellow
-        case "Yoga / Tai Chi":             return .statusPurple
-        case "Recovery":                   return .statusGreen
-        default:                           return .gray
-        }
-    }
-
-    var tomorrowExercises: [(String, String)] {
-        guard let program = data.fullProgram[tomorrowType] else { return [] }
-        let order = data.exerciseOrder[tomorrowType] ?? program.keys.sorted()
-        return order.compactMap { name in
-            guard let scheme = program[name] else { return nil }
-            return (name, scheme.value)
         }
     }
 
@@ -158,157 +140,24 @@ struct AlreadyLoggedSeanceView: View {
                                                     completed: dash?.secondSessionCompleted ?? false)
     }
 
-    private var isMultiSlot: Bool {
-        // Compte les slots WORKOUT (AM/PM/bonus) via la liste `slots` posée par
-        // l'override multi-slot du backend. On n'utilise plus sessionCount ici :
-        // depuis que sessionCount inclut HIIT (invariant /api/dashboard ⇔
-        // /api/stats_data), il mélangerait un slot HIIT avec les slots workout
-        // et déclencherait le breakdown AM/PM à tort sur AM+HIIT.
-        return (todaySession?.slots?.count ?? 0) > 1
-    }
-
-    private var completionMeta: String? {
-        guard isMultiSlot, let slots = todaySession?.slots else { return nil }
-        let labels = slots.map(\.label).filter { !$0.isEmpty }
-        return labels.isEmpty ? nil : labels.joined(separator: " · ")
-    }
-
-    private var completionSummary: String? {
-        guard let count = todaySession?.exos?.count, count > 0 else { return nil }
-        let plural = count == 1 ? "" : "s"
-        return "\(count) exercice\(plural) enregistré\(plural)"
-    }
-
-    private var scoreboardMetrics: [SessionReportMetric] {
-        guard let session = todaySession else { return [] }
-        var metrics: [SessionReportMetric] = []
-
-        if let duration = session.durationMin, duration > 0 {
-            metrics.append(
-                SessionReportMetric(
-                    label: "DURÉE",
-                    value: "\(Int(duration)) min",
-                    emphasis: .primary
-                )
-            )
-        }
-        if let volume = session.sessionVolume, volume > 0 {
-            metrics.append(SessionReportMetric(label: "VOLUME",
-                                               value: UnitSettings.shared.formatTonnage(volume)))
-        }
-        if !isMultiSlot, let rpe = session.rpe, rpe > 0 {
-            metrics.append(
-                SessionReportMetric(label: "RPE", value: String(format: "%.1f", rpe))
-            )
-        }
-        return metrics
-    }
-
     var body: some View {
-        ZStack {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 20) {
-
-                // ── Completion hero partagé ──────────────────────────────
-                SessionCompletionHero(
-                    title: data.today,
-                    subtitle: completionMeta,
-                    factualSummary: completionSummary
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, 20)
-                .opacity(animateHeader ? 1.0 : 0.0)
-                .offset(y: animateHeader ? 0 : 8)
-                .onAppear {
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.68)) {
-                        animateHeader = true
-                    }
-                }
-
-                if !scoreboardMetrics.isEmpty {
-                    SessionScoreboard(metrics: scoreboardMetrics)
-                        .padding(.horizontal, 16)
-                }
-
-                if let session = todaySession {
-                    // ── Breakdown AM/PM (si double séance + slots dispo) ─
-                    if session.sessionCount >= 2,
-                       let slots = session.slots,
-                       let amSlot = slots.first(where: { $0.type == "morning" }),
-                       let pmSlot = slots.first(where: { $0.type == "evening" }) {
-                        HStack(spacing: 12) {
-                            slotBreakdown(amSlot, color: sessionColor)
-                            Spacer(minLength: 8)
-                            slotBreakdown(pmSlot, color: eveningColor)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 2)
-                    }
-
-                    // ── Liste exos premium (compatible split Lot C) ──────
-                    if let exos = session.exos, !exos.isEmpty {
-                        let pmName = data.eveningSessionName ?? ""
-                        let pmKeys = Set((data.fullProgram[pmName] ?? [:]).keys)
-                        let pmExos = exos.filter { pmKeys.contains($0) }
-                        let amExos = exos.filter { !pmKeys.contains($0) }
-                        let showSplit = session.sessionCount >= 2 && !pmExos.isEmpty
-
-                        if showSplit {
-                            VStack(alignment: .leading, spacing: 12) {
-                                slotPill(label: "AM", name: data.today, color: sessionColor)
-                                exoCard(amExos)
-                                slotPill(label: "PM", name: pmName, color: eveningColor)
-                                    .padding(.top, 4)
-                                exoCard(pmExos)
-                            }
-                            .padding(.horizontal, 16)
-                        } else {
-                            exoCard(exos)
-                                .padding(.horizontal, 16)
-                        }
-                    }
-
-                    loggedMuscleSection
-
-                    // ── Commentaire ──────────────────────────────────────
-                    if let comment = session.comment, !comment.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SessionReportSectionHeader(title: "DÉTAILS")
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "quote.bubble")
-                                    .font(.appBody)
-                                    .foregroundColor(.appTextSecondary)
-                                    .padding(.top, 2)
-                                Text(comment)
-                                    .font(.appBody)
-                                    .foregroundColor(.appTextPrimary)
-                                    .italic()
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, .appCardInsetH)
-                            .padding(.vertical, .appCardInsetV)
-                            .background(Color.appCard)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: .appCardRadius)
-                                    .stroke(Color.appSeparator, lineWidth: .appHairline)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-                        }
-                        .padding(.horizontal, .appPagePadding)
-                    }
-                } else {
-                    Text("Données non disponibles")
-                        .font(.appLabel)
-                        .foregroundColor(.gray)
-                        .padding(.horizontal, 16)
-                }
-
-                continuationSection
-                tomorrowSection
-                actionsSection
-                resetAction
-                    .padding(.bottom, 32)
-            }
+        SeanceDoneContent(
+            sessionName: data.today, date: data.todayDate, recap: recap, unlogged: unloggedExercises,
+            recovery: recovery, tomorrow: tomorrow, tomorrowExercises: tomorrowExercises,
+            comment: todaySession?.comment,
+            resetDisabled: isResetPending || isResetQueued, resetQueued: isResetQueued, resetError: resetErrorMessage,
+            onFinishRemaining: { showFinishRemaining = true },
+            onOpenRecap: { showRecap = true },
+            // Fonction de modification existante : la feuille d'édition de la séance du jour.
+            onEdit: { _ in showEditSheet = true },
+            onExtra: { showExtra = true },
+            onReset: { confirmReset = true }
+        ) {
+            if showEveningBlock { eveningContinuationBlock }
+        }
+        .sheet(isPresented: $showRecap) {
+            // Réouverture : pas de vibration record (elle ne vaut que juste après la séance).
+            if let recap { SessionRecapSheet(recap: recap, haptics: false) }
         }
         .sheet(isPresented: $showFinishRemaining) {
             FinishRemainingSheet(data: data, remaining: unloggedExercises, sessionType: vm.draftSessionType) {
@@ -337,28 +186,30 @@ struct AlreadyLoggedSeanceView: View {
         } message: {
             Text("Les données loggées aujourd'hui seront effacées.")
         }
-        } // end ZStack
+        .onReceive(SyncManager.shared.$pendingCount) { count in
+            // File vidée après un rejeu (success OU rejet 4xx qui a dropped la
+            // mutation) : on recharge pour refléter l'état réel du serveur, et
+            // le bouton redevient actif.
+            if count == 0 && isResetQueued {
+                isResetQueued = false
+                Task { await vm.load() }
+            }
+        }
+        .task(id: data.todayDate) { await loadHRV() }
         .onAppear {
             Task { await vm.load() }
         }
     }
 
-    // MARK: - Secondary report hierarchy
-    private var continuationSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SessionReportSectionHeader(title: "CONTINUER")
-
-            if showEveningBlock {
-                eveningContinuationBlock
-            }
-
-            if !unloggedExercises.isEmpty {
-                finishRemainingBlock
-            }
-
-            extraSessionAction
+    /// HRV du jour enregistrée (recovery_log, cache). Absente ou erreur → ligne masquée, erreur loggée.
+    private func loadHRV() async {
+        do {
+            let entries = try await APIService.shared.fetchRecoveryData()
+            hrvToday = entries.first { $0.date == data.todayDate }?.hrv
+        } catch {
+            seanceDoneLogger.warning("HRV du jour indisponible : \(error.localizedDescription, privacy: .public)")
+            hrvToday = nil
         }
-        .padding(.horizontal, .appPagePadding)
     }
 
     private var eveningContinuationBlock: some View {
@@ -438,278 +289,6 @@ struct AlreadyLoggedSeanceView: View {
         .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
     }
 
-    private var finishRemainingBlock: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.appLabel)
-                    .foregroundColor(.statusYellow)
-                Text("\(unloggedExercises.count) exercice\(unloggedExercises.count > 1 ? "s" : "") non loggé\(unloggedExercises.count > 1 ? "s" : "")")
-                    .font(.appLabel.weight(.semibold))
-                    .foregroundColor(.appTextPrimary)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(unloggedExercises.prefix(3), id: \.0) { exercise in
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(Color.statusYellow.opacity(0.4))
-                            .frame(width: 4, height: 4)
-                        Text(exercise.0)
-                            .font(.appCaption)
-                            .foregroundColor(.appTextSecondary)
-                    }
-                }
-                if unloggedExercises.count > 3 {
-                    Text("+ \(unloggedExercises.count - 3) autre\(unloggedExercises.count - 3 > 1 ? "s" : "")…")
-                        .font(.appCaption)
-                        .foregroundColor(.appTextSecondary)
-                }
-            }
-            Button(action: { showFinishRemaining = true }) {
-                Text("Finir la séance")
-                    .font(.appBody.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(Color.statusYellow.opacity(0.18))
-                    .foregroundColor(.statusYellow)
-                    .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: .appCardRadius)
-                            .stroke(Color.statusYellow.opacity(0.35), lineWidth: .appHairline)
-                    )
-            }
-            .buttonStyle(SpringButtonStyle())
-        }
-        .padding(.horizontal, .appCardInsetH)
-        .padding(.vertical, .appCardInsetV)
-        .background(Color.statusYellow.opacity(0.07))
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(Color.statusYellow.opacity(0.2), lineWidth: .appHairline)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-    }
-
-    private var extraSessionAction: some View {
-        Button(action: { showExtra = true }) {
-            HStack(spacing: 10) {
-                Image(systemName: "plus.circle")
-                    .font(.appBody)
-                Text("Faire une séance supplémentaire")
-                    .font(.appBody.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Color.appSurfaceInset)
-            .foregroundColor(.appTextSecondary)
-            .overlay(
-                RoundedRectangle(cornerRadius: .appCardRadius)
-                    .stroke(Color.appSeparator, lineWidth: .appHairline)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-        }
-        .buttonStyle(SpringButtonStyle())
-    }
-
-    private var tomorrowSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SessionReportSectionHeader(title: "À SUIVRE")
-            tomorrowBlock
-        }
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    private var tomorrowBlock: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("DEMAIN")
-                    .font(.appMicro.weight(.bold))
-                    .tracking(2)
-                    .foregroundColor(.appTextSecondary)
-                Spacer()
-                Text(tomorrowType)
-                    .font(.appLabel.weight(.bold))
-                    .foregroundColor(tomorrowColor)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(tomorrowColor.opacity(0.12))
-                    .clipShape(Capsule())
-            }
-
-            if tomorrowExercises.isEmpty {
-                Text(tomorrowType == "Repos" ? "Journée de repos 🛌" : "Aucun exercice défini")
-                    .font(.appLabel)
-                    .foregroundColor(.appTextSecondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(tomorrowExercises.prefix(5), id: \.0) { name, scheme in
-                        HStack {
-                            Circle()
-                                .fill(tomorrowColor.opacity(0.25))
-                                .frame(width: 5, height: 5)
-                            Text(name)
-                                .font(.appLabel)
-                                .foregroundColor(.appTextPrimary)
-                            Spacer()
-                            Text(scheme)
-                                .font(.appCaption)
-                                .foregroundColor(.appTextSecondary)
-                        }
-                        .padding(.vertical, 6)
-                        Divider().background(Color.appSeparatorSubtle)
-                    }
-                    if tomorrowExercises.count > 5 {
-                        Text("+ \(tomorrowExercises.count - 5) exercices")
-                            .font(.appCaption)
-                            .foregroundColor(.appTextSecondary)
-                            .padding(.top, 4)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, .appCardInsetH)
-        .padding(.vertical, .appCardInsetV)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(tomorrowColor.opacity(0.15), lineWidth: .appHairline)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-    }
-
-    private var actionsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SessionReportSectionHeader(title: "ACTIONS")
-            HStack(spacing: 10) {
-                ShareLink(item: shareText) {
-                    secondaryActionLabel(
-                        title: "Partager",
-                        systemImage: "square.and.arrow.up"
-                    )
-                }
-                .buttonStyle(SpringButtonStyle())
-
-                Button(action: { showEditSheet = true }) {
-                    secondaryActionLabel(
-                        title: "Modifier",
-                        systemImage: "pencil"
-                    )
-                }
-                .buttonStyle(SpringButtonStyle())
-            }
-        }
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    private func secondaryActionLabel(title: String, systemImage: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.appBody)
-            Text(title)
-                .font(.appBody.weight(.semibold))
-        }
-        .foregroundColor(.appTextSecondary)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(Color.appSurfaceInset)
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(Color.appSeparator, lineWidth: .appHairline)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-    }
-
-    private var resetAction: some View {
-        VStack(spacing: 6) {
-            Button(action: { confirmReset = true }) {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.appBody)
-                    Text("Réinitialiser la séance")
-                        .font(.appBody.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.statusRed.opacity(0.08))
-                .foregroundColor(.statusRed)
-                .overlay(
-                    RoundedRectangle(cornerRadius: .appCardRadius)
-                        .stroke(Color.statusRed.opacity(0.24), lineWidth: .appHairline)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
-            }
-            .buttonStyle(SpringButtonStyle())
-            .disabled(isResetPending || isResetQueued)
-
-            if isResetQueued {
-                Text("Suppression en attente — sera envoyée à la reconnexion")
-                    .font(.appCaption)
-                    .foregroundColor(.appTextSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let msg = resetErrorMessage {
-                Text(msg)
-                    .font(.appCaption)
-                    .foregroundColor(.appDanger)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, .appPagePadding)
-        .padding(.top, 12)
-        .onReceive(SyncManager.shared.$pendingCount) { count in
-            // File vidée après un rejeu (success OU rejet 4xx qui a dropped la
-            // mutation) : on recharge pour refléter l'état réel du serveur, et
-            // le bouton redevient actif.
-            if count == 0 && isResetQueued {
-                isResetQueued = false
-                Task { await vm.load() }
-            }
-        }
-    }
-
-    private var shareText: String {
-        let u = UnitSettings.shared
-        var lines: [String] = []
-
-        // Header
-        var header = "💪 \(data.today)"
-        if let s = todaySession {
-            var meta: [String] = []
-            if let dur = s.durationMin { meta.append("\(Int(dur)) min") }
-            if let rpe = s.rpe { meta.append("RPE \(String(format: "%.1f", rpe))") }
-            if !meta.isEmpty { header += " · " + meta.joined(separator: " · ") }
-        }
-        lines.append(header)
-        lines.append("")
-
-        // Per-exercise detail
-        if let exos = todaySession?.exos {
-            for exo in exos {
-                let entry = data.weights[exo]?.history?.first(where: { $0.date == data.todayDate })
-                         ?? data.weights[exo]?.history?.first
-                if let e = entry, let w = e.weight, let r = e.reps {
-                    let oneRM = e.oneRM.map { "  🏆 1RM \(u.format($0))" } ?? ""
-                    lines.append("• \(exo): \(u.format(w)) · \(r)\(oneRM)")
-                } else {
-                    lines.append("• \(exo)")
-                }
-            }
-            lines.append("")
-        }
-
-        // Volume summary
-        if let s = todaySession {
-            var stats: [String] = []
-            if let vol = s.sessionVolume, vol > 0 { stats.append("Volume: \(u.format(vol))") }
-            if let sets = s.totalSets { stats.append("\(sets) sets") }
-            if let reps = s.totalReps { stats.append("\(reps) reps") }
-            if !stats.isEmpty { lines.append("📊 " + stats.joined(separator: " · ")) }
-        }
-
-        lines.append("\nTrainingOS 🏋️")
-        return lines.joined(separator: "\n")
-    }
-
     private func resetToday() async {
         isResetPending = true
         resetErrorMessage = nil
@@ -730,296 +309,6 @@ struct AlreadyLoggedSeanceView: View {
             resetErrorMessage = msg.isEmpty ? "Erreur serveur" : msg
         } catch {
             resetErrorMessage = "Erreur réseau — réessaie"
-        }
-    }
-
-    @ViewBuilder
-    private func exoRow(_ exo: String) -> some View {
-        SessionExerciseResultRow(presentation: exercisePresentation(for: exo))
-    }
-
-    @ViewBuilder
-    private func exoCard(_ exos: [String]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(exos, id: \.self) { exo in
-                exoRow(exo)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-
-    private struct HistoricalLoadSet {
-        let index: Int
-        let reps: String?
-        let weight: Double?
-        let rir: Int?
-    }
-
-    private struct HistoricalDurationSet {
-        let index: Int
-        let seconds: Int
-    }
-
-    private func uniqueHistoryEntry(for exercise: String) -> WeightHistoryEntry? {
-        let matches = data.weights[exercise]?.history?.filter {
-            $0.date == data.todayDate
-        } ?? []
-        guard matches.count == 1 else { return nil }
-        return matches.first
-    }
-
-    private func exercisePresentation(for exercise: String) -> SessionExerciseResultPresentation {
-        guard let tracking = data.inventoryTracking[exercise],
-              let entry = uniqueHistoryEntry(for: exercise) else {
-            return SessionExerciseResultPresentation(title: exercise)
-        }
-
-        switch tracking {
-        case "reps":
-            return historicalLoadPresentation(
-                title: exercise,
-                entry: entry,
-                resultLabel: "reps",
-                homogeneousSuffix: nil
-            )
-        case "time":
-            return historicalTimePresentation(title: exercise, entry: entry)
-        case "carry":
-            return historicalCarryPresentation(title: exercise, entry: entry)
-        case "plyo":
-            return historicalLoadPresentation(
-                title: exercise,
-                entry: entry,
-                resultLabel: "sauts",
-                homogeneousSuffix: " sauts"
-            )
-        case "protocol":
-            return SessionExerciseResultPresentation(
-                title: exercise,
-                primaryResult: "Protocole complété"
-            )
-        case "cardio", "interval", "mobility":
-            return SessionExerciseResultPresentation(title: exercise)
-        default:
-            return SessionExerciseResultPresentation(title: exercise)
-        }
-    }
-
-    private func historicalLoadPresentation(
-        title: String,
-        entry: WeightHistoryEntry,
-        resultLabel: String,
-        homogeneousSuffix: String?
-    ) -> SessionExerciseResultPresentation {
-        if let storedSets = entry.sets, !storedSets.isEmpty {
-            let sets = storedSets.enumerated().compactMap { offset, set -> HistoricalLoadSet? in
-                let reps = positiveHistoricalValue(set.reps)
-                let weight = set.weight > 0 ? set.weight : nil
-                guard reps != nil || weight != nil else { return nil }
-                return HistoricalLoadSet(
-                    index: offset + 1,
-                    reps: reps,
-                    weight: weight,
-                    rir: set.rir
-                )
-            }
-            guard let first = sets.first else {
-                return SessionExerciseResultPresentation(title: title)
-            }
-
-            let homogeneous = sets.dropFirst().allSatisfy {
-                $0.reps == first.reps && $0.weight == first.weight
-            }
-            if homogeneous {
-                var parts: [String] = []
-                if let reps = first.reps {
-                    parts.append("\(sets.count) × \(reps)\(homogeneousSuffix ?? "")")
-                } else {
-                    parts.append(setCountLabel(sets.count))
-                }
-                if let weight = first.weight {
-                    parts.append(UnitSettings.shared.format(weight))
-                }
-                return SessionExerciseResultPresentation(
-                    title: title,
-                    primaryResult: parts.joined(separator: " · ")
-                )
-            }
-
-            return SessionExerciseResultPresentation(
-                title: title,
-                primaryResult: setCountLabel(sets.count),
-                detailLines: sets.compactMap { set in
-                    var parts: [String] = []
-                    if let reps = set.reps { parts.append("\(reps) \(resultLabel)") }
-                    if let weight = set.weight { parts.append(UnitSettings.shared.format(weight)) }
-                    if let rir = set.rir { parts.append("RIR \(rir)") }
-                    guard !parts.isEmpty else { return nil }
-                    return "S\(set.index) · " + parts.joined(separator: " · ")
-                }
-            )
-        }
-
-        let values = positiveHistoricalCSV(entry.reps)
-        let weight = entry.weight.flatMap { $0 > 0 ? $0 : nil }
-        let valueText = values.isEmpty
-            ? nil
-            : "\(values.joined(separator: " / ")) \(resultLabel)"
-        if let valueText {
-            return SessionExerciseResultPresentation(
-                title: title,
-                primaryResult: valueText,
-                secondaryResult: weight.map { UnitSettings.shared.format($0) }
-            )
-        }
-        return SessionExerciseResultPresentation(
-            title: title,
-            primaryResult: weight.map { UnitSettings.shared.format($0) }
-        )
-    }
-
-    private func historicalTimePresentation(
-        title: String,
-        entry: WeightHistoryEntry
-    ) -> SessionExerciseResultPresentation {
-        if let storedSets = entry.sets, !storedSets.isEmpty {
-            let sets = storedSets.enumerated().compactMap { offset, set -> HistoricalDurationSet? in
-                guard let seconds = positiveHistoricalInt(set.reps) else { return nil }
-                return HistoricalDurationSet(index: offset + 1, seconds: seconds)
-            }
-            guard let first = sets.first else {
-                return SessionExerciseResultPresentation(title: title)
-            }
-            if sets.dropFirst().allSatisfy({ $0.seconds == first.seconds }) {
-                return SessionExerciseResultPresentation(
-                    title: title,
-                    primaryResult: "\(sets.count) × \(ExerciseCalculator.formatDuration(first.seconds))"
-                )
-            }
-            return SessionExerciseResultPresentation(
-                title: title,
-                primaryResult: setCountLabel(sets.count),
-                detailLines: sets.map {
-                    "S\($0.index) · \(ExerciseCalculator.formatDuration($0.seconds))"
-                }
-            )
-        }
-
-        let durations = positiveHistoricalCSV(entry.reps).compactMap {
-            positiveHistoricalInt($0)
-        }
-        guard !durations.isEmpty else {
-            return SessionExerciseResultPresentation(title: title)
-        }
-        return SessionExerciseResultPresentation(
-            title: title,
-            primaryResult: durations
-                .map(ExerciseCalculator.formatDuration)
-                .joined(separator: " · ")
-        )
-    }
-
-    private func historicalCarryPresentation(
-        title: String,
-        entry: WeightHistoryEntry
-    ) -> SessionExerciseResultPresentation {
-        let distances = positiveHistoricalCSV(entry.reps).compactMap {
-            positiveHistoricalInt($0)
-        }
-        guard let first = distances.first else {
-            return SessionExerciseResultPresentation(title: title)
-        }
-
-        let distanceText: String
-        if distances.count > 1, distances.dropFirst().allSatisfy({ $0 == first }) {
-            distanceText = "\(distances.count) × \(first) m"
-        } else {
-            distanceText = distances.map { "\($0) m" }.joined(separator: " · ")
-        }
-        let weight = entry.weight.flatMap { $0 > 0 ? $0 : nil }
-        return SessionExerciseResultPresentation(
-            title: title,
-            primaryResult: distanceText,
-            secondaryResult: weight.map { UnitSettings.shared.format($0) }
-        )
-    }
-
-    private func positiveHistoricalCSV(_ raw: String?) -> [String] {
-        guard let raw else { return [] }
-        return raw.split(separator: ",").compactMap {
-            positiveHistoricalValue(String($0))
-        }
-    }
-
-    private func positiveHistoricalValue(_ raw: String) -> String? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")),
-              value > 0 else { return nil }
-        return trimmed
-    }
-
-    private func positiveHistoricalInt(_ raw: String) -> Int? {
-        guard let value = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-              value > 0 else { return nil }
-        return value
-    }
-
-    private func setCountLabel(_ count: Int) -> String {
-        "\(count) série\(count > 1 ? "s" : "")"
-    }
-
-    @ViewBuilder
-    private var loggedMuscleSection: some View {
-        let result = loggedMuscleResult
-        if !result.zones.isEmpty || !result.unmappedMuscles.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SessionReportSectionHeader(title: "MUSCLES SOLLICITÉS")
-                MuscleMapView(
-                    zones: result.zones,
-                    tint: Color.domainAccent(.training),
-                    displayMode: .both
-                )
-                .frame(maxWidth: .infinity)
-                .frame(height: 104)
-                if !result.unmappedMuscles.isEmpty {
-                    Text(result.unmappedMuscles.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-
-    @ViewBuilder
-    private func slotBreakdown(_ slot: SessionSlot, color: Color) -> some View {
-        let rpeStr: String? = slot.rpe.map { String(format: "RPE %.1f", $0) }
-        let durStr: String? = slot.durationMin.map { "\(Int($0))min" }
-        let parts = [rpeStr, durStr].compactMap { $0 }
-        HStack(spacing: 5) {
-            Text(slot.label.uppercased())
-                .font(.system(size: 10, weight: .bold))
-                .tracking(1)
-                .foregroundColor(color)
-            if !parts.isEmpty {
-                Text("· " + parts.joined(separator: " · "))
-                    .font(.system(size: 11, weight: .regular, design: .rounded))
-                    .foregroundColor(.gray)
-                    .monospacedDigit()
-            }
-        }
-    }
-
-    private func slotPill(label: String, name: String, color: Color) -> some View {
-        HStack(spacing: 8) {
-            Text(name.isEmpty ? label : "\(label) · \(name)")
-                .font(.appLabel.weight(.bold))
-                .foregroundColor(color)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(color.opacity(0.12))
-                .clipShape(Capsule())
-            Spacer()
         }
     }
 }
