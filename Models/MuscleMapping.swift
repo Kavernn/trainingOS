@@ -45,7 +45,7 @@ enum MuscleMapper {
     static func map(_ metadata: ExerciseMuscleMetadata) -> MuscleMappingResult {
         var scores: [MuscleZone: Int] = [:]
 
-        let primary = zone(for: metadata.muscleSpecific) ?? zone(for: metadata.muscleGroup)
+        let primary = primaryZone(metadata)
         if let primary = primary {
             scores[primary, default: 0] += 2
         }
@@ -66,6 +66,12 @@ enum MuscleMapper {
         let targets = [metadata.muscleSpecific ?? metadata.muscleGroup].compactMap { $0 } + metadata.secondaryMuscles
         let unmapped = Array(Set(targets.filter { zone(for: $0) == nil }.map(CatalogueTaxonomy.muscle))).sorted()
         return MuscleMappingResult(scoresByZone: scores, unmappedMuscles: unmapped)
+    }
+
+    /// Zone du muscle principal : spécifique reconnu, sinon groupe. Même règle pour la silhouette du récap.
+    static func primaryZone(_ metadata: ExerciseMuscleMetadata?) -> MuscleZone? {
+        guard let metadata else { return nil }
+        return zone(for: metadata.muscleSpecific) ?? zone(for: metadata.muscleGroup)
     }
 
     static func aggregate(_ metadata: [ExerciseMuscleMetadata]) -> MuscleMappingResult {
@@ -104,7 +110,10 @@ enum MuscleMapper {
             "upper chest", "lower chest", "lower_chest", "pectoral majeur",
             "pectoral majeur — chef claviculaire", "pectoral majeur — chef sternal",
             "pectoral majeur — chef costal", "chef claviculaire", "chef sternal inférieur",
-            "pectoral mineur"
+            "pectoral mineur",
+            // Noms canoniques du catalogue (CatalogueTaxonomy) absents jusqu'ici : la zone ne s'allumait
+            // que via le groupe et le muscle s'affichait en plus comme « sans zone ».
+            "pectoral supérieur", "pectoral moyen", "pectoral inférieur"
         ],
         .shoulders: [
             "épaules", "épaules post.", "shoulder", "shoulders", "deltoïde", "deltoïdes",
@@ -122,7 +131,7 @@ enum MuscleMapper {
             "core", "abdominaux", "abdominals", "abdominaux obliques", "abs", "gainage",
             "obliques", "rectus abdominis", "droit de l'abdomen", "droit de l’abdomen",
             "oblique externe", "oblique interne", "transverse", "transverse de l'abdomen",
-            "transverse de l’abdomen", "carré des lombes"
+            "transverse de l’abdomen", "carré des lombes", "droit abdominal"
         ],
         .quads: [
             "quadriceps", "quads", "quad", "vaste latéral", "vaste médial",
@@ -135,7 +144,7 @@ enum MuscleMapper {
         ],
         .traps: [
             "trapèzes", "traps", "trap", "trapezius", "trapèze supérieur",
-            "trapèze moyen",
+            "trapèze moyen", "trapèze inférieur",
             "trapèze — chef supérieur", "trapèze — chef moyen", "trapèze — chef inférieur",
             "mid_traps"
         ],
@@ -151,7 +160,7 @@ enum MuscleMapper {
         .hamstrings: [
             "ischio-jambiers", "ischiojambiers", "hamstrings", "hams", "ham",
             "biceps fémoral — longue portion", "biceps fémoral — courte portion",
-            "semi-tendineux", "semi-membraneux"
+            "semi-tendineux", "semi-membraneux", "biceps fémoral"
         ],
         .calves: [
             "mollets", "mollet", "calves", "calf", "soleus", "soléaire", "gastrocnémien",

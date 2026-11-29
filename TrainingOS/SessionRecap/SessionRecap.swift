@@ -34,6 +34,8 @@ struct RecapExerciseInput: Equatable {
     let primaryMuscle: String?    // libellé du muscle principal, nil = pas de mapping
     /// Séries du log non lisibles (todaySets vide) : nombre d'entrées brutes, pour la case Séries.
     var rawSetCount: Int = 0
+    /// Zone de silhouette du muscle principal (MuscleMapper.primaryZone), nil = muscle sans zone.
+    var zone: MuscleZone? = nil
 
     /// Séries faites : lues, sinon entrées brutes du log (exercice fait mais format illisible).
     var doneSetCount: Int { todaySets.isEmpty ? rawSetCount : todaySets.count }
@@ -137,6 +139,7 @@ struct SessionRecap: Equatable {
     let records: [RecapRecord]
     let exercises: [RecapExerciseLine]
     let muscles: [RecapMuscleLine]  // vide = section masquée
+    let zoneSets: [MuscleZone: Int] // silhouette : séries faites par zone du muscle principal ; vide = masquée
     let comparison: RecapComparison?
     let verdict: RecapVerdict?      // nil = aucun volume comparable
     let verdictSubtitle: String
@@ -182,6 +185,7 @@ enum SessionRecapBuilder {
             records: records,
             exercises: input.exercises.map { line(for: $0, today: input.date) },
             muscles: muscles(input.exercises),
+            zoneSets: zoneSets(input.exercises),
             comparison: comparisonValue,
             verdict: verdictValue,
             verdictSubtitle: subtitle(records: records.count, deltaPct: deltaPct,
@@ -406,6 +410,16 @@ enum SessionRecapBuilder {
             .sorted { ($0.sets, $1.muscle) > ($1.sets, $0.muscle) }
     }
 
+    /// Même périmètre que `muscles` (muscle principal, séries faites), agrégé par zone de silhouette.
+    static func zoneSets(_ exercises: [RecapExerciseInput]) -> [MuscleZone: Int] {
+        var out: [MuscleZone: Int] = [:]
+        for exercise in exercises where exercise.doneSetCount > 0 {
+            guard let zone = exercise.zone else { continue }
+            out[zone, default: 0] += exercise.doneSetCount
+        }
+        return out
+    }
+
     // MARK: Comparatif
 
     static func comparison(input: SessionRecapInput, last: PastSession, todayVolumes: [String: Double],
@@ -534,14 +548,15 @@ extension SessionRecapBuilder {
 
     /// Entrée du récap pour un exercice loggé : JAMAIS omis. Séries illisibles → « Fait » + log explicite.
     static func exerciseInput(name: String, log: ExerciseLogResult, tracking: String,
-                              history: [RecapHistoryEntry], muscle: String?) -> RecapExerciseInput {
+                              history: [RecapHistoryEntry], muscle: String?,
+                              zone: MuscleZone? = nil) -> RecapExerciseInput {
         let parsed = sets(from: log, tracking: tracking)
         let silent: Set<String> = ["protocol", "mobility"]   // « fait » par définition, pas une anomalie
         if parsed.isEmpty && !silent.contains(tracking) {
             recapLogger.warning("récap : séries illisibles pour \(name, privacy: .public) (\(tracking, privacy: .public), \(log.sets.count) entrée(s)) → « Fait »")
         }
         return RecapExerciseInput(name: name, tracking: tracking, isBonus: log.isBonus, todaySets: parsed,
-                                  history: history, primaryMuscle: muscle, rawSetCount: log.sets.count)
+                                  history: history, primaryMuscle: muscle, rawSetCount: log.sets.count, zone: zone)
     }
 
     static func history(from data: WeightData?) -> [RecapHistoryEntry] {
@@ -574,7 +589,8 @@ extension SessionRecapBuilder {
         let fromSnapshot = names.compactMap { name -> RecapExerciseInput? in
             guard let log = snapshot.logResults[name] else { return nil }
             return exerciseInput(name: name, log: log, tracking: tracking[name] ?? log.trackingType ?? "reps",
-                                 history: history(from: data.weights[name]), muscle: primaryMuscle(muscles[name]))
+                                 history: history(from: data.weights[name]), muscle: primaryMuscle(muscles[name]),
+                                 zone: MuscleMapper.primaryZone(muscles[name]))
         }
         let earlier = savedInputs(data: data, tracking: tracking, muscles: muscles, sessionType: sessionType,
                                   extraNames: [], excluding: Set(names))
@@ -634,7 +650,8 @@ extension SessionRecapBuilder {
                                       isBonus: (entries[name] ?? []).contains { $0.sessionType == "bonus" },
                                       todaySets: sets, history: history(from: data.weights[name]),
                                       primaryMuscle: primaryMuscle(muscles[name]),
-                                      rawSetCount: pieces.reduce(0) { $0 + $1.raw })
+                                      rawSetCount: pieces.reduce(0) { $0 + $1.raw },
+                                      zone: MuscleMapper.primaryZone(muscles[name]))
         }
     }
 

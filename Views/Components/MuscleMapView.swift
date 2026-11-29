@@ -10,15 +10,19 @@ struct MuscleMapView: View {
     let zones: Set<MuscleZone>
     let tint: Color
     let displayMode: MuscleMapDisplayMode
+    /// Opacité par zone (0…1). Vide = teinte pleine partout (comportement historique).
+    let intensity: [MuscleZone: Double]
 
     init(
         zones: Set<MuscleZone>,
         tint: Color,
-        displayMode: MuscleMapDisplayMode = .both
+        displayMode: MuscleMapDisplayMode = .both,
+        intensity: [MuscleZone: Double] = [:]
     ) {
         self.zones = zones
         self.tint = tint
         self.displayMode = displayMode
+        self.intensity = intensity
     }
 
     var body: some View {
@@ -44,7 +48,7 @@ struct MuscleMapView: View {
 
             ForEach(orientation.maskAssets.filter { zones.contains($0.zone) }) { mask in
                 imageLayer(named: mask.assetName, renderingMode: .template)
-                    .foregroundStyle(tint)
+                    .foregroundStyle(tint.opacity(intensity[mask.zone] ?? 1))
             }
         }
         .aspectRatio(2.0 / 3.0, contentMode: .fit)

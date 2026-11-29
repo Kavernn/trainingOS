@@ -150,6 +150,23 @@ final class MuscleMapperTests: XCTestCase {
         XCTAssertEqual(CatalogueTaxonomy.pattern("Isolation", group: "Quadriceps"), "isolation_leg")
     }
 
+    /// Lot 4 : noms canoniques du catalogue (utilisés en base) → zone ; ils ne s'affichent plus « sans zone ».
+    func testCatalogueCanonicalNamesMapToZone() throws {
+        let cases: [(String, MuscleZone)] = [
+            ("Pectoral supérieur", .chest), ("Pectoral moyen", .chest), ("Pectoral inférieur", .chest),
+            ("Droit abdominal", .core), ("Biceps fémoral", .hamstrings), ("Trapèze inférieur", .traps),
+            ("Grand dorsal", .generalBack), ("Brachial", .biceps)
+        ]
+        for (label, expected) in cases { XCTAssertEqual(MuscleMapper.zone(for: label), expected, label) }
+        let bench = try metadata(group: "Pectoraux", specific: "Pectoral moyen")
+        XCTAssertEqual(MuscleMapper.map(bench).unmappedMuscles, [], "zone surlignée ⇒ pas de texte « sans zone »")
+        XCTAssertEqual(MuscleMapper.primaryZone(bench), .chest)
+        XCTAssertEqual(MuscleMapper.primaryZone(try metadata(group: "Dos", specific: "Inconnu")), .generalBack,
+                       "spécifique inconnu → groupe")
+        XCTAssertNil(MuscleMapper.primaryZone(try metadata(group: "Avant-bras", specific: "Brachioradialis")),
+                     "avant-bras : aucune zone sur la silhouette")
+    }
+
     func testCanonicalTargetsWithoutSilhouetteZoneRemainVisibleAsText() throws {
         let result = MuscleMapper.aggregate([try metadata(group: "Hanches", specific: "Adducteurs", secondary: ["Fléchisseurs de hanche"])])
         XCTAssertEqual(result.unmappedMuscles, ["Adducteurs", "Fléchisseurs de hanche"])

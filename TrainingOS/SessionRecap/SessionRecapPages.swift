@@ -362,13 +362,20 @@ struct RecapDetailPage: View {
         if let top = recap.muscles.first?.sets, top > 0 {
             VStack(alignment: .leading, spacing: 12) {
                 sectionTitle("MUSCLES DU JOUR")
-                // Emplacement silhouette (lot suivant) : rien pour l'instant, les barres prennent toute la largeur.
+                if let zoneTop = recap.zoneSets.values.max(), zoneTop > 0 {
+                    // Plus de séries = accent plus plein. Plancher 0,3 : une zone travaillée reste visible.
+                    MuscleMapView(zones: Set(recap.zoneSets.keys), tint: .forge, displayMode: .both,
+                                  intensity: recap.zoneSets.mapValues { 0.3 + 0.7 * Double($0) / Double(zoneTop) })
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 150)
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(recap.muscles, id: \.muscle) { line in
                         RecapMuscleBar(line: line, fraction: Double(line.sets) / Double(top))
                     }
                 }
-                Text("Plus la barre est longue, plus tu as fait de séries.")
+                Text(recap.zoneSets.isEmpty ? "Plus la barre est longue, plus tu as fait de séries."
+                     : "Plus la zone est pleine et la barre longue, plus tu as fait de séries.")
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
             }
@@ -546,23 +553,23 @@ private extension SessionRecap {
                                todaySets: [s(205, 5), s(195, 8), s(195, 6)],
                                history: [h("2026-11-22", [s(195, 8), s(195, 7), s(195, 6)]),
                                          h("2026-11-15", [s(190, 8), s(190, 8)]),
-                                         h("2026-11-08", [s(200, 3)])], primaryMuscle: "Pectoraux"),
+                                         h("2026-11-08", [s(200, 3)])], primaryMuscle: "Pectoraux", zone: .chest),
             // Record de reps
             RecapExerciseInput(name: "Overhead Press", tracking: "reps", isBonus: false,
                                todaySets: [s(115, 10), s(115, 8)],
                                history: [h("2026-11-22", [s(115, 8), s(115, 8)]),
-                                         h("2026-11-15", [s(115, 7)])], primaryMuscle: "Épaules"),
+                                         h("2026-11-15", [s(115, 7)])], primaryMuscle: "Épaules", zone: .shoulders),
             // Stable
             RecapExerciseInput(name: "Dips", tracking: "reps", isBonus: false,
                                todaySets: [s(0, 12), s(0, 10)],
-                               history: [h("2026-11-22", [s(0, 12), s(0, 10)])], primaryMuscle: "Triceps"),
+                               history: [h("2026-11-22", [s(0, 12), s(0, 10)])], primaryMuscle: "Triceps", zone: .triceps),
             // En baisse
             RecapExerciseInput(name: "Incline DB Press", tracking: "reps", isBonus: false,
                                todaySets: [s(60, 10), s(60, 9)],
-                               history: [h("2026-11-22", [s(65, 10), s(65, 9)])], primaryMuscle: "Pectoraux"),
+                               history: [h("2026-11-22", [s(65, 10), s(65, 9)])], primaryMuscle: "Pectoraux", zone: .chest),
             // Nouveau (bonus)
             RecapExerciseInput(name: "Cable Fly", tracking: "reps", isBonus: true,
-                               todaySets: [s(30, 15), s(30, 12)], history: [], primaryMuscle: "Pectoraux")
+                               todaySets: [s(30, 15), s(30, 12)], history: [], primaryMuscle: "Pectoraux", zone: .chest)
         ]
         // Durée inconnue → case masquée dans la grille.
         return SessionRecapBuilder.build(SessionRecapInput(

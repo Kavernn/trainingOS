@@ -411,6 +411,21 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertNil(TomorrowPlan.resolve(todayDate: today, schedule: [:], program: program), "planning inconnu → carte masquée")
     }
 
+    // MARK: Silhouette (muscle principal → zone, séries faites)
+
+    func testZoneSetsFollowPrimaryMuscleAndSetCount() {
+        var lat = exo("Lat Pulldown", today: [s(160, 10), s(160, 9)], muscle: "Grand dorsal")
+        lat.zone = .generalBack
+        var row = exo("Cable Row", today: [s(150, 10), s(150, 8), s(150, 8)], muscle: "Haut du dos")
+        row.zone = .generalBack
+        var curl = exo("Curl", today: [s(30, 12)], muscle: "Biceps")
+        curl.zone = .biceps
+        let grip = exo("Wrist Curl", today: [s(20, 15)], muscle: "Fléchisseurs du poignet")   // sans zone
+        let recap = SessionRecapBuilder.build(input([lat, row, curl, grip]))
+        XCTAssertEqual(recap.zoneSets, [.generalBack: 5, .biceps: 1])
+        XCTAssertTrue(recap.muscles.contains { $0.muscle == "Fléchisseurs du poignet" }, "barre conservée sans zone")
+    }
+
     func testBonusCount() {
         let recap = SessionRecapBuilder.build(input([exo("Bench", today: [s(200, 8)]),
                                                      exo("Curl", today: [s(30, 10)], bonus: true)],
