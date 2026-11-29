@@ -933,6 +933,36 @@ final class SeanceViewModelTests: XCTestCase {
 
         override func refreshBonusDashboard() async {}
         override func recordBonusWorkout() async { recorded += 1 }
+        var confirmed = true
+        var observedDates: [String] = []
+        override func observeBonusCompletion(date: String) async -> Bool { observedDates.append(date); return confirmed }
+    }
+
+    // Lot 1 bug 3 : le succès bonus exige la relecture serveur (séance marquée terminée).
+    func testBonusFinishSuccessRequiresServerReread() async throws {
+        for (confirmed, failure) in [(true, nil), (false, nil), (true, 500)] as [(Bool, Int?)] {
+            let date = "bonus-reread-\(UUID().uuidString)"
+            defer { SessionDraftStore.clear(date: date, sessionType: "bonus") }
+            let vm = BonusOutcomeStub()
+            vm.seanceData = try extraData(date)
+            vm.logResults["Bench Press"] = recoveryLog()
+            vm.confirmed = confirmed
+            vm.failure = failure
+            await vm.finish(rpe: 7, comment: "Bonus")
+            let ok = confirmed && failure == nil
+            XCTAssertEqual(vm.showSuccess, ok, "confirmed=\(confirmed) failure=\(String(describing: failure))")
+            XCTAssertEqual(vm.recorded, ok ? 1 : 0, "HealthKit seulement si confirmé")
+            XCTAssertEqual(vm.observedDates, failure == nil ? [date] : [], "relecture après réponse serveur seulement")
+            if ok {
+                XCTAssertNil(vm.submitError)
+            } else {
+                let message = try XCTUnwrap(vm.submitError)
+                XCTAssertTrue(message.contains("Tes données restent sur cet appareil"), message)
+                XCTAssertFalse(message.contains("Injected"), "pas de détail technique brut")
+                XCTAssertTrue(vm.canRetryFinish)
+                XCTAssertEqual(SessionDraftStore.load(date: date, sessionType: "bonus").count, 1, "données locales conservées")
+            }
+        }
     }
 
     func testBonusFinalOutcomesPreserveRecoveryAndGateHealthKit() async throws {

@@ -127,8 +127,8 @@ class BonusSeanceViewModel: SeanceViewModel {
         super.init(draftSessionType: draftSessionType)
     }
 
-    /// Server completion is not acknowledgment of the current local generation.
-    func loadBonusState(
+    /// Lecture /api/seance_bonus_data, sans effet de bord. nil = échec réseau, HTTP ou décodage.
+    private func fetchBonusData(
         fetch: (URLRequest) async throws -> (Data, URLResponse) = {
             try await URLSession.authed.data(for: $0)
         }
@@ -141,6 +141,26 @@ class BonusSeanceViewModel: SeanceViewModel {
               (200..<300).contains(http.statusCode),
               let bonus = try? JSONDecoder().decode(SeanceBonusData.self, from: data)
         else { return nil }
+        return bonus
+    }
+
+    /// Lot 1 bug 3 — relecture après la fin (modèle matin/soir) : la séance bonus du jour est-elle
+    /// marquée terminée côté serveur ? Échec de lecture = non confirmé.
+    func observeBonusCompletion(date: String) async -> Bool {
+        guard !date.isEmpty, let bonus = await fetchBonusData() else {
+            bonusLogger.warning("observeBonusCompletion : relecture serveur impossible")
+            return false
+        }
+        return bonus.todayDate == date && bonus.hasBonusSession && bonus.alreadyLogged
+    }
+
+    /// Server completion is not acknowledgment of the current local generation.
+    func loadBonusState(
+        fetch: (URLRequest) async throws -> (Data, URLResponse) = {
+            try await URLSession.authed.data(for: $0)
+        }
+    ) async -> SeanceBonusData? {
+        guard let bonus = await fetchBonusData(fetch: fetch) else { return nil }
 
         if draftSessionType == "bonus",
            bonus.hasBonusSession, bonus.alreadyLogged,
@@ -177,12 +197,20 @@ class BonusSeanceViewModel: SeanceViewModel {
                 return
             }
         } catch {
-            submitError = "Erreur lors de l'enregistrement : \(error.localizedDescription)"
+            bonusLogger.error("finish bonus : envoi refusé : \(error.localizedDescription, privacy: .public)")
+            submitError = "La séance bonus n’a pas pu être enregistrée sur le serveur. Tes données restent sur cet appareil ; réessaie."
             await refreshBonusDashboard()
             return
         }
 
         await refreshBonusDashboard()
+        // Réponse serveur ≠ persistance : relecture obligatoire avant d'annoncer le succès.
+        let confirmed = await observeBonusCompletion(date: seanceData?.todayDate ?? "")
+        guard confirmed else {
+            bonusLogger.warning("finish bonus : réponse reçue mais séance non confirmée terminée")
+            submitError = "La séance bonus n’est pas confirmée par le serveur. Tes données restent sur cet appareil ; réessaie."
+            return
+        }
         if hasPerformedTrackedWork { await recordBonusWorkout() }
         showSuccess = true
     }
@@ -672,10 +700,8 @@ struct BonusSeanceView: View {
         }
         .sheet(isPresented: $showAddExercise) { addExerciseSheet }
         .sheet(isPresented: $showFinish) { finishSheet }
-        .alert("Fin de séance", isPresented: $vm.showSuccess) {
+        .alert("Séance bonus enregistrée", isPresented: $vm.showSuccess) {
             Button("OK") { Task { await loadInventory() } }
-        } message: {
-            Text("Le serveur a accepté la requête. Les données locales sont conservées ; leur synchronisation complète n’est pas confirmée.")
         }
         .alert(vm.failedExerciseNames.isEmpty ? "Erreur" : "Certains exercices n’ont pas été sauvegardés", isPresented: Binding(
             get: { vm.submitError != nil },

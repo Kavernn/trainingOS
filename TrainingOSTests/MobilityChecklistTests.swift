@@ -23,6 +23,7 @@ final class MobilityChecklistTests: XCTestCase {
             return .serverResponse(.init(success: true))
         }
         override func refreshBonusDashboard() async {}
+        override func observeBonusCompletion(date: String) async -> Bool { true }
         override func recordBonusWorkout() async { healthKitCalls += 1 }
     }
 
