@@ -30,11 +30,6 @@ enum RecapPresentationGate {
     }
 }
 
-enum WeightTrend {
-    case up(Double)
-    case down(Double)
-}
-
 struct WorkoutSeanceView: View {
     let data: SeanceData
     @ObservedObject var vm: SeanceViewModel
@@ -321,15 +316,6 @@ struct WorkoutSeanceView: View {
         let sessions: [String: SessionEntry]
     }
 
-    private func prsForRecap(_ snap: SessionRecapSnapshot) -> [(name: String, deltaWeight: Double?)] {
-        vm.prCelebrations.map { pr in
-            let logged = snap.logResults[pr.name]?.weight ?? 0
-            let prev = data.weights[pr.name]?.currentWeight ?? 0
-            let delta: Double? = prev > 0 ? logged - prev : nil
-            return (name: pr.name, deltaWeight: delta)
-        }
-    }
-
     /// Suite du flux après le récap (ou à sa place, sans instantané) : Coaching puis onDidFinish / vm.load().
     private func recapDismissed() {
         vm.prCelebrations = []
@@ -341,51 +327,12 @@ struct WorkoutSeanceView: View {
     @ViewBuilder
     private var recapSheetContent: some View {
         if let snap = recapSnapshot {
-            SessionRecapSheet(
-                snapshot: snap,
-                prs: prsForRecap(snap),
-                trends: trendsForRecap(snap),
-                inventoryTracking: inventoryTracking.isEmpty ? data.inventoryTracking : inventoryTracking,
-                inventoryUnilateral: inventoryUnilateral.isEmpty ? data.inventoryUnilateral : inventoryUnilateral,
-                exerciseMuscleMetadata: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:],
-                nextSession: nextSessionForRecap()
-            )
+            SessionRecapSheet(recap: SessionRecapBuilder.build(
+                snapshot: snap, data: data,
+                tracking: inventoryTracking.isEmpty ? data.inventoryTracking : inventoryTracking,
+                muscles: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:],
+                sessions: APIService.shared.dashboard?.sessions ?? [:]))
         }
-    }
-
-    // Phase 3 — "prochaine séance" bloc post-log.
-    // - Après AM : soir si prévu (eveningSessionName) et pas fait, sinon demain.
-    // - Après soir/bonus : demain AM.
-    // - fullProgram peut manquer → exoCount nil → nom seul (fallback).
-    private func nextSessionForRecap() -> NextSessionInfo? {
-        let secondDone = APIService.shared.dashboard?.secondSessionCompleted ?? false
-        if !isSecondSession, !isBonusSession,
-           let evName = data.eveningSessionName,
-           !secondDone {
-            let count = data.fullProgram[evName]?.count
-            return NextSessionInfo(label: "Prochaine", name: evName, exoCount: count)
-        }
-        let tomorrow = TrainingDoctrine.tomorrowSessionName(from: data.schedule)
-        let count = tomorrow == "Repos" ? nil : data.fullProgram[tomorrow]?.count
-        return NextSessionInfo(label: "Demain", name: tomorrow, exoCount: count)
-    }
-
-    // Tendance par exo (▲/▼ à côté du nom dans le récap). Skip tracking non-poids
-    // (time/protocol/carry/plyo) pour éviter "▼ 0" sur Copenhagen/Deadhang.
-    // Nouvel exo (prev=0) et delta=0 → omis du dict = rien à afficher.
-    private func trendsForRecap(_ snap: SessionRecapSnapshot) -> [String: WeightTrend] {
-        var out: [String: WeightTrend] = [:]
-        let skipTracking: Set<String> = ["time", "protocol", "carry", "plyo"]
-        for name in snap.exercises {
-            let tracking = data.inventoryTracking[name] ?? "reps"
-            if skipTracking.contains(tracking) { continue }
-            guard let logged = snap.logResults[name]?.weight, logged > 0 else { continue }
-            guard let prev = data.weights[name]?.currentWeight, prev > 0 else { continue }
-            let delta = logged - prev
-            if delta > 0.01 { out[name] = .up(delta) }
-            else if delta < -0.01 { out[name] = .down(-delta) }
-        }
-        return out
     }
 
     private func computeGhost() {

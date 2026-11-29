@@ -29,8 +29,13 @@ final class MobilityChecklistVisualTests: XCTestCase {
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.appBg))),
                     ("finish", AnyView(FinishSessionSheet(exercises: tracked, logResults: logs, elapsedMin: 12,
                         rpe: .constant(7), comment: .constant(""), onSubmit: { _, _ in }))),
-                    ("recap", AnyView(SessionRecapSheet(snapshot: snapshot, prs: [], trends: [:],
-                        inventoryTracking: ["M1": "mobility", "M2": "mobility"], inventoryUnilateral: [:], exerciseMuscleMetadata: [:])))
+                    ("recap", AnyView(SessionRecapSheet(recap: SessionRecapBuilder.build(SessionRecapInput(
+                        sessionName: snapshot.sessionName, date: "2098-10-08", programExercises: tracked,
+                        exercises: tracked.compactMap { name in snapshot.logResults[name].map {
+                            RecapExerciseInput(name: name, tracking: name.hasPrefix("M") ? "mobility" : "reps",
+                                isBonus: false, todaySets: SessionRecapBuilder.sets(from: $0), history: [], primaryMuscle: nil)
+                        } },
+                        durationMin: snapshot.durationMin, sessionRPE: snapshot.rpe, pastSessionMeta: [:])))))
                 ]
                 for (name, screen) in screens {
                     let host = UIHostingController(rootView: screen.environment(\.colorScheme, theme == .electricLight ? .light : .dark))
