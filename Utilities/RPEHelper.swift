@@ -132,13 +132,15 @@ enum RPEHelper {
         @Binding var rir: Int?   // nil = non saisi → aucune tuile cochée
         var showLabels: Bool = false
         var disabled: Bool = false
+        /// Focus Repos (4.5) : toucher la tuile choisie la désélectionne (retour à nil).
+        var allowsDeselect: Bool = false
 
         var body: some View {
             HStack(spacing: 2) {
                 ForEach(RPEHelper.options) { opt in
                     let selected = rir.map { min($0, 4) } == opt.rir
                     Button {
-                        rir = opt.rir
+                        rir = selected && allowsDeselect ? nil : opt.rir
                         triggerImpact(style: .light)
                     } label: {
                         if showLabels {

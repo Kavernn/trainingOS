@@ -327,4 +327,68 @@ final class FocusRenderSnapshotTests: XCTestCase {
             window.isHidden = true; window.rootViewController = nil
         }
     }
+
+    /// 4.5 : état Repos d'un exercice seul (S1 faite, RIR 2 choisi), 2 thèmes.
+    func testRenderRestStateAcrossTwoThemes() async throws {
+        let flagBefore = UserDefaults.standard.object(forKey: FocusModePreference.key)
+        let restBefore = UserDefaults.standard.object(forKey: AutoRestPreference.key)
+        let previous = AppTheme.shared.selectedTheme
+        var dates: [String] = []
+        defer {
+            RestTimerManager.shared.dismiss()
+            AppTheme.shared.applyTheme(previous)
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where dates.contains(where: key.contains) {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+            if let flagBefore { UserDefaults.standard.set(flagBefore, forKey: FocusModePreference.key) }
+            else { UserDefaults.standard.removeObject(forKey: FocusModePreference.key) }
+            if let restBefore { UserDefaults.standard.set(restBefore, forKey: AutoRestPreference.key) }
+            else { UserDefaults.standard.removeObject(forKey: AutoRestPreference.key) }
+        }
+        UserDefaults.standard.set(true, forKey: FocusModePreference.key)
+        UserDefaults.standard.set(true, forKey: AutoRestPreference.key)
+        let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
+        let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
+        for theme in [AppThemeOption.sinCity, .pearl] {
+            AppTheme.shared.applyTheme(theme)
+            RestTimerManager.shared.dismiss()
+            let date = "focus-shot-\(UUID().uuidString)"; dates.append(date)
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
+                today: "Pull B", todayDate: date, exerciseName: "Pendlay Row",
+                historyDate: "2026-11-15", historyWeight: 205, historyReps: "7,7,6,6")) as? [String: Any])
+            json["full_program"] = ["Pull B": ["Pendlay Row": "4x5-8", "Shrug": "3x10"]]
+            json["inventory_rest"] = ["Pendlay Row": 120]
+            let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+            let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
+            owner.seanceData = data
+            owner.startSession()
+            owner.currentPlanningLoader = { _, _ in ("stale", data) }
+            let root = TabView {
+                NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) }
+                    .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
+            }
+            let host = UIHostingController(rootView: root)
+            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+            window.rootViewController = host; window.makeKeyAndVisible()
+            func settle() async throws { for _ in 0..<5 { host.view.layoutIfNeeded(); try await Task.sleep(nanoseconds: 200_000_000) } }
+            try await settle()
+            NotificationCenter.default.post(name: FocusSwitch.debugFocusPrimaryAction, object: nil)   // S1 → Repos
+            try await Task.sleep(nanoseconds: 900_000_000); try await settle()
+            NotificationCenter.default.post(name: FocusSwitch.debugFocusRest, object: 2)             // RIR 2
+            try await settle()
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let file = "\(tag)-repos-\(theme.rawValue).png"
+            let attachment = XCTAttachment(image: image); attachment.name = file
+            attachment.lifetime = .keepAlways; add(attachment)
+            if let dir, let png = image.pngData() {
+                try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(file))
+            }
+            window.isHidden = true; window.rootViewController = nil
+        }
+    }
 }

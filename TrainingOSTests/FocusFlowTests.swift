@@ -89,6 +89,93 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertNil(active(exercise))
     }
 
+    // MARK: - 4.5 : état Repos (exercice seul)
+
+    /// Exercice seul `2x8-10`, historique 85 × 10,9, repos 90 s ; repos auto selon `autoRest`.
+    private func mountSingleWithRest(autoRest: Bool) async throws -> SeanceViewModel {
+        let restPrefBefore = UserDefaults.standard.object(forKey: AutoRestPreference.key) as? Bool
+        UserDefaults.standard.set(autoRest, forKey: AutoRestPreference.key)
+        addTeardownBlock {
+            await MainActor.run {
+                RestTimerManager.shared.dismiss()
+                if let restPrefBefore { UserDefaults.standard.set(restPrefBefore, forKey: AutoRestPreference.key) }
+                else { UserDefaults.standard.removeObject(forKey: AutoRestPreference.key) }
+            }
+        }
+        restTimer.dismiss()
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
+            today: "Pull B", todayDate: date, exerciseName: exercise,
+            historyDate: "2026-11-15", historyWeight: 85, historyReps: "10,9")) as? [String: Any])
+        json["full_program"] = ["Pull B": [exercise: "2x8-10", "Shrug": "3x10"]]
+        json["inventory_rest"] = [exercise: 90]
+        let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+        let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
+        owner.seanceData = data
+        owner.startSession()
+        owner.currentPlanningLoader = { _, _ in ("stale", data) }
+        try await mount(owner: owner, data: data)
+        return owner
+    }
+    private func rest(_ object: Any) async throws {
+        NotificationCenter.default.post(name: FocusSwitch.debugFocusRest, object: object)
+        try await Task.sleep(nanoseconds: 700_000_000)               // écriture différée du brouillon (0,5 s)
+        try await settle()
+    }
+
+    /// S1 → Repos (pas d'action principale) ; RIR et reps de S1 corrigés dans le brouillon ;
+    /// minuteur fermé → Effort S2 ; S2 = dernière → Transition sans repos.
+    func testRestStateCorrectsDoneSetThenTimerCloseReturnsToEffort() async throws {
+        let owner = try await mountSingleWithRest(autoRest: true)
+        try await step()                                              // S1 → repos
+        XCTAssertTrue(restTimer.isVisible)
+        XCTAssertEqual(restTimer.exerciseName, exercise)
+        try await step()                                              // Repos : aucune « Série terminée »
+        XCTAssertEqual(active(exercise)?.currentSetIndex, 1, "Repos : l'action principale n'avance pas")
+        XCTAssertNil(owner.logResults[exercise])
+
+        try await rest(2)                                             // tuile RIR 2
+        XCTAssertEqual(card(exercise).loadCard()?.sets[0].rir, 2)
+        try await rest(2)                                             // re-tap → désélection
+        XCTAssertNil(card(exercise).loadCard()?.sets[0].rir, "re-tap = désélection")
+        XCTAssertNil(card(exercise).loadCard()?.sets[1].rir, "aucun RIR proposé")
+        try await rest("reps+")                                       // reps de S1 : 10 → 11
+        XCTAssertEqual(card(exercise).loadCard()?.sets[0].reps, "11")
+        XCTAssertEqual(card(exercise).loadCard()?.sets[0].done, true, "S1 reste faite")
+
+        restTimer.dismiss()                                           // GO / Passer / fermeture auto
+        try await settle()
+        try await step()                                              // Effort S2 = dernière → log
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await settle()
+        XCTAssertEqual(owner.logResults[exercise]?.reps, "11,9", "correction de S1 enregistrée au log")
+        XCTAssertFalse(restTimer.isVisible, "dernière série : pas de repos (Build G)")
+        XCTAssertNotNil(active(exercise), "Transition épinglée")
+    }
+
+    /// Undo depuis le Repos : repos arrêté, retour en Effort S1 (S1 non faite).
+    func testRestStateUndoStopsTimerAndReturnsToSetOne() async throws {
+        _ = try await mountSingleWithRest(autoRest: true)
+        try await step()
+        XCTAssertTrue(restTimer.isVisible)
+        try await rest("undo")
+        XCTAssertFalse(restTimer.isVisible, "le repos lancé par S1 s'arrête")
+        XCTAssertEqual(active(exercise)?.currentSetIndex, 0)
+        XCTAssertNil(try XCTUnwrap(card(exercise).loadCard()).sets[0].done)
+        try await step()                                              // Effort S1 de nouveau actif
+        XCTAssertEqual(active(exercise)?.currentSetIndex, 1)
+    }
+
+    /// Repos auto désactivé : pas de minuteur, donc pas de Repos — l'Effort S2 suit directement.
+    func testNoRestStateWhenAutoRestDisabled() async throws {
+        let owner = try await mountSingleWithRest(autoRest: false)
+        try await step()
+        XCTAssertFalse(restTimer.isVisible)
+        try await step()                                              // S2 directement
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await settle()
+        XCTAssertNotNil(owner.logResults[exercise])
+    }
+
     // MARK: - 4.4d : superset A ↔ B
 
     private var restTimer: RestTimerManager { RestTimerManager.shared }

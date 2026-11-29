@@ -252,6 +252,95 @@ extension ExerciseCard {
         .accessibilityElement(children: .contain)
     }
 
+    // MARK: Repos (4.5) — exercice seul ; paires inchangées (4.4d)
+
+    /// Série affichée pendant le repos (celle qui vient d'être faite), nil = pas d'état Repos.
+    /// Minuteur visible et lancé pour CET exercice : sa fermeture (GO, Passer, fermeture auto) rend l'Effort S(n+1).
+    fileprivate func focusRestSetIndex(_ timer: RestTimerManager) -> Int? {
+        let i = evm.currentSetIndex - 1
+        guard focusRestAllowed, !focusShowsTransition, timer.isVisible, timer.exerciseName == name,
+              evm.sets.indices.contains(i), evm.sets[i].done else { return nil }
+        return i
+    }
+
+    /// Correction de S(n) : même binding que la ligne de série de la liste (setText → brouillon).
+    private func focusRestStep(at i: Int, reps: Bool, _ direction: Int) {
+        guard evm.sets.indices.contains(i), mayEdit else { return }
+        let field = setText(i, reps ? \.reps : \.weight)
+        field.wrappedValue = reps
+            ? ExerciseStepperEditor.stepped(field.wrappedValue, direction: direction, increment: 1,
+                                            minimum: 1, placeholder: 0, isInteger: true)
+            : ExerciseStepperEditor.stepped(field.wrappedValue, direction: direction,
+                                            increment: weightIncrement, minimum: 0, placeholder: 0, isInteger: false)
+        triggerImpact(style: .light)
+    }
+
+    /// Charge TOTALE d'une saisie (par côté si l'équipement l'exige), nil si vide.
+    private func focusTotal(_ input: String) -> Double? {
+        Double(input.replacingOccurrences(of: ",", with: ".")).map { evm.totalWeight(for: units.toStorage($0)) }
+    }
+
+    @ViewBuilder fileprivate func focusRestContent(_ i: Int, timer: RestTimerManager) -> some View {
+        let done = evm.sets[i]
+        let total = focusTotal(done.weight)
+        VStack(spacing: 4) {
+            Spacer(minLength: 8)
+            // Décompte lu à distance (téléphone au sol) : même calcul que FloatingRestTimerCard.
+            TimelineView(.periodic(from: timer.startDate ?? .now, by: 1)) { ctx in
+                let elapsed = timer.isRunning ? max(0, ctx.date.timeIntervalSince(timer.startDate ?? .now))
+                                              : Double(timer.totalSeconds - timer.remaining)
+                let remaining = max(0, timer.totalSeconds - Int(elapsed))
+                Text("\(remaining / 60):\(String(format: "%02d", remaining % 60))")
+                    .appFocusStyle()
+                    .foregroundColor(.appTextPrimary)
+                    .accessibilityLabel("Repos, \(remaining) secondes")
+            }
+            Text("Repos · S\(i + 1) faite").font(.appHeadline).foregroundColor(Color.appTextSecondary)
+            // Série faite : affichage plein (déjà enregistrée), 64 pt, corrigeable.
+            HStack(spacing: 8) {
+                if focusWeightSteppable {
+                    focusStepButton(plus: false, caption: focusWeightStepLabel,
+                                    accessibility: "Retirer \(focusWeightStepLabel) à la charge de la série \(i + 1)") { focusRestStep(at: i, reps: false, -1) }
+                }
+                Text(total.map { units.inputStr($0) } ?? "PDC")
+                    .font(.appFocusFamily(size: 64)).foregroundColor(.appTextPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity)
+                if focusWeightSteppable {
+                    focusStepButton(plus: true, caption: focusWeightStepLabel,
+                                    accessibility: "Ajouter \(focusWeightStepLabel) à la charge de la série \(i + 1)") { focusRestStep(at: i, reps: false, 1) }
+                }
+            }
+            .padding(.top, 8)
+            HStack(spacing: 8) {
+                focusStepButton(plus: false, caption: nil, accessibility: "Une répétition de moins à la série \(i + 1)") { focusRestStep(at: i, reps: true, -1) }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("×").font(.appFocusFamily(size: 36)).foregroundColor(Color.appTextSecondary)
+                    Text(done.reps).font(.appFocusFamily(size: 64)).foregroundColor(.appTextPrimary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                focusStepButton(plus: true, caption: nil, accessibility: "Une répétition de plus à la série \(i + 1)") { focusRestStep(at: i, reps: true, 1) }
+            }
+            // RIR de S(n) : mêmes tuiles que la liste, vides par défaut, re-tap = désélection.
+            RPEHelper.RIRTiles(rir: controlled($evm.sets[i].rir), showLabels: true, allowsDeselect: true)
+                .padding(.top, 8)
+                .accessibilityLabel("RIR de la série \(i + 1)")
+            if focusSetIndex != i, let next = focusReps {
+                Text("Ensuite : S\(focusSetIndex + 1) ·\(focusTotalLbs.map { units.inputStr($0) } ?? "PDC") × \(next.text)")
+                    .font(.appHeadline).foregroundColor(Color.appTextSecondary)
+                    .padding(.top, 4)
+            }
+            Spacer(minLength: 16)
+            setStateRefusalBanner
+            setUndoButton                       // undo 4.2 : arrête le repos de cette avancée → Effort S(n)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .accessibilityElement(children: .contain)
+    }
+
     /// « lbs · 80/côté » sous le total (règle E point 1 : par côté toujours suffixé).
     private func focusUnitLine(_ totalLbs: Double) -> String {
         let full = totalWithPerSide(totalLbs)                   // « 205 lbs · 80/côté »
@@ -313,6 +402,8 @@ enum FocusSwitch {
     static let debugFocusPrimaryAction = Notification.Name("trainingos.focusSwitch.debugFocusPrimaryAction")
     /// Seam de test (4.4d) : même action que le bouton d'undo croisé de la carte Focus affichée.
     static let debugFocusPairUndo = Notification.Name("trainingos.focusSwitch.debugFocusPairUndo")
+    /// Seam de test (4.5) : Repos affiché — object Int = tuile RIR touchée ; "reps+" / "reps-" = reps de S(n) ; "undo".
+    static let debugFocusRest = Notification.Name("trainingos.focusSwitch.debugFocusRest")
     #endif
 
     @MainActor static func perform(_ change: () -> Void) {
@@ -386,6 +477,8 @@ struct ExerciseCard: View {
     var pairUndo: FocusContinue? = nil
     /// 4.4d : undo du partenaire à appliquer au montage (Focus revenu ici) ; consumed() une fois appliqué.
     var pendingPairUndo: (kind: FocusPairUndoKind, consumed: () -> Void)? = nil
+    /// 4.5 : état Repos en Focus — exercice seul uniquement (false pour un membre de superset).
+    var focusRestAllowed: Bool = false
 
     @StateObject private var evm: ExerciseViewModel
     @StateObject private var editorController: ExerciseEditorPreparationController
@@ -456,8 +549,10 @@ struct ExerciseCard: View {
          pairPartnerPending: Bool = false,
          onSetCompleted: ((FocusPairUndoKind) -> Void)? = nil,
          pairUndo: FocusContinue? = nil,
-         pendingPairUndo: (kind: FocusPairUndoKind, consumed: () -> Void)? = nil) {
+         pendingPairUndo: (kind: FocusPairUndoKind, consumed: () -> Void)? = nil,
+         focusRestAllowed: Bool = false) {
         self.presentation = presentation
+        self.focusRestAllowed = focusRestAllowed
         self.focusContinue = focusContinue
         self.pairPartnerPending = pairPartnerPending
         self.onSetCompleted = onSetCompleted
@@ -1781,7 +1876,18 @@ struct ExerciseCard: View {
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPrimaryAction)) { _ in
             guard presentation == .focus else { return }
-            if focusShowsTransition { focusContinue?.action() } else { focusCompleteSet() }
+            if focusShowsTransition { focusContinue?.action() }
+            else if focusRestSetIndex(RestTimerManager.shared) == nil { focusCompleteSet() }   // Repos : pas d'action principale
+        }
+        .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusRest)) { note in
+            guard presentation == .focus, let i = focusRestSetIndex(RestTimerManager.shared) else { return }
+            if let rir = note.object as? Int {          // même effet qu'un appui sur la tuile
+                controlled($evm.sets[i].rir).wrappedValue = evm.sets[i].rir == rir ? nil : rir
+            } else if let step = note.object as? String, step.hasPrefix("reps") {   // String : un Bool passerait pour un Int (NSNumber)
+                focusRestStep(at: i, reps: true, step == "reps+" ? 1 : -1)
+            } else if note.object as? String == "undo" {
+                undoSetAdvance()                         // même action que « Annuler · S(n) »
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: FocusSwitch.debugFocusPairUndo)) { _ in
             guard presentation == .focus else { return }
@@ -2046,8 +2152,12 @@ struct ExerciseCard: View {
 
     private struct FocusEffortSection: View {
         let card: ExerciseCard
+        // Redessin au démarrage / à la fermeture du repos seulement (le décompte passe par TimelineView).
+        @ObservedObject private var timer = RestTimerManager.shared
         var body: some View {
-            if card.focusShowsTransition { card.focusTransitionContent } else { card.focusEffortContent }
+            if card.focusShowsTransition { card.focusTransitionContent }
+            else if let i = card.focusRestSetIndex(timer) { card.focusRestContent(i, timer: timer) }
+            else { card.focusEffortContent }
         }
     }
 

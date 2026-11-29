@@ -1176,7 +1176,8 @@ struct WorkoutSeanceView: View {
             } : nil,
             pendingPairUndo: presentation == .focus ? focusPendingUndo.flatMap { undo in
                 undo.exercise == name ? (kind: undo.kind, consumed: { focusPendingUndo = nil }) : nil
-            } : nil
+            } : nil,
+            focusRestAllowed: presentation == .focus && !sessionSupersets.values.contains { $0.a == name || $0.b == name }
         )
 
         // Row sous la carte selon la SOURCE réelle du poids affiché :
