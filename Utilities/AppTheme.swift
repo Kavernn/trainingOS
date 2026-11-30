@@ -73,7 +73,7 @@ enum AppThemeOption: String, CaseIterable {
         case .matrix:        return Color(hex: "00FF66")
         case .obsidianIce:   return Color(hex: "7FDBFF")
         case .cyberRose:     return Color(hex: "FF4FA3")
-        case .tokyo:         return Color(hex: "8B5CF6")
+        case .tokyo:         return Color(hex: "FF6B9E")
         case .holographic:   return Color(hex: "7EE7FF")
         case .arctic:        return Color(hex: "7DD3FC")
         case .pearl:         return Color(hex: "7C8FA6")
@@ -692,7 +692,7 @@ extension AppThemeColors {
         accent:          Color(hex: "FF6B9E"),
         accentLight:     Color(hex: "FFB3D1"),
         accentMuted:     Color(hex: "4A1030"),
-        onAccent:        .white,
+        onAccent:        .black,
         selectedControlBackground: Color(hex: "FF6B9E"),
         selectedControlForeground: Color(hex: "12063A"),
         background:      Color(hex: "1A0A48"),
@@ -839,7 +839,7 @@ extension AppThemeColors {
         accent:          Color(hex: "7C8FA6"),
         accentLight:     Color(hex: "AAB6C5"),
         accentMuted:     Color(hex: "D7C9B5"),
-        onAccent:        .white,
+        onAccent:        .black,
         selectedControlBackground: Color(hex: "61758F"),
         selectedControlForeground: .white,
         background:      Color(hex: "F6F5F2"),
@@ -1034,7 +1034,7 @@ extension AppThemeColors {
         accent:          Color(hex: "647800"),
         accentLight:     Color(hex: "CBEA16"),
         accentMuted:     Color(hex: "EEF5B8"),
-        onAccent:        Color(hex: "11140A"),
+        onAccent:        .white,
         selectedControlBackground: Color(hex: "CBEA16"),
         selectedControlForeground: Color(hex: "11140A"),
         background:      Color(hex: "F6F7EF"),
