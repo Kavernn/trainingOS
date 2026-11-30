@@ -11,7 +11,12 @@
 -- retombe sur le planning hebdomadaire ; jamais de « repos » inventé par un SET NULL).
 --
 -- Règles migrations TrainingOS : pas de dollar-quoting, pas de CREATE INDEX (la contrainte
--- UNIQUE fournit l'index), RLS + policies anon_all / service_role_all.
+-- UNIQUE fournit l'index).
+--
+-- RLS SANS policy anon (décision Vince 2026-11-30) : seul le serveur Flask accède à Supabase,
+-- avec SUPABASE_SERVICE_ROLE_KEY (api/db_core.py:20-21, rôle « service_role », qui contourne
+-- la RLS) ; l'app iOS et la Watch parlent uniquement à Vercel (Utilities/Extensions.swift:65-67,
+-- aucune URL ni clé Supabase côté client). La clé anon n'a donc AUCUN accès à cette table.
 --
 -- À EXÉCUTER PAR VINCE dans l'éditeur SQL Supabase AVANT le push du lot 1 (le serveur lit
 -- cette table en mode strict : table absente = endpoints de planning en erreur).
@@ -22,8 +27,8 @@
 --   → planning_changes_pkey, planning_changes_program_date_slot_key UNIQUE (program_id, date, slot),
 --     planning_changes_program_id_fkey / planning_changes_session_id_fkey (ON DELETE CASCADE),
 --     planning_changes_slot_check
---   SELECT tablename, policyname FROM pg_policies WHERE tablename = 'planning_changes';
---   → anon_all, service_role_all
+--   SELECT tablename, policyname, roles FROM pg_policies WHERE tablename = 'planning_changes';
+--   → service_role_all {service_role} (et aucune policy pour anon)
 
 CREATE TABLE IF NOT EXISTS public.planning_changes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -36,9 +41,6 @@ CREATE TABLE IF NOT EXISTS public.planning_changes (
 );
 
 ALTER TABLE public.planning_changes ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "anon_all" ON public.planning_changes
-    FOR ALL TO anon USING (true) WITH CHECK (true);
 
 CREATE POLICY "service_role_all" ON public.planning_changes
     FOR ALL TO service_role USING (true) WITH CHECK (true);
