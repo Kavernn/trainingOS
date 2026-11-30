@@ -552,27 +552,30 @@ final class ProgrammeViewModel: ObservableObject {
         if !ok { exerciseOrder[seance] = previous }
     }
 
+    /// Renommage = UNE requête (`rename` + `new_scheme`, atomique côté serveur) :
+    /// renomme l'exercice au catalogue et dans toutes les séances. Affichage mis
+    /// à jour seulement après succès.
     func editExercise(seance: String, oldName: String, newName: String, scheme: String) async {
         if oldName != newName {
-            // rename synce tous les jours du programme + inventaire
-            await postProgramme(["action": "rename", "jour": seance, "old_exercise": oldName, "new_exercise": newName],
-                                failure: "Renommage de « \(oldName) » non enregistré")
-            await postProgramme(["action": "scheme", "jour": seance, "exercise": newName, "scheme": scheme],
-                                failure: "Schéma de « \(newName) » non enregistré")
-            // Swift Dicts sont value types — read, mutate, write back
+            guard await postProgramme(["action": "rename", "jour": seance, "old_exercise": oldName,
+                                       "new_exercise": newName, "new_scheme": scheme],
+                                      failure: "Renommage de « \(oldName) » non enregistré") else { return }
             for key in fullProgram.keys {
                 if let oldScheme = fullProgram[key]?[oldName] {
                     fullProgram[key]?[newName] = oldScheme
                     fullProgram[key]?.removeValue(forKey: oldName)
                 }
             }
+            for key in exerciseOrder.keys {
+                exerciseOrder[key] = exerciseOrder[key]?.map { $0 == oldName ? newName : $0 }
+            }
             fullProgram[seance]?[newName] = scheme
         } else {
-            await postProgramme(["action": "scheme", "jour": seance, "exercise": oldName, "scheme": scheme],
-                                failure: "Schéma de « \(oldName) » non enregistré")
+            guard await postProgramme(["action": "scheme", "jour": seance, "exercise": oldName, "scheme": scheme],
+                                      failure: "Schéma de « \(oldName) » non enregistré") else { return }
             fullProgram[seance]?[oldName] = scheme
         }
-        if !lastSaveError { showSaveSuccess("Exercice modifié") }
+        showSaveSuccess("Exercice modifié")
     }
 
     // MARK: - Mutations planning

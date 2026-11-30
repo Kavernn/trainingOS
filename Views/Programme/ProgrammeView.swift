@@ -2664,8 +2664,16 @@ struct EditSchemeSheet: View {
     @State private var initialName: String = ""
     @State private var initialScheme: String = ""
     @State private var confirmDiscard = false
+    @State private var confirmRename = false
 
     private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !scheme.isEmpty }
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
+
+    private func save() {
+        guard !trimmedName.isEmpty, !scheme.isEmpty else { return }
+        onSave(trimmedName, scheme)
+        dismiss()
+    }
     private var isDirty: Bool { name != initialName || scheme != initialScheme }
 
     private var lastLogLabel: String? {
@@ -2776,10 +2784,8 @@ struct EditSchemeSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") {
-                        let trimmed = name.trimmingCharacters(in: .whitespaces)
-                        guard !trimmed.isEmpty, !scheme.isEmpty else { return }
-                        onSave(trimmed, scheme)
-                        dismiss()
+                        // Un renommage touche le catalogue entier : confirmation obligatoire.
+                        if trimmedName != initialName { confirmRename = true } else { save() }
                     }
                     .foregroundColor(canSave ? Color.forge : .gray)
                     .disabled(!canSave)
@@ -2791,6 +2797,12 @@ struct EditSchemeSheet: View {
                 Button("Continuer", role: .cancel) {}
             } message: {
                 Text("Les valeurs saisies seront perdues.")
+            }
+            .alert("Renommer partout ?", isPresented: $confirmRename) {
+                Button("Renommer partout", role: .destructive) { save() }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("« \(initialName) » deviendra « \(trimmedName) ». Cela renomme l'exercice dans tout le catalogue et dans toutes les séances.")
             }
         }
         .onAppear {

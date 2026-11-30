@@ -266,7 +266,7 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     private func vmWithWriter(fail: Bool, calls: Counter = Counter()) -> ProgrammeViewModel {
         let writer = ProgrammeWriter(
-            programme: { _ in calls.programme += 1; if fail { throw APIError.serverError(500, "boom") } },
+            programme: { body in calls.programme += 1; calls.bodies.append(body); if fail { throw APIError.serverError(500, "boom") } },
             morning: { _, _ in calls.morning += 1; if fail { throw APIError.serverError(500, "boom") } },
             evening: { _, _ in calls.evening += 1; if fail { throw APIError.serverError(500, "boom") } }
         )
@@ -275,7 +275,7 @@ final class ProgrammeViewModelTests: XCTestCase {
         return vm
     }
 
-    final class Counter { var programme = 0; var morning = 0; var evening = 0 }
+    final class Counter { var programme = 0; var morning = 0; var evening = 0; var bodies: [[String: Any]] = [] }
 
     func test_createSeance_failure_showsNothingAndExplains() async {
         let vm = vmWithWriter(fail: true)
@@ -366,5 +366,29 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.eveningSchedule["Mar"], "Core")
         XCTAssertEqual(calls.evening, 1)
         XCTAssertNil(vm.mutationError)
+    }
+
+    // MARK: - Lot 0 point 2 : renommage = une seule requête rename + new_scheme
+
+    func test_editExercise_rename_sendsSingleAtomicRequest() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.fullProgram = ["Push A": ["Bench": "4x8"], "Push B": ["Bench": "3x10"]]
+        vm.exerciseOrder = ["Push A": ["Bench"], "Push B": ["Bench"]]
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench Press", scheme: "5x5")
+        XCTAssertEqual(calls.programme, 1)
+        XCTAssertEqual(calls.bodies.first?["action"] as? String, "rename")
+        XCTAssertEqual(calls.bodies.first?["new_scheme"] as? String, "5x5")
+        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench Press": "5x5"])
+        XCTAssertEqual(vm.fullProgram["Push B"], ["Bench Press": "3x10"])
+        XCTAssertEqual(vm.exerciseOrder["Push B"], ["Bench Press"])
+    }
+
+    func test_editExercise_renameFailure_keepsOldName() async {
+        let vm = vmWithWriter(fail: true)
+        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench Press", scheme: "5x5")
+        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "4x8"])
+        XCTAssertNotNil(vm.mutationError)
     }
 }
