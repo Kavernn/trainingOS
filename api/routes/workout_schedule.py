@@ -532,6 +532,156 @@ def api_session_override():
     return jsonify(override or {})
 
 
+def _effective_week_payload(program: dict, start: str, end: str) -> dict:
+    import db as _db
+    from planner import effective_days
+    return {"program_id": _db.get_active_program_id(), "start": start, "end": end,
+            "days": effective_days(start, end, program)}
+
+
+@workout_schedule_bp.route("/api/effective_week")
+def api_effective_week():
+    """Planning effectif (hebdo + changements datés) de la semaine courante et suivante."""
+    from planner import load_program, planning_window
+    try:
+        start, end = planning_window()
+        return jsonify(_effective_week_payload(load_program(), start, end))
+    except Exception as e:
+        logger.warning("effective_week indisponible: %s", e)
+        return jsonify({"error": "planning_unavailable"}), 503
+
+
+@workout_schedule_bp.route("/api/planning_change", methods=["POST"])
+def api_planning_change():
+    """Modifie le planning effectif. Réponse = semaine effective relue (jamais optimiste).
+
+    {action: "set", date, slot, session|null, scope}
+    {action: "swap", a: {date, slot}, b: {date, slot}, scope}
+    {action: "move", from: {date, slot}, to: {date, slot}, scope}   (origine → repos)
+    {action: "restore", date}        (les 2 créneaux reviennent au planning hebdo)
+    {action: "restore_week"}         (aujourd'hui → dimanche reviennent au planning hebdo)
+    scope "week" = changements datés ; "always" = planning hebdomadaire (et efface les
+    changements datés des créneaux touchés). Dates passées ou hors fenêtre : refusées.
+    """
+    import db as _db
+    from datetime import datetime, timedelta
+    from planner import (load_program, planning_window, get_today_date, effective_days,
+                         weekday_key, PLANNING_SLOTS)
+    data = request.get_json() or {}
+    action = data.get("action")
+    scope = data.get("scope", "week")
+    if scope not in ("week", "always"):
+        return jsonify({"error": "scope invalide (week | always)"}), 400
+    today = get_today_date()
+    start, end = planning_window(today)
+    program = load_program()
+    if not program:
+        return jsonify({"error": "Aucun programme actif"}), 409
+
+    def check_date(date):
+        try:
+            if datetime.strptime(date or "", "%Y-%m-%d").strftime("%Y-%m-%d") != date:
+                raise ValueError
+        except ValueError:
+            return jsonify({"error": f"date invalide : {date!r}"}), 400
+        if date < today:
+            return jsonify({"error": f"{date} est passée : non modifiable"}), 409
+        if date > end:
+            return jsonify({"error": f"{date} hors de la fenêtre modifiable (jusqu'au {end})"}), 400
+        return None
+
+    def ref(obj):
+        obj = obj or {}
+        err = check_date(obj.get("date"))
+        if err:
+            return None, err
+        if obj.get("slot") not in PLANNING_SLOTS:
+            return None, (jsonify({"error": "slot invalide (morning | evening)"}), 400)
+        return (obj["date"], obj["slot"]), None
+
+    try:
+        days = {d["date"]: d for d in effective_days(start, end, program)}
+    except Exception as e:
+        logger.warning("planning_change: planning illisible: %s", e)
+        return jsonify({"error": "Planning illisible — rien n'a été modifié"}), 503
+
+    def effective(r):
+        return days[r[0]][r[1]]["session"]
+
+    clears: list = []
+    if action == "set":
+        r, err = ref(data)
+        if err:
+            return err
+        session = data.get("session")
+        if session is not None and session not in program:
+            return jsonify({"error": f"Séance inconnue dans le programme actif : {session!r}"}), 400
+        writes = [(r, session)]
+    elif action in ("swap", "move"):
+        a, err = ref(data.get("a") if action == "swap" else data.get("from"))
+        if err:
+            return err
+        b, err = ref(data.get("b") if action == "swap" else data.get("to"))
+        if err:
+            return err
+        if a == b:
+            return jsonify({"error": "Les deux créneaux sont identiques"}), 400
+        writes = ([(a, effective(b)), (b, effective(a))] if action == "swap"
+                  else [(b, effective(a)), (a, None)])
+    elif action in ("restore", "restore_week"):
+        if action == "restore":
+            err = check_date(data.get("date"))
+            if err:
+                return err
+            clears = [data["date"]]
+        else:
+            sunday = (datetime.strptime(start, "%Y-%m-%d") + timedelta(days=6)).strftime("%Y-%m-%d")
+            d = datetime.strptime(today, "%Y-%m-%d")
+            while d.strftime("%Y-%m-%d") <= sunday:
+                clears.append(d.strftime("%Y-%m-%d"))
+                d += timedelta(days=1)
+        writes = []
+    else:
+        return jsonify({"error": "action inconnue"}), 400
+
+    # ponytail: écritures séquentielles sans transaction — un échec au milieu d'un
+    # échange laisse un seul créneau écrit (signalé partial=true). RPC si ça arrive.
+    done = 0
+    def failed(msg):
+        return jsonify({"error": msg, "partial": done > 0}), 500
+
+    if clears and not _db.clear_planning_changes(clears):
+        return failed("Rétablissement non enregistré")
+    if scope == "week":
+        for (date, slot), session in writes:
+            if session == days[date][slot]["planned"]:
+                ok = _db.clear_planning_changes([date], (slot,))
+            else:
+                ok = _db.set_planning_change(date, slot, session)
+            if not ok:
+                return failed(f"Changement du {date} ({slot}) non enregistré")
+            done += 1
+    elif writes:
+        morning = {weekday_key(d): sess for (d, slot), sess in writes if slot == "morning"}
+        evening_changes = {weekday_key(d): sess for (d, slot), sess in writes if slot == "evening"}
+        if morning and not _db.set_relational_week_schedule(morning):
+            return failed("Planning hebdomadaire (matin) non enregistré")
+        done += 1
+        if evening_changes:
+            evening = dict(_db.get_evening_week_schedule(strict=True) or {})
+            for day, sess in evening_changes.items():
+                if sess:
+                    evening[day] = sess
+                else:
+                    evening.pop(day, None)
+            if not _db.set_evening_week_schedule(evening):
+                return failed("Planning hebdomadaire (soir) non enregistré")
+        for (date, slot), _ in writes:
+            if not _db.clear_planning_changes([date], (slot,)):
+                return failed(f"Changement daté du {date} non effacé")
+    return jsonify(_effective_week_payload(program, start, end))
+
+
 @workout_schedule_bp.route("/api/progression_suggestions")
 def api_progression_suggestions():
     import smart_progression as sp

@@ -771,7 +771,10 @@ def make_store():
         return copy.deepcopy(store.get(_sched_key("morning_schedule", program_id), {}))
 
     def set_relational_week_schedule(schedule, program_id=None):
-        store[_sched_key("morning_schedule", program_id)] = copy.deepcopy(schedule)
+        # Miroir du réel : upsert des seuls jours fournis (None = session_id NULL).
+        current = store.setdefault(_sched_key("morning_schedule", program_id), {})
+        for day, session in schedule.items():
+            current[day] = session
         return True
 
     def get_evening_week_schedule(*, strict=False, program_id=None):
@@ -816,6 +819,27 @@ def make_store():
     def get_session_supersets(program_id=None):
         # Retour dict vide — pas de supersets configurés dans les fixtures.
         return {}
+
+    # Changements datés (migration 114) : {(program_id, date, slot): session | None}.
+    def get_planning_changes(start, end, *, program_id=None):
+        pid = program_id or store.get("active_program_id", "test-program-id")
+        out = {}
+        for (p, date, slot), session in store.get("planning_changes", {}).items():
+            if p == pid and start <= date <= end:
+                out.setdefault(date, {})[slot] = session
+        return out
+
+    def set_planning_change(date, slot, session_name, program_id=None):
+        pid = program_id or store.get("active_program_id", "test-program-id")
+        store.setdefault("planning_changes", {})[(pid, date, slot)] = session_name
+        return True
+
+    def clear_planning_changes(dates, slots=("morning", "evening"), program_id=None):
+        pid = program_id or store.get("active_program_id", "test-program-id")
+        changes = store.setdefault("planning_changes", {})
+        for key in [k for k in changes if k[0] == pid and k[1] in dates and k[2] in slots]:
+            del changes[key]
+        return True
 
     def get_session_override():
         # None par défaut — pas d'override. Sans ce fake, planner.get_today()
@@ -1017,6 +1041,9 @@ def make_store():
         get_cycle_start_date=get_cycle_start_date,
         set_cycle_start_date=set_cycle_start_date,
         get_session_supersets=get_session_supersets,
+        get_planning_changes=get_planning_changes,
+        set_planning_change=set_planning_change,
+        clear_planning_changes=clear_planning_changes,
         get_session_override=get_session_override,
         set_session_override=set_session_override,
         get_workout_session_by_type=get_workout_session_by_type,

@@ -40,6 +40,7 @@ class CatchupTargetsTests(unittest.TestCase):
             "Dim": "Lower B", "Lun": "Repos", "Mar": "Upper A", "Mer": "Conditioning"}
         self.db.get_evening_week_schedule.return_value = {}
         self.db.get_session_override.return_value = None
+        self.db.get_planning_changes.return_value = {}
         self.db.get_workout_session_by_type.return_value = None
         self.db.get_nutrition_entries.return_value = [{"calories": 400, "proteines": 25}]
         self.db.delete_nutrition_entries_for_date.return_value = True
@@ -92,7 +93,9 @@ class CatchupTargetsTests(unittest.TestCase):
         self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "rest")
 
     def test_date_scoped_override(self):
-        self.db.get_session_override.return_value = {"date": "2026-09-27", "session": "Upper A"}
+        # Changement daté (planning_changes) : ne vaut que pour SA date.
+        self.db.get_planning_changes.side_effect = lambda start, end, program_id=None: (
+            {"2026-09-27": {"morning": "Upper A"}} if start <= "2026-09-27" <= end else {})
         self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "light")
         self.assertEqual(nutrition.resolve_daily_target("2026-09-28")["day_type"], "rest")
 

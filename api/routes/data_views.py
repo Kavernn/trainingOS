@@ -372,6 +372,7 @@ def api_dashboard_context():
     """
     from db_programs import (get_active_program_id, get_full_program,
                              get_relational_week_schedule, get_evening_week_schedule)
+    # get_planning_changes passe par la façade db (comme effective_days).
     from blocks import get_strength_exercises
     from utils import cap_scheme_sets
 
@@ -391,9 +392,17 @@ def api_dashboard_context():
         flat = {name: {ex: cap_scheme_sets(scheme)
                        for ex, scheme in get_strength_exercises(session).items()}
                 for name, session in program.items()}
+        from planner import effective_days, planning_window
+        start, end = planning_window(date)
         response = jsonify({"schema_version": 1, "date": date,
                             "active_program_id": active, "current_program_id": active,
                             "schedule": schedule, "evening_schedule": evening,
+                            # Planning effectif (hebdo + changements datés) : seule source
+                            # de « quelle séance tel jour » pour l'app.
+                            "effective_week": {"start": start, "end": end,
+                                               "days": effective_days(
+                                                   start, end, flat, weekly=schedule,
+                                                   evening_weekly=evening, program_id=active)},
                             "full_program": flat, "session_order": list(flat),
                             "exercise_order": {name: list(exercises) for name, exercises in flat.items()}})
         response.headers["Cache-Control"] = "no-store"
@@ -460,7 +469,15 @@ def api_programme_data():
     exercise_order     = {seance: list(exs.keys()) for seance, exs in flat_program.items()}
     from db import get_current_1rm_estimates
     inventory_1rm = {r["name"]: r["estimated_1rm"] for r in get_current_1rm_estimates()}
+    # Planning effectif uniquement pour le programme actif (un programme consulté n'a
+    # pas de « séance du jour ») ; null sinon. Erreur de lecture → la requête échoue.
+    effective_week = None
+    if program_id and program_id == active_program_id:
+        from planner import effective_days, planning_window
+        start, end = planning_window()
+        effective_week = {"start": start, "end": end, "days": effective_days(start, end, flat_program)}
     return jsonify({
+        "effective_week":      effective_week,
         "full_program":        flat_program,
         "session_order":       list(flat_program.keys()),
         "schedule":            schedule,

@@ -57,6 +57,7 @@ class TestWorkoutDayContext(BaseRouteTest):
 
     def test_override_must_match_exact_date(self):
         from planner import sessions_for_date
-        with patch.object(sys.modules["db"], "get_session_override",
-                          return_value={"date": "2026-09-24", "session": "Thursday AM"}):
+        changes = lambda start, end, program_id=None: (
+            {"2026-09-24": {"morning": "Thursday AM"}} if start <= "2026-09-24" <= end else {})
+        with patch.object(sys.modules["db"], "get_planning_changes", side_effect=changes):
             self.assertEqual("Jambes B", sessions_for_date("2026-09-27", self.program)[0])

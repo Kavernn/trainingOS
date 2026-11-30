@@ -93,31 +93,79 @@ def _montreal_now() -> datetime:
     return utc_now.astimezone(timezone(timedelta(hours=offset)))
 
 
-def sessions_for_date(date: str, program: dict | None = None) -> tuple[str, str | None]:
-    """Resolve both slots for ONE explicit local date and active-program payload.
+# ---------------------------------------------------------------------------
+# Planning effectif (lot 1) : planning hebdomadaire + changements datés
+# ---------------------------------------------------------------------------
 
-    A dated manual override remains supported; a foreign program's session can
-    never become executable merely because the global schedule still names it.
+WEEKDAY_KEYS = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
+PLANNING_SLOTS = ("morning", "evening")
+# Fenêtre des changements datés : semaine courante + suivante (lun → dim+7).
+# Hors fenêtre aucun changement n'est accepté, donc le planning hebdo y est exact.
+PLANNING_WINDOW_DAYS = 14
+
+
+def weekday_key(date: str) -> str:
+    return WEEKDAY_KEYS[datetime.strptime(date, "%Y-%m-%d").weekday()]
+
+
+def planning_window(today: str | None = None) -> tuple[str, str]:
+    """(lundi de la semaine de `today`, lundi + 13 jours), ISO."""
+    from datetime import timedelta
+    d = datetime.strptime(today or get_today_date(), "%Y-%m-%d")
+    start = d - timedelta(days=d.weekday())
+    return start.strftime("%Y-%m-%d"), (start + timedelta(days=PLANNING_WINDOW_DAYS - 1)).strftime("%Y-%m-%d")
+
+
+def effective_days(start: str, end: str, program: dict | None = None, *,
+                   weekly: dict | None = None, evening_weekly: dict | None = None,
+                   program_id: str | None = None) -> list[dict]:
+    """SEULE résolution de « quelle séance tel jour » (programme actif).
+
+    Par jour et par créneau : {"session", "planned", "modified"} où `session` =
+    changement daté s'il existe (None = repos), sinon planning hebdomadaire ;
+    `planned` = séance du planning hebdomadaire ; `modified` = session ≠ planned.
+    Une séance absente de `program` n'est jamais exécutable (→ None).
+    Une erreur de lecture des changements remonte (jamais « pas de changement » inventé).
+    `weekly` / `evening_weekly` / `program_id` : déjà lus par l'appelant (évite une relecture).
     """
     import db as _db
-    day = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][datetime.strptime(date, "%Y-%m-%d").weekday()]
-    morning = (_db.get_relational_week_schedule() or {}).get(day, "Repos")
-    try:
-        override = _db.get_session_override()
-        if override and override.get("date") == date and override.get("session"):
-            morning = override["session"]
-    except Exception:
-        pass
-    if program is not None and morning not in program:
-        morning = "Repos"
-    evening = (_db.get_evening_week_schedule() or {}).get(day)
-    if program is not None and evening not in program:
-        evening = None
-    # Soir vide ou Repos = aucune séance du soir (None), sans exception : plus de
-    # recopie silencieuse du matin (séance 2 fantôme, 24 nov 2026).
-    if not evening or evening == "Repos":
-        evening = None
-    return morning or "Repos", evening
+    from datetime import timedelta
+    if weekly is None:
+        weekly = _db.get_relational_week_schedule() or {}
+    if evening_weekly is None:
+        evening_weekly = _db.get_evening_week_schedule() or {}
+    changes = _db.get_planning_changes(start, end, program_id=program_id)
+
+    def valid(name):
+        if not name or name == "Repos":
+            return None
+        return name if program is None or name in program else None
+
+    days = []
+    d = datetime.strptime(start, "%Y-%m-%d")
+    last = datetime.strptime(end, "%Y-%m-%d")
+    while d <= last:
+        iso = d.strftime("%Y-%m-%d")
+        day = WEEKDAY_KEYS[d.weekday()]
+        entry = {"date": iso, "day": day}
+        for slot, source in (("morning", weekly), ("evening", evening_weekly)):
+            planned = valid(source.get(day))
+            dated = changes.get(iso, {})
+            session = valid(dated[slot]) if slot in dated else planned
+            entry[slot] = {"session": session, "planned": planned, "modified": session != planned}
+        days.append(entry)
+        d += timedelta(days=1)
+    return days
+
+
+def resolve_day(date: str, program: dict | None = None) -> dict:
+    return effective_days(date, date, program)[0]
+
+
+def sessions_for_date(date: str, program: dict | None = None) -> tuple[str, str | None]:
+    """(matin ou "Repos", soir ou None) du planning effectif — via effective_days."""
+    day = resolve_day(date, program)
+    return day["morning"]["session"] or "Repos", day["evening"]["session"]
 
 
 def get_today() -> str:

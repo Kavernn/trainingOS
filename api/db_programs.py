@@ -799,3 +799,85 @@ def set_evening_week_schedule(schedule: dict, program_id: str | None = None) -> 
                 return False
         db_core.logger.error("set_evening_week_schedule error: %s", e)
         return False
+
+
+# ── Changements datés du planning (migration 114, lot 1 Programme) ─────────────
+# Planning effectif = weekly_schedule (permanent) + planning_changes (datés).
+# Lecture stricte : une erreur remonte (jamais un « aucun changement » inventé).
+
+PLANNING_SLOTS = ("morning", "evening")
+
+
+def get_planning_changes(start: str, end: str, *, program_id: str | None = None) -> dict:
+    """{date: {slot: session_name | None}} pour start ≤ date ≤ end (ISO).
+
+    Un créneau présent avec None = repos explicite ; absent = pas de changement.
+    Lève RuntimeError si la base est indisponible.
+    """
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError("Planning changes unavailable")
+    pid = program_id or get_active_program_id(strict=True)
+    if not pid:
+        return {}
+    resp = (
+        db_core._client.table("planning_changes")
+        .select("date, slot, session_id, program_sessions(name)")
+        .eq("program_id", pid)
+        .gte("date", start)
+        .lte("date", end)
+        .execute()
+    )
+    if resp.data is None:
+        raise RuntimeError("Planning changes unavailable")
+    result: dict = {}
+    for row in resp.data:
+        session = row.get("program_sessions") or {}
+        name = session.get("name") if row.get("session_id") else None
+        result.setdefault(str(row["date"])[:10], {})[row["slot"]] = name
+    return result
+
+
+def set_planning_change(date: str, slot: str, session_name: str | None,
+                        program_id: str | None = None) -> bool:
+    """Upsert le changement daté (date, slot). session_name None = repos ce jour-là."""
+    if db_core._client is None or db_core.MODE == "OFFLINE" or slot not in PLANNING_SLOTS:
+        return False
+    try:
+        pid = program_id or get_active_program_id(strict=True)
+        if not pid:
+            return False
+        session_id = None
+        if session_name:
+            rows = (db_core._client.table("program_sessions").select("id")
+                    .eq("program_id", pid).eq("name", session_name).limit(1).execute().data)
+            if not rows:
+                db_core.logger.error("set_planning_change: séance '%s' absente du programme %s", session_name, pid)
+                return False
+            session_id = rows[0]["id"]
+        db_core._client.table("planning_changes").upsert(
+            {"program_id": pid, "date": date, "slot": slot, "session_id": session_id},
+            on_conflict="program_id,date,slot",
+        ).execute()
+        return True
+    except Exception as e:
+        db_core.logger.error("set_planning_change error: %s", e)
+        return False
+
+
+def clear_planning_changes(dates: list, slots: tuple = PLANNING_SLOTS,
+                           program_id: str | None = None) -> bool:
+    """Supprime les changements datés des dates/créneaux donnés (retour au planning hebdo)."""
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        return False
+    if not dates:
+        return True
+    try:
+        pid = program_id or get_active_program_id(strict=True)
+        if not pid:
+            return False
+        (db_core._client.table("planning_changes").delete()
+         .eq("program_id", pid).in_("date", list(dates)).in_("slot", list(slots)).execute())
+        return True
+    except Exception as e:
+        db_core.logger.error("clear_planning_changes error: %s", e)
+        return False

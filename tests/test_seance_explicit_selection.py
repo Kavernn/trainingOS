@@ -25,7 +25,7 @@ class TestSeanceExplicitSelection(BaseRouteTest):
             "get_full_program": self.program,
             "get_relational_week_schedule": {"Dim": "B"},
             "get_evening_week_schedule": {"Dim": "PM"},
-            "get_session_override": {"date": "2088-09-26", "session": "A"},
+            "get_planning_changes": {"2088-09-26": {"morning": "A"}},
             "get_session_plan_overrides": [],
         }.items():
             p = patch.object(self.db, name, return_value=value)

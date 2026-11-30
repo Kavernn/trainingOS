@@ -166,6 +166,9 @@ from db_programs import (
     set_program_exercise_meta,
     get_session_override,
     set_session_override,
+    get_planning_changes,
+    set_planning_change,
+    clear_planning_changes,
     get_cycle_start_date,
     set_cycle_start_date,
 )
