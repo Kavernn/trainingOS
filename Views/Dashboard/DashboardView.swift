@@ -101,7 +101,7 @@ struct DashboardView: View {
         case .extras:     extrasSection
         case .budget:     budgetSection
         case .sleep:      EveningSleepCard()
-        case .tomorrow:   TomorrowPreviewStrip(dash: dash)
+        case .tomorrow:   TomorrowPreviewStrip(dash: dash, plan: api.dashboardPlan)
         }
     }
 

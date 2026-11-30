@@ -402,15 +402,26 @@ final class SessionRecapTests: XCTestCase {
         let program: [String: [String: SafeString]] = [
             "Legs": ["Squat": SafeString("5x5"), "RDL": SafeString("3x8")],
             "Push A": ["Bench": SafeString("5x5")]]
+        func plan(_ schedule: [String: String], _ week: EffectiveWeek? = nil) -> DashboardPlan {
+            DashboardPlan(programme: .init(active_program_id: "p", current_program_id: "p", schedule: schedule,
+                                           full_program: program, effective_week: week), eveningSchedule: [:])
+        }
         // 29 nov. 2026 = dimanche → demain lundi 30. Legs déplacée du mardi au lundi dans le planning.
-        let moved = TomorrowPlan.resolve(todayDate: today, schedule: ["Lun": "Legs", "Mar": "Push A"], program: program)
+        let moved = TomorrowPlan.resolve(todayDate: today, plan: plan(["Lun": "Legs", "Mar": "Push A"]))
         XCTAssertEqual(moved, TomorrowPlan(kind: .session(name: "Legs", exerciseCount: 2), weekday: "LUN", day: 30))
         // Calculé depuis la date du payload, pas l'heure de l'appareil.
-        XCTAssertEqual(TomorrowPlan.resolve(todayDate: "2026-11-30", schedule: ["Mar": "Push A"], program: program)?.kind,
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: "2026-11-30", plan: plan(["Mar": "Push A"]))?.kind,
                        .session(name: "Push A", exerciseCount: 1))
         // Séance hors programme actif → repos (même règle que sessions_for_date).
-        XCTAssertEqual(TomorrowPlan.resolve(todayDate: today, schedule: ["Lun": "Ancienne"], program: program)?.kind, .rest)
-        XCTAssertNil(TomorrowPlan.resolve(todayDate: today, schedule: [:], program: program), "planning inconnu → carte masquée")
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: today, plan: plan(["Lun": "Ancienne"]))?.kind, .rest)
+        XCTAssertNil(TomorrowPlan.resolve(todayDate: today, plan: nil), "planning inconnu → carte masquée")
+        // Lot 1 : un changement daté de demain gagne sur le planning hebdomadaire.
+        let week = EffectiveWeek(start: "2026-11-23", end: "2026-12-06", days: [
+            EffectiveDay(date: "2026-11-30", day: "Lun",
+                         morning: EffectiveSlot(session: "Push A", planned: "Legs", modified: true),
+                         evening: EffectiveSlot(session: nil, planned: nil, modified: false))])
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: today, plan: plan(["Lun": "Legs"], week))?.kind,
+                       .session(name: "Push A", exerciseCount: 1))
     }
 
     // MARK: Silhouette (muscle principal → zone, séries faites)

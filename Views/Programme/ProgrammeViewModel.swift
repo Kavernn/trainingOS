@@ -69,12 +69,51 @@ final class ProgrammeViewModel: ObservableObject {
         await loadData(programId: nil, mode: .refresh, invalidate: invalidate)
     }
 
+    /// Planning effectif (hebdo + changements datés) du programme actif, tel que
+    /// résolu par le serveur. nil pour un programme consulté non actif.
+    @Published private(set) var effectiveWeek: EffectiveWeek?
+
+    /// Séance du matin effective — même résolution que Séance et le dashboard.
     func plannedMorning(on date: Date) -> String? {
-        // Programme presents planning, not a dated execution override/recovery.
-        // This is the same active/date/weekly identity used by DashboardPlan.
-        guard !activeProgramId.isEmpty, loadedProgramId == activeProgramId,
-              let name = schedule[TrainingDoctrine.dayName(on: date)],
-              !name.isEmpty, name != "Repos", fullProgram[name] != nil else { return nil }
+        guard !activeProgramId.isEmpty, loadedProgramId == activeProgramId else { return nil }
+        let name = effectiveWeek?.day(on: date).map { $0.morning.session }
+            ?? schedule[TrainingDoctrine.dayName(on: date)]
+        guard let name, !name.isEmpty, name != "Repos", fullProgram[name] != nil else { return nil }
+        return name
+    }
+
+    /// Onglet Semaine : séance du créneau pour un jour de la semaine COURANTE (lun → dim),
+    /// planning effectif ; planning hebdo si la semaine effective n'est pas chargée
+    /// (programme consulté non actif). nil = repos / aucune séance.
+    func weekSlot(day: String, evening: Bool) -> String? {
+        let name: String?
+        if let effective = effectiveWeek?.days.prefix(7).first(where: { $0.day == day }) {
+            name = evening ? effective.evening.session : effective.morning.session
+        } else {
+            name = evening ? eveningSchedule[day] : schedule[day]
+        }
+        guard let name, !name.isEmpty, name != "Repos" else { return nil }
+        return name
+    }
+
+    static func effectiveWeek(from json: [String: Any]) -> EffectiveWeek? {
+        guard let raw = json["effective_week"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: raw) else { return nil }
+        return try? JSONDecoder().decode(EffectiveWeek.self, from: data)
+    }
+
+    /// Soir effectif du payload brut (avant applyJSON) : semaine effective, sinon planning du soir.
+    private func effectiveEveningName(json: [String: Any], evening: [String: String], date: Date) -> String? {
+        if let day = Self.effectiveWeek(from: json)?.day(on: date) { return day.evening.session }
+        return evening[TrainingDoctrine.dayName(on: date)]
+    }
+
+    /// Séance du soir effective (nil = aucune). Même règle que plannedMorning.
+    func plannedEvening(on date: Date) -> String? {
+        guard !activeProgramId.isEmpty, loadedProgramId == activeProgramId else { return nil }
+        let name = effectiveWeek?.day(on: date).map { $0.evening.session }
+            ?? eveningSchedule[TrainingDoctrine.dayName(on: date)]
+        guard let name, !name.isEmpty, name != "Repos", fullProgram[name] != nil else { return nil }
         return name
     }
 
@@ -311,6 +350,8 @@ final class ProgrammeViewModel: ObservableObject {
         // Cycle mésocycle serveur — nil-safe : null explicite ou clé absente = pas
         // de cycle démarré. iOS reader (mesocycleCard) affichera "Non démarré".
         cycleStartDate = json["cycle_start_date"] as? String
+        // Semaine effective (programme actif seulement ; null sinon).
+        effectiveWeek = Self.effectiveWeek(from: json)
         // Plus de refreshSessionOrder() : orderedSeances est computed. La vue s'y
         // resynchronise via .onChange (sync explicite VM ↔ vue, commit 1).
     }
@@ -366,7 +407,7 @@ final class ProgrammeViewModel: ObservableObject {
             if let preview { query.append(URLQueryItem(name: "session_name", value: preview.morning.session)) }
             let weightsURL = try APIService.shared.buildURL(path: "/api/seance_data", queryItems: query)
             let morning = Task { try await self.read(weightsURL).0 }
-            let pmName = currentId == activeId ? evening[TrainingDoctrine.dayName(on: capturedDate)] : nil
+            let pmName = currentId == activeId ? effectiveEveningName(json: json, evening: evening, date: capturedDate) : nil
             let pmURL = try pmName.map { name in
                 try APIService.shared.buildURL(path: "/api/seance_data", queryItems: [
                     URLQueryItem(name: "date", value: date), URLQueryItem(name: "program_id", value: activeId),

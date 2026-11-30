@@ -741,13 +741,9 @@ struct ProgrammeView: View {
 
     // Soir = planning soir uniquement (miroir de planner.sessions_for_date) : vide ou
     // Repos = aucune séance du soir, jamais le nom du matin.
+    // Soir effectif (planning hebdo + changements datés), même résolution que Séance.
     private var manualEveningSessionName: String? {
-        let weekday = Calendar.mtl.component(.weekday, from: Date())
-        let idx = (weekday + 5) % 7
-        guard idx < TrainingDoctrine.dayNames.count else { return nil }
-        guard let name = vm.eveningSchedule[TrainingDoctrine.dayNames[idx]],
-              !name.isEmpty, name != "Repos" else { return nil }
-        return name
+        vm.plannedEvening(on: Date())
     }
 
     private var eveningHero: EveningHero {
@@ -1182,10 +1178,8 @@ struct ProgrammeView: View {
     private var weekAgendaSection: some View {
         VStack(spacing: 10) {
             ForEach(TrainingDoctrine.dayNames, id: \.self) { day in
-                let scheduledAM = vm.schedule[day]
-                let scheduledPM = vm.eveningSchedule[day]
-                let am = scheduledAM == "Repos" ? nil : scheduledAM
-                let pm = scheduledPM == "Repos" ? nil : scheduledPM
+                let am = vm.weekSlot(day: day, evening: false)
+                let pm = vm.weekSlot(day: day, evening: true)
                 WeekDayGroup(
                     day: day,
                     isToday: day == todayDayName,

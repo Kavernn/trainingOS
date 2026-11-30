@@ -488,7 +488,8 @@ final class APIModelsTests: XCTestCase {
         {"schema_version":1,"date":"\(date)","active_program_id":"p1","current_program_id":"p1",
          "schedule":\(schedule),"evening_schedule":{},
          "full_program":{"Lundi Push A":{"Bench Press":"4x6"}},
-         "session_order":["Lundi Push A"],"exercise_order":{"Lundi Push A":["Bench Press"]}}
+         "session_order":["Lundi Push A"],"exercise_order":{"Lundi Push A":["Bench Press"]},
+         "effective_week":{"start":"2026-11-23","end":"2026-12-06","days":[]}}
         """
         return try JSONDecoder().decode(DashboardContextRead.self, from: Data(json.utf8))
     }

@@ -107,6 +107,8 @@ enum DayComposerLoader {
         let full_program: [String: [String: SafeString]]
         let schedule: [String: String]
         let exercise_order: [String: [String]]
+        /// Planning effectif (programme actif) ; nil pour un programme consulté.
+        var effective_week: EffectiveWeek? = nil
     }
     struct Completion: Decodable {
         let today_date: String
@@ -162,9 +164,12 @@ enum DayComposerLoader {
     /// Planning-only representation: no weights, completion or execution reads.
     static func preparationPreview(programme data: Data, evening: [String: String], date: Date) throws -> DayComposerSnapshot? {
         let context = try APIService.decoder.decode(Context.self, from: data)
+        // Planning effectif (hebdo + changements datés) ; hors fenêtre, planning hebdo exact.
+        let dayName = TrainingDoctrine.dayName(on: date)
+        let effective = context.effective_week?.day(on: date)
         guard context.active_program_id == context.current_program_id, !context.active_program_id.isEmpty,
-              let am = context.schedule[TrainingDoctrine.dayName(on: date)],
-              let pm = evening[TrainingDoctrine.dayName(on: date)],
+              let am = effective.map({ $0.morning.session }) ?? context.schedule[dayName],
+              let pm = effective.map({ $0.evening.session }) ?? evening[dayName],
               let amExercises = context.full_program[am], !amExercises.isEmpty,
               let pmExercises = context.full_program[pm], !pmExercises.isEmpty else { return nil }
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]

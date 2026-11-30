@@ -315,7 +315,7 @@ struct TodayCardView: View {
                 showSheet: $showBonusSheet
             )
 
-            if showsTomorrowPreview { TomorrowPreviewStrip(dash: dash) }
+            if showsTomorrowPreview { TomorrowPreviewStrip(dash: dash, plan: plan) }
         }
         // Fond neutre : brutalist (cardAccentFillOpacity 1.0) + electric (0.80)
         // rendaient la carte hero illisible (fond plein saturé sur textes .gray).
@@ -750,14 +750,19 @@ struct Seance3BonusStrip: View {
 // Ligne discrète en bas de la carte : « Demain : <nom> · N exos » (repli/dépli).
 struct TomorrowPreviewStrip: View {
     let dash: DashboardData
+    /// Planning effectif (même résolution que Séance terminée) ; nil = bandeau masqué.
+    let plan: DashboardPlan?
     @State private var isExpanded = false
 
+    private var tomorrow: TomorrowPlan? { TomorrowPlan.resolve(todayDate: dash.todayDate, plan: plan) }
+
     private var tomorrowName: String {
-        TrainingDoctrine.tomorrowSessionName(from: dash.schedule)
+        if case .session(let name, _) = tomorrow?.kind { return name }
+        return "Repos"
     }
 
     private var tomorrowExos: [(String, String)] {
-        guard let program = dash.fullProgram[tomorrowName] else { return [] }
+        guard let program = plan?.programme.full_program[tomorrowName] else { return [] }
         return program.map { ($0.key, $0.value.value) }.sorted { $0.0 < $1.0 }
     }
 
@@ -766,6 +771,10 @@ struct TomorrowPreviewStrip: View {
     }
 
     var body: some View {
+        if tomorrow != nil { content }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider().background(Color.appSeparator).padding(.horizontal, 16)
 

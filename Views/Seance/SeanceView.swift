@@ -100,7 +100,7 @@ struct AlreadyLoggedSeanceView: View {
     }
 
     private var tomorrow: TomorrowPlan? {
-        TomorrowPlan.resolve(todayDate: data.todayDate, schedule: data.schedule, program: data.fullProgram)
+        TomorrowPlan.resolve(todayDate: data.todayDate, plan: APIService.shared.dashboardPlan)
     }
 
     private var tomorrowExercises: [(String, String)] {

@@ -433,4 +433,92 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.schedule["Lun"], "Push A")
         XCTAssertEqual(vm.eveningSchedule["Jeu"], "Push A")
     }
+
+    // MARK: - Lot 1 : tous les écrans voient la même séance pour une date modifiée
+
+    /// Lundi 30 nov. 2026 : planning hebdo « A », changement daté → « B » (matin).
+    /// Soir planifié « Core » pour que l'aperçu double séance existe.
+    private func effectiveProgrammeJSON() -> [String: Any] {
+        func slot(_ session: String?, _ planned: String?) -> [String: Any] {
+            ["session": session.map { $0 as Any } ?? NSNull(),
+             "planned": planned.map { $0 as Any } ?? NSNull(),
+             "modified": session != planned]
+        }
+        return [
+            "active_program_id": "p1", "current_program_id": "p1",
+            "schedule": ["Lun": "A", "Mar": "A"],
+            "full_program": ["A": ["Squat": "3x5"], "B": ["Bench": "3x5"], "Core": ["Plank": "3x30s"]],
+            "exercise_order": ["A": ["Squat"], "B": ["Bench"], "Core": ["Plank"]],
+            "effective_week": ["start": "2026-11-30", "end": "2026-12-13", "days": [
+                ["date": "2026-11-30", "day": "Lun", "morning": slot("B", "A"), "evening": slot("Core", "Core")],
+                ["date": "2026-12-01", "day": "Mar", "morning": slot("A", "A"), "evening": slot(nil, nil)],
+            ]],
+        ]
+    }
+
+    func test_modifiedDate_sameSessionOnEveryScreen() async throws {
+        let json = effectiveProgrammeJSON()
+        let bytes = try JSONSerialization.data(withJSONObject: json)
+        let monday = try XCTUnwrap(DateFormatter.isoDate.date(from: "2026-11-30"))
+
+        // Programme (Aujourd'hui + Semaine)
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(json)
+        XCTAssertEqual(vm.plannedMorning(on: monday), "B")
+        XCTAssertEqual(vm.weekSlot(day: "Lun", evening: false), "B")
+        XCTAssertEqual(vm.plannedEvening(on: monday), "Core")
+
+        // Dashboard
+        let programme = try JSONDecoder().decode(DashboardPlan.Programme.self, from: bytes)
+        let plan = DashboardPlan(programme: programme, eveningSchedule: [:])
+        XCTAssertEqual(plan.morning(on: monday), "B")
+        XCTAssertTrue(plan.isModified(on: monday))
+        XCTAssertEqual(plan.evening(on: monday), "Core")
+
+        // Double séance (DayComposer)
+        let preview = try XCTUnwrap(DayComposerLoader.preparationPreview(programme: bytes, evening: [:], date: monday))
+        XCTAssertEqual(preview.morning.session, "B")
+
+        // « Demain » vu depuis dimanche (Séance terminée + bandeau dashboard)
+        XCTAssertEqual(TomorrowPlan.resolve(todayDate: "2026-11-29", plan: plan)?.kind,
+                       .session(name: "B", exerciseCount: 1))
+
+        // Séance : le chargeur prend la séance effective du serveur, sans sélecteur.
+        let api = APIService()
+        let result = try await api.fetchCurrentPlannedSeance(date: monday) { request in
+            let body: Data
+            if request.url!.path == "/api/programme_data" {
+                body = bytes
+            } else {
+                XCTAssertFalse(request.url!.absoluteString.contains("session_name="))
+                body = try JSONEncoder().encode(SeanceData(
+                    today: "B", todayDate: "2026-11-30", alreadyLogged: false,
+                    schedule: ["Lun": "A"], fullProgram: ["B": ["Bench": SafeString("3x5")]],
+                    weights: [:], week: 1, inventoryTypes: [:], exerciseOrder: ["B": ["Bench"]]))
+            }
+            return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        XCTAssertEqual(result.data.today, plan.morning(on: monday))
+    }
+
+    func test_unmodifiedDate_effectiveEqualsWeeklyPlan() throws {
+        let json = effectiveProgrammeJSON()
+        let tuesday = try XCTUnwrap(DateFormatter.isoDate.date(from: "2026-12-01"))
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(json)
+        XCTAssertEqual(vm.plannedMorning(on: tuesday), "A")
+        XCTAssertNil(vm.plannedEvening(on: tuesday))
+        let programme = try JSONDecoder().decode(DashboardPlan.Programme.self,
+                                                 from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertFalse(DashboardPlan(programme: programme, eveningSchedule: [:]).isModified(on: tuesday))
+    }
+
+    func test_nonActiveProgramme_hasNoEffectiveWeek() {
+        var json = effectiveProgrammeJSON()
+        json["current_program_id"] = "p2"
+        json["effective_week"] = NSNull()
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(json)
+        XCTAssertNil(vm.effectiveWeek)
+    }
 }

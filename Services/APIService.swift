@@ -43,13 +43,44 @@ enum APIError: LocalizedError {
 //  SLEEP        APIService+Sleep.swift
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Display-only weekly plan. Never resolves dated execution overrides.
+/// Planning effectif résolu par le serveur (planner.effective_days) : par date et
+/// créneau, séance effective (changement daté sinon planning hebdo), séance du
+/// planning hebdo, et « modifié ». Semaine courante + suivante (lun → dim+7).
+struct EffectiveSlot: Codable, Equatable {
+    let session: String?
+    let planned: String?
+    let modified: Bool
+}
+
+struct EffectiveDay: Codable, Equatable {
+    let date: String
+    let day: String
+    let morning: EffectiveSlot
+    let evening: EffectiveSlot
+}
+
+struct EffectiveWeek: Codable, Equatable {
+    let start: String
+    let end: String
+    let days: [EffectiveDay]
+
+    func day(on date: Date) -> EffectiveDay? {
+        let iso = DateFormatter.isoDate.string(from: date)
+        return days.first { $0.date == iso }
+    }
+}
+
+/// Planning du programme actif pour l'affichage. « Quelle séance tel jour » =
+/// semaine effective du serveur ; hors de sa fenêtre (où aucun changement daté
+/// n'est accepté), le planning hebdomadaire est exact.
 struct DashboardPlan: Codable {
     struct Programme: Codable {
         let active_program_id: String
         let current_program_id: String
         let schedule: [String: String]
         let full_program: [String: [String: SafeString]]
+        /// nil pour un programme consulté non actif (pas de « séance du jour »).
+        var effective_week: EffectiveWeek? = nil
 
         var isActive: Bool {
             !active_program_id.isEmpty && active_program_id == current_program_id
@@ -57,7 +88,7 @@ struct DashboardPlan: Codable {
 
         func matches(_ other: Programme) -> Bool {
             active_program_id == other.active_program_id && other.isActive &&
-            schedule == other.schedule &&
+            schedule == other.schedule && effective_week == other.effective_week &&
             full_program.mapValues { $0.mapValues(\.value) } ==
                 other.full_program.mapValues { $0.mapValues(\.value) }
         }
@@ -67,11 +98,19 @@ struct DashboardPlan: Codable {
     let eveningSchedule: [String: String]
 
     func morning(on date: Date) -> String {
-        validSession(programme.schedule[TrainingDoctrine.dayName(on: date)]) ?? "Repos"
+        if let day = programme.effective_week?.day(on: date) { return validSession(day.morning.session) ?? "Repos" }
+        return validSession(programme.schedule[TrainingDoctrine.dayName(on: date)]) ?? "Repos"
     }
 
     func evening(on date: Date) -> String? {
-        validSession(eveningSchedule[TrainingDoctrine.dayName(on: date)])
+        if let day = programme.effective_week?.day(on: date) { return validSession(day.evening.session) }
+        return validSession(eveningSchedule[TrainingDoctrine.dayName(on: date)])
+    }
+
+    /// Le créneau diffère du planning hebdomadaire ce jour-là (changement daté).
+    func isModified(on date: Date, evening: Bool = false) -> Bool {
+        guard let day = programme.effective_week?.day(on: date) else { return false }
+        return evening ? day.evening.modified : day.morning.modified
     }
 
     private func validSession(_ name: String?) -> String? {
@@ -121,10 +160,12 @@ struct DashboardContextRead: Decodable {
     let full_program: [String: [String: String]]
     let session_order: [String]
     let exercise_order: [String: [String]]
+    let effective_week: EffectiveWeek
 
     var programme: DashboardPlan.Programme {
         .init(active_program_id: active_program_id, current_program_id: current_program_id,
-              schedule: schedule, full_program: full_program.mapValues { $0.mapValues(SafeString.init) })
+              schedule: schedule, full_program: full_program.mapValues { $0.mapValues(SafeString.init) },
+              effective_week: effective_week)
     }
     func validate(date expectedDate: String) throws {
         let days = Set(["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"])

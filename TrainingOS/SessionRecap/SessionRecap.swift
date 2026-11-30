@@ -755,8 +755,8 @@ extension SessionRecapBuilder {
 
 // MARK: - Demain (planning effectif)
 
-/// Séance du lendemain. Même règle que `sessions_for_date` (api/planner.py) : planning hebdo du programme
-/// actif ; l'override daté ne vaut que pour AUJOURD'HUI (get_session_override), donc demain = planning.
+/// Séance du lendemain = planning effectif (hebdo + changements datés) du programme actif,
+/// via `DashboardPlan.morning(on:)` — même résolution serveur que Séance et le dashboard.
 /// Calculé depuis `todayDate` du payload (pas l'heure de l'appareil).
 struct TomorrowPlan: Equatable {
     enum Kind: Equatable { case session(name: String, exerciseCount: Int), rest }
@@ -764,15 +764,14 @@ struct TomorrowPlan: Equatable {
     let weekday: String   // « MAR »
     let day: Int          // 1
 
-    /// nil = planning inconnu (aucun jour planifié, date illisible) → carte masquée.
-    static func resolve(todayDate: String, schedule: [String: String],
-                        program: [String: [String: SafeString]]) -> TomorrowPlan? {
-        guard !schedule.isEmpty, let today = DateFormatter.isoDate.date(from: todayDate),
+    /// nil = planning inconnu (pas de planning actif chargé, date illisible) → carte masquée.
+    static func resolve(todayDate: String, plan: DashboardPlan?) -> TomorrowPlan? {
+        guard let plan, plan.programme.isActive, let today = DateFormatter.isoDate.date(from: todayDate),
               let tomorrow = Calendar.mtl.date(byAdding: .day, value: 1, to: today) else { return nil }
-        let dayName = TrainingDoctrine.dayName(on: tomorrow)
-        let weekday = dayName.uppercased()
+        let weekday = TrainingDoctrine.dayName(on: tomorrow).uppercased()
         let day = Calendar.mtl.component(.day, from: tomorrow)
-        guard let name = schedule[dayName], name != "Repos", let exercises = program[name] else {
+        let name = plan.morning(on: tomorrow)
+        guard name != "Repos", let exercises = plan.programme.full_program[name] else {
             return TomorrowPlan(kind: .rest, weekday: weekday, day: day)
         }
         return TomorrowPlan(kind: .session(name: name, exerciseCount: exercises.count), weekday: weekday, day: day)

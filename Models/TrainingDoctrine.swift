@@ -17,18 +17,6 @@ enum TrainingDoctrine {
         dayNames[(Calendar.mtl.component(.weekday, from: date) + 5) % 7]
     }
 
-    /// Nom de la séance de demain d'après le schedule hebdo (clés "Lun"…"Dim").
-    /// Weekday en timezone MTL (Calendar.mtl) — cohérent avec _today_mtl backend.
-    /// "Repos" si la clé de demain est absente du schedule.
-    static func tomorrowSessionName(from schedule: [String: String],
-                                    now: Date = Date()) -> String {
-        // Calendar.mtl.component(.weekday, …) : Dim=1, Lun=2, …, Sam=7
-        let weekday = Calendar.mtl.component(.weekday, from: now)
-        let todayIdx = (weekday + 5) % 7        // 0=Lun … 6=Dim
-        let tomorrowIdx = (todayIdx + 1) % 7
-        return schedule[dayNames[tomorrowIdx]] ?? "Repos"
-    }
-
     /// Ordre canonique des séances du split hebdomadaire. Les séances custom
     /// (hors de cette liste) viennent après, triées alphabétiquement — voir
     /// consommateurs (ProgrammeView.orderedSeances, SeanceView.sessionList).

@@ -158,6 +158,7 @@ final class DashboardPresentationLoadingTests: XCTestCase {
             json["evening_schedule"] = [:] as [String: String]
             json["session_order"] = full.keys.sorted()
             json["exercise_order"] = full.mapValues { $0.keys.sorted() }
+            json["effective_week"] = ["start": "2026-09-28", "end": "2026-10-11", "days": [] as [Any]] as [String: Any]
             bytes = try! JSONSerialization.data(withJSONObject: json, options: .sortedKeys)
         }
         return (bytes, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)

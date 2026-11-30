@@ -1745,6 +1745,12 @@ struct StatsMySevenDaysCard: View {
 
     private var plannedSlotsThisWeek: Int {
         guard let plan else { return 0 }
+        // Semaine effective courante (lun → dim) : un changement daté compte ici aussi.
+        if let week = plan.programme.effective_week {
+            return week.days.prefix(7).reduce(0) { acc, day in
+                acc + (isActive(day.morning.session) ? 1 : 0) + (isActive(day.evening.session) ? 1 : 0)
+            }
+        }
         return TrainingDoctrine.dayNames.reduce(0) { acc, day in
             let am = plan.programme.schedule[day]
             let pm = plan.eveningSchedule[day]
