@@ -240,6 +240,20 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertEqual(owner.logResults[exercise]?.reps.split(separator: ",").count, 2)
     }
 
+    /// 6b : la Transition lit le LOG, pas le brouillon. Série vide en trop dans evm.sets (non enregistrée) :
+    /// le RIR choisi va sur la dernière série enregistrée (S2), le log garde 2 séries.
+    func testTransitionRIRTargetsLastLoggedSetNotDraftTail() async throws {
+        let owner = try await logToTransition()
+        let card = try XCTUnwrap(active(exercise))
+        card.sets.append(SetInput())                                  // brouillon ≠ log : 3 séries dont 1 vide
+        try await settle()
+        try await transition(2)
+        NotificationCenter.default.post(name: FocusSwitch.debugShowList, object: nil)
+        try await settle(6)
+        XCTAssertEqual(lastRIR(owner), 2, "RIR sur la dernière série enregistrée, pas sur la série vide du brouillon")
+        XCTAssertEqual(owner.logResults[exercise]?.sets.count, 2)
+    }
+
     /// RIR inchangé (choisi puis désélectionné) → aucune mise à jour à la sortie.
     func testTransitionRIRUnchangedSendsNothing() async throws {
         let owner = try await logToTransition()

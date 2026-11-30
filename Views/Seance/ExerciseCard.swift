@@ -217,8 +217,18 @@ extension ExerciseCard {
 
     // MARK: Transition (4.6) — Modifier, + Ajouter une série, RIR de la dernière série
 
+    /// Séries ENREGISTRÉES : source unique de la Transition (lignes, « RIR S… », flush), jamais le brouillon evm.sets.
+    private var focusLoggedSets: [[String: Any]] { logResult?.sets ?? [] }
+
     /// RIR de la dernière série tel que loggé (nil si non saisi).
-    private var focusLoggedLastRIR: Int? { logResult?.sets.last?["rir"] as? Int }
+    private var focusLoggedLastRIR: Int? { focusLoggedSets.last?["rir"] as? Int }
+
+    /// Série du brouillon qui a produit la dernière série enregistrée — même filtre que le payload
+    /// (reps vides écartées, sauf charge fixe) : c'est par elle que la mise à jour du log repasse.
+    private var focusLastLoggedDraftIndex: Int? {
+        guard !focusLoggedSets.isEmpty else { return nil }
+        return evm.sets.indices.last { evm.equipmentType == "fixed_weight" || !evm.sets[$0].reps.isEmpty }
+    }
 
     /// Tuiles RIR de la Transition : choix en attente (focusTransitionRIR), sinon la valeur loggée.
     /// Rien n'est écrit dans evm.sets avant la sortie → aucun brouillon pour un exercice loggé.
@@ -232,7 +242,7 @@ extension ExerciseCard {
     /// Idempotent : après la mise à jour, valeur loggée = valeur choisie → plus rien à envoyer.
     fileprivate func flushTransitionRIR() {
         guard presentation == .focus, focusShowsTransition, let chosen = focusTransitionRIR,
-              chosen != focusLoggedLastRIR, let last = evm.sets.indices.last, mayEdit else { return }
+              chosen != focusLoggedLastRIR, let last = focusLastLoggedDraftIndex, mayEdit else { return }
         undoTask?.cancel(); showUndo = false          // la fenêtre d'undo bloquerait doLog ; la mise à jour la clôt
         evm.sets[last].rir = chosen
         evm.isEditing = true
@@ -284,12 +294,13 @@ extension ExerciseCard {
         .buttonStyle(SpringButtonStyle(scale: 0.95))
     }
 
-    /// Séries enregistrées, charge TOTALE (« 90 × 11 ») — valeurs du brouillon loggé, rien d'inventé.
+    /// Séries enregistrées, charge TOTALE (« 90 × 11 ») — valeurs du log (poids stocké = total), rien d'inventé.
     private var focusLoggedLines: [String] {
-        evm.sets.compactMap { s in
-            guard !s.reps.isEmpty else { return nil }
-            guard let v = Double(s.weight.replacingOccurrences(of: ",", with: ".")) else { return "PDC × \(s.reps)" }
-            return "\(units.inputStr(evm.totalWeight(for: units.toStorage(v)))) × \(s.reps)"
+        focusLoggedSets.compactMap { s in
+            guard let reps = s["reps"] as? String else { return nil }
+            let total = (s["weight"] as? NSNumber)?.doubleValue ?? 0
+            if evm.equipmentType == "bodyweight" && total == 0 { return "PDC × \(reps)" }
+            return "\(units.inputStr(total)) × \(reps)"
         }
     }
 
@@ -307,11 +318,11 @@ extension ExerciseCard {
             Text(focusLoggedLines.joined(separator: " · "))
                 .font(.appFocusFamily(size: 22)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
-            if let last = evm.sets.indices.last {
-                Text("RIR S\(last + 1)").font(.appLabel.weight(.semibold)).foregroundColor(Color.appTextSecondary)
+            if !focusLoggedSets.isEmpty {
+                Text("RIR S\(focusLoggedSets.count)").font(.appLabel.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                     .padding(.top, 8)
                 RPEHelper.RIRTiles(rir: focusTransitionRIRBinding, showLabels: true, allowsDeselect: true)
-                    .accessibilityLabel("RIR de la série \(last + 1)")
+                    .accessibilityLabel("RIR de la série \(focusLoggedSets.count)")
             }
             HStack(spacing: 8) {
                 focusSecondaryButton("Modifier", systemImage: "pencil") { focusEdit(addSet: false) }
