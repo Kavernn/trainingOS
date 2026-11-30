@@ -291,21 +291,29 @@ final class FocusFlowTests: XCTestCase {
     /// Compteur « S n/N » (6a) : en Transition, la carte épinglée reste la source du compteur même si
     /// l'exercice courant est déjà passé au suivant (onLogged → lastOpenedExercise = Shrug).
     func testTransitionSetCounterFollowsPinnedCard() async throws {
+        // Valeur AFFICHÉE : debugSetProgress est écrit dans la même closure que activeSetProgress (seul écrivain),
+        // rendu « S\(min(i + 1, n))/\(n) » (WorkoutActiveView, focusChrome).
+        func shown() -> String? {
+            FocusSwitch.debugSetProgress.map { "\($0.name) S\(min($0.index + 1, $0.count))/\($0.count)" }
+        }
+        FocusSwitch.debugSetProgress = nil                            // rien d'un test précédent
         _ = try await logToTransition()
-        FocusSwitch.debugSetProgress = nil
-        try await transition("add")                                   // 3e série : S3/3
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise)
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.count, 3)
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.index, 2)
+        XCTAssertEqual(shown(), "\(exercise) S2/2", "Transition après S2")
+        try await transition("add")
+        XCTAssertEqual(shown(), "\(exercise) S3/3", "ajout : 3e série")
         try await step()                                              // S3 faite → mise à jour → Transition
         try await Task.sleep(nanoseconds: 600_000_000)
         try await settle()
-        // La dernière série n'avance pas l'index (ExerciseCard : avance seulement si index < count − 1) :
-        // « Modifier » le laisse à 2 → rien de neuf à publier, le compteur reste S3/3 de la carte épinglée.
-        try await transition("edit")                                  // Modifier : Effort de la dernière série
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise, "édition : compteur de la carte épinglée")
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.index, 2)
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.count, 3)
+        XCTAssertEqual(shown(), "\(exercise) S3/3", "Transition après S3")
+        try await transition("edit")                                  // Modifier : Effort de la dernière série (S3)
+        XCTAssertEqual(shown(), "\(exercise) S3/3", "édition de la dernière série")
+        try await step()                                              // mise à jour → Transition
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try await settle()
+        XCTAssertEqual(shown(), "\(exercise) S3/3", "Transition après modification")
+        primaryAction()                                               // « Suivant : Shrug »
+        try await settle(6)
+        XCTAssertEqual(shown(), "Shrug S1/3", "exercice suivant présenté")
     }
 
     /// « Modifier », une valeur changée, « Annuler la modification » → Transition, log inchangé, aucun envoi.
