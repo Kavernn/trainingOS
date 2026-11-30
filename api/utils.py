@@ -561,6 +561,8 @@ def canonical_muscle_display(muscle: str) -> str | None:
     normalized = _normalize_muscle(muscle)
     return _LANDMARK_DISPLAY_FR.get(normalized)
 
+_DISPLAY_FR_TO_LANDMARK: dict[str, str] = {fr.casefold(): key for key, fr in _LANDMARK_DISPLAY_FR.items()}
+
 _MUSCLE_JUNK = {"other", "cardio", "conditioning", "full body", "cardiovascular system"}
 
 def _normalize_muscle(name: str) -> str:
@@ -579,7 +581,12 @@ def landmarks_for_muscle(muscle: str) -> dict[str, int] | None:
     if not isinstance(muscle, str) or not muscle.strip():
         return None
     normalized = _normalize_muscle(muscle)
-    return MUSCLE_LANDMARKS.get(normalized)
+    if normalized in MUSCLE_LANDMARKS:
+        return MUSCLE_LANDMARKS[normalized]
+    # Nom d'affichage canonique (« Épaules », « Mollets », « Arrière d'épaule »…) :
+    # même table, via le nom FR produit par canonical_muscle_display.
+    key = _DISPLAY_FR_TO_LANDMARK.get(muscle.strip().casefold())
+    return MUSCLE_LANDMARKS.get(key) if key else None
 
 
 # Weekly set landmarks per muscle (MEV/MAV/MRV — Israetel et al.)
