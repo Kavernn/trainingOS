@@ -300,9 +300,10 @@ final class FocusFlowTests: XCTestCase {
         try await step()                                              // S3 faite → mise à jour → Transition
         try await Task.sleep(nanoseconds: 600_000_000)
         try await settle()
-        FocusSwitch.debugSetProgress = nil
+        // La dernière série n'avance pas l'index (ExerciseCard : avance seulement si index < count − 1) :
+        // « Modifier » le laisse à 2 → rien de neuf à publier, le compteur reste S3/3 de la carte épinglée.
         try await transition("edit")                                  // Modifier : Effort de la dernière série
-        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise, "édition : compteur mis à jour")
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise, "édition : compteur de la carte épinglée")
         XCTAssertEqual(FocusSwitch.debugSetProgress?.index, 2)
         XCTAssertEqual(FocusSwitch.debugSetProgress?.count, 3)
     }
