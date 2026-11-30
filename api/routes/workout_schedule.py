@@ -541,6 +541,7 @@ def api_planning_change():
     {action: "restore_week"}         (aujourd'hui → dimanche reviennent au planning hebdo)
     scope "week" = changements datés ; "always" = planning hebdomadaire (et efface les
     changements datés des créneaux touchés). Dates passées ou hors fenêtre : refusées.
+    Écriture atomique : tout ou rien (un seul appel apply_planning_rows).
     """
     import db as _db
     from datetime import datetime, timedelta
@@ -623,41 +624,22 @@ def api_planning_change():
     else:
         return jsonify({"error": "action inconnue"}), 400
 
-    # ponytail: écritures séquentielles sans transaction — un échec au milieu d'un
-    # échange laisse un seul créneau écrit (signalé partial=true). RPC si ça arrive.
-    done = 0
-    def failed(msg):
-        return jsonify({"error": msg, "partial": done > 0}), 500
-
-    if clears and not _db.clear_planning_changes(clears):
-        return failed("Rétablissement non enregistré")
+    # Lignes à écrire, appliquées en UN appel atomique (fonction SQL apply_planning_rows).
+    restore_refs = [(d, slot) for d in clears for slot in PLANNING_SLOTS]
     if scope == "week":
-        for (date, slot), session in writes:
-            if session == days[date][slot]["planned"]:
-                ok = _db.clear_planning_changes([date], (slot,))
-            else:
-                ok = _db.set_planning_change(date, slot, session)
-            if not ok:
-                return failed(f"Changement du {date} ({slot}) non enregistré")
-            done += 1
-    elif writes:
-        morning = {weekday_key(d): sess for (d, slot), sess in writes if slot == "morning"}
-        evening_changes = {weekday_key(d): sess for (d, slot), sess in writes if slot == "evening"}
-        if morning and not _db.set_relational_week_schedule(morning):
-            return failed("Planning hebdomadaire (matin) non enregistré")
-        done += 1
-        if evening_changes:
-            evening = dict(_db.get_evening_week_schedule(strict=True) or {})
-            for day, sess in evening_changes.items():
-                if sess:
-                    evening[day] = sess
-                else:
-                    evening.pop(day, None)
-            if not _db.set_evening_week_schedule(evening):
-                return failed("Planning hebdomadaire (soir) non enregistré")
-        for (date, slot), _ in writes:
-            if not _db.clear_planning_changes([date], (slot,)):
-                return failed(f"Changement daté du {date} non effacé")
+        changes = [{"date": d, "slot": slot, "session": sess} for (d, slot), sess in writes
+                   if sess != days[d][slot]["planned"]]
+        clear = [{"date": d, "slot": slot} for (d, slot), sess in writes
+                 if sess == days[d][slot]["planned"]]
+        weekly = []
+    else:
+        changes = []
+        weekly = [{"day": weekday_key(d), "slot": slot, "session": sess} for (d, slot), sess in writes]
+        clear = [{"date": d, "slot": slot} for (d, slot), _ in writes]
+    clear += [{"date": d, "slot": slot} for d, slot in restore_refs]
+
+    if not _db.apply_planning_rows(changes, weekly, clear):
+        return jsonify({"error": "Planning non enregistré — rien n'a été modifié"}), 500
     return jsonify(_effective_week_payload(program, start, end))
 
 

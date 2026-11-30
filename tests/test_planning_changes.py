@@ -149,10 +149,110 @@ class TestChanges(PlanningBase):
         self.assertFalse(self.store.get("planning_changes"))
 
     def test_write_failure_is_explicit(self):
-        with patch.object(self.db, "set_planning_change", return_value=False):
+        with patch.object(self.db, "apply_planning_rows", return_value=False):
             r = self.change({"action": "set", "date": "2026-03-14", "slot": "morning", "session": "Libre"})
         self.assertEqual(500, r.status_code)
         self.assertIn("error", self.json(r))
+        self.assertNotIn("partial", self.json(r))
+
+
+class TestAtomicWrites(PlanningBase):
+    """swap / move = UN seul appel d'écriture (fonction SQL atomique), jamais à moitié."""
+
+    def swap(self, scope="week"):
+        return self.change({"action": "swap", "scope": scope,
+                            "a": {"date": "2026-03-14", "slot": "morning"},
+                            "b": {"date": "2026-03-15", "slot": "morning"}})
+
+    def test_swap_is_a_single_write_with_both_rows(self):
+        real = self.db.apply_planning_rows
+        with patch.object(self.db, "apply_planning_rows", side_effect=real) as spy:
+            self.assertEqual(200, self.swap().status_code)
+        spy.assert_called_once()
+        changes, weekly, clear = spy.call_args.args
+        self.assertEqual({("2026-03-14", "morning", "B"), ("2026-03-15", "morning", "A")},
+                         {(c["date"], c["slot"], c["session"]) for c in changes})
+
+    def test_swap_always_is_a_single_write(self):
+        real = self.db.apply_planning_rows
+        with patch.object(self.db, "apply_planning_rows", side_effect=real) as spy:
+            self.assertEqual(200, self.swap("always").status_code)
+        spy.assert_called_once()
+        self.assertEqual("B", self.store["morning_schedule"]["Sam"])
+        self.assertEqual("A", self.store["morning_schedule"]["Dim"])
+
+    def test_failed_swap_writes_neither_row(self):
+        with patch.object(self.db, "apply_planning_rows", return_value=False):
+            r = self.swap()
+        self.assertEqual(500, r.status_code)
+        self.assertFalse(self.store.get("planning_changes"))
+        self.assertEqual({"Sam": "A", "Dim": "B", "Lun": "A"}, self.store["morning_schedule"])
+
+    def test_failed_move_writes_neither_row(self):
+        with patch.object(self.db, "apply_planning_rows", return_value=False):
+            r = self.change({"action": "move", "from": {"date": "2026-03-14", "slot": "morning"},
+                             "to": {"date": "2026-03-15", "slot": "morning"}})
+        self.assertEqual(500, r.status_code)
+        self.assertFalse(self.store.get("planning_changes"))
+
+
+class TestApplyPlanningRowsDb(BaseRouteTest):
+    """db_programs.apply_planning_rows : une lecture des séances puis UN appel RPC ;
+    aucune écriture table par table ; échec RPC → False (rien d'autre écrit)."""
+
+    class Client:
+        def __init__(self, fail=False):
+            self.fail, self.rpcs, self.table_writes = fail, [], []
+
+        def table(self, name):
+            client = self
+
+            class Q:
+                def select(self, *a): return self
+                def eq(self, *a): return self
+                def in_(self, *a): return self
+                def upsert(self, *a, **k): client.table_writes.append(name); return self
+                def insert(self, *a, **k): client.table_writes.append(name); return self
+                def delete(self, *a, **k): client.table_writes.append(name); return self
+                def execute(self):
+                    from types import SimpleNamespace
+                    return SimpleNamespace(data=[{"id": "id-a", "name": "A"}, {"id": "id-b", "name": "B"}])
+            return Q()
+
+        def rpc(self, name, params):
+            client = self
+
+            class R:
+                def execute(self):
+                    if client.fail:
+                        raise RuntimeError("transaction annulée")
+                    client.rpcs.append((name, params))
+            return R()
+
+    def run_apply(self, fail=False):
+        import db_core, db_programs
+        client = self.Client(fail)
+        with patch.object(db_core, "_client", client), patch.object(db_core, "MODE", "ONLINE"):
+            ok = db_programs.apply_planning_rows(
+                [{"date": "2026-03-14", "slot": "morning", "session": "B"},
+                 {"date": "2026-03-15", "slot": "morning", "session": "A"}], [], [], program_id="p1")
+        return ok, client
+
+    def test_one_rpc_with_both_rows(self):
+        ok, client = self.run_apply()
+        self.assertTrue(ok)
+        self.assertEqual(1, len(client.rpcs))
+        name, params = client.rpcs[0]
+        self.assertEqual("apply_planning_rows", name)
+        self.assertEqual([{"date": "2026-03-14", "slot": "morning", "session_id": "id-b"},
+                          {"date": "2026-03-15", "slot": "morning", "session_id": "id-a"}], params["p_changes"])
+        self.assertEqual([], client.table_writes)
+
+    def test_rpc_failure_returns_false_without_other_writes(self):
+        ok, client = self.run_apply(fail=True)
+        self.assertFalse(ok)
+        self.assertEqual([], client.rpcs)
+        self.assertEqual([], client.table_writes)
 
 
 class TestOldOverrideRemoved(PlanningBase):

@@ -165,8 +165,7 @@ from db_programs import (
     get_session_supersets,
     set_program_exercise_meta,
     get_planning_changes,
-    set_planning_change,
-    clear_planning_changes,
+    apply_planning_rows,
     get_cycle_start_date,
     set_cycle_start_date,
 )

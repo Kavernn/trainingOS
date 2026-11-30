@@ -829,16 +829,21 @@ def make_store():
                 out.setdefault(date, {})[slot] = session
         return out
 
-    def set_planning_change(date, slot, session_name, program_id=None):
+    def apply_planning_rows(changes, weekly, clear, program_id=None):
+        # Miroir de la fonction SQL atomique : tout est appliqué ensemble.
         pid = program_id or store.get("active_program_id", "test-program-id")
-        store.setdefault("planning_changes", {})[(pid, date, slot)] = session_name
-        return True
-
-    def clear_planning_changes(dates, slots=("morning", "evening"), program_id=None):
-        pid = program_id or store.get("active_program_id", "test-program-id")
-        changes = store.setdefault("planning_changes", {})
-        for key in [k for k in changes if k[0] == pid and k[1] in dates and k[2] in slots]:
-            del changes[key]
+        planning = store.setdefault("planning_changes", {})
+        for row in clear:
+            planning.pop((pid, row["date"], row["slot"]), None)
+        for row in changes:
+            planning[(pid, row["date"], row["slot"])] = row["session"]
+        for row in weekly:
+            if row["slot"] == "morning":
+                store.setdefault("morning_schedule", {})[row["day"]] = row["session"]
+            elif row["session"]:
+                store.setdefault("evening_schedule", {})[row["day"]] = row["session"]
+            else:
+                store.setdefault("evening_schedule", {}).pop(row["day"], None)
         return True
 
     def get_workout_session_by_type(date, session_type="morning"):
@@ -1033,8 +1038,7 @@ def make_store():
         set_cycle_start_date=set_cycle_start_date,
         get_session_supersets=get_session_supersets,
         get_planning_changes=get_planning_changes,
-        set_planning_change=set_planning_change,
-        clear_planning_changes=clear_planning_changes,
+        apply_planning_rows=apply_planning_rows,
         get_workout_session_by_type=get_workout_session_by_type,
         get_workout_session_second=get_workout_session_second,
         get_today_sessions_all=get_today_sessions_all,
