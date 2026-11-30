@@ -69,6 +69,24 @@ class TestMesocycleStatusNoCycle(_MtlBaseTest):
             self.assertNotIn(ghost_key, payload)
 
 
+class TestGetMesocycleInfoNoPhantom(_MtlBaseTest):
+    """Lot 0 point 5 : plus de date fantôme 2026-04-25 — pas de date = pas de mésocycle."""
+
+    def test_no_cycle_start_returns_none(self):
+        db_mod = sys.modules["db"]
+        db_mod.get_cycle_start_date = MagicMock(return_value=None)
+        from utils import get_mesocycle_info
+        self.assertIsNone(get_mesocycle_info())
+
+    def test_cycle_start_returns_week_and_phase(self):
+        db_mod = sys.modules["db"]
+        db_mod.get_cycle_start_date = MagicMock(return_value="2026-02-21")
+        from utils import get_mesocycle_info
+        info = get_mesocycle_info()
+        self.assertEqual(4, info["week"])  # 21 j → S4
+        self.assertEqual("intensification", info["phase"])
+
+
 class TestMesocycleStatusActiveProgram(_MtlBaseTest):
     """Cycle réel via active_program.cycle_start_date → phase valide (chemin nominal)."""
 

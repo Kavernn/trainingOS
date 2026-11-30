@@ -220,7 +220,7 @@ Commit : `f37c331`.
 
 ### Mésocycle 8 semaines — chip dans SeanceView
 - **`MesocycleInfo` Codable** (WorkoutModels.swift) : `week`, `phase`, `phaseLabel`, `rpeTarget`, `note`
-- **`get_mesocycle_info()`** (utils.py) : calcule la phase depuis `programs.cycle_start_date` (fallback 2026-04-25)
+- **`get_mesocycle_info()`** (utils.py) : calcule la phase depuis `programs.cycle_start_date` (absente → `None`, plus de fallback 2026-04-25)
 - **`get_cycle_start_date()` / `set_cycle_start_date()`** (db.py) : lecture/écriture de la date de départ
 - **`seance_data`** retourne `mesocycle` (en plus de `week`)
 - **`MesocycleChip`** (SeanceView.swift) : capsule colorée par phase dans le header de `WorkoutSeanceView`

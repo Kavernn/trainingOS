@@ -553,7 +553,7 @@ def api_progression_suggestions():
         exercises = list(get_day_plan(context["session_date"], load_program())[context["session_type"]])
         suggestions = sp.generate_suggestions(
             context["session_date"], context["session_type"], context["session_name"],
-            exercises, get_mesocycle_info().get("phase"), strict=True)
+            exercises, (get_mesocycle_info() or {}).get("phase"), strict=True)  # pas de cycle → phase None (seuils par défaut)
         if program_id != db.get_active_program_id(strict=True):
             return jsonify(error="Programme modifié pendant le chargement"), 409
         return jsonify(suggestions=suggestions)

@@ -194,13 +194,14 @@ def _resolve_cycle_start() -> tuple[date | None, bool]:
         return None, db_error
 
 
-def get_mesocycle_info() -> dict:
-    """Return current mesocycle week + phase.
+def get_mesocycle_info() -> dict | None:
+    """Return current mesocycle week + phase, or None when no cycle exists.
 
     Sources (décision 2026-11 : la décharge volontaire est la seule chose qui
     clôt le cycle, pas la semaine calendaire) :
       - cycle_start = fin de la dernière deload_period terminée, sinon
-        programs.cycle_start_date, sinon fallback 2026-04-25 (UL/PPL v1).
+        programs.cycle_start_date, sinon None (pas de date = pas de mésocycle,
+        même règle que /api/mesocycle_status — jamais de date inventée).
       - phase = 'deload' si is_deload_day(today), sinon par semaine :
         S1-S2 accumulation / S3-S4 intensification / S5-S8 force /
         S9-S10 peak / S11+ Peak prolongé (label "Peak · semaine N").
@@ -211,7 +212,7 @@ def get_mesocycle_info() -> dict:
     today = date.fromisoformat(_today_mtl())
     start, _db_err = _resolve_cycle_start()
     if start is None:
-        start = date(2026, 4, 25)
+        return None
     week = max(1, ((today - start).days // 7) + 1)
     is_deload = is_deload_day(today)
 

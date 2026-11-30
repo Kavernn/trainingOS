@@ -365,17 +365,17 @@ def api_mesocycle_status():
                 last_deload_date = d
 
     cycle_start, db_error = _resolve_cycle_start()
+    info = get_mesocycle_info() if cycle_start is not None else None
 
     # Absence explicite : ni décharge terminée ni cycle_start — jamais de phase
     # calendaire inventée (fantôme éradiqué 714848e).
-    if cycle_start is None:
+    if info is None:
         return jsonify({
             "current_week": current_week,
             "phase":        None,
             "reason":       "error" if db_error else "no_cycle_start",
         })
 
-    info          = get_mesocycle_info()
     week_in_cycle = info["week"]
     weeks_since   = week_in_cycle - 1  # S1 → weeks_since=0 (compat historique)
 
