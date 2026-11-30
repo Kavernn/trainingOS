@@ -181,7 +181,8 @@ final class ProgrammeViewModelTests: XCTestCase {
             morning: { _, _ in calls.morning += 1; if fail { throw APIError.serverError(500, "boom") } },
             evening: { _, _ in calls.evening += 1; if fail { throw APIError.serverError(500, "boom") } }
         )
-        let vm = ProgrammeViewModel(writer: writer)
+        // Lecture du volume après édition : échec immédiat, jamais de réseau réel.
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
         vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
         return vm
     }
@@ -477,7 +478,7 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     // MARK: - Lot 3 : volume hebdomadaire = source unique serveur (/api/weekly_volume)
 
-    private static let weeklyVolumeJSON = """
+    nonisolated static let weeklyVolumeJSON = """
     {"week_start": "2026-11-30", "week_end": "2026-12-06",
      "muscles": [
        {"muscle": "Pectoraux", "planned": 4, "done": 3, "mev": 8, "mav": 16, "mrv": 22, "status": "below"},
@@ -537,5 +538,74 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(WeeklyVolume.format(4), "4")
         XCTAssertEqual(WeeklyVolume.format(2.5), "2,5")
         XCTAssertEqual(WeeklyVolume.format(0), "0")
+    }
+
+    // MARK: - Lot 3 correctif : le volume suit les éditions de Structure
+
+    final class VolumeServer {
+        var reads = 0
+        var fail = false
+        func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            reads += 1
+            let status = fail ? 503 : 200
+            let body = fail ? Data(#"{"error": "volume_unavailable"}"#.utf8) : Data(ProgrammeViewModelTests.weeklyVolumeJSON.utf8)
+            return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    private func vmWithVolume(_ server: VolumeServer, writeFails: Bool = false) -> ProgrammeViewModel {
+        let writer = ProgrammeWriter(
+            programme: { _ in if writeFails { throw APIError.serverError(500, "boom") } },
+            morning: { _, _ in if writeFails { throw APIError.serverError(500, "boom") } },
+            evening: { _, _ in })
+        let vm = ProgrammeViewModel(transport: server.transport, writer: writer)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
+        vm.exerciseOrder = ["Push A": ["Bench"]]
+        return vm
+    }
+
+    func test_successfulStructureEdits_reloadWeeklyVolume() async {
+        let server = VolumeServer()
+        let vm = vmWithVolume(server)
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        XCTAssertEqual(server.reads, 1)
+        XCTAssertNotNil(vm.weeklyVolume)
+        await vm.addExercises(seance: "Push A", exercises: [("Fly", "3x12")])
+        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
+        await vm.deleteExercise(seance: "Push A", exercise: "Fly", scheme: "3x12", orderIndex: 0)
+        await vm.createSeance(name: "Core")
+        await vm.deleteSeance(name: "Core")
+        await vm.assignMorning(day: "Lun", seance: "Push A")
+        XCTAssertEqual(server.reads, 7, "une relecture par édition réussie")
+    }
+
+    func test_failedEdit_doesNotReloadVolume() async {
+        let server = VolumeServer()
+        let vm = vmWithVolume(server, writeFails: true)
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        await vm.assignMorning(day: "Lun", seance: "Push A")
+        XCTAssertEqual(server.reads, 0)
+    }
+
+    func test_reloadFailureAfterEdit_showsUnavailableNotOldFigure() async {
+        let server = VolumeServer()
+        let vm = vmWithVolume(server)
+        await vm.loadWeeklyVolume()
+        XCTAssertNotNil(vm.weeklyVolume)
+        server.fail = true
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        XCTAssertNil(vm.weeklyVolume, "jamais l'ancien chiffre après un rechargement raté")
+        XCTAssertNotNil(vm.weeklyVolumeError)
+        XCTAssertTrue(vm.volumeAlerts.isEmpty)
+    }
+
+    func test_nonActiveProgramme_editDoesNotReadVolume() async {
+        let server = VolumeServer()
+        let vm = vmWithVolume(server)
+        vm.applyJSON(["current_program_id": "p2", "active_program_id": "p1"])
+        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
+        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        XCTAssertEqual(server.reads, 0)
     }
 }

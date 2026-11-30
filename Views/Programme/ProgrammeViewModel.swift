@@ -234,6 +234,14 @@ final class ProgrammeViewModel: ObservableObject {
         }.sorted()
     }
 
+    /// Après toute édition RÉUSSIE de la structure du programme actif : relit le volume
+    /// serveur. Échec de la relecture ⇒ weeklyVolume = nil (« Indisponible »), jamais
+    /// l'ancien chiffre. Programme consulté non actif : pas de volume de semaine.
+    func refreshVolumeAfterEdit() async {
+        guard !loadedProgramId.isEmpty, loadedProgramId == activeProgramId else { return }
+        await loadWeeklyVolume()
+    }
+
     func loadWeeklyVolume() async {
         do {
             weeklyVolume = try await WeeklyVolume.load(transport: transport)
@@ -534,6 +542,7 @@ final class ProgrammeViewModel: ObservableObject {
             lastSaveError = true
             mutationError = "\(failed) exercice\(failed > 1 ? "s" : "") non ajouté\(failed > 1 ? "s" : "") à « \(seance) » — erreur serveur."
         }
+        if added > 0 { await refreshVolumeAfterEdit() }
         if added > 0 && failed == 0 {
             showSaveSuccess(added == 1 ? "1 exercice ajouté" : "\(added) exercices ajoutés")
         } else if added > 0 {
@@ -546,7 +555,7 @@ final class ProgrammeViewModel: ObservableObject {
     func deleteExercise(seance: String, exercise: String, scheme: String, orderIndex: Int) async {
         let ok = await postProgramme(["action": "remove", "jour": seance, "exercise": exercise],
                                      failure: "« \(exercise) » n'a pas pu être retiré")
-        guard !ok else { return }
+        guard !ok else { await refreshVolumeAfterEdit(); return }
         fullProgram[seance, default: [:]][exercise] = scheme
         var order = exerciseOrder[seance] ?? []
         if !order.contains(exercise) {
@@ -568,7 +577,7 @@ final class ProgrammeViewModel: ObservableObject {
         }
         let ok = await postProgramme(["action": "reorder", "jour": seance, "ordre": order],
                                      failure: "Nouvel ordre de « \(seance) » non enregistré")
-        if !ok { exerciseOrder[seance] = previous }
+        if ok { await refreshVolumeAfterEdit() } else { exerciseOrder[seance] = previous }
     }
 
     /// Renommage = UNE requête (`rename` + `new_scheme`, atomique côté serveur) :
@@ -594,6 +603,7 @@ final class ProgrammeViewModel: ObservableObject {
                                       failure: "Schéma de « \(oldName) » non enregistré") else { return }
             fullProgram[seance]?[oldName] = scheme
         }
+        await refreshVolumeAfterEdit()
         showSaveSuccess("Exercice modifié")
     }
 
@@ -608,6 +618,7 @@ final class ProgrammeViewModel: ObservableObject {
             // Programme CONSULTÉ (Structure peut éditer un programme non actif).
             guard !loadedProgramId.isEmpty else { throw APIError.serverError(-1, "aucun programme chargé") }
             try await writer.morning(schedule, loadedProgramId)
+            await refreshVolumeAfterEdit()
         } catch {
             schedule[day] = previous
             fail("Créneau du matin (\(day)) non enregistré", error)
@@ -621,6 +632,7 @@ final class ProgrammeViewModel: ObservableObject {
         do {
             guard !loadedProgramId.isEmpty else { throw APIError.serverError(-1, "aucun programme chargé") }
             try await writer.evening(eveningSchedule, loadedProgramId)
+            await refreshVolumeAfterEdit()
         } catch {
             eveningSchedule[day] = previous
             fail("Créneau du soir (\(day)) non enregistré", error)
@@ -670,6 +682,7 @@ final class ProgrammeViewModel: ObservableObject {
         guard await postProgramme(body, failure: "Séance « \(name) » non créée") else { return false }
         fullProgram[name] = [:]
         exerciseOrder[name] = []
+        await refreshVolumeAfterEdit()
         return true
     }
 
@@ -683,6 +696,8 @@ final class ProgrammeViewModel: ObservableObject {
                                   failure: "Séance « \(old) » non renommée") else { return false }
         let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
         await loadData(programId: loadedProgramId.isEmpty ? nil : loadedProgramId, mode: .refresh, invalidate: true)
+        // Relecture explicite : si le rechargement ci-dessus a échoué, pas d'ancien chiffre.
+        await refreshVolumeAfterEdit()
         if wasActive { writer.planningChanged() }
         showSaveSuccess("Séance renommée")
         return true
@@ -702,6 +717,7 @@ final class ProgrammeViewModel: ObservableObject {
         for (day, seance) in eveningSchedule where seance == name {
             eveningSchedule.removeValue(forKey: day)
         }
+        await refreshVolumeAfterEdit()
     }
 
     // saveSessionOrder supprimé D5 — l'ordre des séances dérive du planning
