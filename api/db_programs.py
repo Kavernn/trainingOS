@@ -514,6 +514,21 @@ def save_full_program(program: dict, program_id: str | None = None,
     }
 
 
+def rename_program_session(program_id: str, old_name: str, new_name: str) -> bool:
+    """Renomme une séance du programme (program_sessions.name). Le planning et les
+    changements datés suivent par session_id ; l'historique n'est jamais touché.
+    True seulement si exactement une ligne a été renommée."""
+    if db_core._client is None or db_core.MODE == "OFFLINE" or not program_id:
+        return False
+    try:
+        resp = (db_core._client.table("program_sessions").update({"name": new_name})
+                .eq("program_id", program_id).eq("name", old_name).execute())
+        return len(resp.data or []) == 1
+    except Exception as e:
+        db_core.logger.error("rename_program_session error: %s", e)
+        return False
+
+
 def delete_program_session(name: str, program_id: str | None = None) -> bool:
     """Delete a programme session and all its data (blocks, exercises, schedule refs)."""
     if db_core._client is None or db_core.MODE == "OFFLINE":

@@ -246,6 +246,13 @@ def make_store():
     def get_full_program(program_id=None):
         return copy.deepcopy(store.get("program", {}))
 
+    def rename_program_session(program_id, old_name, new_name):
+        program = store.get("program", {})
+        if old_name not in program or new_name in program:
+            return False
+        store["program"] = {(new_name if k == old_name else k): v for k, v in program.items()}
+        return True
+
     def save_full_program(program, program_id=None, allow_empty_blocks=False, rename=None):
         """Fake miroir du contrat RPC migration 101 : applique rename catalogue
         AVANT le pass programme (même id → logs intacts dans le store), retourne
@@ -1070,6 +1077,7 @@ def make_store():
         get_meal_templates=get_meal_templates,
         get_exercise_history_grouped_by_session=get_exercise_history_grouped_by_session,
         delete_program_session=delete_program_session,
+        rename_program_session=rename_program_session,
         get_exercise_history_bulk=get_exercise_history_bulk,
         bulk_apply_session_exercise_patches=bulk_apply_session_exercise_patches,
     )

@@ -162,6 +162,8 @@ struct ProgrammeView: View {
     @State private var showCreateSeance = false
     @State private var deleteSeanceTarget: String? = nil
     @State private var confirmDeleteSeance = false
+    @State private var renameSeanceTarget: String? = nil
+    @State private var renameSeanceName = ""
     @AppStorage("programme_clipboard")      private var clipboardData: String = "{}"
     @AppStorage("programme_clipboard_name") private var clipboardName: String = ""
     // Source unique : vm.cycleStartDate (@Published, hydraté depuis /api/programme_data).
@@ -496,6 +498,20 @@ struct ProgrammeView: View {
                 }
                 Button("Annuler", role: .cancel) { newProgramName = "" }
             }
+            // ── Renommer séance (pas d'affichage optimiste : relecture serveur) ──
+            .alert("Renommer la séance", isPresented: renameSeanceBinding) {
+                TextField("Nom de la séance", text: $renameSeanceName)
+                Button("Renommer") {
+                    if let old = renameSeanceTarget {
+                        let name = renameSeanceName
+                        Task { await vm.renameSeance(old: old, new: name) }
+                    }
+                    renameSeanceTarget = nil
+                }
+                Button("Annuler", role: .cancel) { renameSeanceTarget = nil }
+            } message: {
+                Text("Le planning suit la séance renommée. L'historique garde l'ancien nom.")
+            }
             // ── Renommer programme ───────────────────────────────
             .alert("Renommer", isPresented: renameAlertBinding) {
                 TextField("Nouveau nom", text: $renameProgramName)
@@ -602,6 +618,13 @@ struct ProgrammeView: View {
         return vm.orderedSeances.filter { seen.insert($0).inserted }
     }
 
+    private var renameSeanceBinding: Binding<Bool> {
+        Binding(
+            get: { renameSeanceTarget != nil },
+            set: { if !$0 { renameSeanceTarget = nil } }
+        )
+    }
+
     private var renameAlertBinding: Binding<Bool> {
         Binding(
             get: { renameProgramTarget != nil },
@@ -662,6 +685,10 @@ struct ProgrammeView: View {
             onDeleteSeance: {
                 deleteSeanceTarget = seance
                 confirmDeleteSeance = true
+            },
+            onRenameSeance: {
+                renameSeanceName = SessionNameFormat.display(seance)
+                renameSeanceTarget = seance
             },
             onCopy:  { copySeance(name: seance, exercises: vm.fullProgram[seance] ?? [:]) },
             onPaste: pasteAction,
@@ -1809,6 +1836,7 @@ struct EditableSeanceProgramCard: View {
     /// (nouvel ordre, ordre d'avant) — l'ordre d'avant sert au retour arrière.
     let onReorder:      ([String], [String]) -> Void
     var onDeleteSeance:       (() -> Void)? = nil
+    var onRenameSeance:       (() -> Void)? = nil
     var onCopy:               (() -> Void)? = nil
     var onPaste:              (() -> Void)? = nil
     var isScheduled:          Bool = true
@@ -2027,6 +2055,11 @@ struct EditableSeanceProgramCard: View {
                         if let paste = onPaste {
                             Button { paste() } label: {
                                 Label("Coller", systemImage: "doc.on.clipboard")
+                            }
+                        }
+                        if let rename = onRenameSeance {
+                            Button { rename() } label: {
+                                Label("Renommer", systemImage: "pencil")
                             }
                         }
                         if let del = onDeleteSeance {

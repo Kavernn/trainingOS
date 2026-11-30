@@ -540,4 +540,53 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(APIError.userMessage(for: APIError.serverError(409, refusal)), refusal)
         XCTAssertEqual(APIError.userMessage(for: URLError(.timedOut)), "Erreur réseau — réessaie")
     }
+
+    // MARK: - Lot 2 : renommer une séance
+
+    func test_renameSeance_sendsRenameAndWarnsOtherScreens() async {
+        let calls = Counter()
+        var warned = 0
+        let writer = ProgrammeWriter(
+            programme: { body in calls.programme += 1; calls.bodies.append(body) },
+            morning: { _, _ in }, evening: { _, _ in },
+            planningChanged: { warned += 1 })
+        let vm = ProgrammeViewModel(writer: writer)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        vm.fullProgram = ["Lundi Push A": ["Bench": "4x8"]]
+
+        let ok = await vm.renameSeance(old: "Lundi Push A", new: "  Push A ")
+
+        XCTAssertTrue(ok)
+        XCTAssertEqual(calls.programme, 1)
+        XCTAssertEqual(calls.bodies.first?["action"] as? String, "rename_seance")
+        XCTAssertEqual(calls.bodies.first?["jour"] as? String, "Lundi Push A")
+        XCTAssertEqual(calls.bodies.first?["new_name"] as? String, "Push A")
+        XCTAssertEqual(warned, 1)
+        XCTAssertNil(vm.mutationError)
+    }
+
+    func test_renameSeance_refusedByServer_changesNothingAndExplains() async {
+        let writer = ProgrammeWriter(
+            programme: { _ in throw APIError.serverError(409, "« Jeudi Push B » existe déjà dans ce programme : choisis un autre nom.") },
+            morning: { _, _ in }, evening: { _, _ in })
+        let vm = ProgrammeViewModel(writer: writer)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        vm.fullProgram = ["Lundi Push A": ["Bench": "4x8"]]
+
+        let ok = await vm.renameSeance(old: "Lundi Push A", new: "Push B")
+
+        XCTAssertFalse(ok)
+        XCTAssertEqual(vm.fullProgram["Lundi Push A"], ["Bench": "4x8"])
+        XCTAssertTrue(vm.mutationError?.contains("existe déjà") == true)
+    }
+
+    func test_renameSeance_emptyOrSameName_sendsNothing() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        let empty = await vm.renameSeance(old: "Core", new: "   ")
+        let same = await vm.renameSeance(old: "Core", new: "Core")
+        XCTAssertFalse(empty)
+        XCTAssertFalse(same)
+        XCTAssertEqual(calls.programme, 0)
+    }
 }

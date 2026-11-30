@@ -8,7 +8,7 @@ workout_programs_bp = Blueprint("workout_programs", __name__)
 # programme consulté dans Structure ; en son absence, compatibilité historique
 # sur le programme actif.
 MUTATING_ACTIONS = frozenset({
-    "create_seance", "delete_seance", "rename", "reorder_sessions",
+    "create_seance", "delete_seance", "rename_seance", "rename", "reorder_sessions",
     "add", "remove", "scheme", "replace", "reorder",
     "add_block", "remove_block", "reorder_blocks", "meta",
 })
@@ -157,6 +157,31 @@ def api_programme():
         )
         logger.info("create_seance: '%s' created for program %s", seance_name, program_id)
         return jsonify({"success": True, "created": True})
+
+    if action == "rename_seance":
+        # Renomme la SÉANCE (pas un exercice). Unicité dans le programme, y compris au
+        # sens canonique (« Push A » ≡ « Lundi Push A ») → 409 explicite.
+        from session_names import canonical_session_name
+        old_name = (jour or "").strip()
+        new_name = (data.get("new_name") or "").strip()
+        if not old_name or not new_name:
+            return jsonify({"error": "Ancien et nouveau nom requis"}), 400
+        program = _db.get_full_program(program_id)
+        if program is None:
+            return jsonify({"error": "Programme indisponible"}), 503
+        if old_name not in program:
+            return jsonify({"error": f"Séance introuvable : « {old_name} »"}), 404
+        if new_name == old_name:
+            return jsonify({"success": True, "renamed": False})
+        wanted = canonical_session_name(new_name)
+        clash = next((n for n in program
+                      if n != old_name and (n == new_name or canonical_session_name(n) == wanted)), None)
+        if clash:
+            return jsonify({"error": f"« {clash} » existe déjà dans ce programme : choisis un autre nom."}), 409
+        if not _db.rename_program_session(program_id, old_name, new_name):
+            return jsonify({"error": "Renommage non enregistré"}), 500
+        logger.info("rename_seance: '%s' → '%s' (programme %s)", old_name, new_name, program_id)
+        return jsonify({"success": True, "renamed": True})
 
     if action == "delete_seance":
         if not jour:

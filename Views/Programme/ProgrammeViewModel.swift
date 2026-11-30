@@ -28,12 +28,15 @@ struct ProgrammeWriter {
     var programme: ([String: Any]) async throws -> Void
     var morning: ([String: String], String) async throws -> Void
     var evening: ([String: String], String) async throws -> Void
+    /// Prévient les autres écrans (dashboard, Séance) qu'un nom du planning actif a changé.
+    var planningChanged: @MainActor () -> Void = {}
 
     @MainActor static var live: ProgrammeWriter {
         ProgrammeWriter(
             programme: { try await APIService.shared.postProgrammeMutation($0) },
             morning: { try await APIService.shared.saveMorningSchedule($0, programId: $1) },
-            evening: { try await APIService.shared.saveEveningSchedule($0, programId: $1) }
+            evening: { try await APIService.shared.saveEveningSchedule($0, programId: $1) },
+            planningChanged: { APIService.shared.publishActivePlanningChange() }
         )
     }
 }
@@ -699,6 +702,21 @@ final class ProgrammeViewModel: ObservableObject {
         guard await postProgramme(body, failure: "Séance « \(name) » non créée") else { return false }
         fullProgram[name] = [:]
         exerciseOrder[name] = []
+        return true
+    }
+
+    /// Renomme une SÉANCE (pas un exercice). Aucun affichage optimiste : succès serveur
+    /// → relecture du programme ; refus (409 nom déjà pris…) → message, rien ne change.
+    @discardableResult
+    func renameSeance(old: String, new: String) async -> Bool {
+        let name = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != old else { return false }
+        guard await postProgramme(["action": "rename_seance", "jour": old, "new_name": name],
+                                  failure: "Séance « \(old) » non renommée") else { return false }
+        let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
+        await loadData(programId: loadedProgramId.isEmpty ? nil : loadedProgramId, mode: .refresh, invalidate: true)
+        if wasActive { writer.planningChanged() }
+        showSaveSuccess("Séance renommée")
         return true
     }
 

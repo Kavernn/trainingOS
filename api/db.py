@@ -155,6 +155,7 @@ from db_programs import (
     rename_program,
     delete_program,
     delete_program_session,
+    rename_program_session,
     reorder_program_sessions,
     get_active_program_id,
     set_active_program_id,
