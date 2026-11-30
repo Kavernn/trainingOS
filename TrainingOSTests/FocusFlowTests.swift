@@ -274,6 +274,25 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertNil(active("Shrug"), "toujours épinglé sur l'exercice")
     }
 
+    /// Compteur « S n/N » (6a) : en Transition, la carte épinglée reste la source du compteur même si
+    /// l'exercice courant est déjà passé au suivant (onLogged → lastOpenedExercise = Shrug).
+    func testTransitionSetCounterFollowsPinnedCard() async throws {
+        _ = try await logToTransition()
+        FocusSwitch.debugSetProgress = nil
+        try await transition("add")                                   // 3e série : S3/3
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise)
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.count, 3)
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.index, 2)
+        try await step()                                              // S3 faite → mise à jour → Transition
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try await settle()
+        FocusSwitch.debugSetProgress = nil
+        try await transition("edit")                                  // Modifier : Effort de la dernière série
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.name, exercise, "édition : compteur mis à jour")
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.index, 2)
+        XCTAssertEqual(FocusSwitch.debugSetProgress?.count, 3)
+    }
+
     /// « Modifier », une valeur changée, « Annuler la modification » → Transition, log inchangé, aucun envoi.
     func testTransitionCancelEditRestoresLogWithoutUpdate() async throws {
         let owner = try await logToTransition()

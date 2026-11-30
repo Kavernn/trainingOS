@@ -1144,8 +1144,12 @@ struct WorkoutSeanceView: View {
                     skippedExercises.remove(name)
                 }
             },
-            onSetChange: name == currentExerciseName ? { idx, count in
+            // Compteur « S n/N » piloté par la carte PRÉSENTÉE (Focus : épinglée en Transition), sinon la courante.
+            onSetChange: name == (focusPresentedName ?? currentExerciseName) ? { idx, count in
                 activeSetProgress = (idx, count)
+                #if DEBUG
+                FocusSwitch.debugSetProgress = (name, idx, count)
+                #endif
             } : nil,
             onFirstInput: startOnFirstInput,
             presentation: presentation,

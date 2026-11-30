@@ -531,6 +531,8 @@ enum FocusSwitch {
     static let debugShowList = Notification.Name("trainingos.focusSwitch.debugShowList")
     /// Seam de test : même action que « Annuler le log » de la carte (liste ou Transition) ; object = nom de l'exercice.
     static let debugLogUndo = Notification.Name("trainingos.focusSwitch.debugLogUndo")
+    /// Seam de test : dernière progression « S n/N » publiée vers le chrome (exercice, index, nombre de séries).
+    nonisolated(unsafe) static var debugSetProgress: (name: String, index: Int, count: Int)?
     #endif
 
     @MainActor static func perform(_ change: () -> Void) {
