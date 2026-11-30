@@ -204,6 +204,16 @@ enum SessionDraftStore {
         UserDefaults.standard.removeObject(forKey: chronoPausedAtKey(date: date, sessionType: sessionType))
     }
 
+    /// Fin d'une partie remise au serveur : heure de début et état de pause effacés, rien d'autre.
+    static func clearTiming(date: String, sessionType: String) {
+        mutate(date: date, sessionType: sessionType) {
+            UserDefaults.standard.removeObject(forKey: startedAtKey(date: date, sessionType: sessionType))
+            UserDefaults.standard.removeObject(forKey: chronoPausedDurationKey(date: date, sessionType: sessionType))
+            UserDefaults.standard.removeObject(forKey: chronoIsPausedKey(date: date, sessionType: sessionType))
+            UserDefaults.standard.removeObject(forKey: chronoPausedAtKey(date: date, sessionType: sessionType))
+        }
+    }
+
     static func hasDraft(date: String, sessionType: String = "morning") -> Bool {
         !load(date: date, sessionType: sessionType).isEmpty
     }

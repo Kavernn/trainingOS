@@ -99,7 +99,7 @@ enum WorkoutPayloadBuilder {
     static func session(exos: [String], rpe: Double?, comment: String,
                         durationMin: Double?, energyPre: Int?, secondSession: Bool,
                         bonusSession: Bool, sessionName: String?, exerciseLogs: [[String: Any]],
-                        date: String?, tracksPerformance: Bool? = nil) -> [String: Any] {
+                        date: String?, tracksPerformance: Bool? = nil, partStartedAt: Date? = nil) -> [String: Any] {
         var body: [String: Any] = ["exos": exos, "comment": comment]
         // RPE de séance : clé absente si non choisi (jamais de 7 par défaut, 5b).
         if let rpe, tracksPerformance ?? (!exos.isEmpty || !exerciseLogs.isEmpty) { body["rpe"] = rpe }
@@ -110,6 +110,9 @@ enum WorkoutPayloadBuilder {
         if let sessionName, !sessionName.isEmpty { body["session_name"] = sessionName }
         if !exerciseLogs.isEmpty { body["exercise_logs"] = exerciseLogs }
         if let date { body["date"] = date }
+        // Point 1 (reprise) : heure de début du chrono de CETTE partie, figée dans le payload (file comprise).
+        // ISO 8601 UTC : clé de la partie côté serveur (duration_parts), ordre lexical = ordre chronologique.
+        if let partStartedAt { body["part_started_at"] = ISO8601DateFormatter().string(from: partStartedAt) }
         return body
     }
 
@@ -493,10 +496,11 @@ extension APIService {
                     secondSession: Bool = false, bonusSession: Bool = false,
                     sessionName: String? = nil,
                     exerciseLogs: [[String: Any]] = [],
-                    date: String? = nil) async throws {
+                    date: String? = nil, partStartedAt: Date? = nil) async throws {
         let body = WorkoutPayloadBuilder.session(exos: exos, rpe: rpe, comment: comment,
             durationMin: durationMin, energyPre: energyPre, secondSession: secondSession,
-            bonusSession: bonusSession, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date)
+            bonusSession: bonusSession, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date,
+            partStartedAt: partStartedAt)
         if !secondSession && !bonusSession && date == nil {
             await MainActor.run { sessionLoggedToday = true }
         }
@@ -510,10 +514,12 @@ extension APIService {
     func logMorningSessionOutcome(exos: [String], rpe: Double?, comment: String,
                                   date: String, durationMin: Double? = nil, energyPre: Int? = nil,
                                   sessionName: String? = nil, exerciseLogs: [[String: Any]] = [],
+                                  partStartedAt: Date? = nil,
                                   post: (([String: Any]) async throws -> Data?)? = nil) async throws -> SessionSaveOutcome {
         let body = WorkoutPayloadBuilder.session(exos: exos, rpe: rpe, comment: comment,
             durationMin: durationMin, energyPre: energyPre, secondSession: false,
-            bonusSession: false, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date)
+            bonusSession: false, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date,
+            partStartedAt: partStartedAt)
         let outcome = try await SessionSaveOutcome.fromOfflinePost {
             if let post { return try await post(body) }
             return try await self.offlinePost(endpoint: "/api/log_session", payload: body)
@@ -528,10 +534,11 @@ extension APIService {
     /// Dedicated Bonus adopter; legacy logSession remains unchanged.
     func logBonusSessionOutcome(exos: [String], rpe: Double?, comment: String,
                                 durationMin: Double?, energyPre: Int?,
-                                exerciseLogs: [[String: Any]]) async throws -> SessionSaveOutcome {
+                                exerciseLogs: [[String: Any]], partStartedAt: Date? = nil) async throws -> SessionSaveOutcome {
         let body = WorkoutPayloadBuilder.session(exos: exos, rpe: rpe, comment: comment,
             durationMin: durationMin, energyPre: energyPre, secondSession: false,
-            bonusSession: true, sessionName: nil, exerciseLogs: exerciseLogs, date: nil)
+            bonusSession: true, sessionName: nil, exerciseLogs: exerciseLogs, date: nil,
+            partStartedAt: partStartedAt)
         let outcome = try await SessionSaveOutcome.fromOfflinePost {
             try await self.offlinePost(endpoint: "/api/log_session", payload: body)
         }
@@ -550,11 +557,12 @@ extension APIService {
     /// Evening-only adopter. Legacy logSession intentionally retains its permissive contract.
     func logEveningSessionOutcome(exos: [String], rpe: Double?, comment: String,
                                  durationMin: Double?, energyPre: Int?, sessionName: String?,
-                                 exerciseLogs: [[String: Any]], date: String? = nil,
+                                 exerciseLogs: [[String: Any]], date: String? = nil, partStartedAt: Date? = nil,
                                  post: (([String: Any]) async throws -> Data?)? = nil) async throws -> SessionSaveOutcome {
         let body = WorkoutPayloadBuilder.session(exos: exos, rpe: rpe, comment: comment,
             durationMin: durationMin, energyPre: energyPre, secondSession: true,
-            bonusSession: false, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date)
+            bonusSession: false, sessionName: sessionName, exerciseLogs: exerciseLogs, date: date,
+            partStartedAt: partStartedAt)
         let outcome = try await SessionSaveOutcome.fromOfflinePost {
             if let post { return try await post(body) }
             return try await self.offlinePost(endpoint: "/api/log_session", payload: body)

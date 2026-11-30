@@ -15,7 +15,7 @@ class SeanceSoirViewModel: SeanceViewModel {
                             exerciseLogs: [[String: Any]]) async throws -> SessionSaveOutcome {
         try await APIService.shared.logEveningSessionOutcome(exos: exos, rpe: rpe, comment: comment,
             durationMin: durationMin, energyPre: energyPre, sessionName: sessionName, exerciseLogs: exerciseLogs,
-            date: finishSourceDate)
+            date: finishSourceDate, partStartedAt: chrono.startedAt)
     }
 
     func refreshEveningDashboard() async { await APIService.shared.fetchDashboard() }
@@ -126,6 +126,7 @@ class SeanceSoirViewModel: SeanceViewModel {
                                                    durationMin: durationMin, energyPre: energyPre,
                                                    sessionName: sessionName,
                                                    exerciseLogs: exerciseLogs)
+            endPartTiming()
             if case .queuedOffline = outcome {
                 saveStatusMessage = "Synchronisation en attente. Données conservées sur cet appareil. Tu peux fermer la séance et la reprendre plus tard."
                 return

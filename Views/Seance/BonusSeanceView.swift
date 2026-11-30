@@ -104,7 +104,8 @@ class BonusSeanceViewModel: SeanceViewModel {
                           durationMin: Double?, energyPre: Int?,
                           exerciseLogs: [[String: Any]]) async throws -> SessionSaveOutcome {
         try await APIService.shared.logBonusSessionOutcome(exos: exos, rpe: rpe, comment: comment,
-            durationMin: durationMin, energyPre: energyPre, exerciseLogs: exerciseLogs)
+            durationMin: durationMin, energyPre: energyPre, exerciseLogs: exerciseLogs,
+            partStartedAt: chrono.startedAt)
     }
 
     func refreshBonusDashboard() async { await APIService.shared.fetchDashboard() }
@@ -187,6 +188,7 @@ class BonusSeanceViewModel: SeanceViewModel {
         do {
             let outcome = try await sendBonusSession(exos: exos, rpe: rpe, comment: comment,
                 durationMin: durationMin, energyPre: energyPre, exerciseLogs: exerciseLogs)
+            endPartTiming()
             if case .queuedOffline = outcome {
                 isSessionQueued = true
                 return

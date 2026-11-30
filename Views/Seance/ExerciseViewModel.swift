@@ -1788,7 +1788,15 @@ class SeanceViewModel: ObservableObject {
         guard !isDayComposerLocal else { throw PreparationError.finalizationDisabled }
         return try await APIService.shared.logMorningSessionOutcome(exos: exos, rpe: rpe, comment: comment,
             date: date, durationMin: durationMin, energyPre: energyPre, sessionName: sessionName,
-            exerciseLogs: exerciseLogs)
+            exerciseLogs: exerciseLogs, partStartedAt: chrono.startedAt)
+    }
+
+    /// Point 1 (reprise) : la partie est remise (réponse serveur ou file) → son heure de début ne doit plus être
+    /// restaurée. Une 2e partie (« Finir la séance », réouverture soir / bonus) part d'un chrono NEUF ; sinon sa
+    /// durée inclurait la 1re et la somme serveur la compterait deux fois. Logs et commentaire : non touchés.
+    func endPartTiming() {
+        guard let date = finishSourceDate ?? seanceData?.todayDate else { return }
+        SessionDraftStore.clearTiming(date: date, sessionType: draftSessionType)
     }
 
     private func finishFingerprint(_ result: ExerciseLogResult) throws -> Data {
@@ -2174,6 +2182,7 @@ class SeanceViewModel: ObservableObject {
                 let outcome = try await sendMorningSession(exos: exos, rpe: rpe, comment: comment,
                     date: date, durationMin: durationMin, energyPre: energyPre,
                     sessionName: sessionName, exerciseLogs: exerciseLogs)
+                endPartTiming()
                 if case .queuedOffline = outcome {
                     submitError = "Synchronisation en attente. Données conservées sur cet appareil."
                     return
@@ -2182,7 +2191,8 @@ class SeanceViewModel: ObservableObject {
                 try await APIService.shared.logSession(exos: exos, rpe: rpe, comment: comment,
                                                        durationMin: durationMin, energyPre: energyPre,
                                                        bonusSession: bonusSession, sessionName: sessionName,
-                                                       exerciseLogs: exerciseLogs)
+                                                       exerciseLogs: exerciseLogs, partStartedAt: chrono.startedAt)
+                endPartTiming()
             }
         } catch APIError.serverError(409, _) {
             if isMorning {

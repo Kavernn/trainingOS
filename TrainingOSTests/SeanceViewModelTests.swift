@@ -2324,6 +2324,62 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertFalse(vm.showSuccess)
     }
 
+    // MARK: - Point 1 : reprise « Finir la séance » — durée = somme des parties
+
+    private final class PartRecordingStub: SeanceViewModel {
+        var sentPartStarts: [Date?] = []
+        override func sendExerciseForFinish(_ result: ExerciseLogResult) async throws -> ExerciseSaveOutcome { .queuedOffline }
+        override func sendMorningSession(exos: [String], rpe: Double?, comment: String, date: String,
+                                         durationMin: Double?, energyPre: Int?, sessionName: String?,
+                                         exerciseLogs: [[String: Any]]) async throws -> SessionSaveOutcome {
+            sentPartStarts.append(chrono.startedAt)   // même source que la vraie couture (partStartedAt: chrono.startedAt)
+            return .queuedOffline
+        }
+    }
+
+    /// part_started_at = heure de début du chrono, ISO 8601 UTC, présent dans le payload (celui que la file conserve).
+    func testPartStartedAtInSessionPayload() async throws {
+        let start = Date(timeIntervalSince1970: 1_764_500_000)
+        let expected = ISO8601DateFormatter().string(from: start)
+        var captured: [String: Any]?
+        _ = try await APIService.shared.logMorningSessionOutcome(exos: ["A"], rpe: 7, comment: "",
+            date: "2026-11-30", partStartedAt: start, post: { captured = $0; return nil })
+        XCTAssertEqual(captured?["part_started_at"] as? String, expected)
+        XCTAssertTrue(expected.hasSuffix("Z"), "UTC : ordre lexical = ordre chronologique côté serveur")
+        let bonus = WorkoutPayloadBuilder.session(exos: [], rpe: nil, comment: "", durationMin: 10, energyPre: nil,
+            secondSession: false, bonusSession: true, sessionName: nil, exerciseLogs: [], date: nil, partStartedAt: start)
+        XCTAssertEqual(bonus["part_started_at"] as? String, expected)
+        let legacy = WorkoutPayloadBuilder.session(exos: [], rpe: nil, comment: "", durationMin: 10, energyPre: nil,
+            secondSession: false, bonusSession: false, sessionName: nil, exerciseLogs: [], date: nil)
+        XCTAssertNil(legacy["part_started_at"])
+    }
+
+    /// Partie remise (ici mise en file) : même heure de début à chaque renvoi ; l'heure persistée est effacée,
+    /// donc une 2e partie part d'un chrono NEUF (sinon sa durée inclurait la 1re → comptée deux fois).
+    func testPartStartStableAcrossRetryAndSecondPartStartsFreshChrono() async throws {
+        let date = "parts-\(UUID().uuidString)"
+        let vm = PartRecordingStub(draftSessionType: "morning")
+        defer { lot0Cleanup(vm, date) }
+        vm.seanceData = try extraData(date)
+        vm.startSession()
+        let part1 = try XCTUnwrap(vm.chrono.startedAt)
+        await vm.finish(rpe: 7, comment: "")
+        await vm.retryFinish(comment: "")
+        XCTAssertEqual(vm.sentPartStarts, [part1, part1], "renvoi : même clé de partie")
+        XCTAssertNil(SessionDraftStore.loadStartedAt(date: date, sessionType: "morning"), "partie remise : départ effacé")
+
+        let second = SeanceViewModel(draftSessionType: "morning")
+        defer { _ = second.chrono.stop() }
+        let data = try extraData(date)
+        second.seanceData = data
+        second.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: true)
+        XCTAssertNil(second.chrono.startedAt, "la 1re partie n'est jamais restaurée")
+        try await Task.sleep(nanoseconds: 10_000_000)
+        second.startSession()
+        let part2 = try XCTUnwrap(second.chrono.startedAt)
+        XCTAssertGreaterThan(part2, part1, "2e partie : chrono neuf")
+    }
+
     func testDatedMorningAndEveningFinalPayloads() async throws {
         _ = try await APIService.shared.logMorningSessionOutcome(exos: ["A"], rpe: 7, comment: "Latest",
             date: "2026-09-26", post: { payload in
