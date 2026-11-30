@@ -186,16 +186,10 @@ struct ProgrammeView: View {
     private func pasteSeance(into seance: String) {
         let pasted = clipboard
         guard !pasted.isEmpty else { return }
-        var prog = vm.fullProgram[seance] ?? [:]
-        for (ex, scheme) in pasted { prog[ex] = scheme }
-        vm.fullProgram[seance] = prog
         clipboardData = "{}"
         clipboardName = ""
-        Task {
-            for (ex, scheme) in pasted {
-                await vm.addExercise(seance: seance, exercise: ex, scheme: scheme)
-            }
-        }
+        // Affichage conditionné au succès serveur, exercice par exercice (addExercises).
+        Task { await vm.addExercises(seance: seance, exercises: pasted.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }) }
     }
 
     // MARK: - Périodisation (enum Phase = source unique au niveau fichier)
@@ -307,14 +301,13 @@ struct ProgrammeView: View {
     // AM : "Repos" est la convention "pas de séance" côté schedule ; PM : suppression clé.
     private func assignAM(seance: String?) {
         guard isSelectedProgramActive else { return }
-        vm.schedule[selectedDay] = seance ?? "Repos"
-        Task { await vm.saveSchedule() }
+        let day = selectedDay
+        Task { await vm.assignMorning(day: day, seance: seance) }
     }
     private func assignPM(seance: String?) {
         guard isSelectedProgramActive else { return }
-        if let s = seance { vm.eveningSchedule[selectedDay] = s }
-        else { vm.eveningSchedule.removeValue(forKey: selectedDay) }
-        Task { await vm.saveEveningSchedule() }
+        let day = selectedDay
+        Task { await vm.assignEvening(day: day, seance: seance) }
     }
 
     // orderedSeances migré dans vm — computed sur vm.fullProgram + TrainingDoctrine.
@@ -328,6 +321,11 @@ struct ProgrammeView: View {
                 } else {
                     VStack(spacing: 0) {
                         segmentedControl
+                        if let msg = vm.mutationError {
+                            ErrorBannerView(error: msg,
+                                onDismiss: { vm.mutationError = nil })
+                                .padding(.top, 8)
+                        }
                         if let msg = vm.suggestionsError {
                             ErrorBannerView(error: msg,
                                 onRetry: { Task { await vm.loadSuggestions() } },
@@ -437,9 +435,8 @@ struct ProgrammeView: View {
             .sheet(isPresented: $showCreateSeance) {
                 CreateSeanceSheet { name in
                     Task {
-                        await vm.createSeance(name: name)
-                        // Focus auto : accordion sur la nouvelle carte + sheet
-                        // ajout exercice direct (elle vient d'être créée vide).
+                        // Focus auto uniquement si la séance existe vraiment côté serveur.
+                        guard await vm.createSeance(name: name) else { return }
                         expandedSeance = name
                         addTarget = SeanceName(id: name)
                     }
@@ -646,7 +643,7 @@ struct ProgrammeView: View {
                 editTarget = ExerciseTarget(seance: seance, exercise: ex, scheme: scheme, lastWeight: w?.weight, lastReps: w?.reps, lastDate: w?.date)
             },
             onDelete:     { ex in deleteWithUndo(seance: seance, exercise: ex) },
-            onReorder:    { order in Task { await vm.reorderExercises(seance: seance, order: order) } },
+            onReorder:    { order, previous in Task { await vm.reorderExercises(seance: seance, order: order, previous: previous) } },
             onDeleteSeance: {
                 deleteSeanceTarget = seance
                 confirmDeleteSeance = true
@@ -672,7 +669,7 @@ struct ProgrammeView: View {
     //  - deleteWithUndo : delete local optimiste + task 4s → vm.deleteExercise.
     //  - undoDelete : cancel task + restore local, zéro POST.
     //  - applyPhaseScheme (plus haut) : loop → vm.editExercise.
-    //  - pasteSeance (plus haut) : clipboard @AppStorage → boucle vm.addExercise.
+    //  - pasteSeance (plus haut) : clipboard @AppStorage → vm.addExercises.
 
     /// Flush immédiat du delete-undo en attente : cancel le Task différé et
     /// POST tout de suite. Anti-double-POST par construction : le Task original,
@@ -689,7 +686,7 @@ struct ProgrammeView: View {
         undoDeleteTask?.cancel()
         undoDeleteTask = nil
         undoDeleteItem = nil
-        Task { await vm.deleteExercise(seance: item.seance, exercise: item.name) }
+        Task { await vm.deleteExercise(seance: item.seance, exercise: item.name, scheme: item.scheme, orderIndex: item.orderIndex) }
     }
 
     /// Delete local optimiste + POST tardif via Task { sleep 4s }. Le cancel
@@ -710,7 +707,7 @@ struct ProgrammeView: View {
         undoDeleteTask = Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             guard !Task.isCancelled else { return }
-            await vm.deleteExercise(seance: seance, exercise: exercise)
+            await vm.deleteExercise(seance: seance, exercise: exercise, scheme: scheme, orderIndex: idx)
             await MainActor.run { withAnimation { undoDeleteItem = nil } }
         }
     }
@@ -1790,7 +1787,8 @@ struct EditableSeanceProgramCard: View {
     let onAdd:          () -> Void
     let onEdit:         (String, String) -> Void
     let onDelete:       (String) -> Void
-    let onReorder:      ([String]) -> Void
+    /// (nouvel ordre, ordre d'avant) — l'ordre d'avant sert au retour arrière.
+    let onReorder:      ([String], [String]) -> Void
     var onDeleteSeance:       (() -> Void)? = nil
     var onCopy:               (() -> Void)? = nil
     var onPaste:              (() -> Void)? = nil
@@ -1940,11 +1938,12 @@ struct EditableSeanceProgramCard: View {
                 if let dr = dragging {
                     let to = proposedDrop
                     if let from = orderedNames.firstIndex(of: dr), from != to {
+                        let previous = orderedNames
                         withAnimation(.spring(response: 0.25)) {
                             orderedNames.move(fromOffsets: IndexSet(integer: from),
                                               toOffset: to > from ? to + 1 : to)
                         }
-                        onReorder(orderedNames)
+                        onReorder(orderedNames, previous)
                     }
                 }
                 withAnimation(.spring(response: 0.25)) { dragging = nil; dragY = 0 }
@@ -1958,9 +1957,10 @@ struct EditableSeanceProgramCard: View {
         guard let from = order.firstIndex(of: name) else { return }
         let to = from + offset
         guard order.indices.contains(to) else { return }
+        let previous = orderedNames
         order.swapAt(from, to)
         orderedNames = order
-        onReorder(order)
+        onReorder(order, previous)
     }
 
     var body: some View {

@@ -261,4 +261,110 @@ final class ProgrammeViewModelTests: XCTestCase {
         // ne doivent PAS apparaître comme "0/X".
         XCTAssertEqual(alerts, ["Pectoraux — 3/10 sets min."])
     }
+
+    // MARK: - Lot 0 point 1 : échec serveur ⇒ retour à l'état d'avant + message
+
+    private func vmWithWriter(fail: Bool, calls: Counter = Counter()) -> ProgrammeViewModel {
+        let writer = ProgrammeWriter(
+            programme: { _ in calls.programme += 1; if fail { throw APIError.serverError(500, "boom") } },
+            morning: { _, _ in calls.morning += 1; if fail { throw APIError.serverError(500, "boom") } },
+            evening: { _, _ in calls.evening += 1; if fail { throw APIError.serverError(500, "boom") } }
+        )
+        let vm = ProgrammeViewModel(writer: writer)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        return vm
+    }
+
+    final class Counter { var programme = 0; var morning = 0; var evening = 0 }
+
+    func test_createSeance_failure_showsNothingAndExplains() async {
+        let vm = vmWithWriter(fail: true)
+        let ok = await vm.createSeance(name: "Push A")
+        XCTAssertFalse(ok)
+        XCTAssertNil(vm.fullProgram["Push A"])
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_createSeance_success_addsSeance() async {
+        let vm = vmWithWriter(fail: false)
+        let ok = await vm.createSeance(name: "Push A")
+        XCTAssertTrue(ok)
+        XCTAssertEqual(vm.fullProgram["Push A"], [:])
+        XCTAssertNil(vm.mutationError)
+    }
+
+    func test_deleteSeance_failure_keepsSeanceAndSchedule() async {
+        let vm = vmWithWriter(fail: true)
+        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
+        vm.schedule = ["Lun": "Push A"]
+        await vm.deleteSeance(name: "Push A")
+        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "4x8"])
+        XCTAssertEqual(vm.schedule["Lun"], "Push A")
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_deleteExercise_failure_restoresAtOriginalPosition() async {
+        let vm = vmWithWriter(fail: true)
+        // État après le retrait optimiste de la vue (Row retiré de la position 1).
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
+        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
+        await vm.deleteExercise(seance: "Push A", exercise: "Row", scheme: "3x10", orderIndex: 1)
+        XCTAssertEqual(vm.fullProgram["Push A"]?["Row"], "3x10")
+        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Row", "Fly"])
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_deleteExercise_success_staysRemoved() async {
+        let vm = vmWithWriter(fail: false)
+        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
+        vm.exerciseOrder = ["Push A": ["Bench"]]
+        await vm.deleteExercise(seance: "Push A", exercise: "Row", scheme: "3x10", orderIndex: 1)
+        XCTAssertNil(vm.fullProgram["Push A"]?["Row"])
+        XCTAssertNil(vm.mutationError)
+    }
+
+    func test_reorder_failure_restoresPreviousOrder() async {
+        let vm = vmWithWriter(fail: true)
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
+        vm.exerciseOrder = ["Push A": ["Fly", "Bench"]]  // déjà appliqué par la carte
+        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
+        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly"])
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_reorder_incompleteOrder_restoresAndExplainsWithoutPosting() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12", "Dips": "3x10"]]
+        vm.exerciseOrder = ["Push A": ["Fly", "Bench"]]
+        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
+        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly"])
+        XCTAssertEqual(calls.programme, 0)
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_assignMorning_failure_restoresSlot() async {
+        let vm = vmWithWriter(fail: true)
+        vm.schedule = ["Lun": "Push A"]
+        await vm.assignMorning(day: "Lun", seance: "Pull A")
+        XCTAssertEqual(vm.schedule["Lun"], "Push A")
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_assignEvening_clearFailure_restoresSlot() async {
+        let vm = vmWithWriter(fail: true)
+        vm.eveningSchedule = ["Mar": "Core"]
+        await vm.assignEvening(day: "Mar", seance: nil)
+        XCTAssertEqual(vm.eveningSchedule["Mar"], "Core")
+        XCTAssertNotNil(vm.mutationError)
+    }
+
+    func test_assignEvening_success_persistsNewValue() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        await vm.assignEvening(day: "Mar", seance: "Core")
+        XCTAssertEqual(vm.eveningSchedule["Mar"], "Core")
+        XCTAssertEqual(calls.evening, 1)
+        XCTAssertNil(vm.mutationError)
+    }
 }

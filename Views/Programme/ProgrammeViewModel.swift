@@ -22,18 +22,37 @@ private let programmeLogger = Logger(subsystem: "TrainingOS", category: "program
 ///  - orderedSeances dérive du planning (schedule Lun→Dim première apparition,
 ///    non-planifiées alpha ensuite). Source unique — plus de drag persisté
 ///    serveur ni de miroir apiSessionOrder (supprimés D5).
+/// Écritures serveur du Programme (POST direct + throw). Injectable pour les
+/// tests de retour arrière ; `live` = APIService.
+struct ProgrammeWriter {
+    var programme: ([String: Any]) async throws -> Void
+    var morning: ([String: String], String) async throws -> Void
+    var evening: ([String: String], String) async throws -> Void
+
+    @MainActor static var live: ProgrammeWriter {
+        ProgrammeWriter(
+            programme: { try await APIService.shared.postProgrammeMutation($0) },
+            morning: { try await APIService.shared.saveMorningSchedule($0, programId: $1) },
+            evening: { try await APIService.shared.saveEveningSchedule($0, programId: $1) }
+        )
+    }
+}
+
 @MainActor
 final class ProgrammeViewModel: ObservableObject {
     private let transport: (URLRequest) async throws -> (Data, URLResponse)
     private let cache: CacheService
     private let now: () -> Date
+    private let writer: ProgrammeWriter
 
     init(transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = {
         try await URLSession.authed.data(for: $0)
-    }, cache: CacheService = .shared, now: @escaping () -> Date = { Date() }) {
+    }, cache: CacheService = .shared, now: @escaping () -> Date = { Date() },
+       writer: ProgrammeWriter? = nil) {
         self.transport = transport
         self.cache = cache
         self.now = now
+        self.writer = writer ?? .live
     }
 
     private func read(_ url: URL) async throws -> (Data, URLResponse) {
@@ -116,6 +135,9 @@ final class ProgrammeViewModel: ObservableObject {
     @Published var mutationCount: Int = 0
     /// Flag "dernière mutation en erreur" — chip "Erreur réseau" en toolbar.
     @Published var lastSaveError: Bool = false
+    /// Message explicite du dernier échec d'écriture (l'écran est déjà revenu
+    /// à l'état d'avant). nil = rien à signaler. Effacé par la bannière.
+    @Published var mutationError: String?
     /// Flag "activation de programme en cours" — disable le bouton.
     @Published var isSettingActive: Bool = false
     /// Toast success 1.5s — muté par showSaveSuccess.
@@ -423,46 +445,43 @@ final class ProgrammeViewModel: ObservableObject {
     // Deux chemins d'écriture coexistent volontairement — contrats distincts,
     // pas un doublon accidentel :
     //
-    //  - postProgramme (silencieux) : contrat "mute mon état local APRÈS le POST,
-    //    optimistement uniquement si succès". Incrémente mutationCount (chip
-    //    toolbar), attrape l'erreur dans lastSaveError. Le handler lit ensuite
-    //    lastSaveError pour décider (ex: showSaveSuccess). Utilisé par 6
-    //    handlers : addExercise, deleteExercise, reorderExercises, editExercise,
-    //    createSeance, deleteSeance.
-    //
-    //  - postProgrammeThrowing (raw) : contrat "je mute AVANT le POST, je
-    //    rollback moi-même sur throw". Conservé pour un futur handler qui
-    //    a besoin de propager l'erreur au call site — plus consommé depuis
-    //    la suppression de saveSessionOrder (D5).
-    //
-    // Fusion possible mais anti-lazy : 6 handlers dupliqueraient le try/catch +
-    // mutationCount + lastSaveError. Duplication supérieure au coût de 2
-    // wrappers privés.
+    //  - postProgramme : renvoie true si persisté ; sur échec pose
+    //    mutationError (message explicite) et l'appelant n'applique pas — ou
+    //    annule — sa mutation locale. Jamais d'affichage optimiste sans retour
+    //    arrière.
+    //  - postProgrammeThrowing (raw) : propage l'erreur (addExercises, qui
+    //    agrège les échecs d'un lot).
 
     private func postProgrammeThrowing(_ body: [String: Any]) async throws {
         var enrichedBody = body
         if !selectedProgramId.isEmpty, enrichedBody["program_id"] == nil {
             enrichedBody["program_id"] = selectedProgramId
         }
-        try await APIService.shared.postProgrammeMutation(enrichedBody)
+        try await writer.programme(enrichedBody)
     }
 
-    private func postProgramme(_ body: [String: Any]) async {
+    /// true = persisté. false = échec : `mutationError` porte le message, l'appelant
+    /// n'applique pas (ou annule) sa mutation locale.
+    @discardableResult
+    private func postProgramme(_ body: [String: Any], failure: String) async -> Bool {
         mutationCount += 1
         lastSaveError = false
         defer { mutationCount = max(0, mutationCount - 1) }
-        do { try await postProgrammeThrowing(body) }
-        catch { lastSaveError = true }
+        do {
+            try await postProgrammeThrowing(body)
+            return true
+        } catch {
+            fail(failure, error)
+            return false
+        }
+    }
+
+    private func fail(_ message: String, _ error: Error) {
+        lastSaveError = true
+        mutationError = "\(message) — \(error.localizedDescription)"
     }
 
     // MARK: - Mutations exercice
-
-    func addExercise(seance: String, exercise: String, scheme: String) async {
-        await postProgramme(["action": "add", "jour": seance, "exercise": exercise, "scheme": scheme])
-        fullProgram[seance, default: [:]][exercise] = scheme
-        exerciseOrder[seance, default: []].append(exercise)
-        if !lastSaveError { showSaveSuccess("Exercice ajouté") }
-    }
 
     /// Ajout multiple séquentiel — une intention côté VM (au lieu d'une boucle
     /// côté vue comme pasteSeance). Filtre les exos déjà présents (fullProgram
@@ -492,7 +511,10 @@ final class ProgrammeViewModel: ObservableObject {
                 failed += 1
             }
         }
-        if failed > 0 { lastSaveError = true }
+        if failed > 0 {
+            lastSaveError = true
+            mutationError = "\(failed) exercice\(failed > 1 ? "s" : "") non ajouté\(failed > 1 ? "s" : "") à « \(seance) » — erreur serveur."
+        }
         if added > 0 && failed == 0 {
             showSaveSuccess(added == 1 ? "1 exercice ajouté" : "\(added) exercices ajoutés")
         } else if added > 0 {
@@ -500,22 +522,43 @@ final class ProgrammeViewModel: ObservableObject {
         }
     }
 
-    func deleteExercise(seance: String, exercise: String) async {
-        await postProgramme(["action": "remove", "jour": seance, "exercise": exercise])
+    /// La vue a déjà retiré l'exercice (undo 4 s). Échec serveur → l'exercice
+    /// revient à sa place (scheme + position d'avant).
+    func deleteExercise(seance: String, exercise: String, scheme: String, orderIndex: Int) async {
+        let ok = await postProgramme(["action": "remove", "jour": seance, "exercise": exercise],
+                                     failure: "« \(exercise) » n'a pas pu être retiré")
+        guard !ok else { return }
+        fullProgram[seance, default: [:]][exercise] = scheme
+        var order = exerciseOrder[seance] ?? []
+        if !order.contains(exercise) {
+            order.insert(exercise, at: min(max(orderIndex, 0), order.count))
+            exerciseOrder[seance] = order
+        }
     }
 
-    func reorderExercises(seance: String, order: [String]) async {
-        // Guard : orderedNames incomplet dropperait silencieusement des exercices.
+    /// La carte a déjà appliqué `order` localement ; `previous` = ordre d'avant,
+    /// restauré sur ordre incomplet ou échec serveur.
+    func reorderExercises(seance: String, order: [String], previous: [String]) async {
+        // Un ordre incomplet ferait disparaître des exercices côté serveur : refus explicite.
         let actual = fullProgram[seance]?.count ?? 0
-        guard order.count >= actual else { return }
-        await postProgramme(["action": "reorder", "jour": seance, "ordre": order])
+        guard order.count >= actual else {
+            exerciseOrder[seance] = previous
+            lastSaveError = true
+            mutationError = "Ordre de « \(seance) » incomplet (\(order.count)/\(actual) exercices) — réordonnancement annulé. Tire vers le bas pour recharger."
+            return
+        }
+        let ok = await postProgramme(["action": "reorder", "jour": seance, "ordre": order],
+                                     failure: "Nouvel ordre de « \(seance) » non enregistré")
+        if !ok { exerciseOrder[seance] = previous }
     }
 
     func editExercise(seance: String, oldName: String, newName: String, scheme: String) async {
         if oldName != newName {
             // rename synce tous les jours du programme + inventaire
-            await postProgramme(["action": "rename", "jour": seance, "old_exercise": oldName, "new_exercise": newName])
-            await postProgramme(["action": "scheme", "jour": seance, "exercise": newName, "scheme": scheme])
+            await postProgramme(["action": "rename", "jour": seance, "old_exercise": oldName, "new_exercise": newName],
+                                failure: "Renommage de « \(oldName) » non enregistré")
+            await postProgramme(["action": "scheme", "jour": seance, "exercise": newName, "scheme": scheme],
+                                failure: "Schéma de « \(newName) » non enregistré")
             // Swift Dicts sont value types — read, mutate, write back
             for key in fullProgram.keys {
                 if let oldScheme = fullProgram[key]?[oldName] {
@@ -525,7 +568,8 @@ final class ProgrammeViewModel: ObservableObject {
             }
             fullProgram[seance]?[newName] = scheme
         } else {
-            await postProgramme(["action": "scheme", "jour": seance, "exercise": oldName, "scheme": scheme])
+            await postProgramme(["action": "scheme", "jour": seance, "exercise": oldName, "scheme": scheme],
+                                failure: "Schéma de « \(oldName) » non enregistré")
             fullProgram[seance]?[oldName] = scheme
         }
         if !lastSaveError { showSaveSuccess("Exercice modifié") }
@@ -533,22 +577,31 @@ final class ProgrammeViewModel: ObservableObject {
 
     // MARK: - Mutations planning
 
-    func saveSchedule() async {
+    /// Assigne (ou vide si nil) le créneau du matin de `day`. Échec → le créneau
+    /// revient à sa valeur d'avant + message.
+    func assignMorning(day: String, seance: String?) async {
+        let previous = schedule[day]
+        schedule[day] = seance ?? "Repos"
         do {
             // Programme CONSULTÉ (Structure peut éditer un programme non actif).
-            guard !loadedProgramId.isEmpty else { lastSaveError = true; return }
-            try await APIService.shared.saveMorningSchedule(schedule, programId: loadedProgramId)
+            guard !loadedProgramId.isEmpty else { throw APIError.serverError(-1, "aucun programme chargé") }
+            try await writer.morning(schedule, loadedProgramId)
         } catch {
-            lastSaveError = true
+            schedule[day] = previous
+            fail("Créneau du matin (\(day)) non enregistré", error)
         }
     }
 
-    func saveEveningSchedule() async {
+    /// Assigne (ou vide si nil) le créneau du soir de `day`. Même contrat.
+    func assignEvening(day: String, seance: String?) async {
+        let previous = eveningSchedule[day]
+        eveningSchedule[day] = seance
         do {
-            guard !loadedProgramId.isEmpty else { lastSaveError = true; return }
-            try await APIService.shared.saveEveningSchedule(eveningSchedule, programId: loadedProgramId)
+            guard !loadedProgramId.isEmpty else { throw APIError.serverError(-1, "aucun programme chargé") }
+            try await writer.evening(eveningSchedule, loadedProgramId)
         } catch {
-            lastSaveError = true
+            eveningSchedule[day] = previous
+            fail("Créneau du soir (\(day)) non enregistré", error)
         }
     }
 
@@ -587,16 +640,21 @@ final class ProgrammeViewModel: ObservableObject {
 
     // MARK: - Mutations séance
 
-    func createSeance(name: String) async {
+    /// true = séance créée côté serveur ET ajoutée à l'écran. Rien d'affiché sinon.
+    @discardableResult
+    func createSeance(name: String) async -> Bool {
         var body: [String: Any] = ["action": "create_seance", "jour": name]
         if !selectedProgramId.isEmpty { body["program_id"] = selectedProgramId }
-        await postProgramme(body)
+        guard await postProgramme(body, failure: "Séance « \(name) » non créée") else { return false }
         fullProgram[name] = [:]
         exerciseOrder[name] = []
+        return true
     }
 
+    /// Retrait local seulement après succès serveur.
     func deleteSeance(name: String) async {
-        await postProgramme(["action": "delete_seance", "jour": name])
+        guard await postProgramme(["action": "delete_seance", "jour": name],
+                                  failure: "Séance « \(name) » non supprimée") else { return }
         fullProgram.removeValue(forKey: name)
         exerciseOrder.removeValue(forKey: name)
         // Clear from schedule if assigned
