@@ -530,6 +530,22 @@ def api_effective_week():
         return jsonify({"error": "planning_unavailable"}), 503
 
 
+@workout_schedule_bp.route("/api/weekly_volume")
+def api_weekly_volume():
+    """Volume hebdo par muscle (prévu + fait + seuils + statut) — source unique de
+    Programme et Stats (weekly_volume.py). Endpoint dédié : Stats ne charge pas
+    programme_data, et ce calcul lit les logs de la semaine (inutile ailleurs)."""
+    import db as _db
+    from weekly_volume import load_weekly_volume
+    try:
+        return jsonify(load_weekly_volume(_db._client))
+    except LookupError as e:
+        return jsonify({"error": str(e)}), 409
+    except Exception as e:
+        logger.warning("weekly_volume indisponible: %s", e)
+        return jsonify({"error": "volume_unavailable"}), 503
+
+
 @workout_schedule_bp.route("/api/planning_change", methods=["POST"])
 def api_planning_change():
     """Modifie le planning effectif. Réponse = semaine effective relue (jamais optimiste).
