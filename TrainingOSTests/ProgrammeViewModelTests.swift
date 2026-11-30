@@ -412,4 +412,19 @@ final class ProgrammeViewModelTests: XCTestCase {
 
         XCTAssertEqual(vm.weeklyVolumeByMuscle["Pectoraux"], 5)
     }
+
+    // MARK: - Lot 0 point 4 : supprimer une séance vide aussi le soir
+
+    func test_deleteSeance_clearsMorningAndEveningSlots() async {
+        let vm = vmWithWriter(fail: false)
+        vm.fullProgram = ["Core": ["Plank": "3x30s"], "Push A": ["Bench": "4x8"]]
+        vm.schedule = ["Lun": "Push A", "Mar": "Core"]
+        vm.eveningSchedule = ["Mer": "Core", "Jeu": "Push A"]
+        await vm.deleteSeance(name: "Core")
+        XCTAssertNil(vm.fullProgram["Core"])
+        XCTAssertNil(vm.schedule["Mar"])
+        XCTAssertNil(vm.eveningSchedule["Mer"])
+        XCTAssertEqual(vm.schedule["Lun"], "Push A")
+        XCTAssertEqual(vm.eveningSchedule["Jeu"], "Push A")
+    }
 }

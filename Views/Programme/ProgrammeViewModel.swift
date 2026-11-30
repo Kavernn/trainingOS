@@ -664,9 +664,13 @@ final class ProgrammeViewModel: ObservableObject {
                                   failure: "Séance « \(name) » non supprimée") else { return }
         fullProgram.removeValue(forKey: name)
         exerciseOrder.removeValue(forKey: name)
-        // Clear from schedule if assigned
+        // Créneaux matin ET soir qui pointaient vers la séance : vidés à l'écran
+        // (côté base, weekly_schedule.session_id ON DELETE SET NULL).
         for (day, seance) in schedule where seance == name {
             schedule.removeValue(forKey: day)
+        }
+        for (day, seance) in eveningSchedule where seance == name {
+            eveningSchedule.removeValue(forKey: day)
         }
     }
 
