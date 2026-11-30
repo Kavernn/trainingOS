@@ -62,6 +62,7 @@ struct AlreadyLoggedSeanceView: View {
     @ObservedObject var vm: SeanceViewModel
     @State private var showExtra = false
     @State private var showEditSheet = false
+    @State private var editTarget: String?
     @State private var showRecap = false
     @State private var confirmReset = false
     @State private var showFinishRemaining = false
@@ -157,7 +158,7 @@ struct AlreadyLoggedSeanceView: View {
             onFinishRemaining: { showFinishRemaining = true },
             onOpenRecap: { showRecap = true },
             // Fonction de modification existante : la feuille d'édition de la séance du jour.
-            onEdit: { _ in showEditSheet = true },
+            onEdit: { name in editTarget = name; showEditSheet = true },
             onExtra: { showExtra = true },
             onReset: { confirmReset = true }
         ) {
@@ -186,7 +187,7 @@ struct AlreadyLoggedSeanceView: View {
             ExtraSessionSheet(data: data)
         }
         .sheet(isPresented: $showEditSheet) {
-            PostSessionEditSheet(data: data, vm: vm)
+            PostSessionEditSheet(data: data, vm: vm, focusExercise: editTarget)
         }
         .confirmationDialog("Réinitialiser la séance d'aujourd'hui ?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Réinitialiser", role: .destructive) { Task { await resetToday() } }
@@ -325,7 +326,19 @@ struct AlreadyLoggedSeanceView: View {
 struct PostSessionEditSheet: View {
     let data: SeanceData
     @ObservedObject var vm: SeanceViewModel
+    /// Exercice du crayon (onglet Séance) : la feuille s'ouvre positionnée dessus. nil = haut de liste.
+    var focusExercise: String? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var didScrollToFocus = false
+
+    /// Cible du défilement : le nom s'il figure parmi les exercices éditables, sinon nil + log explicite.
+    static func scrollTarget(_ name: String, in names: [String]) -> String? {
+        guard names.contains(name) else {
+            seanceDoneLogger.warning("Modifier : « \(name, privacy: .public) » absent de la feuille d'édition, pas de défilement")
+            return nil
+        }
+        return name
+    }
 
     struct SetEdit {
         var weight: String
@@ -383,10 +396,12 @@ struct PostSessionEditSheet: View {
         NavigationStack {
             ZStack {
                 Color.appBg.ignoresSafeArea()
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 12) {
                         ForEach(edits.indices, id: \.self) { i in
                             exerciseCard(index: i)
+                                .id(edits[i].name)
                         }
 
                         if let err = saveError {
@@ -411,6 +426,14 @@ struct PostSessionEditSheet: View {
                     .padding(.top, 12)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onChange(of: edits.count) { _, _ in
+                    // Après buildEdits : défilement unique vers l'exercice du crayon.
+                    guard !didScrollToFocus, let focusExercise, !edits.isEmpty else { return }
+                    didScrollToFocus = true
+                    guard let target = Self.scrollTarget(focusExercise, in: edits.map(\.name)) else { return }
+                    DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) }
+                }
+                }
             }
             .navigationTitle("Modifier la séance")
             .navigationBarTitleDisplayMode(.inline)

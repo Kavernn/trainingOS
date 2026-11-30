@@ -1632,6 +1632,14 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(paused.lastStop?.netSeconds ?? -1, 240, accuracy: 2)
     }
 
+    /// Crayon de l'onglet Séance : défilement vers l'exercice choisi s'il est éditable, sinon aucun.
+    func testPostSessionEditScrollTargetOnlyForEditableExercise() {
+        let names = ["Bench Press", "Pendlay Row", "Face Pull"]
+        XCTAssertEqual(PostSessionEditSheet.scrollTarget("Pendlay Row", in: names), "Pendlay Row")
+        XCTAssertNil(PostSessionEditSheet.scrollTarget("Deadhang", in: names), "absent : pas de défilement")
+        XCTAssertNil(PostSessionEditSheet.scrollTarget("Bench Press", in: []))
+    }
+
     func testNormalMorningGateAndCompletionPolicyPreserveUnacknowledgedRecovery() async throws {
         let date = "morning-normal-\(UUID().uuidString)"
         let vm = FinishSaveStub(draftSessionType: "morning")
