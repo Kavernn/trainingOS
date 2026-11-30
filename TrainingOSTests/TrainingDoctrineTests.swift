@@ -197,4 +197,21 @@ final class TrainingDoctrineTests: XCTestCase {
             XCTAssertNotNil(TrainingDoctrine.muscleMAV[doctrinal], "'\(doctrinal)' (de '\(db)') n'a pas de MAV")
         }
     }
+
+    // MARK: - Lot 0 point 3 : schéma « séries x reps »
+
+    func testSetCountReadsSupportedFormats() {
+        XCTAssertEqual(TrainingDoctrine.setCount(in: "4x6-8"), 4)
+        XCTAssertEqual(TrainingDoctrine.setCount(in: "3 × 10"), 3)
+        XCTAssertEqual(TrainingDoctrine.setCount(in: "3X12"), 3)
+        XCTAssertEqual(TrainingDoctrine.setCount(in: "3x45s/côté"), 3)
+    }
+
+    func testSetCountRefusesUnreadableFormats() {
+        XCTAssertNil(TrainingDoctrine.setCount(in: "1xmax"))
+        XCTAssertNil(TrainingDoctrine.setCount(in: "3-4 × 8-12"))
+        XCTAssertNil(TrainingDoctrine.setCount(in: "AMRAP"))
+        XCTAssertNil(TrainingDoctrine.setCount(in: "0x8"))
+        XCTAssertNil(TrainingDoctrine.setCount(in: ""))
+    }
 }

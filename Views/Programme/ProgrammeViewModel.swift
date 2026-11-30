@@ -207,7 +207,8 @@ final class ProgrammeViewModel: ObservableObject {
             for (exercise, scheme) in exercises {
                 guard let dbMuscle = inventoryMuscleGroups[exercise] else { continue }
                 guard let doctrinal = TrainingDoctrine.doctrinalMuscleGroup(for: dbMuscle) else { continue }
-                let sets = Self.parseSets(from: scheme)
+                // Schéma illisible : non compté (listé dans unreadableSchemes), jamais 3 par défaut.
+                guard let sets = TrainingDoctrine.setCount(in: scheme) else { continue }
                 vol[doctrinal, default: 0] += sets * f
             }
         }
@@ -222,12 +223,15 @@ final class ProgrammeViewModel: ObservableObject {
         }.sorted()
     }
 
-    /// Parse "3x8" → 3, "5x1-3" → 5, "3-4 × 8-12" (× unicode) → 3 (défaut).
-    /// Robuste aux schemes malformés — pas de nil, valeur défaut.
-    private static func parseSets(from scheme: String) -> Int {
-        guard let xRange = scheme.range(of: "x", options: .caseInsensitive) else { return 3 }
-        let setsPart = String(scheme[scheme.startIndex..<xRange.lowerBound])
-        return Int(setsPart.trimmingCharacters(in: .whitespaces)) ?? 3
+    /// Exercices planifiés dont le schéma est illisible, donc absents du volume.
+    /// « Séance · Exercice », trié. Affiché sous la carte Volume.
+    var unreadableSchemes: [String] {
+        let freq = weeklySessionFrequency
+        return fullProgram.flatMap { seance, exercises in
+            (freq[seance] ?? 0) > 0
+                ? exercises.filter { TrainingDoctrine.setCount(in: $0.value) == nil }.map { "\(seance) · \($0.key)" }
+                : []
+        }.sorted()
     }
 
     // MARK: - Chargement

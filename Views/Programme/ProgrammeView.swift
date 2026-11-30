@@ -1206,6 +1206,7 @@ struct ProgrammeView: View {
         let vol = vm.weeklyVolumeByMuscle
         let underMEV = vm.volumeAlerts
         let overMAV = volumeExcessAlerts
+        let unreadable = vm.unreadableSchemes
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(TrainingDoctrine.canonicalMuscleOrder, id: \.self) { muscle in
                 volumeBar(
@@ -1215,7 +1216,7 @@ struct ProgrammeView: View {
                     mav: TrainingDoctrine.muscleMAV[muscle]
                 )
             }
-            if !underMEV.isEmpty || !overMAV.isEmpty {
+            if !underMEV.isEmpty || !overMAV.isEmpty || !unreadable.isEmpty {
                 Rectangle()
                     .fill(Color.appTextSecondary.opacity(0.10))
                     .frame(height: .appHairline)
@@ -1244,6 +1245,12 @@ struct ProgrammeView: View {
                         }
                     }
                 }
+            }
+            if !unreadable.isEmpty {
+                Text("Non compté (schéma illisible) : \(unreadable.joined(separator: ", ")).")
+                    .font(.appCaption)
+                    .foregroundColor(.statusOrange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, .appCardInsetH)
@@ -2666,11 +2673,13 @@ struct EditSchemeSheet: View {
     @State private var confirmDiscard = false
     @State private var confirmRename = false
 
-    private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !scheme.isEmpty }
+    /// Même règle que le volume : « séries x reps » lisible, sinon enregistrement refusé.
+    private var schemeIsValid: Bool { TrainingDoctrine.setCount(in: scheme) != nil }
+    private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && schemeIsValid }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
     private func save() {
-        guard !trimmedName.isEmpty, !scheme.isEmpty else { return }
+        guard !trimmedName.isEmpty, schemeIsValid else { return }
         onSave(trimmedName, scheme)
         dismiss()
     }
@@ -2731,6 +2740,12 @@ struct EditSchemeSheet: View {
                             .background(Color.appCard)
                             .cornerRadius(10)
                             .padding(.horizontal)
+                        if !scheme.isEmpty && !schemeIsValid {
+                            Text("Format non reconnu. Attendu : séries x reps, ex. 4x6-8 ou 3x30s.")
+                                .font(.appCaption)
+                                .foregroundColor(.appDanger)
+                                .padding(.horizontal)
+                        }
                     }
 
                     // Dernier log

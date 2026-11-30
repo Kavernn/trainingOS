@@ -391,4 +391,25 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "4x8"])
         XCTAssertNotNil(vm.mutationError)
     }
+
+    // MARK: - Lot 0 point 3 : schéma illisible jamais compté 3 séries
+
+    func test_weeklyVolume_unreadableScheme_notCountedAndListed() {
+        let vm = ProgrammeViewModel()
+        vm.schedule = ["Lun": "Push A"]
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Dips": "1xmax"], "Hors planning": ["Fly": "AMRAP"]]
+        vm.inventoryMuscleGroups = ["Bench": "Pectoraux", "Dips": "Pectoraux", "Fly": "Pectoraux"]
+
+        XCTAssertEqual(vm.weeklyVolumeByMuscle["Pectoraux"], 4)
+        XCTAssertEqual(vm.unreadableSchemes, ["Push A · Dips"])
+    }
+
+    func test_weeklyVolume_unicodeTimesIsRead() {
+        let vm = ProgrammeViewModel()
+        vm.schedule = ["Lun": "Push A"]
+        vm.fullProgram = ["Push A": ["Bench": "5 × 5"]]
+        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
+
+        XCTAssertEqual(vm.weeklyVolumeByMuscle["Pectoraux"], 5)
+    }
 }

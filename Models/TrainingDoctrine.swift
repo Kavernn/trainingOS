@@ -132,4 +132,13 @@ enum TrainingDoctrine {
         doctrineLogger.warning("unknown muscle_group '\(dbValue, privacy: .public)' — ni mappé ni exclu. Ajouter à _dbToDoctrinal ou _excludedFromVolume.")
         return nil
     }
+
+    /// Nombre de séries d'un schéma « séries x reps » (« 4x6-8 », « 3 × 10 »,
+    /// « 3x30s »). nil = format non reconnu (« 1xmax », « 3-4 × 8-12 ») : jamais
+    /// de 3 séries inventées. Même règle que api/utils.py parse_scheme_strict.
+    static func setCount(in scheme: String) -> Int? {
+        guard let match = scheme.firstMatch(of: #/^\s*(\d+)\s*[xX×]\s*\d+/#),
+              let sets = Int(match.1), sets > 0 else { return nil }
+        return sets
+    }
 }
