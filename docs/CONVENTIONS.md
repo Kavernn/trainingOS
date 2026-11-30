@@ -76,18 +76,36 @@ pas de calcul local.
 
 ---
 
-### 1.6 Manuel > HealthKit
+### 1.6 Manuel > HealthKit (fusion wearable, par champ)
 
-Une valeur saisie manuellement n'est jamais écrasée par une valeur HealthKit.
+Source **par champ** depuis la migration 109 (`docs/migrations/109_recovery_logs_manual_fields.sql`) :
+la colonne `manual_fields` de `recovery_logs` liste les champs HealthKit réellement saisis à la main.
+Le `source` de la ligne n'intervient plus dans la fusion (avant : une ligne « manual », donc tout
+check-in, figeait les 10 champs).
 
-**Deux sites d'application :**
-- `api/db_body.py:299-310` — upsert depuis wearable : si `existing["source"] == "manual"`, les
-  champs manuels sont conservés.
-- `api/routes/wellness_recovery.py:119-126` — `_hk(field)` : si `is_manual` et valeur existante
-  non-null, retourner la valeur manuelle.
+**Fusion** — `api/db_body.py:304-328` `merge_recovery_wearable` (appelé par `/api/wearable/sync`,
+`api/wearable.py:52`) :
+- chaque champ de `HK_RECOVERY_FIELDS` (`db_body.py:287-289` : steps, sleep_hours, resting_hr, hrv,
+  active_energy, hr_morning, hr_post_workout, hr_evening, bedtime, wake_time) reçu est réécrit,
+  **sauf** s'il figure dans `manual_fields` ;
+- **exception** : `HK_CUMULATIVE_FIELDS` (`db_body.py:292`, steps et active_energy) sont **toujours
+  réécrits**, même déclarés manuels (cumulatifs : croissent toute la journée) ;
+- les champs subjectifs (qualité de sommeil, courbatures, fatigue, énergie, notes) ne sont jamais
+  écrits par HealthKit.
 
-**Marquage :** `api/sleep.py:122, 130` — log sommeil manuel → `source="manual"`. Colonne `source`
-sur `recovery_logs` avec `DEFAULT 'manual'` (`docs/schema.sql:322, 356`).
+**Marquage** — `with_manual_fields` (`db_body.py:295-301`) ajoute aux `manual_fields` existants les
+champs HealthKit que l'app **déclare** saisis (les autres sont ignorés ; aucune déclaration = liste
+inchangée, jamais « tout manuel ») :
+- `api/routes/wellness_recovery.py:98-103` — check-in : champs déclarés par la requête ;
+- `api/sleep.py:130-133` — log sommeil manuel : sleep_hours, bedtime, wake_time.
+
+**Sommeil HealthKit (lecture iOS)** — `Services/HealthKitService.swift:221-273` : une seule source par
+nuit, jamais d'addition entre sources. Apple Watch retenue si elle a des échantillons « endormi »,
+sinon la source au plus long sommeil (`retainedSource`). Union des intervalles (chevauchements comptés
+une fois), épisodes regroupés tant que l'écart < 3 h (`sleepEpisodeMaxGap`, ligne 155), rattachés au
+jour J si le réveil tombe entre 18 h la veille et 18 h (lignes 157-158), siestes de jour exclues.
+Origine : Pillow + Apple Watch additionnées (16,1 h stockées le 21 nov 2026). Historique non corrigé
+sauf 21 et 23 nov (décision de Vince).
 
 ---
 

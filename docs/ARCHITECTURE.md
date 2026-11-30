@@ -225,8 +225,11 @@ Apple Watch
         └── HealthKitService.fetchTodayHealthSnapshot()
               └── WatchSyncService.sync()
                     └── APIService.syncWearableData()
-                          └── POST /api/wearable/sync
-                                ├── recovery_logs
-                                ├── cardio_logs
-                                └── body_weight_logs
+                          └── POST /api/wearable/sync   (api/wearable.py)
+                                ├── recovery_logs   merge_recovery_wearable, par champ (manual_fields)
+                                └── cardio_logs     insert_cardio_log (workouts HK hors musculation)
 ```
+
+`/api/wearable/sync` n'écrit **pas** `body_weight_logs` (aucune écriture de poids dans
+`api/wearable.py`). Règles de fusion (manual_fields, cumulatifs toujours réécrits, sommeil une
+source par nuit) : `docs/CONVENTIONS.md` §1.6.
