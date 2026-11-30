@@ -78,18 +78,18 @@ enum CacheInvalidation {
             return k
         case .sessionLogged(let isSecond, let isBonus):
             var k = ["dashboard", "historique_data", "stats_data", "streak_data", "morning_brief",
-                     "overtraining_risk", "one_rm_programming", "mesocycle_status"]
+                     "overtraining_risk", "one_rm_programming"]
             if !isBonus { k.append(isSecond ? "seance_soir_data" : "seance_data") }
             return k
         case .sessionMutated:
             // Étape 3b — seance_data + seance_soir_data portent maintenant pushed_to_evening
             // (source unique post-SeanceSplitStore), doivent invalider après move/clear override.
-            return ["historique_data", "dashboard", "seance_data", "seance_soir_data", "morning_brief", "mesocycle_status"]
+            return ["historique_data", "dashboard", "seance_data", "seance_soir_data", "morning_brief"]
         case .hiitLogged:
             return ["dashboard", "hiit_data"]
         case .programmeMutated:
             return ["programme_data", "seance_data", "seance_soir_data",
-                    "stats_data", "dashboard", "morning_brief", "mesocycle_status"]
+                    "stats_data", "dashboard", "morning_brief"]
         case .inventaireMutated:
             return ["inventaire_data", "programme_data", "seance_data", "seance_soir_data"]
         case .progressionApplied:

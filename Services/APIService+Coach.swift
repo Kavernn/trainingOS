@@ -54,12 +54,6 @@ extension APIService {
         return try APIService.decoder.decode(OvertrainingRisk.self, from: data)
     }
 
-    func fetchMesocycleStatus() async throws -> MesocycleStatus {
-        let url  = try buildURL(path: "/api/mesocycle_status")
-        let data = try await fetchWithCache(url: url, key: "mesocycle_status")
-        return try APIService.decoder.decode(MesocycleStatus.self, from: data)
-    }
-
     func fetchPainJournal() async throws -> PainJournalResponse {
         let url  = try buildURL(path: "/api/pain_journal")
         let data = try await fetchWithCache(url: url, key: "pain_journal")

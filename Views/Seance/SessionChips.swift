@@ -1,47 +1,5 @@
 import SwiftUI
 
-// MARK: - Mesocycle Chip
-struct MesocycleChip: View {
-    let info: MesocycleInfo
-
-    private var color: Color {
-        switch info.phaseLabel {
-        case "S1–S2": return Color.statusBlue
-        case "S3–S4": return Color.statusOrange
-        case "S5–S6": return Color.appDanger
-        case "S7":    return Color.appSuccess
-        default:      return Color.statusPurple
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(info.phaseLabel)
-                .font(.system(size: 10, weight: .black))
-                .foregroundColor(color)
-            Text("·")
-                .font(.system(size: 10))
-                .foregroundColor(.gray.opacity(0.5))
-            Text(info.phase)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.75))
-            Text("·")
-                .font(.system(size: 10))
-                .foregroundColor(.gray.opacity(0.5))
-            Text("RPE \(info.rpeTarget)")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundColor(color.opacity(0.9))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .glassCard(cornerRadius: 6)
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(color.opacity(0.25), lineWidth: 1)
-        )
-    }
-}
-
 // MARK: - Readiness Chip
 
 struct ReadinessChip: View {

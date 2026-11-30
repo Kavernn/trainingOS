@@ -80,7 +80,6 @@ final class CacheService {
         // Coach analytics (cartes bilan) — data physio du jour + agrégations lentes
         "overtraining_risk":   30 * 60,    // dépend des logs du jour, même famille que readiness
         "one_rm_programming":  30 * 60,    // change à chaque /api/log via weights.history
-        "mesocycle_status":    60 * 60,    // active_program.cycle_start_date change rare
         "pain_journal":        60 * 60,    // agrégat exercise_logs.pain_zone, change lent
         // Coach page — 7 clés autrefois sur défaut implicite 3600s, désormais explicites.
         // Filet vs mécanisme principal : quand une invalidation existe (plateau/patterns),

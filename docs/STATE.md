@@ -223,8 +223,7 @@ Commit : `f37c331`.
 - **`get_mesocycle_info()`** (utils.py) : calcule la phase depuis `programs.cycle_start_date` (absente → `None`, plus de fallback 2026-04-25)
 - **`get_cycle_start_date()` / `set_cycle_start_date()`** (db.py) : lecture/écriture de la date de départ
 - **`seance_data`** retourne `mesocycle` (en plus de `week`)
-- **`MesocycleChip`** (SeanceView.swift) : capsule colorée par phase dans le header de `WorkoutSeanceView`
-  - S1–S2 bleu · S3–S4 orange · S5–S6 rouge · S7 vert · S8+ violet
+- ~~`MesocycleChip`~~ : retiré 2026-11-30 (aucun appelant, libellés incompatibles avec le serveur) ; `fetchMesocycleStatus` / `MesocycleStatus` retirés aussi (endpoint `/api/mesocycle_status` conservé côté serveur, sans consommateur iOS)
 - **Migration 015** (`docs/migrations/015_programs_cycle_start.sql`) : ajouter `cycle_start_date DATE` à `programs` — à appliquer en SQL Editor pour activation dynamique
 
 ---
