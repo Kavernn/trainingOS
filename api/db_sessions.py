@@ -155,7 +155,7 @@ def get_workout_session(date: str) -> Optional[dict]:
     def _do() -> Optional[dict]:
         resp = (
             db_core._client.table("workout_sessions")
-            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at")
+            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at,duration_parts")
             .eq("date", date)
             .eq("session_type", "morning")
             .limit(1)
@@ -192,7 +192,7 @@ def get_workout_session_second(date: str) -> Optional[dict]:
     def _do() -> Optional[dict]:
         resp = (
             db_core._client.table("workout_sessions")
-            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at")
+            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at,duration_parts")
             .eq("date", date)
             .eq("is_second", True)
             .single()
@@ -229,7 +229,7 @@ def get_workout_session_bonus(date: str) -> Optional[dict]:
     def _do() -> Optional[dict]:
         resp = (
             db_core._client.table("workout_sessions")
-            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at")
+            .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at,duration_parts")
             .eq("date", date)
             .eq("session_type", "bonus")
             .limit(1)
@@ -360,6 +360,8 @@ def _normalize_session_patch(patch: Optional[dict]) -> dict:
             out[k] = int(float(v))
         else:
             out[k] = v
+    if (patch or {}).get("duration_parts"):           # migration 113 : minutes par partie (reprise)
+        out["duration_parts"] = patch["duration_parts"]
     return out
 
 

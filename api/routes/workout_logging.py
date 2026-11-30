@@ -494,7 +494,7 @@ def api_update_session():
 @workout_bp.route("/api/log_session", methods=["POST"])
 def api_log_session():
     try:
-        from sessions import log_session, log_bonus_session
+        from sessions import log_session, log_bonus_session, merge_session_parts
         from weights import load_weights
         from volume import _calc_session_volume_legacy
         from utils import _today_mtl
@@ -512,6 +512,7 @@ def api_log_session():
         duration_min   = data.get("duration_min")
         energy_pre     = data.get("energy_pre")
         session_name   = data.get("session_name")
+        part_started_at = data.get("part_started_at")   # heure de début du chrono de la partie (reprise)
 
         # Garde-fou anti-chrono-oublié : rejet explicite > 300 min. Fail-loud, pas
         # de cap silencieux. offlinePost ne queue pas les 4xx (APIError propagée),
@@ -534,27 +535,40 @@ def api_log_session():
             except Exception:
                 return None
 
-        if not second_session and not bonus_session:
+        # Règle unique matin / soir / bonus : durée = somme des parties (merge_session_parts).
+        if bonus_session:
+            existing = _db.get_workout_session_bonus(today)
+        elif second_session:
+            # A missing Evening row is valid, but creating a stub alone does
+            # not acknowledge completion. Create first, then require the PATCH.
+            evening_session = _db.get_or_create_workout_session_second(today)
+            if not (evening_session or {}).get("id"):
+                return jsonify({"error": "Impossible de créer la séance du soir"}), 500
+            existing = evening_session
+        else:
             existing = _db.get_workout_session(today)
-            if existing and existing.get("completed"):
-                # Idempotence : session déjà terminée, exercise_logs déjà écrits par /api/log
-                # (loop iOS par-exo, weight=first-set + sets_json peuplé + rpe + notes).
-                # Pour éditer, utiliser /api/session/edit ou /api/update_session.
-                return jsonify({"success": True})
+        merged = merge_session_parts(existing, part_started_at, duration_min, rpe, comment)
+        if merged is None:
+            return jsonify({"success": True})       # première écriture conservée (log dans merge_session_parts)
+        rpe, comment, duration_min = merged.get("rpe"), merged.get("comment"), merged.get("duration_min")
+        if (existing or {}).get("completed"):
+            energy_pre = session_name = None        # valeurs d'avant séance : première partie seulement
 
         weights   = load_weights()
         vol_stats = _calc_session_volume_legacy(exos, weights, today)
 
         session_patch = {
-            "rpe":          rpe,
-            "comment":      comment,
-            "duration_min": duration_min,
-            "energy_pre":   energy_pre,
-            "session_name": session_name,
+            "rpe":            rpe,
+            "comment":        comment,
+            "duration_min":   duration_min,
+            "duration_parts": merged.get("duration_parts"),
+            "energy_pre":     energy_pre,
+            "session_name":   session_name,
         }
+        session_patch = {k: v for k, v in session_patch.items() if v is not None}   # None = champ non écrit
         if bonus_session:
             # Même exigence que matin/soir : pas de success sans séance bonus écrite ET marquée terminée.
-            # Idempotent : une 2e fin identique met à jour la ligne existante et réussit.
+            # Renvoi identique (même part_started_at) : affectation, même résultat.
             try:
                 log_bonus_session(today, rpe, comment, exos, duration_min, energy_pre,
                                   blocks=blocks, **vol_stats)
@@ -569,13 +583,8 @@ def api_log_session():
             # ~120 PATCH par fin de séance 2). Le vrai patch de la row evening
             # se fait ci-dessous via complete_workout_session_by_id, aucune
             # perte fonctionnelle.
-            # A missing Evening row is valid, but creating a stub alone does
-            # not acknowledge completion. Create first, then require the PATCH.
-            # Une seule clé : la ligne trouvée/créée est mise à jour par son id
+            # Une seule clé : la ligne trouvée/créée (plus haut) est mise à jour par son id
             # (avant : recherche par is_second, mise à jour par session_type).
-            evening_session = _db.get_or_create_workout_session_second(today)
-            if not (evening_session or {}).get("id"):
-                return jsonify({"error": "Impossible de créer la séance du soir"}), 500
             updated = _db.complete_workout_session_by_id(evening_session["id"], session_patch)
             if not updated:
                 return jsonify({"error": "Impossible de marquer la séance du soir comme terminée"}), 500

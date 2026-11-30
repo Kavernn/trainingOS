@@ -6,6 +6,58 @@ from utils import _now_mtl
 
 logger = logging.getLogger("trainingos.sessions")
 
+COMMENT_PART_SEPARATOR = "\n\n"
+
+
+def _has_comment_part(existing: str, part: str) -> bool:
+    """Commentaire déjà présent comme partie entière (renvoi de la file) : pas de doublon."""
+    sep = COMMENT_PART_SEPARATOR
+    return (existing == part or existing.startswith(part + sep) or existing.endswith(sep + part)
+            or (sep + part + sep) in existing)
+
+
+def merge_session_parts(existing: dict | None, part_started_at: str | None,
+                        duration_min, rpe, comment) -> dict | None:
+    """Règle unique matin / soir / bonus pour la fin d'une partie de séance (reprise « Finir la séance »).
+
+    Renvoie les champs de séance à écrire (rpe, comment, duration_min, duration_parts),
+    ou None = ligne déjà terminée et payload sans part_started_at : la première écriture est gardée.
+
+    - parts[part_started_at] = minutes : affectation, jamais addition → un renvoi de la file est idempotent ;
+    - duration_min = somme des parties ;
+    - ligne terminée sans parties : {"legacy": duration_min} au moment de l'écriture (aucune réécriture en masse) ;
+    - RPE = celui de la partie la plus récente (part_started_at ISO 8601 UTC : ordre lexical = ordre chronologique) ;
+    - commentaire = concaténation des commentaires non vides, sans doublon en cas de renvoi.
+    """
+    if not (existing or {}).get("completed"):
+        out = {"rpe": rpe, "comment": comment, "duration_min": duration_min}
+        if part_started_at and duration_min is not None:
+            out["duration_parts"] = {part_started_at: duration_min}
+        return out
+    if not part_started_at:
+        logger.warning("fin de séance sans part_started_at sur une séance déjà terminée (%s) : "
+                       "première écriture conservée, durée non remplacée", existing.get("date"))
+        return None
+    parts = dict(existing.get("duration_parts") or {})
+    if not parts and existing.get("duration_min") is not None:
+        parts = {"legacy": existing["duration_min"]}
+    if duration_min is not None:
+        parts[part_started_at] = duration_min
+    else:
+        logger.warning("partie %s sans durée : aucune minute inventée", part_started_at)
+    out: dict = {"duration_parts": parts}
+    if parts:
+        out["duration_min"] = sum(float(v) for v in parts.values())
+    dated = [k for k in parts if k != "legacy"]
+    if rpe is not None and all(part_started_at >= k for k in dated):
+        out["rpe"] = rpe
+    previous = (existing.get("comment") or "").strip()
+    new = (comment or "").strip()
+    # ponytail: ordre d'arrivée = ordre des parties ; un renvoi tardif d'une partie plus ancienne s'ajoute en fin.
+    if new and not _has_comment_part(previous, new):
+        out["comment"] = previous + COMMENT_PART_SEPARATOR + new if previous else new
+    return out
+
 
 def load_sessions() -> dict:
     try:

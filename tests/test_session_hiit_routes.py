@@ -321,6 +321,8 @@ class TestLogSession(BaseRouteTest):
         self.assertEqual(500, response.status_code)
         self.assertNotIn("success", self.json(response))
 
+    # Point 1 (reprise) : ancien payload sans part_started_at sur une bonus terminée → première écriture
+    # conservée, succès, aucune écriture (avant : 2 réécritures silencieuses).
     def test_bonus_second_identical_finish_stays_success(self):
         db = sys.modules["db"]
         with patch.object(db, "get_workout_session_bonus", return_value={"id": "b1", "completed": True}):
@@ -331,7 +333,7 @@ class TestLogSession(BaseRouteTest):
                     second = self.post("/api/log_session", body)
         self.assertEqual((200, 200), (first.status_code, second.status_code))
         self.assertEqual({"success": True}, self.json(second))
-        self.assertEqual(2, update.call_count)
+        self.assertEqual(0, update.call_count)
 
     def test_log_session_success(self):
         r = self.post("/api/log_session", {
