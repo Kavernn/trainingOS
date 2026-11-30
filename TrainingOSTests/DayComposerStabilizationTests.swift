@@ -42,7 +42,8 @@ final class DayComposerStabilizationFixture {
                 exerciseSupersets: supersets, exerciseIds: ["A": sharedID])
         }
         let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
-            full_program: program, schedule: dto("AM").schedule, exercise_order: order)
+            full_program: program, schedule: dto("AM").schedule, exercise_order: order,
+            effective_week: .single(date: date, morning: "AM", evening: "PM"))
         let bundle = try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
             before: context, after: context, morning: dto("AM"), evening: dto("PM"),
             completion: .init(today_date: date, second_session_completed: false))

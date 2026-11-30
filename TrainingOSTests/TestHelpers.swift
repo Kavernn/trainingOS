@@ -90,3 +90,15 @@ enum Fixtures {
         return Data(json.utf8)
     }
 }
+
+// MARK: - Semaine effective (lot 1)
+
+extension EffectiveWeek {
+    /// Semaine effective réduite à une date (fixture) ; modified = false.
+    static func single(date: String, morning: String?, evening: String?) -> EffectiveWeek {
+        EffectiveWeek(start: date, end: date, days: [EffectiveDay(
+            date: date, day: "Lun",
+            morning: EffectiveSlot(session: morning, planned: morning, modified: false),
+            evening: EffectiveSlot(session: evening, planned: evening, modified: false))])
+    }
+}

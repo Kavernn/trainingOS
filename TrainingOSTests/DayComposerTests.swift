@@ -238,7 +238,8 @@ final class DayComposerTests: XCTestCase {
                 exerciseSupersets: supersets, exerciseIds: ids)
         }
         let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
-            full_program: program, schedule: dto("AM").schedule, exercise_order: order)
+            full_program: program, schedule: dto("AM").schedule, exercise_order: order,
+            effective_week: .single(date: date, morning: "AM", evening: "PM"))
         return try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
             before: context, after: context, morning: dto("AM"), evening: dto("PM"),
             completion: .init(today_date: date, second_session_completed: false))
@@ -1659,7 +1660,8 @@ final class DayComposerTests: XCTestCase {
                 exerciseMeta: ["B": ProgramExerciseMeta(isOptional: true)])
         }
         let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
-            full_program: program, schedule: dto("AM").schedule, exercise_order: order)
+            full_program: program, schedule: dto("AM").schedule, exercise_order: order,
+            effective_week: .single(date: date, morning: "AM", evening: "PM"))
         let s = try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
             before: context, after: context, morning: dto("AM"), evening: dto("PM"),
             completion: .init(today_date: date, second_session_completed: false)).snapshot
@@ -1674,6 +1676,49 @@ final class DayComposerTests: XCTestCase {
         XCTAssertNil(DayComposerDuration.bonusLabel(0))
     }
 
+    /// Lot 1 correctif 4 : « soir explicitement planifié » = semaine EFFECTIVE de la date,
+    /// jamais le planning brut porté par seance_soir_data.
+    @MainActor
+    func testEveningExplicitPlanningReadsEffectiveWeekNotRawSchedule() throws {
+        let date = "2026-11-16"
+        let program = ["AM": ["A": SafeString("3x10")], "PM": ["E": SafeString("3x10"), "F": SafeString("3x10")]]
+        let order = ["AM": ["A"], "PM": ["E", "F"]]
+        func dto(_ name: String, rawSchedule: [String: String]) -> SeanceData {
+            SeanceData(today: name, todayDate: date, alreadyLogged: false,
+                schedule: rawSchedule, fullProgram: program, weights: [:], week: 1,
+                inventoryTypes: [:], exerciseOrder: order)
+        }
+        func eveningNames(effectiveEvening: String?, rawSchedule: [String: String]) throws -> [String] {
+            let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
+                full_program: program, schedule: ["Lun": "AM"], exercise_order: order,
+                effective_week: .single(date: date, morning: "AM", evening: effectiveEvening))
+            return try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
+                before: context, after: context,
+                morning: dto("AM", rawSchedule: rawSchedule), evening: dto("PM", rawSchedule: rawSchedule),
+                completion: .init(today_date: date, second_session_completed: false))
+                .snapshot.evening.units.flatMap(\.items).map(\.name).sorted()
+        }
+        // Planning brut dit « soir planifié », mais le soir effectif est vide → seuls les exos poussés (aucun).
+        XCTAssertEqual(try eveningNames(effectiveEvening: nil, rawSchedule: ["Lun": "PM"]), [])
+        // Planning brut muet, soir effectif « PM » (changement daté) → toute la séance du soir.
+        XCTAssertEqual(try eveningNames(effectiveEvening: "PM", rawSchedule: [:]), ["E", "F"])
+    }
+
+    @MainActor
+    func testValidateWithoutEffectiveWeekFailsLoudly() {
+        let date = "2026-11-16"
+        let program = ["AM": ["A": SafeString("3x10")], "PM": ["E": SafeString("3x10")]]
+        let order = ["AM": ["A"], "PM": ["E"]]
+        let dto = { (name: String) in SeanceData(today: name, todayDate: date, alreadyLogged: false,
+            schedule: ["Lun": name], fullProgram: program, weights: [:], week: 1,
+            inventoryTypes: [:], exerciseOrder: order) }
+        let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
+            full_program: program, schedule: ["Lun": "AM"], exercise_order: order)
+        XCTAssertThrowsError(try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
+            before: context, after: context, morning: dto("AM"), evening: dto("PM"),
+            completion: .init(today_date: date, second_session_completed: false)))
+    }
+
     @MainActor
     func testValidateFillsDurationInputsPerOccurrenceFromOriginSession() throws {
         let date = "2026-11-16"
@@ -1686,7 +1731,8 @@ final class DayComposerTests: XCTestCase {
                 prescriptions: ["A": ExercisePrescription(sets: sets, repMin: 8, repMax: 10, note: nil)])
         }
         let context = DayComposerLoader.Context(active_program_id: "A", current_program_id: "A",
-            full_program: program, schedule: dto("AM", rest: 0, sets: 1).schedule, exercise_order: order)
+            full_program: program, schedule: dto("AM", rest: 0, sets: 1).schedule, exercise_order: order,
+            effective_week: .single(date: date, morning: "AM", evening: "PM"))
         let s = try DayComposerLoader.validate(program: "A", date: date, currentDate: date, weekdayIndex: 0,
             before: context, after: context, morning: dto("AM", rest: 60, sets: 3), evening: dto("PM", rest: 150, sets: 2),
             completion: .init(today_date: date, second_session_completed: false)).snapshot

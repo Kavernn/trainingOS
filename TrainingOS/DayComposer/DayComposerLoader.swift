@@ -292,14 +292,19 @@ enum DayComposerLoader {
               currentDate == date,
               before.full_program.mapValues({ $0.mapValues(\.value) }) == after.full_program.mapValues({ $0.mapValues(\.value) }),
               before.schedule == after.schedule, before.exercise_order == after.exercise_order,
+              before.effective_week == after.effective_week,
               morning.exerciseSupersets == evening.exerciseSupersets else {
+            throw DayComposerError.contextChanged
+        }
+        // Soir « explicitement planifié » = planning EFFECTIF de la date (hebdo + changements
+        // datés), jamais le planning brut. Contexte actif sans semaine effective → échec franc.
+        guard let effectiveDay = before.effective_week?.days.first(where: { $0.date == date }) else {
             throw DayComposerError.contextChanged
         }
         func plan(_ data: SeanceData, source: DayComposerSource) throws -> DayComposerPlan {
             var schemes = (data.fullProgram[data.today] ?? [:]).mapValues(\.value)
             if source == .evening {
-                let index = weekdayIndex
-                let planned = data.schedule[TrainingDoctrine.dayNames[index]]
+                let planned = effectiveDay.evening.session
                 schemes = DayComposerPlan.eveningSchemes(schemes,
                     explicitlyPlanned: planned != nil && planned != "" && planned != "Repos",
                     pushedToEvening: data.pushedToEvening)

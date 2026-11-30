@@ -29,15 +29,22 @@ final class DayComposerEligibilityTests: XCTestCase {
             var json: [String: Any]
             switch url.path {
             case "/api/programme_data":
+                func slot(_ s: String?) -> [String: Any] {
+                    ["session": s.map { $0 as Any } ?? NSNull(), "planned": s.map { $0 as Any } ?? NSNull(), "modified": false]
+                }
                 json = ["active_program_id": active, "current_program_id": loaded ?? active,
                         "full_program": program, "schedule": schedule,
-                        "exercise_order": program.mapValues { $0.keys.sorted() }]
+                        "exercise_order": program.mapValues { $0.keys.sorted() },
+                        "effective_week": ["start": dateString, "end": dateString, "days": [
+                            ["date": dateString, "day": day,
+                             "morning": slot(hasMorning ? am : nil), "evening": slot(hasEvening ? pm : nil)]]]]
             case "/api/evening_schedule":
                 json = eveningSchedule
             case "/api/seance_data", "/api/seance_soir_data":
                 XCTAssertEqual(query.first { $0.name == "date" }?.value, dateString)
                 let evening = url.path == "/api/seance_soir_data"
-                let name = evening ? pm : (query.first { $0.name == "session_name" }?.value ?? "Ancien override")
+                // Serveur lot 1 : sans sélecteur, la séance effective du jour.
+                let name = evening ? pm : (query.first { $0.name == "session_name" }?.value ?? (hasMorning ? am : "Repos"))
                 json = ["today": name, "today_date": dateString, "already_logged": evening ? eveningDone : morningDone,
                         "has_evening_session": hasEvening, "full_program": program,
                         "weights": [:], "week": 1,
@@ -133,7 +140,7 @@ final class DayComposerEligibilityTests: XCTestCase {
         XCTAssertNil(vm.dayComposerCandidate, "Changement de planning : candidat retiré")
     }
 
-    func testCanonicalActiveDatePlanBypassesStaleOverrideWithoutServerLogs() async throws {
+    func testExecutionLoadUsesServerEffectiveSessionWithoutSelector() async throws {
         let f = PlanningFixture()
         let bundle = try await f.load()
         XCTAssertTrue(bundle.snapshot.isRelevant(hasSavedOrder: false))
@@ -143,8 +150,9 @@ final class DayComposerEligibilityTests: XCTestCase {
         XCTAssertEqual(bundle.snapshot.evening.units.flatMap(\.items).map(\.name), ["Tirage"])
         XCTAssertEqual(bundle.snapshot.initialIDs.map(\.source), [.morning, .evening])
         XCTAssertTrue(f.requests.allSatisfy { ($0.httpMethod ?? "GET") == "GET" })
-        XCTAssertTrue(f.requests.contains { URLComponents(url: $0.url!, resolvingAgainstBaseURL: false)?
-            .queryItems?.contains(URLQueryItem(name: "session_name", value: "A Matin")) == true })
+        XCTAssertFalse(f.requests.contains { URLComponents(url: $0.url!, resolvingAgainstBaseURL: false)?
+            .queryItems?.contains { $0.name == "session_name" } == true },
+            "Lot 1 : le chargeur d'exécution ne relit jamais avec un sélecteur")
     }
 
     func testMissingSourcesAreNotEligibleButUnsupportedContentCanBePrepared() async throws {

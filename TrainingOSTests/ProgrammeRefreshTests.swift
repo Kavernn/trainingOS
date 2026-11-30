@@ -7,7 +7,6 @@ final class ProgrammeRefreshTests: XCTestCase {
     @MainActor private final class Fixture {
         var date = DateFormatter.isoDate.date(from: "2026-09-27")!
         var active = "active"
-        var rawMorning = "NEW B"
         var beforeResponse: (() -> Void)?
         var cancel = false
         var requests: [URLRequest] = []
@@ -15,8 +14,13 @@ final class ProgrammeRefreshTests: XCTestCase {
         var programme: [String: Any] {
             ["active_program_id": active, "current_program_id": active,
              "full_program": ["NEW B": ["Squat": "3x8"], "OLD A": ["Bench": "3x8"], "PM": ["Row": "3x8"]],
-             "schedule": [day: "NEW B"], "exercise_order": [:]]
+             "schedule": [day: "NEW B"], "exercise_order": [:],
+             "effective_week": ["start": iso, "end": iso, "days": [
+                ["date": iso, "day": day,
+                 "morning": ["session": "NEW B", "planned": "NEW B", "modified": false],
+                 "evening": ["session": "PM", "planned": "PM", "modified": false]]]]]
         }
+        var iso: String { DateFormatter.isoDate.string(from: date) }
         func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
             requests.append(request)
             beforeResponse?()
@@ -29,7 +33,8 @@ final class ProgrammeRefreshTests: XCTestCase {
             case "/api/seance_data":
                 let explicit = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                     .first { $0.name == "session_name" }?.value
-                json = ["today": explicit ?? rawMorning, "today_date": DateFormatter.isoDate.string(from: date),
+                // Serveur lot 1 : sans sélecteur, la séance effective (plus d'override ancien).
+                json = ["today": explicit ?? "NEW B", "today_date": DateFormatter.isoDate.string(from: date),
                         "weights": [:], "week": 1, "already_logged": false,
                         "full_program": programme["full_program"]!, "schedule": programme["schedule"]!,
                         "exercise_order": [:]]
@@ -54,7 +59,6 @@ final class ProgrammeRefreshTests: XCTestCase {
         let vm = ProgrammeViewModel(transport: fixture.transport, cache: cache, now: { fixture.date })
         await vm.loadData()
         XCTAssertEqual(vm.plannedMorning(on: fixture.date), "NEW B")
-        fixture.rawMorning = "OLD A"
         var observed: [String?] = []
         fixture.beforeResponse = { observed.append(vm.plannedMorning(on: fixture.date)) }
         let subscription = vm.objectWillChange.sink { observed.append(vm.plannedMorning(on: fixture.date)) }
@@ -107,7 +111,6 @@ final class ProgrammeRefreshTests: XCTestCase {
         stale["schedule"] = [fixture.day: "OLD A"]
         cache.save(try JSONSerialization.data(withJSONObject: stale), for: "programme_data")
         fixture.active = "new-active"
-        fixture.rawMorning = "OLD A"
         var observed: [String?] = []
         fixture.beforeResponse = { observed.append(vm.plannedMorning(on: fixture.date)) }
         await vm.refreshActiveProgramme()
