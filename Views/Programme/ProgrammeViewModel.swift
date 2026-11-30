@@ -219,64 +219,29 @@ final class ProgrammeViewModel: ObservableObject {
         return scheduled + unscheduled
     }
 
-    /// Fréquence hebdo par séance (union additive matin+soir, hors "Repos").
-    /// Chaque occurrence compte : une séance planifiée matin ET soir un même jour
-    /// = 2× son volume (Vince la ferait 2 fois). L'héritage visuel matin→soir
-    /// (résolu à la volée dans la vue) n'est PAS compté ici — seules les entrées
-    /// explicites de eveningSchedule ajoutent au volume.
-    private var weeklySessionFrequency: [String: Int] {
-        var freq: [String: Int] = [:]
-        for session in schedule.values where !session.isEmpty && session != "Repos" {
-            freq[session, default: 0] += 1
-        }
-        for session in eveningSchedule.values where !session.isEmpty && session != "Repos" {
-            freq[session, default: 0] += 1
-        }
-        return freq
-    }
+    // MARK: - Volume hebdomadaire (source unique serveur, lot 3)
 
-    /// Volume hebdo par groupe musculaire doctrinal.
-    /// Formule : sets(scheme) × fréquence hebdo, groupé via
-    /// TrainingDoctrine.doctrinalMuscleGroup (mapping muscle DB → doctrinal).
-    /// Muscle DB inconnu = skip silencieux (robustesse — nouvelle valeur DB pas
-    /// encore mappée n'explose pas la card Volume).
-    var weeklyVolumeByMuscle: [String: Int] {
-        let freq = weeklySessionFrequency
-        var vol: [String: Int] = [:]
-        for (seance, exercises) in fullProgram {
-            let f = freq[seance] ?? 0
-            guard f > 0 else { continue }
-            for (exercise, scheme) in exercises {
-                guard let dbMuscle = inventoryMuscleGroups[exercise] else { continue }
-                guard let doctrinal = TrainingDoctrine.doctrinalMuscleGroup(for: dbMuscle) else { continue }
-                // Schéma illisible : non compté (listé dans unreadableSchemes), jamais 3 par défaut.
-                guard let sets = TrainingDoctrine.setCount(in: scheme) else { continue }
-                vol[doctrinal, default: 0] += sets * f
-            }
-        }
-        return vol
-    }
+    /// GET /api/weekly_volume — prévu + fait + seuils + statut, calculés par le serveur
+    /// (même moteur que les Stats). nil tant que non chargé ou programme consulté non actif.
+    @Published private(set) var weeklyVolume: WeeklyVolume?
+    /// Échec explicite de la lecture du volume (jamais de volume inventé localement).
+    @Published private(set) var weeklyVolumeError: String?
 
-    /// Alertes "muscle sous MEV" — même règle que les barres orange de la carte
-    /// Volume : chaque muscle doctrinal, 0 série compris. Trié alpha.
+    /// Libellés « sous MEV » : statut serveur, même liste que les barres orange.
     var volumeAlerts: [String] {
-        let vol = weeklyVolumeByMuscle
-        return TrainingDoctrine.canonicalMuscleOrder.compactMap { muscle in
-            let sets = vol[muscle] ?? 0
-            guard let mev = TrainingDoctrine.muscleMEV[muscle], sets < mev else { return nil }
-            return "\(muscle) — \(sets)/\(mev) sets min."
+        (weeklyVolume?.belowMEV ?? []).map { v in
+            "\(v.muscle) — \(WeeklyVolume.format(v.planned))/\(v.mev ?? 0) séries min."
         }.sorted()
     }
 
-    /// Exercices planifiés dont le schéma est illisible, donc absents du volume.
-    /// « Séance · Exercice », trié. Affiché sous la carte Volume.
-    var unreadableSchemes: [String] {
-        let freq = weeklySessionFrequency
-        return fullProgram.flatMap { seance, exercises in
-            (freq[seance] ?? 0) > 0
-                ? exercises.filter { TrainingDoctrine.setCount(in: $0.value) == nil }.map { "\(seance) · \($0.key)" }
-                : []
-        }.sorted()
+    func loadWeeklyVolume() async {
+        do {
+            weeklyVolume = try await WeeklyVolume.load(transport: transport)
+            weeklyVolumeError = nil
+        } catch {
+            weeklyVolume = nil
+            weeklyVolumeError = "Volume de la semaine indisponible — \(APIError.userMessage(for: error))"
+        }
     }
 
     // MARK: - Chargement
@@ -447,6 +412,9 @@ final class ProgrammeViewModel: ObservableObject {
                     (d["current_weight"] as? Double, d["last_reps"] as? String, d["last_logged"] as? String)
                 }
             }
+            // Volume de la semaine : programme ACTIF seulement (planning effectif).
+            if current(), currentId == activeId { await loadWeeklyVolume() }
+            else if current() { weeklyVolume = nil; weeklyVolumeError = nil }
             if current() { await migrateLegacyCycleStartDateIfNeeded() }
         } catch { /* A cancelled/failed refresh retains the entire last presentation. */ }
     }

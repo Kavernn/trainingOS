@@ -486,6 +486,9 @@ private func statsMuscleRecency(_ rawDate: String) -> String {
 // MARK: - Canonical muscle workload
 struct StatsMuscleWorkloadSection: View {
     let muscles: StatsCockpitMuscles
+    /// Semaine en cours (/api/weekly_volume) : même chiffre que l'onglet Programme.
+    var thisWeek: WeeklyVolume? = nil
+    var thisWeekError: String? = nil
     @State private var isExpanded = false
 
     private var sortedWorkloads: [StatsMuscleWorkload] {
@@ -537,6 +540,12 @@ struct StatsMuscleWorkloadSection: View {
 
             MuscleZoneLegend()
 
+            if let thisWeekError {
+                Text(thisWeekError)
+                    .font(.appMicro.weight(.semibold)).foregroundColor(.appTextMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if let coverageMessage {
                 Text(coverageMessage)
                     .font(.appMicro.weight(.semibold)).foregroundColor(.appTextMuted)
@@ -553,7 +562,8 @@ struct StatsMuscleWorkloadSection: View {
                         targets: muscles.targetsByMuscle[workload.muscle] ?? nil,
                         breakdown: muscles.breakdownByMuscle[workload.muscle] ?? [],
                         currentDeloadDaysExcluded: muscles.currentDeloadDaysExcluded,
-                        previousDeloadDaysExcluded: muscles.previousDeloadDaysExcluded
+                        previousDeloadDaysExcluded: muscles.previousDeloadDaysExcluded,
+                        thisWeek: thisWeek?.volume(for: workload.muscle)
                     )
                     if workload.muscle != visibleWorkloads.last?.muscle {
                         Divider().overlay(Color.appSeparatorSubtle)
@@ -671,6 +681,13 @@ struct StatsMuscleWorkloadRow: View {
     var breakdown: [StatsMuscleWorkload] = []
     let currentDeloadDaysExcluded: Int
     let previousDeloadDaysExcluded: Int
+    /// Semaine en cours, même source que Programme (/api/weekly_volume).
+    var thisWeek: WeeklyMuscleVolume? = nil
+
+    /// « Cette semaine : 6 faites · 8 prévues » — chiffres identiques à l'onglet Programme.
+    static func thisWeekLabel(_ v: WeeklyMuscleVolume) -> String {
+        "Cette semaine : \(WeeklyVolume.format(v.done)) faites · \(WeeklyVolume.format(v.planned)) prévues"
+    }
 
     private typealias Zone = MuscleWorkloadZone
 
@@ -749,7 +766,8 @@ struct StatsMuscleWorkloadRow: View {
             prev = "Aucune donnée exploitable pour la fenêtre précédente."
         }
         let deloadNote = showsDeloadNotice ? " Décharge exclue." : ""
-        return "\(muscle). Volume effectif courant \(cur). \(prev) Zone \(zoneLabel.lowercased()).\(deloadNote) \(workload.sessionCount) séance\(workload.sessionCount == 1 ? "" : "s"). Dernière exposition, \(statsMuscleRecency(workload.lastExposureDate))."
+        let weekNote = thisWeek.map { " \(Self.thisWeekLabel($0))." } ?? ""
+        return "\(muscle). Volume effectif courant \(cur). \(prev) Zone \(zoneLabel.lowercased()).\(deloadNote)\(weekNote) \(workload.sessionCount) séance\(workload.sessionCount == 1 ? "" : "s"). Dernière exposition, \(statsMuscleRecency(workload.lastExposureDate))."
     }
 
     var body: some View {
@@ -781,6 +799,11 @@ struct StatsMuscleWorkloadRow: View {
                         .foregroundColor(zoneColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            if let thisWeek {
+                Text(Self.thisWeekLabel(thisWeek))
+                    .font(.appMicro.weight(.semibold))
+                    .foregroundColor(.appTextSecondary).monospacedDigit()
             }
             if !breakdown.isEmpty {
                 Text(breakdownSummary)

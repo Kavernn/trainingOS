@@ -540,3 +540,69 @@ struct StatsCockpitResponse: Codable, Equatable {
         case dataQuality = "data_quality"
     }
 }
+
+// MARK: - Volume hebdomadaire par muscle (lot 3) — source unique serveur
+
+/// GET /api/weekly_volume (api/weekly_volume.py) : semaine lundi → dimanche du planning
+/// effectif, séries PRÉVUES et FAITES (principal 1, secondaire 0,5), seuils serveur
+/// (MUSCLE_LANDMARKS) et statut sur le prévu. Lu tel quel par Programme ET Stats :
+/// aucun seuil ni calcul de volume côté app.
+struct WeeklyMuscleVolume: Codable, Equatable, Identifiable {
+    enum Status: String, Codable { case below, within, above }
+
+    let muscle: String
+    let planned: Double
+    let done: Double
+    let mev: Int?
+    let mav: Int?
+    let mrv: Int?
+    let status: Status?
+
+    var id: String { muscle }
+}
+
+struct WeeklyUnreadableScheme: Codable, Equatable {
+    let date: String
+    let slot: String
+    let session: String
+    let exercise: String
+    let scheme: String
+}
+
+struct WeeklyVolume: Codable, Equatable {
+    let weekStart: String
+    let weekEnd: String
+    let muscles: [WeeklyMuscleVolume]
+    let unreadable: [WeeklyUnreadableScheme]
+    let unmapped: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case weekStart = "week_start", weekEnd = "week_end", muscles, unreadable, unmapped
+    }
+
+    /// Muscles sous MEV (statut serveur) — même liste pour le badge et les barres.
+    var belowMEV: [WeeklyMuscleVolume] { muscles.filter { $0.status == .below } }
+    var aboveMAV: [WeeklyMuscleVolume] { muscles.filter { $0.status == .above } }
+
+    func volume(for muscle: String) -> WeeklyMuscleVolume? { muscles.first { $0.muscle == muscle } }
+
+    /// « 4 » ou « 2,5 » (séries pondérées : demi-séries possibles).
+    static func format(_ sets: Double) -> String {
+        sets.rounded() == sets ? String(Int(sets)) : String(format: "%.1f", sets).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// Lecture unique : Programme passe son transport, Stats le transport authentifié.
+    @MainActor
+    static func load(transport: (URLRequest) async throws -> (Data, URLResponse)) async throws -> WeeklyVolume {
+        var request = URLRequest(url: try APIService.shared.buildURL(path: "/api/weekly_volume"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        request.timeoutInterval = 15
+        let (data, response) = try await transport(request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            throw APIError.serverError(code, message ?? "GET /api/weekly_volume")
+        }
+        return try JSONDecoder().decode(WeeklyVolume.self, from: data)
+    }
+}

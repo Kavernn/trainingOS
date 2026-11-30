@@ -247,9 +247,9 @@ struct ProgrammeView: View {
     @State private var deleteProgramTypedName = ""
 
     // MARK: - Helpers d'affichage
-    // Volume MEV/MAV (weeklyVolumeByMuscle, volumeAlerts) et doctrine ordre
-    // (orderedSeances) sont testables dans le VM. Constantes doctrinales
-    // (dayNames, canonicalSeanceOrder, muscleMEV/MAV) dans TrainingDoctrine.swift.
+    // Volume : source unique serveur (vm.weeklyVolume, /api/weekly_volume). Doctrine
+    // d'ordre (orderedSeances) testable dans le VM ; dayNames / canonicalSeanceOrder
+    // dans TrainingDoctrine.swift.
 
     private func isScheduledThisWeek(_ s: String) -> Bool {
         guard vm.selectedProgramId == vm.activeProgramId else { return false }
@@ -1071,7 +1071,10 @@ struct ProgrammeView: View {
                 Image(systemName: "chart.bar.fill").foregroundColor(.forge)
                 Text("Volume").font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Spacer()
-                if vm.volumeAlerts.isEmpty {
+                if vm.weeklyVolume == nil {
+                    // Pas de volume chargé : jamais de « OK » supposé.
+                    Text("Indisponible").font(.appLabel).foregroundColor(.appTextSecondary)
+                } else if vm.volumeAlerts.isEmpty {
                     Text("OK").font(.appLabel).foregroundColor(.appTextSecondary)
                     Image(systemName: "checkmark").foregroundColor(.appSuccess)
                 } else {
@@ -1211,8 +1214,9 @@ struct ProgrammeView: View {
         }
     }
 
-    // Volume — 11 barres doctrinales pleine largeur + alertes pied MEV+ / MAV+.
-    // volumeExcessAlerts calculé localement dans la vue (zéro logique VM nouvelle).
+    // Volume — source unique serveur (/api/weekly_volume, même calcul que les Stats) :
+    // séries PRÉVUES de la semaine effective vs seuils serveur, statut serveur,
+    // « faites cette semaine » en texte. Aucun seuil ni calcul côté app.
 
     private var volumeSection: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1221,62 +1225,57 @@ struct ProgrammeView: View {
         }
     }
 
-    private var volumeExcessAlerts: [String] {
-        vm.weeklyVolumeByMuscle.compactMap { muscle, sets in
-            guard let mav = TrainingDoctrine.muscleMAV[muscle], sets > mav else { return nil }
-            return "\(muscle) — \(sets)/\(mav) sets max."
-        }.sorted()
+    @ViewBuilder
+    private var volumeCardView: some View {
+        if let volume = vm.weeklyVolume {
+            volumeCard(volume)
+        } else {
+            Text(vm.weeklyVolumeError ?? "Volume de la semaine en cours de chargement…")
+                .font(.appLabel)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, .appCardInsetH)
+                .padding(.vertical, .appCardInsetV)
+                .glassCard()
+        }
     }
 
-    private var volumeCardView: some View {
-        let vol = vm.weeklyVolumeByMuscle
-        let underMEV = vm.volumeAlerts
-        let overMAV = volumeExcessAlerts
-        let unreadable = vm.unreadableSchemes
+    private func volumeAlertLines(_ volume: WeeklyVolume) -> [(text: String, color: Color)] {
+        let under = vm.volumeAlerts.map { (text: $0, color: Color.statusOrange) }
+        let over = volume.aboveMAV.map { v in
+            (text: "\(v.muscle) — \(WeeklyVolume.format(v.planned))/\(v.mav ?? 0) séries max.", color: Color.appDanger)
+        }
+        let unreadable = volume.unreadable.isEmpty ? [] : [(
+            text: "Non compté (schéma illisible) : " + volume.unreadable.map { "\(SessionNameFormat.display($0.session)) · \($0.exercise)" }.joined(separator: ", ") + ".",
+            color: Color.statusOrange)]
+        return under + over + unreadable
+    }
+
+    private func volumeCard(_ volume: WeeklyVolume) -> some View {
+        // Muscles avec seuils, plus ceux sans seuil mais travaillés cette semaine.
+        let rows = volume.muscles.filter { $0.mev != nil || $0.planned > 0 || $0.done > 0 }
+        let alerts = volumeAlertLines(volume)
         return VStack(alignment: .leading, spacing: 12) {
-            ForEach(TrainingDoctrine.canonicalMuscleOrder, id: \.self) { muscle in
-                volumeBar(
-                    muscle: muscle,
-                    sets: vol[muscle] ?? 0,
-                    mev: TrainingDoctrine.muscleMEV[muscle],
-                    mav: TrainingDoctrine.muscleMAV[muscle]
-                )
+            ForEach(rows) { muscleVolume in
+                volumeBar(muscleVolume)
             }
-            if !underMEV.isEmpty || !overMAV.isEmpty || !unreadable.isEmpty {
+            if !alerts.isEmpty {
                 Rectangle()
                     .fill(Color.appTextSecondary.opacity(0.10))
                     .frame(height: .appHairline)
                     .padding(.top, 4)
-            }
-            if !underMEV.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(underMEV, id: \.self) { alert in
-                        HStack(spacing: 6) {
+                    ForEach(Array(alerts.enumerated()), id: \.offset) { _, alert in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.appCaption)
-                                .foregroundColor(.statusOrange)
-                            Text(alert).font(.appLabel).foregroundColor(.statusOrange)
+                                .foregroundColor(alert.color)
+                            Text(alert.text).font(.appLabel).foregroundColor(alert.color)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
-            }
-            if !overMAV.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(overMAV, id: \.self) { alert in
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.appCaption)
-                                .foregroundColor(.appDanger)
-                            Text(alert).font(.appLabel).foregroundColor(.appDanger)
-                        }
-                    }
-                }
-            }
-            if !unreadable.isEmpty {
-                Text("Non compté (schéma illisible) : \(unreadable.joined(separator: ", ")).")
-                    .font(.appCaption)
-                    .foregroundColor(.statusOrange)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, .appCardInsetH)
@@ -1284,39 +1283,49 @@ struct ProgrammeView: View {
         .glassCard()
     }
 
-    private func volumeBar(muscle: String, sets: Int, mev: Int?, mav: Int?) -> some View {
-        // Palette 3 zones : sous MEV = déficit stimulant (warning), fenêtre = cible
-        // (success), au-dessus MAV = volume junk (alert — le rouge est mérité).
-        // Fill ratio = sets/mav clampé, valeur textuelle = "sets/mav".
-        let mavVal = mav ?? max(sets, 1)
-        let ratio = min(1.0, Double(sets) / Double(mavVal))
+    private func volumeBar(_ v: WeeklyMuscleVolume) -> some View {
+        // Statut SERVEUR : sous MEV = orange, zone = vert, au-dessus MAV = rouge ;
+        // sans seuil = gris. Remplissage = prévu / MAV ; texte = « prévu/MAV · faites X ».
+        let ratio = min(1.0, v.planned / Double(max(v.mav ?? Int(v.planned.rounded(.up)), 1)))
         let color: Color = {
-            guard let mev = mev, let mav = mav else { return .appTextSecondary }
-            if sets < mev { return .statusOrange }
-            if sets > mav { return .appDanger }
-            return .appSuccess
-        }()
-        return HStack(spacing: 12) {
-            Text(muscle)
-                .frame(width: 110, alignment: .leading)
-                .font(.appLabel)
-                .foregroundColor(.appTextPrimary)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.appTextSecondary.opacity(0.15))
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(color)
-                        .frame(width: max(0, geo.size.width * ratio))
-                }
+            switch v.status {
+            case .below?:  return .statusOrange
+            case .above?:  return .appDanger
+            case .within?: return .appSuccess
+            case nil:      return .appTextSecondary
             }
-            .frame(height: 8)
-            Text("\(sets)/\(mav ?? sets)")
-                .frame(width: 56, alignment: .trailing)
-                .font(.appLabel.weight(.medium))
+        }()
+        let target = v.mav.map { "/\($0)" } ?? ""
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 12) {
+                Text(v.muscle)
+                    .frame(width: 110, alignment: .leading)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextPrimary)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color.appTextSecondary.opacity(0.15))
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(color)
+                            .frame(width: max(0, geo.size.width * ratio))
+                    }
+                }
+                .frame(height: 8)
+                Text("\(WeeklyVolume.format(v.planned))\(target)")
+                    .frame(width: 56, alignment: .trailing)
+                    .font(.appLabel.weight(.medium))
+                    .foregroundColor(.appTextSecondary)
+                    .monospacedDigit()
+            }
+            Text("faites cette semaine : \(WeeklyVolume.format(v.done))")
+                .font(.appCaption)
                 .foregroundColor(.appTextSecondary)
                 .monospacedDigit()
+                .padding(.leading, 122)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(v.muscle) : \(WeeklyVolume.format(v.planned)) séries prévues\(v.mav.map { " sur \($0) maximum" } ?? ""), \(WeeklyVolume.format(v.done)) faites cette semaine.")
     }
 
     // Mésocycle — lecture pure. Les actions (démarrer, reset, appliquer scheme)

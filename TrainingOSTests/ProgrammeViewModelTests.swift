@@ -171,102 +171,7 @@ final class ProgrammeViewModelTests: XCTestCase {
         ])
     }
 
-    // MARK: - Doctrine dérivée : weeklyVolumeByMuscle
 
-    /// Verrouille le fix Lot 1 (58dab26/97ce9cb) : la valeur DB "glutes" (anglais
-    /// dans une colonne française) doit mapper au groupe doctrinal "Fessiers".
-    /// Test avec les valeurs DB réelles (Épaules, Dos, glutes, Ischio-jambiers…).
-    func test_weeklyVolumeByMuscle_mapsDBGroupsToDoctrinal() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A", "Mar": "Pull A", "Mer": "Legs"]
-        vm.fullProgram = [
-            "Push A": ["Bench": "3x8", "OHP": "3x8"],
-            "Pull A": ["Row": "3x8", "Curl": "3x10"],
-            "Legs":   ["Squat": "3x8", "HipThrust": "3x8"],
-        ]
-        vm.inventoryMuscleGroups = [
-            "Bench":     "Pectoraux",
-            "OHP":       "Épaules",
-            "Row":       "Dos",
-            "Curl":      "Biceps",
-            "Squat":     "Quadriceps",
-            "HipThrust": "glutes",  // anomalie DB (anglais) — mappée doctrinalement
-        ]
-
-        let vol = vm.weeklyVolumeByMuscle
-
-        XCTAssertEqual(vol["Pectoraux"], 3)
-        XCTAssertEqual(vol["Épaules"], 3)
-        XCTAssertEqual(vol["Dos"], 3)
-        XCTAssertEqual(vol["Biceps"], 3)
-        XCTAssertEqual(vol["Quadriceps"], 3)
-        XCTAssertEqual(vol["Fessiers"], 3, "DB 'glutes' doit mapper à Fessiers (fix Lot 1)")
-    }
-
-    /// Fréquence hebdo multiplie les sets : Push A programmé 2 jours → volume ×2.
-    func test_weeklyVolumeByMuscle_countsFrequencyPerWeek() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A", "Jeu": "Push A"]  // 2× / semaine
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
-
-        let vol = vm.weeklyVolumeByMuscle
-
-        XCTAssertEqual(vol["Pectoraux"], 8, "4 sets × 2 séances = 8 sets/sem")
-    }
-
-    /// Muscle DB inconnu (jamais rencontré, ex: "Cou" non mappé) = skip silencieux.
-    /// Robustesse contre l'ajout futur de valeurs DB non encore doctrinales.
-    func test_weeklyVolumeByMuscle_skipsUnmappedMuscles() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A"]
-        vm.fullProgram = ["Push A": ["Bench": "3x8", "Shrug": "3x10"]]
-        vm.inventoryMuscleGroups = [
-            "Bench": "Pectoraux",
-            "Shrug": "MuscleInexistant",  // pas dans doctrinalMuscleGroup
-        ]
-
-        let vol = vm.weeklyVolumeByMuscle
-
-        XCTAssertEqual(vol["Pectoraux"], 3)
-        XCTAssertNil(vol["MuscleInexistant"])
-        XCTAssertEqual(vol.count, 1, "Seul le muscle mappé apparaît, l'autre est silencieusement ignoré")
-    }
-
-    // MARK: - Doctrine dérivée : volumeAlerts
-
-    /// Pectoraux 8 sets < MEV 10 → doit être flaggé. Format alerte préservé.
-    func test_volumeAlerts_flagsUnderMEV() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A", "Jeu": "Push A"]  // 2×
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]     // 4 sets × 2 = 8
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
-
-        XCTAssertTrue(vm.volumeAlerts.contains("Pectoraux — 8/10 sets min."))
-    }
-
-    /// Lot 0 point 7 : un muscle à 0 série est sous MEV, comme sa barre orange.
-    func test_volumeAlerts_countsZeroSetMuscles() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A"]
-        vm.fullProgram = ["Push A": ["Bench": "3x8"]]  // uniquement Pectoraux
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
-
-        let alerts = vm.volumeAlerts
-
-        XCTAssertEqual(alerts.count, TrainingDoctrine.canonicalMuscleOrder.count)
-        XCTAssertTrue(alerts.contains("Pectoraux — 3/10 sets min."))
-        XCTAssertTrue(alerts.contains("Dos — 0/10 sets min."))
-    }
-
-    func test_volumeAlerts_muscleAtMEVIsNotFlagged() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A"]
-        vm.fullProgram = ["Push A": ["Bench": "10x8"]]
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
-
-        XCTAssertFalse(vm.volumeAlerts.contains { $0.hasPrefix("Pectoraux") })
-    }
 
     // MARK: - Lot 0 point 1 : échec serveur ⇒ retour à l'état d'avant + message
 
@@ -398,26 +303,6 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNotNil(vm.mutationError)
     }
 
-    // MARK: - Lot 0 point 3 : schéma illisible jamais compté 3 séries
-
-    func test_weeklyVolume_unreadableScheme_notCountedAndListed() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A"]
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Dips": "1xmax"], "Hors planning": ["Fly": "AMRAP"]]
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux", "Dips": "Pectoraux", "Fly": "Pectoraux"]
-
-        XCTAssertEqual(vm.weeklyVolumeByMuscle["Pectoraux"], 4)
-        XCTAssertEqual(vm.unreadableSchemes, ["Push A · Dips"])
-    }
-
-    func test_weeklyVolume_unicodeTimesIsRead() {
-        let vm = ProgrammeViewModel()
-        vm.schedule = ["Lun": "Push A"]
-        vm.fullProgram = ["Push A": ["Bench": "5 × 5"]]
-        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
-
-        XCTAssertEqual(vm.weeklyVolumeByMuscle["Pectoraux"], 5)
-    }
 
     // MARK: - Lot 0 point 4 : supprimer une séance vide aussi le soir
 
@@ -588,5 +473,69 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertFalse(empty)
         XCTAssertFalse(same)
         XCTAssertEqual(calls.programme, 0)
+    }
+
+    // MARK: - Lot 3 : volume hebdomadaire = source unique serveur (/api/weekly_volume)
+
+    private static let weeklyVolumeJSON = """
+    {"week_start": "2026-11-30", "week_end": "2026-12-06",
+     "muscles": [
+       {"muscle": "Pectoraux", "planned": 4, "done": 3, "mev": 8, "mav": 16, "mrv": 22, "status": "below"},
+       {"muscle": "Dos", "planned": 12, "done": 6, "mev": 10, "mav": 18, "mrv": 25, "status": "within"},
+       {"muscle": "Triceps", "planned": 2.5, "done": 1.5, "mev": 6, "mav": 14, "mrv": 18, "status": "below"},
+       {"muscle": "Quadriceps", "planned": 20, "done": 0, "mev": 8, "mav": 16, "mrv": 22, "status": "above"},
+       {"muscle": "Mollets", "planned": 0, "done": 0, "mev": 8, "mav": 16, "mrv": 20, "status": "below"},
+       {"muscle": "Hors repère", "planned": 3, "done": 0, "mev": null, "mav": null, "mrv": null, "status": null}],
+     "unreadable": [{"date": "2026-12-01", "slot": "morning", "session": "Push A",
+                     "exercise": "Dips", "scheme": "1xmax"}],
+     "unmapped": []}
+    """
+
+    private func volumeTransport(status: Int = 200) -> (URLRequest) async throws -> (Data, URLResponse) {
+        { request in
+            XCTAssertEqual(request.url?.path, "/api/weekly_volume")
+            XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+            let body = status == 200 ? Data(Self.weeklyVolumeJSON.utf8) : Data(#"{"error": "volume_unavailable"}"#.utf8)
+            return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    func test_weeklyVolume_badgeUsesServerStatus_zeroMuscleIncluded() async {
+        let vm = ProgrammeViewModel(transport: volumeTransport())
+        await vm.loadWeeklyVolume()
+        XCTAssertNil(vm.weeklyVolumeError)
+        // 3 muscles « below » côté serveur, dont Mollets à 0 série : le badge les compte tous.
+        XCTAssertEqual(vm.volumeAlerts.count, 3)
+        XCTAssertTrue(vm.volumeAlerts.contains("Mollets — 0/8 séries min."))
+        XCTAssertTrue(vm.volumeAlerts.contains("Triceps — 2,5/6 séries min."))
+        XCTAssertEqual(vm.weeklyVolume?.aboveMAV.map(\.muscle), ["Quadriceps"])
+        XCTAssertEqual(vm.weeklyVolume?.unreadable.first?.exercise, "Dips")
+    }
+
+    func test_weeklyVolume_failureIsExplicit_neverLocal() async {
+        let vm = ProgrammeViewModel(transport: volumeTransport(status: 503))
+        await vm.loadWeeklyVolume()
+        XCTAssertNil(vm.weeklyVolume)
+        XCTAssertTrue(vm.weeklyVolumeError?.contains("volume_unavailable") == true)
+        XCTAssertTrue(vm.volumeAlerts.isEmpty)
+    }
+
+    func test_programmeAndStats_showSameFigureForSameMuscle() async throws {
+        let vm = ProgrammeViewModel(transport: volumeTransport())
+        await vm.loadWeeklyVolume()
+        // Stats lit la même source par la même fonction.
+        let stats = try await WeeklyVolume.load(transport: volumeTransport())
+        XCTAssertEqual(vm.weeklyVolume, stats)
+        let programme = try XCTUnwrap(vm.weeklyVolume?.volume(for: "Triceps"))
+        let statsRow = try XCTUnwrap(stats.volume(for: "Triceps"))
+        XCTAssertEqual(StatsMuscleWorkloadRow.thisWeekLabel(statsRow), "Cette semaine : 1,5 faites · 2,5 prévues")
+        XCTAssertEqual(programme.planned, statsRow.planned)
+        XCTAssertEqual(programme.done, statsRow.done)
+    }
+
+    func test_weeklyVolumeFormat_halfSets() {
+        XCTAssertEqual(WeeklyVolume.format(4), "4")
+        XCTAssertEqual(WeeklyVolume.format(2.5), "2,5")
+        XCTAssertEqual(WeeklyVolume.format(0), "0")
     }
 }

@@ -435,7 +435,8 @@ extension StatsView {
             )
             StatsExternalLoadSection(trainingLoad: cockpit.trainingLoad)
             StatsMuscleWorkloadComparisonChart(muscles: cockpit.muscles)
-            StatsMuscleWorkloadSection(muscles: cockpit.muscles)
+            StatsMuscleWorkloadSection(muscles: cockpit.muscles,
+                                       thisWeek: weeklyVolume, thisWeekError: weeklyVolumeError)
         }
 
         // Volume hebdomadaire legacy — fallback uniquement si le cockpit est indisponible

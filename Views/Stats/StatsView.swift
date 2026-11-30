@@ -129,6 +129,9 @@ struct StatsView: View {
     @State var period: StatsPeriod = .month3
     @State var cockpitData: StatsCockpitResponse? = nil
     @State var cockpitError: String? = nil
+    /// Volume de la SEMAINE EN COURS par muscle — même source que Programme (/api/weekly_volume).
+    @State var weeklyVolume: WeeklyVolume? = nil
+    @State var weeklyVolumeError: String? = nil
     @State var isLoadingCockpit = false
 
     // ── Stats Expansion State ────────────────────────────────────────
@@ -513,6 +516,13 @@ struct StatsView: View {
         }
         if let err = cockpitState.error {
             cockpitError = err.message
+        }
+        do {
+            weeklyVolume = try await WeeklyVolume.load(transport: { try await URLSession.authed.data(for: $0) })
+            weeklyVolumeError = nil
+        } catch {
+            weeklyVolume = nil
+            weeklyVolumeError = "Semaine en cours indisponible — \(APIError.userMessage(for: error))"
         }
     }
 

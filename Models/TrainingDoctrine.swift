@@ -25,54 +25,8 @@ enum TrainingDoctrine {
         "Yoga / Tai Chi", "Recovery",
     ]
 
-    // MARK: - Volume landmarks (MEV/MAV) — sets/sem par groupe doctrinal
-    //
-    // MEV = Minimum Effective Volume, MAV = Maximum Adaptive Volume.
-    // Réf. : Israetel Renaissance Periodization volume landmarks, Schoenfeld
-    // et al. 2017. Option A appliquée : chiffres actuels préservés pour les
-    // 8 groupes historiques, chiffres RP pour les 4 nouveaux séparés
-    // (Quadriceps, Ischio-jambiers, Mollets, Trapèzes). Révision RP complète
-    // = diff futur si l'usage révèle un mauvais calibrage.
-
-    static let muscleMEV: [String: Int] = [
-        "Pectoraux":       10,
-        "Dos":             10,
-        "Épaules":          8,
-        "Biceps":           6,
-        "Triceps":          6,
-        "Quadriceps":       8,   // RP séparé (ex-"Jambes")
-        "Ischio-jambiers":  6,   // RP séparé
-        "Fessiers":         6,
-        "Mollets":          6,   // RP séparé
-        "Trapèzes":         4,   // RP séparé, seuil bas (stimulé indirectement en Row/OHP)
-        "Core":             6,
-    ]
-
-    static let muscleMAV: [String: Int] = [
-        "Pectoraux":       16,
-        "Dos":             16,
-        "Épaules":         14,
-        "Biceps":          12,
-        "Triceps":         12,
-        "Quadriceps":      18,   // RP
-        "Ischio-jambiers": 14,   // RP
-        "Fessiers":        10,
-        "Mollets":         12,   // RP
-        "Trapèzes":        10,   // RP conservateur
-        "Core":            12,
-    ]
-
-    /// Ordre visuel canonique pour l'affichage groupé (tab Semaine
-    /// volumeSection). Cohérent avec les clés de muscleMEV/MAV — la symétrie
-    /// est verrouillée par les tests (TrainingDoctrineTests).
-    /// Ordre : haut du corps antérieur → haut du corps postérieur → bras →
-    /// bas du corps antérieur → bas du corps postérieur → tronc.
-    static let canonicalMuscleOrder: [String] = [
-        "Pectoraux", "Dos", "Épaules", "Trapèzes",
-        "Biceps", "Triceps",
-        "Quadriceps", "Ischio-jambiers", "Fessiers", "Mollets",
-        "Core",
-    ]
+    // Seuils de volume (MEV/MAV/MRV) : PAS ici. Source unique serveur
+    // (api/utils.py MUSCLE_LANDMARKS), reçus avec le volume (/api/weekly_volume).
 
     // MARK: - Mapping muscle_group DB → groupe doctrinal
     //
