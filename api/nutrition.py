@@ -2,6 +2,7 @@ import db
 import uuid
 from datetime import datetime, timezone, timedelta
 from utils import _today_mtl
+from session_names import canonical_session_name
 
 
 # ── Settings ─────────────────────────────────────────────────────────────────
@@ -91,7 +92,9 @@ def _get_day_intensity(date: str | None = None, *, strict: bool = False) -> tupl
             return "rest", session_name
 
         # Only use program membership as fallback for ambiguous names
-        if session_name not in program:
+        # Nom canonique des deux côtés : une séance loggée « Lundi Push A » reste reconnue
+        # après renommage du programme en « Push A ».
+        if canonical_session_name(session_name) not in {canonical_session_name(k) for k in program}:
             return "rest", session_name
 
         return "moderate", session_name

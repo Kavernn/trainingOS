@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import logging
 import time
 from utils import _today_mtl, _now_mtl
+from session_names import canonical_session_name
 
 logger = logging.getLogger("trainingos")
 
@@ -144,7 +145,7 @@ def api_smart_day():
     sessions_by_type: dict[str, int] = {}  # session_type → days since last
     for s in sessions_raw:
         stype = s.get("session_type") or "morning"
-        sname = s.get("session_name") or stype
+        sname = canonical_session_name(s.get("session_name")) or stype
         d = s.get("date")
         if not d:
             continue

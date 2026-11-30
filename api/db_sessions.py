@@ -5,6 +5,7 @@ from typing import Dict, List, Optional, Tuple
 import db_core
 from db_exercises import get_exercise_id, get_or_create_exercise_id
 from utils import _today_mtl
+from session_names import canonical_session_name
 
 
 def get_workout_sessions(limit: int = 100, offset: int = 0, since: str | None = None) -> List[dict]:
@@ -1143,21 +1144,32 @@ def get_session_exercise_logs(session_date: str) -> List[dict]:
 
 
 def get_previous_session_by_name(current_date: str, session_name: str) -> Optional[dict]:
-    """Return the most recent workout_session with session_name strictly before current_date."""
+    """Return the most recent workout_session strictly before current_date whose name is the
+    same séance au sens canonique (« Lundi Push A » ≡ « Push A », session_names.canonical_session_name).
+
+    Requête par suffixe (ilike « %Push A ») puis filtre exact sur le nom canonique : l'historique
+    n'est jamais réécrit, la comparaison ignore le jour des deux côtés.
+    """
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return None
+    wanted = canonical_session_name(session_name)
+    if not wanted:
+        return None
+    pattern = "%" + wanted.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     def _do() -> Optional[dict]:
         resp = (
             db_core._client.table("workout_sessions")
             .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at")
-            .eq("session_name", session_name)
+            .ilike("session_name", pattern)
             .lt("date", current_date)
             .order("date", desc=True)
-            .limit(1)
+            .limit(50)
             .execute()
         )
-        return resp.data[0] if resp.data else None
+        # ponytail: 50 suffixes candidats suffisent (le plus récent qui matche gagne).
+        return next((r for r in (resp.data or [])
+                     if canonical_session_name(r.get("session_name")) == wanted), None)
 
     try:
         return _do()
@@ -2322,14 +2334,17 @@ def get_progression_session(day, session_type, session_name, exercises, *, previ
         if len(batch)<1000: break
         offset += 1000
     candidates=[r for r in rows if not r.get('program_id') or not program_id or str(r['program_id'])==str(program_id)]
-    exact=[r for r in candidates if r.get('session_type')==session_type and r.get('session_name')==session_name]
+    # Nom comparé au sens canonique des deux côtés (« Lundi Push A » ≡ « Push A »).
+    wanted_name=canonical_session_name(session_name)
+    def same_name(r): return canonical_session_name(r.get('session_name'))==wanted_name
+    exact=[r for r in candidates if r.get('session_type')==session_type and same_name(r)]
     if exact: return exact[0]
     if not previous:
         return next((r for r in candidates if r.get('session_type')==session_type and not r.get('session_name')),None)
     wanted=set(exercises)
     for r in candidates:
         # Overlap is required for a named session moved AM→PM or a legacy name.
-        if r.get('session_type')!=session_type and r.get('session_name')!=session_name: continue
+        if r.get('session_type')!=session_type and not same_name(r): continue
         if wanted:
             names={v['exercise_name'] for v in get_exercise_logs_for_session_with_names(r['id'],strict=True)}
             if len(wanted & names)>=max(1,len(wanted)*0.4): return r

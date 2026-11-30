@@ -27,6 +27,7 @@ from datetime import date as date_cls, datetime, timedelta, timezone
 
 import db
 from utils import _today_mtl, get_nutrition_time_context
+from session_names import canonical_session_name
 
 logger = logging.getLogger("trainingos.readiness")
 
@@ -391,7 +392,7 @@ def _score_pattern() -> tuple[float, dict]:
             dd = date_cls.fromisoformat(d)
         except ValueError:
             continue
-        name  = s.get("session_name") or s.get("session_type") or "any"
+        name  = canonical_session_name(s.get("session_name")) or s.get("session_type") or "any"
         delta = (today - dd).days
         if name not in days_since or delta < days_since[name]:
             days_since[name] = delta

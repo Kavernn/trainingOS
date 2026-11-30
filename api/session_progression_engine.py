@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 import db
 from utils import _today_mtl as _today_iso
+from session_names import canonical_session_name
 
 logger = logging.getLogger("trainingos.session_progression")
 
@@ -62,10 +63,10 @@ def compute() -> dict:
     # Volume map: {date: total_volume} from v_session_volume view
     vol_map = db.get_session_volume_map(days=_MAX_SESSIONS)
 
-    # Group by session name, sorted date DESC
+    # Group by session name (canonique : « Lundi Push A » et « Push A » = même séance), date DESC
     by_name: dict[str, list[dict]] = {}
     for s in sorted(completed, key=lambda x: x["date"], reverse=True):
-        name = s["session_name"]
+        name = canonical_session_name(s["session_name"])
         by_name.setdefault(name, []).append(s)
 
     results: list[dict] = []

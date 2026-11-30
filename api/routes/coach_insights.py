@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 import logging
 from utils import _today_mtl, _hour_mtl
+from session_names import canonical_session_name
 
 logger = logging.getLogger("trainingos")
 
@@ -270,9 +271,11 @@ def _compute_volume_delta(session_id, session_name, session_rpe, target_date):
     try:
         import db as _db
         all_sessions = _db.get_workout_sessions(limit=60)
+        # Nom canonique des deux côtés (« Lundi Push A » ≡ « Push A »).
+        wanted = canonical_session_name(session_name)
         same_type = [
             s for s in all_sessions
-            if (s.get("session_name") or s.get("session_type")) == session_name
+            if (canonical_session_name(s.get("session_name")) or s.get("session_type")) == wanted
             and str(s.get("date")) != target_date
             and s.get("rpe") is not None
         ]

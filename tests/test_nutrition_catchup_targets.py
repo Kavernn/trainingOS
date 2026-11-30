@@ -83,6 +83,14 @@ class CatchupTargetsTests(unittest.TestCase):
         self.db.get_workout_session_by_type.assert_called_with("2026-09-27", "morning")
         self.db.delete_nutrition_entries_for_date.assert_not_called()
 
+    def test_logged_name_with_weekday_still_belongs_to_renamed_program(self):
+        # Lot 2 : séance loggée « Mercredi Conditioning », programme renommé « Conditioning ».
+        self.db.get_workout_session_by_type.return_value = {"session_name": "Conditioning"}
+        expected = nutrition.resolve_daily_target("2026-09-27")["day_type"]
+        self.db.get_workout_session_by_type.return_value = {"session_name": "Mercredi Conditioning"}
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], expected)
+        self.assertNotEqual(expected, "rest")
+
     def test_actual_historical_session_precedes_current_schedule(self):
         self.db.get_workout_session_by_type.return_value = {"session_name": "Upper A"}
         self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "light")

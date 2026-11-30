@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
-from utils import canonical_session_name  # noqa: E402
+from session_names import canonical_session_name  # noqa: E402
 
 CASES = json.loads((Path(__file__).parent / "fixtures/session_name_canonical.json").read_text())["cases"]
 

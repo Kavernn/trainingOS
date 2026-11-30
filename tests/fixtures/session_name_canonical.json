@@ -1,5 +1,5 @@
 {
-  "_doc": "Règle unique de normalisation des noms de séance (serveur utils.canonical_session_name = app SessionNameFormat.display). Lue par tests/test_session_name_canonical.py ET TrainingOSTests/SessionRecapTests.swift.",
+  "_doc": "Règle unique de normalisation des noms de séance (serveur session_names.canonical_session_name = app SessionNameFormat.display). Lue par tests/test_session_name_canonical.py ET TrainingOSTests/SessionRecapTests.swift.",
   "cases": [
     ["Lundi Push A", "Push A"],
     ["Lundi AM — Push A", "Push A"],

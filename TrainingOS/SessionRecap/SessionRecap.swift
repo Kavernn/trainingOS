@@ -521,7 +521,7 @@ enum SessionRecapBuilder {
 
 // MARK: - Nom de séance canonique (sans jour de semaine ; données stockées inchangées)
 
-/// RÈGLE UNIQUE, identique au serveur (api/utils.py canonical_session_name) ; cas
+/// RÈGLE UNIQUE, identique au serveur (api/session_names.py canonical_session_name) ; cas
 /// partagés dans tests/fixtures/session_name_canonical.json (pytest + XCTest).
 enum SessionNameFormat {
     private static let weekdays: Set<String> = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
