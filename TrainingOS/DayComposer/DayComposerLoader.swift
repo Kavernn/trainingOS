@@ -248,10 +248,7 @@ enum DayComposerLoader {
     }
 
     static func loadBundle(program: String, now: () -> Date = { Date() },
-                           transport: Transport = { try await URLSession.authed.data(for: $0) },
-                           hasRecovery: (String) throws -> Bool = {
-                               try DayComposerProvenanceStore.shared.inventory(date: $0, source: .morning).hasState
-                           }) async throws -> DayComposerLoadedBundle {
+                           transport: Transport = { try await URLSession.authed.data(for: $0) }) async throws -> DayComposerLoadedBundle {
         guard !program.isEmpty else { throw DayComposerError.contextChanged }
         let capturedDate = now()
         let date = DateFormatter.isoDate.string(from: capturedDate)
@@ -262,10 +259,9 @@ enum DayComposerLoader {
         guard before.active_program_id == program, before.current_program_id == program else {
             throw DayComposerError.contextChanged
         }
-        // Same active-program/date resolver as the real Séance tab. Preserve
-        // existing recovery; a passive planning refresh must never relabel it.
+        // Same active-program/date resolver as the real Séance tab (planning effectif).
         let resolved = try await APIService.shared.fetchCurrentPlannedSeance(
-            date: capturedDate, preserveRecovery: hasRecovery(date), transport: transport)
+            date: capturedDate, transport: transport)
         guard resolved.program == program else { throw DayComposerError.contextChanged }
         let morning = resolved.data
         let eveningResponse: SeanceSoirData = try await read("/api/seance_soir_data", date: date, transport: transport)

@@ -20,7 +20,7 @@ class TestWorkoutDayContext(BaseRouteTest):
             patch.object(sys.modules["db"], "get_relational_week_schedule",
                          return_value={"Dim": "Jambes B", "Jeu": "Thursday AM"}),
             patch.object(sys.modules["db"], "get_evening_week_schedule", return_value={"Dim": "Sunday PM"}),
-            patch.object(sys.modules["db"], "get_session_override", return_value=None),
+            patch.object(sys.modules["db"], "get_planning_changes", return_value={}),
         ]
         for p in self.patches:
             p.start()

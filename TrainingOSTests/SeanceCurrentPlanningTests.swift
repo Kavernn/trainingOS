@@ -173,7 +173,7 @@ final class SeanceCurrentPlanningTests: XCTestCase {
         XCTAssertEqual(vm.seanceData?.today, "Second")
     }
     func testColdRecoveryKeepsExecutionOverrideWithoutExplicitSessionSelector() async throws {
-        let result = try await APIService.shared.fetchCurrentPlannedSeance(date: date, preserveRecovery: true) { request in
+        let result = try await APIService.shared.fetchCurrentPlannedSeance(date: date) { request in
             let bytes: Data
             if request.url!.path == "/api/programme_data" {
                 bytes = try JSONEncoder().encode(DashboardPlan.Programme(active_program_id: "A", current_program_id: "A",
@@ -186,14 +186,14 @@ final class SeanceCurrentPlanningTests: XCTestCase {
         }
         XCTAssertEqual(result.data.today, "Execution A")
     }
-    func testRealLoaderMatchesStructureAndDashboardIgnoringOldOverride() async throws {
+    /// Lot 1 : le chargeur prend la séance EFFECTIVE résolue par le serveur et ne
+    /// la relit jamais avec un sélecteur `session_name` (plus de contournement).
+    func testRealLoaderUsesServerEffectiveSessionWithoutSelector() async throws {
         let day = TrainingDoctrine.dayName(on: date)
         let programme = DashboardPlan.Programme(active_program_id: "active", current_program_id: "active",
-            schedule: [day: "Planned"], full_program: ["Planned": [:]])
-        let structure = ProgrammeViewModel()
-        structure.applyJSON(try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(programme)) as? [String: Any]))
+            schedule: [day: "Planned"], full_program: ["Planned": [:], "Moved": [:]])
         let api = APIService()
-        let result = try await api.fetchCurrentPlannedSeance(date: date, preserveRecovery: false) { request in
+        let result = try await api.fetchCurrentPlannedSeance(date: date) { request in
             let bytes: Data
             if request.url!.path == "/api/programme_data" {
                 bytes = try JSONEncoder().encode(programme)
@@ -201,16 +201,16 @@ final class SeanceCurrentPlanningTests: XCTestCase {
                 let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
                 XCTAssertEqual(query.first { $0.name == "program_id" }?.value, "active")
                 XCTAssertEqual(query.first { $0.name == "date" }?.value, DateFormatter.isoDate.string(from: self.date))
-                bytes = try JSONEncoder().encode(self.data(query.first { $0.name == "session_name" }?.value ?? "Jeudi AM — Push B", date: self.date))
+                XCTAssertNil(query.first { $0.name == "session_name" })
+                bytes = try JSONEncoder().encode(self.data("Moved", date: self.date))
             }
             return (bytes, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
-        XCTAssertEqual(result.data.today, structure.schedule[day])
-        XCTAssertEqual(result.data.today, DashboardPlan(programme: programme, eveningSchedule: [:]).morning(on: date))
+        XCTAssertEqual(result.data.today, "Moved")
     }
     func testInactiveSelectedPayloadIsRejected() async {
         do {
-            _ = try await APIService.shared.fetchCurrentPlannedSeance(date: date, preserveRecovery: false) { request in
+            _ = try await APIService.shared.fetchCurrentPlannedSeance(date: date) { request in
                 let p = DashboardPlan.Programme(active_program_id: "A", current_program_id: "B", schedule: [:], full_program: [:])
                 return (try JSONEncoder().encode(p), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
@@ -225,8 +225,8 @@ final class SeanceCurrentPlanningTests: XCTestCase {
         let b = ["B1": SafeString("3x10"), "B2": SafeString("3x10"), "B3": SafeString("3x10")]
         var planned = "A"
         let published = expectation(description: "Structure notification resolves B")
-        vm.currentPlanningLoader = { date, recovery in
-            let result = try await api.fetchCurrentPlannedSeance(date: date, preserveRecovery: recovery) { request in
+        vm.currentPlanningLoader = { date, _ in
+            let result = try await api.fetchCurrentPlannedSeance(date: date) { request in
                 XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
                 let bytes: Data
                 if request.url!.path == "/api/programme_data" {
@@ -238,7 +238,9 @@ final class SeanceCurrentPlanningTests: XCTestCase {
                     let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
                     XCTAssertEqual(query.first { $0.name == "program_id" }?.value, "active")
                     XCTAssertEqual(query.first { $0.name == "date" }?.value, DateFormatter.isoDate.string(from: date))
-                    let title = query.first { $0.name == "session_name" }?.value ?? "A"
+                    // Le serveur résout la séance effective (plus de sélecteur côté app).
+                    XCTAssertNil(query.first { $0.name == "session_name" })
+                    let title = planned
                     if title == "B" {
                         // Shared contract: pytest verifies these fields against
                         // the real Flask route with the dated override still A.

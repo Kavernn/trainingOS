@@ -841,15 +841,6 @@ def make_store():
             del changes[key]
         return True
 
-    def get_session_override():
-        # None par défaut — pas d'override. Sans ce fake, planner.get_today()
-        # tombe sur MagicMock permissif qui pollue tout le pipeline session.
-        return store.get("session_override")
-
-    def set_session_override(payload):
-        store["session_override"] = payload
-        return True
-
     def get_workout_session_by_type(date, session_type="morning"):
         # Contrat db_sessions : dict session ou None. Utilisé par nutrition
         # _get_day_intensity pour distinguer session actual vs schedulée, et
@@ -1044,8 +1035,6 @@ def make_store():
         get_planning_changes=get_planning_changes,
         set_planning_change=set_planning_change,
         clear_planning_changes=clear_planning_changes,
-        get_session_override=get_session_override,
-        set_session_override=set_session_override,
         get_workout_session_by_type=get_workout_session_by_type,
         get_workout_session_second=get_workout_session_second,
         get_today_sessions_all=get_today_sessions_all,

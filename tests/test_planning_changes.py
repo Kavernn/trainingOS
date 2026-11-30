@@ -153,3 +153,14 @@ class TestChanges(PlanningBase):
             r = self.change({"action": "set", "date": "2026-03-14", "slot": "morning", "session": "Libre"})
         self.assertEqual(500, r.status_code)
         self.assertIn("error", self.json(r))
+
+
+class TestOldOverrideRemoved(PlanningBase):
+    def test_session_override_endpoint_is_gone(self):
+        self.assertEqual(404, self.get("/api/session_override").status_code)
+        self.assertEqual(404, self.post("/api/session_override", {"session": "A"}).status_code)
+
+    def test_stored_session_override_is_ignored(self):
+        self.store["profile"] = {"session_override": '{"date": "2026-03-14", "session": "Libre"}'}
+        from planner import sessions_for_date
+        self.assertEqual("A", sessions_for_date("2026-03-14", {"A": {}, "Libre": {}})[0])

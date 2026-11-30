@@ -57,7 +57,7 @@ final class DayComposerEligibilityTests: XCTestCase {
 
         func load(_ requested: String? = nil) async throws -> DayComposerLoadedBundle {
             try await DayComposerLoader.loadBundle(program: requested ?? active, now: { self.date },
-                transport: transport, hasRecovery: { _ in false })
+                transport: transport)
         }
     }
 

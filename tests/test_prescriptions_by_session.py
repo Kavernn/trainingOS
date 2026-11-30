@@ -28,7 +28,7 @@ class TestSeanceDataPrescriptionsBySession(BaseRouteTest):
         db = sys.modules["db"]
         program = {"Lundi": {"Dips": "3x6-10"}, "Vendredi": {"Dips": "3x8-12", "Deadhang": "2xmax"}}
         for name, value in {"get_full_program": program, "get_relational_week_schedule": {"Lun": "Lundi"},
-                            "get_evening_week_schedule": {}, "get_session_override": {},
+                            "get_evening_week_schedule": {}, "get_planning_changes": {},
                             "get_session_plan_overrides": []}.items():
             p = patch.object(db, name, return_value=value); p.start(); self.addCleanup(p.stop)
         p = patch("weights.coaching_references", return_value={}); p.start(); self.addCleanup(p.stop)

@@ -511,27 +511,6 @@ def api_morning_schedule():
     return jsonify({"success": ok})
 
 
-@workout_schedule_bp.route("/api/session_override", methods=["GET", "POST", "DELETE"])
-def api_session_override():
-    """GET  → current override {"date": "...", "session": "..."} or {}
-    POST → {"session": "Push B"} to set today's override
-    DELETE → clear today's override
-    """
-    import db as _db
-    if request.method == "DELETE":
-        ok = _db.set_session_override(None)
-        return jsonify({"success": ok})
-    if request.method == "POST":
-        data    = request.get_json() or {}
-        session = (data.get("session") or "").strip()
-        if not session:
-            return jsonify({"error": "session requis"}), 400
-        ok = _db.set_session_override(session)
-        return jsonify({"success": ok})
-    override = _db.get_session_override()
-    return jsonify(override or {})
-
-
 def _effective_week_payload(program: dict, start: str, end: str) -> dict:
     import db as _db
     from planner import effective_days

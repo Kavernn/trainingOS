@@ -65,7 +65,7 @@ final class ProgrammeRefreshTests: XCTestCase {
         XCTAssertFalse(observed.contains("OLD A"))
         XCTAssertEqual(vm.schedule[fixture.day], "NEW B")
         let composer = try await DayComposerLoader.loadBundle(program: fixture.active, now: { fixture.date },
-            transport: fixture.transport, hasRecovery: { _ in false })
+            transport: fixture.transport)
         XCTAssertEqual(composer.snapshot.morning.session, "NEW B")
         XCTAssertTrue(composer.snapshot.isRelevant(hasSavedOrder: false))
     }

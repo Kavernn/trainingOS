@@ -164,8 +164,6 @@ from db_programs import (
     get_all_session_names,
     get_session_supersets,
     set_program_exercise_meta,
-    get_session_override,
-    set_session_override,
     get_planning_changes,
     set_planning_change,
     clear_planning_changes,

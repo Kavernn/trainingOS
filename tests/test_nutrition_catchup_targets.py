@@ -39,7 +39,6 @@ class CatchupTargetsTests(unittest.TestCase):
         self.db.get_relational_week_schedule.return_value = {
             "Dim": "Lower B", "Lun": "Repos", "Mar": "Upper A", "Mer": "Conditioning"}
         self.db.get_evening_week_schedule.return_value = {}
-        self.db.get_session_override.return_value = None
         self.db.get_planning_changes.return_value = {}
         self.db.get_workout_session_by_type.return_value = None
         self.db.get_nutrition_entries.return_value = [{"calories": 400, "proteines": 25}]

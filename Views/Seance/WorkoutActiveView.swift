@@ -1844,7 +1844,7 @@ struct WorkoutSeanceView: View {
             availableSessions: Array(data.fullProgram.keys).sorted()
         ) { selected in
             Task {
-                await setSessionOverride(selected)
+                await changeTodaySession(selected)
             }
         }
         .presentationDetents([.medium])
@@ -2995,11 +2995,20 @@ struct WorkoutSeanceView: View {
         }
     }
 
-    private func setSessionOverride(_ session: String) async {
-        // Clear cache + reload UNIQUEMENT après succès — avant : clear/reload
-        // s'exécutaient dans tous les cas, gaspillage réseau sur échec.
+    /// Change la séance d'aujourd'hui = changement daté du planning effectif (cette
+    /// semaine), sur le créneau de cet écran. Rechargement uniquement après succès.
+    private func changeTodaySession(_ session: String) async {
+        guard !isBonusSession else {
+            await MainActor.run { sessionOverrideError = "Une séance bonus n'est pas au planning : rien à changer." }
+            return
+        }
         do {
-            try await APIService.shared.setSessionOverride(session)
+            try await APIService.shared.postPlanningChange([
+                "action": "set", "scope": "week",
+                "date": data.todayDate,
+                "slot": isSecondSession ? "evening" : "morning",
+                "session": session,
+            ])
         } catch {
             let msg = mutationErrorMessage(error)
             await MainActor.run { sessionOverrideError = msg }

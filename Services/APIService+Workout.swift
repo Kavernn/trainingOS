@@ -779,11 +779,12 @@ extension APIService {
     /// Change la séance active côté serveur. Doctrine CLAUDE.md : schedule
     /// matin/soir = STRUCTURE = POST direct + throw. Le caller invalide le
     /// cache seance_data UNIQUEMENT après succès.
-    func setSessionOverride(_ session: String) async throws {
-        _ = try await postProgrammeDirect(
-            endpoint: "/api/session_override",
-            payload: ["session": session],
-        )
+    /// Changement du planning effectif (POST /api/planning_change, structure = direct + throw).
+    /// Réponse serveur = semaine effective relue ; l'app relit ensuite ses écrans (jamais optimiste).
+    func postPlanningChange(_ body: [String: Any]) async throws {
+        _ = try await postProgrammeDirect(endpoint: "/api/planning_change", payload: body)
+        CacheInvalidation.programmeMutated.invalidate()
+        await publishActivePlanningChange()
     }
 
     func createProgram(name: String) async throws -> String {

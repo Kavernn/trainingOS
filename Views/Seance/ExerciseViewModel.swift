@@ -1909,7 +1909,7 @@ class SeanceViewModel: ObservableObject {
     }
     var planningNow: () -> Date = { Date() }
     var currentPlanningLoader: (Date, Bool) async throws -> (program: String, data: SeanceData) = {
-        try await APIService.shared.fetchCurrentPlannedSeance(date: $0, preserveRecovery: $1)
+        try await APIService.shared.fetchCurrentPlannedSeance(date: $0)
     }
     /// Lecture fraîche de load() (hors suivi du planning actif). Injectable pour les tests.
     var seanceDataFetch: () async throws -> SeanceData = { try await APIService.shared.fetchSeanceData() }

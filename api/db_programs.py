@@ -71,39 +71,6 @@ def set_active_program_id(program_id: str) -> bool:
     return update_profile({"active_program_id": program_id})
 
 
-def get_session_override() -> dict | None:
-    """Return today's session override if it exists and matches today's date.
-
-    Returns {"date": "2026-05-15", "session": "Push B"} or None.
-    """
-    import json as _json
-    from datetime import date
-    profile = get_profile()
-    raw = profile.get("session_override")
-    if not raw:
-        return None
-    try:
-        override = _json.loads(raw) if isinstance(raw, str) else raw
-        if isinstance(override, dict) and override.get("date") == _today_mtl():
-            return override
-    except Exception:
-        pass
-    return None
-
-
-def set_session_override(session: str | None) -> bool:
-    """Store (or clear) a session override for today.
-
-    Pass session=None to clear the override.
-    """
-    import json as _json
-    from datetime import date
-    if session is None:
-        return update_profile({"session_override": None})
-    payload = {"date": _today_mtl(), "session": session}
-    return update_profile({"session_override": _json.dumps(payload)})
-
-
 def create_program(name: str) -> str | None:
     """Insert a new program. Returns its UUID or None on error."""
     if db_core._client is None or db_core.MODE == "OFFLINE":

@@ -455,8 +455,10 @@ class APIService: ObservableObject {
     }
 
     /// Root Séance tab only. Other execution owners keep their existing loaders.
+    /// La séance est celle du planning effectif (hebdo + changements datés), résolue
+    /// par le serveur : jamais de relecture avec un sélecteur `session_name`.
     @MainActor func fetchCurrentPlannedSeance(
-        date: Date, preserveRecovery: Bool,
+        date: Date,
         transport: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.authed.data(for: $0) }
     ) async throws -> (program: String, data: SeanceData) {
         let day = DateFormatter.isoDate.string(from: date)
@@ -471,20 +473,7 @@ class APIService: ObservableObject {
         let before: DashboardPlan.Programme = try await read("/api/programme_data")
         guard before.isActive else { throw URLError(.cancelled) }
         let query = [URLQueryItem(name: "date", value: day), URLQueryItem(name: "program_id", value: before.active_program_id)]
-        let execution: SeanceData = try await read("/api/seance_data", query: query)
-        let hasServerProgress = execution.weights.values.contains { weight in
-            weight.history?.contains { $0.date == day && ($0.sessionType ?? "morning") == "morning" } == true
-        }
-        let planned = DashboardPlan(programme: before, eveningSchedule: [:]).morning(on: date)
-        let result: SeanceData
-        if preserveRecovery || hasServerProgress || execution.alreadyLogged || execution.today == planned {
-            result = execution
-        } else {
-            // Explicit read-only selector bypasses the dated override. Do not
-            // mutate it. Completed/partial execution above retains its identity.
-            result = try await read("/api/seance_data", query: query + [URLQueryItem(name: "session_name", value: planned)])
-            guard result.today == planned else { throw URLError(.badServerResponse) }
-        }
+        let result: SeanceData = try await read("/api/seance_data", query: query)
         let after: DashboardPlan.Programme = try await read("/api/programme_data")
         guard before.matches(after), result.todayDate == day else { throw URLError(.cancelled) }
         return (before.active_program_id, result)
