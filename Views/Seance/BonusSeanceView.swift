@@ -110,12 +110,7 @@ class BonusSeanceViewModel: SeanceViewModel {
     func refreshBonusDashboard() async { await APIService.shared.fetchDashboard() }
 
     func recordBonusWorkout() async {
-        // sessionStart lit le chrono (Lot 0), démarré au 1er log bonus via persistDraftIfNeeded → startSession.
-        guard let start = sessionStart else {
-            bonusLogger.warning("HealthKit bonus ignoré : heure de début inconnue")
-            return
-        }
-        await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: Date())
+        await saveStrengthWorkoutToHealth()   // chrono : fin = arrêt, durée nette
     }
 
     override func retryFinish(comment: String) async {

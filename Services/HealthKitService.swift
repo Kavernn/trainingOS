@@ -679,13 +679,14 @@ class HealthKitService: ObservableObject {
         }
     }
 
-    func saveStrengthWorkout(startDate: Date, endDate: Date) async {
+    /// `duration` = secondes NETTES du chrono (pauses retirées), comme duration_min. Pas d'événements de pause.
+    func saveStrengthWorkout(startDate: Date, endDate: Date, duration: TimeInterval) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let workout = HKWorkout(
             activityType: .traditionalStrengthTraining,
             start: startDate,
             end: endDate,
-            duration: endDate.timeIntervalSince(startDate),
+            duration: duration,
             totalEnergyBurned: nil,
             totalDistance: nil,
             metadata: nil

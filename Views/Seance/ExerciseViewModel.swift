@@ -1471,6 +1471,9 @@ final class WorkoutChronoViewModel: ObservableObject {
     private var persistDate: String?
     private var persistSessionType: String?
     var hasTimingContext: Bool { startTime != nil }
+    /// Dernier arrêt (stop) : heure de fin et durée NETTE (pauses retirées, pause en cours comprise).
+    /// Source de la durée HealthKit ; nil = jamais arrêté depuis le départ ou la restauration.
+    private(set) var lastStop: (end: Date, netSeconds: TimeInterval)?
     /// Source unique de l'heure de début (Séance normale, soir, supplémentaire), persistée en session_started_at_*.
     var startedAt: Date? { startTime }
 
@@ -1479,6 +1482,7 @@ final class WorkoutChronoViewModel: ObservableObject {
         persistSessionType = sessionType
         let now = Date()
         startTime = now
+        lastStop = nil
         totalPausedDuration = 0
         isPaused = false
         elapsedSeconds = 0
@@ -1494,6 +1498,7 @@ final class WorkoutChronoViewModel: ObservableObject {
         persistDate = date
         persistSessionType = sessionType
         startTime = saved
+        lastStop = nil
         totalPausedDuration = SessionDraftStore.loadChronoPausedDuration(date: date, sessionType: sessionType)
         let savedIsPaused = SessionDraftStore.loadChronoIsPaused(date: date, sessionType: sessionType)
 
@@ -1548,11 +1553,14 @@ final class WorkoutChronoViewModel: ObservableObject {
     func stop() -> Int? {
         timer?.invalidate()
         timer = nil
+        let activeEnd = isPaused ? pausedAt : nil   // pause en cours : l'actif s'arrête à son début
         isPaused = false
-        guard hasTimingContext else {
+        guard let start = startTime else {
             exerciseLogger.warning("chrono.stop : heure de début inconnue (\(self.persistSessionType ?? "?", privacy: .public)) → duration_min nil")
             return nil
         }
+        let end = Date()
+        lastStop = (end, max(0, (activeEnd ?? end).timeIntervalSince(start) - totalPausedDuration))
         return netDurationMinutes
     }
 
@@ -1863,6 +1871,16 @@ class SeanceViewModel: ObservableObject {
 
     var hasPerformedTrackedWork: Bool {
         !WorkoutCompletion.performed(logResults, tracking: seanceData?.inventoryTracking ?? [:]).isEmpty
+    }
+
+    /// Entraînement HealthKit (matin, soir, bonus) : début = chrono, fin = moment de chrono.stop()
+    /// (pas l'heure de la vérification réseau), durée = secondes nettes. Sans arrêt connu : rien d'inventé.
+    func saveStrengthWorkoutToHealth() async {
+        guard let start = sessionStart, let stop = chrono.lastStop else {
+            exerciseLogger.warning("HealthKit \(self.draftSessionType, privacy: .public) ignoré : début ou arrêt du chrono inconnu")
+            return
+        }
+        await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: stop.end, duration: stop.netSeconds)
     }
 
     var cacheService: CacheService = .shared
@@ -2207,9 +2225,7 @@ class SeanceViewModel: ObservableObject {
         } else {
             applyCompletedSessionRecoveryPolicy()
             BehaviorTracker.shared.record(.sessionEnd)
-            if hasPerformedTrackedWork, let start = sessionStart {
-                await HealthKitService.shared.saveStrengthWorkout(startDate: start, endDate: Date())
-            }
+            if hasPerformedTrackedWork { await saveStrengthWorkoutToHealth() }
             showSuccess = true
         }
     }

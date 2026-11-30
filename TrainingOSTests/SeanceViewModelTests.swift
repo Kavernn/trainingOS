@@ -1601,6 +1601,37 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(reopened.chrono.stop(), 6, "durée nette = 10 − 4 min de pause")
     }
 
+    /// HealthKit (3a) : chrono.stop() fixe la fin (pas l'heure de la vérification réseau) et la durée
+    /// NETTE ; une pause en cours au moment de l'arrêt n'est pas comptée ; sans départ, aucun arrêt inventé.
+    func testChronoStopRecordsEndAndNetSecondsForHealthKit() {
+        let date = "hk-stop-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let unknown = WorkoutChronoViewModel()
+        XCTAssertNil(unknown.stop())
+        XCTAssertNil(unknown.lastStop, "départ inconnu : aucun entraînement HealthKit")
+
+        // Départ il y a 10 min, 4 min de pause terminée : 6 min nettes.
+        SessionDraftStore.saveStartedAt(date: date, sessionType: "morning", startedAt: Date().addingTimeInterval(-600))
+        SessionDraftStore.saveChronoPausedDuration(date: date, sessionType: "morning", duration: 240)
+        SessionDraftStore.saveChronoIsPaused(date: date, sessionType: "morning", isPaused: false)
+        let running = WorkoutChronoViewModel()
+        running.restore(date: date, sessionType: "morning")
+        let before = Date()
+        _ = running.stop()
+        guard let stop = running.lastStop else { return XCTFail("arrêt non mémorisé") }
+        XCTAssertEqual(stop.netSeconds, 360, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(stop.end, before, "fin = moment de l'arrêt")
+        XCTAssertLessThan(stop.end.timeIntervalSince(before), 2)
+
+        // Même séance, en pause depuis 2 min au moment de l'arrêt : 6 − 2 = 4 min nettes.
+        SessionDraftStore.saveChronoIsPaused(date: date, sessionType: "morning", isPaused: true)
+        SessionDraftStore.saveChronoPausedAt(date: date, sessionType: "morning", pausedAt: Date().addingTimeInterval(-120))
+        let paused = WorkoutChronoViewModel()
+        paused.restore(date: date, sessionType: "morning")
+        _ = paused.stop()
+        XCTAssertEqual(paused.lastStop?.netSeconds ?? -1, 240, accuracy: 2)
+    }
+
     func testNormalMorningGateAndCompletionPolicyPreserveUnacknowledgedRecovery() async throws {
         let date = "morning-normal-\(UUID().uuidString)"
         let vm = FinishSaveStub(draftSessionType: "morning")
