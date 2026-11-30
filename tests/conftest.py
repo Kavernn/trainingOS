@@ -846,6 +846,9 @@ def make_store():
                 store.setdefault("evening_schedule", {}).pop(row["day"], None)
         return True
 
+    def slot_has_logged_sets(date, session_type):
+        return (date, session_type) in store.get("logged_slots", set())
+
     def get_workout_session_by_type(date, session_type="morning"):
         # Contrat db_sessions : dict session ou None. Utilisé par nutrition
         # _get_day_intensity pour distinguer session actual vs schedulée, et
@@ -1039,6 +1042,7 @@ def make_store():
         get_session_supersets=get_session_supersets,
         get_planning_changes=get_planning_changes,
         apply_planning_rows=apply_planning_rows,
+        slot_has_logged_sets=slot_has_logged_sets,
         get_workout_session_by_type=get_workout_session_by_type,
         get_workout_session_second=get_workout_session_second,
         get_today_sessions_all=get_today_sessions_all,

@@ -255,6 +255,50 @@ class TestApplyPlanningRowsDb(BaseRouteTest):
         self.assertEqual([], client.table_writes)
 
 
+class TestStartedSlotGuard(PlanningBase):
+    """Un créneau d'aujourd'hui avec des séries enregistrées ne change plus de séance."""
+
+    def setUp(self):
+        super().setUp()
+        self.store["logged_slots"] = {("2026-03-14", "morning")}
+
+    def test_started_morning_refused_409_with_message(self):
+        r = self.change({"action": "set", "date": "2026-03-14", "slot": "morning", "session": "Libre"})
+        self.assertEqual(409, r.status_code)
+        self.assertIn("déjà des séries enregistrées", self.json(r)["error"])
+        self.assertFalse(self.store.get("planning_changes"))
+
+    def test_swap_touching_started_slot_refused(self):
+        r = self.change({"action": "swap", "a": {"date": "2026-03-14", "slot": "morning"},
+                         "b": {"date": "2026-03-15", "slot": "morning"}})
+        self.assertEqual(409, r.status_code)
+        self.assertFalse(self.store.get("planning_changes"))
+
+    def test_always_on_started_today_refused(self):
+        r = self.change({"action": "set", "scope": "always", "date": "2026-03-14",
+                         "slot": "morning", "session": "Libre"})
+        self.assertEqual(409, r.status_code)
+        self.assertEqual("A", self.store["morning_schedule"]["Sam"])
+
+    def test_restore_of_started_modified_slot_refused(self):
+        self.store["planning_changes"] = {("test-program-id", "2026-03-14", "morning"): "Libre"}
+        self.assertEqual(409, self.change({"action": "restore", "date": "2026-03-14"}).status_code)
+
+    def test_untouched_or_other_slots_still_allowed(self):
+        self.assertEqual(200, self.change({"action": "set", "date": "2026-03-14", "slot": "evening",
+                                           "session": "Libre"}).status_code)
+        self.assertEqual(200, self.change({"action": "set", "date": "2026-03-15", "slot": "morning",
+                                           "session": "Libre"}).status_code)
+        # Remettre la même séance ne change rien au créneau entamé : accepté.
+        self.assertEqual(200, self.change({"action": "set", "date": "2026-03-14", "slot": "morning",
+                                           "session": "A"}).status_code)
+
+    def test_unreadable_logs_refuse_with_503(self):
+        with patch.object(self.db, "slot_has_logged_sets", side_effect=RuntimeError("down")):
+            r = self.change({"action": "set", "date": "2026-03-14", "slot": "evening", "session": "Libre"})
+        self.assertEqual(503, r.status_code)
+
+
 class TestOldOverrideRemoved(PlanningBase):
     def test_session_override_endpoint_is_gone(self):
         self.assertEqual(404, self.get("/api/session_override").status_code)

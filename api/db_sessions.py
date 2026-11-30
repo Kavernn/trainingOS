@@ -2251,6 +2251,27 @@ def clear_session_plan_overrides(date: str) -> int:
         return 0
 
 
+def slot_has_logged_sets(date: str, session_type: str) -> bool:
+    """True si au moins une série (exercise_log) existe pour la séance (date, session_type).
+
+    Garde du planning : la séance d'un créneau déjà entamé ne change plus.
+    Stricte : une erreur de lecture remonte (jamais « aucune série » supposé).
+    """
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError("Exercise logs unavailable")
+    resp = (
+        db_core._client.table("exercise_logs")
+        .select("id,workout_sessions!inner(date,session_type)")
+        .eq("workout_sessions.date", date)
+        .eq("workout_sessions.session_type", session_type)
+        .limit(1)
+        .execute()
+    )
+    if resp.data is None:
+        raise RuntimeError("Exercise logs unavailable")
+    return bool(resp.data)
+
+
 def exercise_has_log_on(date: str, exercise_id: str) -> bool:
     """Garde-fou zéro-modif-historique : True si un exercise_log existe pour
     (date, exercise_id) sur n'importe quelle session_type du jour. Empêche

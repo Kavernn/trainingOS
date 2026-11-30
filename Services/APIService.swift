@@ -18,6 +18,20 @@ extension URLSession {
 }
 
 // MARK: - API Errors
+extension APIError {
+    /// Message affiché à l'utilisateur pour une mutation refusée : le message du serveur
+    /// tel quel (ex. 409 « séance déjà entamée »), sinon un libellé réseau.
+    static func userMessage(for error: Error) -> String {
+        if let api = error as? APIError, case .serverError(_, let msg) = api, !msg.isEmpty {
+            return msg
+        }
+        if let url = error as? URLError, url.code == .notConnectedToInternet {
+            return "Hors ligne — réessaie quand tu es en ligne"
+        }
+        return "Erreur réseau — réessaie"
+    }
+}
+
 enum APIError: LocalizedError {
     case serverError(Int, String)
     case queuedOffline  // mutation enqueued — not a failure, just deferred

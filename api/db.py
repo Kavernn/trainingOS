@@ -97,6 +97,7 @@ from db_sessions import (
     upsert_session_plan_override,
     clear_session_plan_overrides,
     exercise_has_log_on,
+    slot_has_logged_sets,
     INT_FIELDS,
     DECIMAL_FIELDS,
 )

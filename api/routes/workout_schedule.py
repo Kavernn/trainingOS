@@ -541,6 +541,7 @@ def api_planning_change():
     {action: "restore_week"}         (aujourd'hui → dimanche reviennent au planning hebdo)
     scope "week" = changements datés ; "always" = planning hebdomadaire (et efface les
     changements datés des créneaux touchés). Dates passées ou hors fenêtre : refusées.
+    Créneau d'aujourd'hui déjà entamé (séries enregistrées) : refusé (409).
     Écriture atomique : tout ou rien (un seul appel apply_planning_rows).
     """
     import db as _db
@@ -637,6 +638,20 @@ def api_planning_change():
         weekly = [{"day": weekday_key(d), "slot": slot, "session": sess} for (d, slot), sess in writes]
         clear = [{"date": d, "slot": slot} for (d, slot), _ in writes]
     clear += [{"date": d, "slot": slot} for d, slot in restore_refs]
+
+    # Garde : un créneau d'aujourd'hui déjà entamé (séries enregistrées) ne change plus de séance.
+    touched_today = {slot for (d, slot), sess in writes if d == today and sess != effective((d, slot))}
+    touched_today |= {slot for d, slot in restore_refs if d == today and days[d][slot]["modified"]}
+    for slot in sorted(touched_today):
+        try:
+            started = _db.slot_has_logged_sets(today, slot)
+        except Exception as e:
+            logger.warning("planning_change: séries du jour illisibles: %s", e)
+            return jsonify({"error": "Séries du jour illisibles — rien n'a été modifié"}), 503
+        if started:
+            moment = "du matin" if slot == "morning" else "du soir"
+            return jsonify({"error": f"La séance {moment} d'aujourd'hui a déjà des séries enregistrées : "
+                                     "elle ne peut plus être changée."}), 409
 
     if not _db.apply_planning_rows(changes, weekly, clear):
         return jsonify({"error": "Planning non enregistré — rien n'a été modifié"}), 500

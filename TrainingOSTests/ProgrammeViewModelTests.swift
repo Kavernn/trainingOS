@@ -521,4 +521,23 @@ final class ProgrammeViewModelTests: XCTestCase {
         vm.applyJSON(json)
         XCTAssertNil(vm.effectiveWeek)
     }
+
+    // MARK: - Lot 1 correctif 3 : créneau d'aujourd'hui déjà entamé
+
+    func test_sessionPicker_writesDatedChangeOnScreenSlot() {
+        let morning = APIService.todaySessionChange(date: "2026-11-30", evening: false, session: "Libre 2")
+        XCTAssertEqual(morning["action"] as? String, "set")
+        XCTAssertEqual(morning["scope"] as? String, "week")
+        XCTAssertEqual(morning["date"] as? String, "2026-11-30")
+        XCTAssertEqual(morning["slot"] as? String, "morning")
+        XCTAssertEqual(morning["session"] as? String, "Libre 2")
+        XCTAssertEqual(APIService.todaySessionChange(date: "2026-11-30", evening: true, session: "Core")["slot"] as? String,
+                       "evening")
+    }
+
+    func test_sessionPicker_showsServerRefusalMessage() {
+        let refusal = "La séance du matin d'aujourd'hui a déjà des séries enregistrées : elle ne peut plus être changée."
+        XCTAssertEqual(APIError.userMessage(for: APIError.serverError(409, refusal)), refusal)
+        XCTAssertEqual(APIError.userMessage(for: URLError(.timedOut)), "Erreur réseau — réessaie")
+    }
 }

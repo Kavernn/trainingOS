@@ -2845,13 +2845,7 @@ struct WorkoutSeanceView: View {
     /// postProgrammeDirect depuis le body `{"error": "..."}`).
     /// `URLError.notConnectedToInternet` → "Hors ligne". Autre → "Erreur réseau".
     private func mutationErrorMessage(_ error: Error) -> String {
-        if let api = error as? APIError, case .serverError(_, let msg) = api, !msg.isEmpty {
-            return msg
-        }
-        if let url = error as? URLError, url.code == .notConnectedToInternet {
-            return "Hors ligne — réessaie quand tu es en ligne"
-        }
-        return "Erreur réseau — réessaie"
+        APIError.userMessage(for: error)
     }
 
     private func saveOrder(_ order: [String]) async {
@@ -3003,12 +2997,8 @@ struct WorkoutSeanceView: View {
             return
         }
         do {
-            try await APIService.shared.postPlanningChange([
-                "action": "set", "scope": "week",
-                "date": data.todayDate,
-                "slot": isSecondSession ? "evening" : "morning",
-                "session": session,
-            ])
+            try await APIService.shared.postPlanningChange(
+                APIService.todaySessionChange(date: data.todayDate, evening: isSecondSession, session: session))
         } catch {
             let msg = mutationErrorMessage(error)
             await MainActor.run { sessionOverrideError = msg }

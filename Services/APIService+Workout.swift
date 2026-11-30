@@ -781,6 +781,13 @@ extension APIService {
     /// cache seance_data UNIQUEMENT après succès.
     /// Changement du planning effectif (POST /api/planning_change, structure = direct + throw).
     /// Réponse serveur = semaine effective relue ; l'app relit ensuite ses écrans (jamais optimiste).
+    /// Corps du sélecteur de séance : changement daté d'aujourd'hui sur le créneau de l'écran.
+    /// Le serveur refuse (409, message affiché tel quel) un créneau déjà entamé.
+    static func todaySessionChange(date: String, evening: Bool, session: String) -> [String: Any] {
+        ["action": "set", "scope": "week", "date": date,
+         "slot": evening ? "evening" : "morning", "session": session]
+    }
+
     func postPlanningChange(_ body: [String: Any]) async throws {
         _ = try await postProgrammeDirect(endpoint: "/api/planning_change", payload: body)
         CacheInvalidation.programmeMutated.invalidate()
