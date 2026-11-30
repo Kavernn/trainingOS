@@ -254,8 +254,10 @@ struct BonusSeanceView: View {
     }
     @State private var isLoading = true
     @ObservedObject private var timer = RestTimerManager.shared
-    @State private var sessionStart = Date()
-    @State private var sessionStarted = false
+    @State private var showDurationConfirm = false
+    @State private var durationOriginalMin = 0
+    @State private var durationOverrideText = ""
+    @State private var finishEnergy: Int?
     @State private var expandedExercises: Set<String> = []
     @State private var skippedExercises: Set<String> = []
     @State private var lastScrollY: CGFloat? = nil
@@ -548,18 +550,21 @@ struct BonusSeanceView: View {
         FinishSessionSheet(
             exercises: trackedExercises,
             logResults: trackedResults,
-            elapsedMin: Date().timeIntervalSince(sessionStart) / 60,
+            elapsedMin: vm.chrono.knownElapsedMinutes,
             rpe: $rpe,
             comment: commentBinding,
             onSubmit: { energy, chosenRPE in
-                let dur = Date().timeIntervalSince(sessionStart) / 60
-                Task {
-                    await vm.finish(
-                        rpe: chosenRPE,
-                        comment: comment,
-                        durationMin: dur,
-                        energyPre: energy
-                    )
+                rpe = chosenRPE   // valeur reprise par la confirmation de durée
+                finishEnergy = energy
+                // Chrono unique (Lot 0), comme WorkoutActiveView : pauses retirées, nil = heure de début inconnue.
+                let dur = vm.chrono.stop().map(Double.init)
+                // Garde-fou chrono oublié, même seuil que la séance normale (backend rejette > 300).
+                if let dur, dur > 180 {
+                    durationOriginalMin = Int(dur)
+                    durationOverrideText = String(Int(dur))
+                    showDurationConfirm = true
+                } else {
+                    submitFinish(durationMin: dur, rpe: chosenRPE)
                 }
             }
         )
@@ -567,6 +572,26 @@ struct BonusSeanceView: View {
         .onAppear {
             restoreComment()
             rpe = computedRPE
+        }
+        .alert("Durée inhabituelle", isPresented: $showDurationConfirm) {
+            TextField("Durée (min, max 300)", text: $durationOverrideText)
+                .keyboardType(.numberPad)
+            Button("Confirmer") {
+                guard let dur = Double(durationOverrideText), dur >= 1, dur <= 300 else {
+                    DispatchQueue.main.async { showDurationConfirm = true }
+                    return
+                }
+                submitFinish(durationMin: dur, rpe: rpe)
+            }
+            Button("Annuler", role: .cancel) { }
+        } message: {
+            Text("Durée détectée : \(durationOriginalMin) min — chrono probablement oublié. Corrige (1–300 min) si nécessaire.")
+        }
+    }
+
+    private func submitFinish(durationMin: Double?, rpe: Double?) {
+        Task {
+            await vm.finish(rpe: rpe, comment: comment, durationMin: durationMin, energyPre: finishEnergy)
         }
     }
 
@@ -602,16 +627,16 @@ struct BonusSeanceView: View {
                                 .tracking(3)
                                 .foregroundColor(.gray)
                             Spacer()
+                            if vm.sessionStarted {
+                                SessionTimerView(chrono: vm.chrono)   // toucher = pause
+                            }
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
 
                         // Start banner
-                        if !sessionStarted {
-                            StartSessionBanner {
-                                sessionStart = Date()
-                                sessionStarted = true
-                            }
+                        if !vm.sessionStarted {
+                            StartSessionBanner { vm.startSession() }
                             .padding(.horizontal, 16)
                             .transition(.move(edge: .top).combined(with: .opacity))
                         }
@@ -678,7 +703,7 @@ struct BonusSeanceView: View {
         }
         .navigationTitle(isRestDay ? "Séance libre" : "Séance 2")
         .navigationBarTitleDisplayMode(.inline)
-        .keepsScreenAwake(sessionStarted)
+        .keepsScreenAwake(vm.sessionStarted)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if timer.isVisible {
                 FloatingRestTimerCard()

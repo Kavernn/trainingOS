@@ -1578,6 +1578,29 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(vm.chrono.stop(), 1, "départ connu : durée mesurée (minimum 1 min)")
     }
 
+    /// Bonus sur le chrono unique (BonusSeanceView : bannière → startSession, durée = chrono.stop()) :
+    /// départ persisté sous « bonus », restauré à la réouverture, pauses retirées de la durée.
+    func testBonusUsesSingleChronoRestoredWithPausesRemoved() throws {
+        let date = "bonus-chrono-\(UUID().uuidString)"
+        let data = try APIService.decoder.decode(SeanceData.self, from: Fixtures.seanceDataJSON(todayDate: date))
+        let vm = BonusSeanceViewModel()
+        let reopened = BonusSeanceViewModel()
+        defer { vm.chrono.stop(); reopened.chrono.stop(); SessionDraftStore.clear(date: date, sessionType: "bonus") }
+        vm.seanceData = data
+        vm.startSession()
+        XCTAssertTrue(vm.sessionStarted)
+        XCTAssertNotNil(SessionDraftStore.loadStartedAt(date: date, sessionType: "bonus"), "départ persisté sous la clé bonus")
+        XCTAssertNotNil(vm.chrono.knownElapsedMinutes)
+
+        // Séance commencée il y a 10 min, dont 4 min de pause.
+        SessionDraftStore.saveStartedAt(date: date, sessionType: "bonus", startedAt: Date().addingTimeInterval(-600))
+        SessionDraftStore.saveChronoPausedDuration(date: date, sessionType: "bonus", duration: 240)
+        reopened.seanceData = data
+        reopened.restoreLogResults(from: data, serverSessionType: "bonus", serverCompleted: false)
+        XCTAssertTrue(reopened.sessionStarted, "réouverture : séance toujours démarrée")
+        XCTAssertEqual(reopened.chrono.stop(), 6, "durée nette = 10 − 4 min de pause")
+    }
+
     func testNormalMorningGateAndCompletionPolicyPreserveUnacknowledgedRecovery() async throws {
         let date = "morning-normal-\(UUID().uuidString)"
         let vm = FinishSaveStub(draftSessionType: "morning")
