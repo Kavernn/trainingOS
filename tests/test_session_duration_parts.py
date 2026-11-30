@@ -96,6 +96,14 @@ class TestLogSessionParts(BaseRouteTest):
         self.assertEqual(65, row["duration_min"])
         self.assertEqual(8, row["rpe"])
 
+    def test_morning_first_finish_without_key_writes_normally(self):
+        """App installée (sans part_started_at) : 1re fin sur séance non terminée → écriture normale."""
+        self.store["sessions"].pop(TODAY, None)
+        row = self.finish(None, 45, rpe=7, comment="ancienne app")
+        self.assertTrue(row["completed"])
+        self.assertEqual((45, 7, "ancienne app"), (row["duration_min"], row["rpe"], row["comment"]))
+        self.assertFalse(row.get("duration_parts"))
+
     def test_morning_legacy_row(self):
         self.store["sessions"][TODAY] = {"completed": True, "duration_min": 50, "rpe": 7, "comment": ""}
         row = self.finish(P2, 20, rpe=8)
