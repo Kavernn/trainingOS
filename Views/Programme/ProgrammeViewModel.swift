@@ -215,9 +215,12 @@ final class ProgrammeViewModel: ObservableObject {
         return vol
     }
 
-    /// Alertes "muscle sous MEV". Retour trié alpha pour affichage stable.
+    /// Alertes "muscle sous MEV" — même règle que les barres orange de la carte
+    /// Volume : chaque muscle doctrinal, 0 série compris. Trié alpha.
     var volumeAlerts: [String] {
-        weeklyVolumeByMuscle.compactMap { muscle, sets in
+        let vol = weeklyVolumeByMuscle
+        return TrainingDoctrine.canonicalMuscleOrder.compactMap { muscle in
+            let sets = vol[muscle] ?? 0
             guard let mev = TrainingDoctrine.muscleMEV[muscle], sets < mev else { return nil }
             return "\(muscle) — \(sets)/\(mev) sets min."
         }.sorted()

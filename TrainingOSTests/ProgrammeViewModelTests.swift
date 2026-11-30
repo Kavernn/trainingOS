@@ -242,14 +242,11 @@ final class ProgrammeViewModelTests: XCTestCase {
         vm.fullProgram = ["Push A": ["Bench": "4x8"]]     // 4 sets × 2 = 8
         vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
 
-        let alerts = vm.volumeAlerts
-
-        XCTAssertEqual(alerts, ["Pectoraux — 8/10 sets min."])
+        XCTAssertTrue(vm.volumeAlerts.contains("Pectoraux — 8/10 sets min."))
     }
 
-    /// Un muscle absent (0 sets) ne doit PAS générer une alerte "0/X sets" —
-    /// weeklyVolumeByMuscle ne l'inclut même pas dans son dict retourné.
-    func test_volumeAlerts_ignoresZeroSets() {
+    /// Lot 0 point 7 : un muscle à 0 série est sous MEV, comme sa barre orange.
+    func test_volumeAlerts_countsZeroSetMuscles() {
         let vm = ProgrammeViewModel()
         vm.schedule = ["Lun": "Push A"]
         vm.fullProgram = ["Push A": ["Bench": "3x8"]]  // uniquement Pectoraux
@@ -257,9 +254,18 @@ final class ProgrammeViewModelTests: XCTestCase {
 
         let alerts = vm.volumeAlerts
 
-        // Pectoraux 3 sets < MEV 10 → 1 alerte. Les autres muscles (Dos, Biceps…)
-        // ne doivent PAS apparaître comme "0/X".
-        XCTAssertEqual(alerts, ["Pectoraux — 3/10 sets min."])
+        XCTAssertEqual(alerts.count, TrainingDoctrine.canonicalMuscleOrder.count)
+        XCTAssertTrue(alerts.contains("Pectoraux — 3/10 sets min."))
+        XCTAssertTrue(alerts.contains("Dos — 0/10 sets min."))
+    }
+
+    func test_volumeAlerts_muscleAtMEVIsNotFlagged() {
+        let vm = ProgrammeViewModel()
+        vm.schedule = ["Lun": "Push A"]
+        vm.fullProgram = ["Push A": ["Bench": "10x8"]]
+        vm.inventoryMuscleGroups = ["Bench": "Pectoraux"]
+
+        XCTAssertFalse(vm.volumeAlerts.contains { $0.hasPrefix("Pectoraux") })
     }
 
     // MARK: - Lot 0 point 1 : échec serveur ⇒ retour à l'état d'avant + message
