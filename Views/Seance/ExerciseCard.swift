@@ -354,7 +354,7 @@ extension ExerciseCard {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: Repos (4.5) — exercice seul ; paires inchangées (4.4d)
+    // MARK: Repos (4.5) — exercice seul, et B d'une paire entre deux tours (6c)
 
     /// Série affichée pendant le repos (celle qui vient d'être faite), nil = pas d'état Repos.
     /// Minuteur visible et lancé pour CET exercice : sa fermeture (GO, Passer, fermeture auto) rend l'Effort S(n+1).
@@ -397,6 +397,9 @@ extension ExerciseCard {
                     .foregroundColor(.appTextPrimary)
                     .accessibilityLabel("Repos, \(remaining) secondes")
             }
+            if focusRestIsDefault {
+                Text("repos par défaut").font(.appLabel).foregroundColor(Color.appTextSecondary)
+            }
             Text("Repos · S\(i + 1) faite").font(.appHeadline).foregroundColor(Color.appTextSecondary)
             // Série faite : affichage plein (déjà enregistrée), 64 pt, corrigeable.
             HStack(spacing: 8) {
@@ -435,7 +438,7 @@ extension ExerciseCard {
             RPEHelper.RIRTiles(rir: controlled($evm.sets[i].rir), showLabels: true, allowsDeselect: true)
                 .padding(.top, 8)
                 .accessibilityLabel("RIR de la série \(i + 1)")
-            if focusSetIndex != i, let next = focusReps {
+            if focusSetIndex != i, !pairPartnerPending, let next = focusReps {   // paire : le partenaire passe avant
                 Text("Ensuite : S\(focusSetIndex + 1) ·\(focusTotalLbs.map { units.inputStr($0) } ?? "PDC") × \(next.text)")
                     .font(.appHeadline).foregroundColor(Color.appTextSecondary)
                     .padding(.top, 4)
@@ -448,6 +451,9 @@ extension ExerciseCard {
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
         .accessibilityElement(children: .contain)
+        #if DEBUG
+        .onAppear { FocusSwitch.debugRestShown = (name, focusRestIsDefault) }
+        #endif
     }
 
     /// Charge TOTALE affichée comme dans l'Effort ; poids du corps sans lest → « PDC ».
@@ -544,6 +550,8 @@ enum FocusSwitch {
     static let debugLogUndo = Notification.Name("trainingos.focusSwitch.debugLogUndo")
     /// Seam de test : dernière progression « S n/N » publiée vers le chrome (exercice, index, nombre de séries).
     nonisolated(unsafe) static var debugSetProgress: (name: String, index: Int, count: Int)?
+    /// Seam de test (6c) : dernier état Repos affiché (exercice, mention « repos par défaut »).
+    nonisolated(unsafe) static var debugRestShown: (name: String, isDefault: Bool)?
     #endif
 
     @MainActor static func perform(_ change: () -> Void) {
@@ -619,8 +627,10 @@ struct ExerciseCard: View {
     var pairUndo: FocusContinue? = nil
     /// 4.4d : undo du partenaire à appliquer au montage (Focus revenu ici) ; consumed() une fois appliqué.
     var pendingPairUndo: (kind: FocusPairUndoKind, consumed: () -> Void)? = nil
-    /// 4.5 : état Repos en Focus — exercice seul uniquement (false pour un membre de superset).
+    /// 4.5 : état Repos en Focus — exercice seul, ou B d'une paire (6c : repos de fin de tour ; A n'a jamais de repos).
     var focusRestAllowed: Bool = false
+    /// 6c : durée du repos de paire absente du programme → 120 s par défaut, mention « repos par défaut ».
+    var focusRestIsDefault: Bool = false
 
     @StateObject private var evm: ExerciseViewModel
     @StateObject private var editorController: ExerciseEditorPreparationController
@@ -639,6 +649,8 @@ struct ExerciseCard: View {
     @State private var lastSetAdvanceAt = Date.distantPast
     // Undo de la dernière avancée de série intermédiaire (4.2) — même code en liste et en Focus.
     @State private var setUndo: SetAdvanceUndo?
+    /// 6c : B en Repos, partenaire à faire → la main passe au partenaire à la fermeture du repos (GO, Passer, fin).
+    @State private var pairHandOffAfterRest: SetAdvanceUndo?
     @State private var setUndoTask: Task<Void, Never>?
     /// Refus d'écriture d'une avancée / undo (4.3) — message actionnable, pas une erreur brute.
     @State private var setStateRefusal: LocalPersistenceResult?
@@ -697,9 +709,11 @@ struct ExerciseCard: View {
          onSetCompleted: ((FocusPairUndoKind) -> Void)? = nil,
          pairUndo: FocusContinue? = nil,
          pendingPairUndo: (kind: FocusPairUndoKind, consumed: () -> Void)? = nil,
-         focusRestAllowed: Bool = false) {
+         focusRestAllowed: Bool = false,
+         focusRestIsDefault: Bool = false) {
         self.presentation = presentation
         self.focusRestAllowed = focusRestAllowed
+        self.focusRestIsDefault = focusRestIsDefault
         self.focusContinue = focusContinue
         self.pairPartnerPending = pairPartnerPending
         self.onSetCompleted = onSetCompleted
@@ -1498,6 +1512,12 @@ struct ExerciseCard: View {
                 evm.currentSetIndex += 1
                 let started = startAutoRestIfEnabled()
                 let undo = SetAdvanceUndo(fromIndex: from, restRun: started ? RestTimerManager.shared.runID : nil)
+                // 6c : B lance le repos de fin de tour → Repos ici (undo local), main au partenaire à sa fermeture.
+                if started, presentation == .focus, focusRestAllowed, pairPartnerPending, onSetCompleted != nil {
+                    armSetUndo(undo)
+                    pairHandOffAfterRest = undo
+                    return
+                }
                 // 4.4d : paire en cours → l'undo suit l'écran (affiché chez le partenaire).
                 // Sans partenaire à faire, le parent efface seulement l'undo croisé périmé.
                 if !(pairPartnerPending && onSetCompleted != nil) { armSetUndo(undo) }
@@ -1544,6 +1564,7 @@ struct ExerciseCard: View {
         let write = evm.markSet(r.index, done: false)
         guard write == .accepted else { if write != .skippedRetired { setStateRefusal = write }; return }
         setStateRefusal = nil
+        pairHandOffAfterRest = nil              // 6c : undo pendant le Repos de B → on reste sur B
         if r.stopsRest { RestTimerManager.shared.dismiss() }
         withAnimation { evm.currentSetIndex = r.index }
         lastSetAdvanceAt = .distantPast
@@ -2040,6 +2061,12 @@ struct ExerciseCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             flushTransitionRIR()                     // 4.6 : passage en arrière-plan
+        }
+        .onReceive(RestTimerManager.shared.$isVisible) { visible in
+            // 6c : repos de fin de tour fermé (GO, Passer, fin) → main au partenaire, undo croisé chez lui.
+            guard !visible, let undo = pairHandOffAfterRest else { return }
+            pairHandOffAfterRest = nil
+            onSetCompleted?(.set(undo))
         }
         .onChange(of: logResult == nil) { _, unlogged in
             if unlogged { focusTransitionRIR = nil }   // undo du log : plus de choix en attente

@@ -348,7 +348,7 @@ final class FocusFlowTests: XCTestCase {
     private var restTimer: RestTimerManager { RestTimerManager.shared }
 
     /// Paire Bench (A) / Dips (B), repos 90 s ; les deux avec un historique (valeurs proposées).
-    private func mountPair(schemeA: String, schemeB: String) async throws -> SeanceViewModel {
+    private func mountPair(schemeA: String, schemeB: String, rest: Int? = 90) async throws -> SeanceViewModel {
         let restPrefBefore = UserDefaults.standard.object(forKey: AutoRestPreference.key) as? Bool
         UserDefaults.standard.set(true, forKey: AutoRestPreference.key)
         addTeardownBlock {
@@ -364,7 +364,9 @@ final class FocusFlowTests: XCTestCase {
             historyDate: "2026-11-15", historyWeight: 135, historyReps: "8,8,8")) as? [String: Any])
         json["full_program"] = ["Push": ["Bench": schemeA, "Dips": schemeB, "Fly": "3x12"]]
         json["exercise_order"] = ["Push": ["Bench", "Dips", "Fly"]]
-        json["exercise_supersets"] = ["Push": ["Bench": ["A": "Bench", "B": "Dips", "rest": 90]]]
+        var entry: [String: Any] = ["A": "Bench", "B": "Dips"]
+        if let rest { entry["rest"] = rest }
+        json["exercise_supersets"] = ["Push": ["Bench": entry]]
         var weights = try XCTUnwrap(json["weights"] as? [String: Any])
         weights["Dips"] = ["current_weight": 25, "last_reps": "10,10,10,10", "last_logged": "2026-11-15",
                            "history": [["date": "2026-11-15", "weight": 25, "reps": "10,10,10,10"]]]
@@ -395,7 +397,13 @@ final class FocusFlowTests: XCTestCase {
         ExerciseDraftPersistence(date: date, sessionType: "morning", exerciseName: name)
     }
 
-    /// Paire 3/4 de bout en bout : alternance, repos de B seulement, A fini → B seul, Transition à la fin.
+    /// Compteur affiché (même rendu que focusChrome) et dernier Repos affiché (6c).
+    private func shown() -> String? {
+        FocusSwitch.debugSetProgress.map { "\($0.name) S\(min($0.index + 1, $0.count))/\($0.count)" }
+    }
+
+    /// Paire 3/4 de bout en bout (6c) : A → B sans repos ; B S(n) → Repos sur B (durée du programme, sans mention),
+    /// repos fermé → A ; A fini → B seul ; fin réelle de la paire → Transition sans repos ; compteur de la carte présentée.
     func testSupersetThreeFourAlternatesThenTransitionAtPairEnd() async throws {
         let owner = try await mountPair(schemeA: "3x8-10", schemeB: "4x8-10")
         XCTAssertNotNil(active("Bench"))
@@ -410,17 +418,33 @@ final class FocusFlowTests: XCTestCase {
                 XCTAssertNotNil(owner.logResults["Bench"], "A S3 = dernière → A loggé")
             }
             XCTAssertEqual(active("Dips")?.currentSetIndex, round - 1)
-            if round == 1 { XCTAssertFalse(restTimer.isVisible, "A ne lance pas de repos") }
-            try await step()                                          // B S\(round)
-            XCTAssertTrue(restTimer.isVisible, "repos de B après B S\(round)")
+            XCTAssertFalse(restTimer.isVisible, "A → B : pas de repos entre A et B")
+            XCTAssertEqual(shown(), "Dips S\(round)/4")
+
+            FocusSwitch.debugRestShown = nil
+            try await step()                                          // B S\(round) → Repos sur B
+            XCTAssertTrue(restTimer.isVisible, "repos de fin de tour après B S\(round)")
+            XCTAssertEqual(restTimer.totalSeconds, 90, "durée prescrite de la paire")
+            XCTAssertNotNil(active("Dips"), "Repos affiché sur B")
+            XCTAssertNil(active("Bench"))
+            XCTAssertEqual(FocusSwitch.debugRestShown?.name, "Dips")
+            XCTAssertEqual(FocusSwitch.debugRestShown?.isDefault, false, "durée du programme : pas de mention")
+            XCTAssertEqual(shown(), "Dips S\(round + 1)/4", "compteur de la carte présentée (B)")
+            try await step()                                          // Repos : pas d'action principale
+            XCTAssertEqual(active("Dips")?.currentSetIndex, round)
+
+            restTimer.dismiss()                                       // GO / Passer / fermeture auto
+            try await settle(6)
             if round < 3 {
-                XCTAssertNotNil(active("Bench"), "B S\(round) → A, repos de B toujours affiché")
+                XCTAssertNotNil(active("Bench"), "repos fermé → A")
                 XCTAssertEqual(active("Bench")?.currentSetIndex, round)
+                XCTAssertEqual(shown(), "Bench S\(round + 1)/3")
             }
         }
-        // A est fini : B S3 reste sur B (repos de B), puis B S4 = fin réelle de la paire.
+        // A est fini : le repos de B S3 fermé, on reste sur B, puis B S4 = fin réelle de la paire.
         XCTAssertNotNil(active("Dips"), "A fini → on reste sur B")
         XCTAssertEqual(active("Dips")?.currentSetIndex, 3)
+        XCTAssertEqual(shown(), "Dips S4/4")
         let runBeforeEnd = restTimer.runID
         try await step()                                              // B S4 → doLog
         try await Task.sleep(nanoseconds: 1_000_000_000)
@@ -429,10 +453,41 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertEqual(owner.logResults["Dips"]?.reps.split(separator: ",").count, 4)
         XCTAssertEqual(owner.logResults["Bench"]?.reps.split(separator: ",").count, 3)
         XCTAssertEqual(restTimer.runID, runBeforeEnd, "fin réelle de la paire : pas de nouveau repos (Build G)")
+        XCTAssertFalse(restTimer.isVisible)
         XCTAssertNotNil(active("Dips"), "Transition épinglée sur le dernier membre")
     }
 
-    /// Undo croisé (série) : A S1 → sur B, undo → retour sur A, S1 à refaire ; B S1 → sur A, undo → B, repos arrêté.
+    /// 6c : paire sans repos prescrit → 120 s avec la mention « repos par défaut » ; dernier tour → Transition sans repos.
+    func testSupersetDefaultRestWithNoteThenLastRoundTransitionWithoutRest() async throws {
+        let owner = try await mountPair(schemeA: "2x8-10", schemeB: "2x8-10", rest: nil)
+        try await step()                                              // A S1 → B
+        XCTAssertNotNil(active("Dips"))
+        XCTAssertFalse(restTimer.isVisible, "A → B sans repos")
+        FocusSwitch.debugRestShown = nil
+        try await step()                                              // B S1 → Repos sur B
+        XCTAssertTrue(restTimer.isVisible)
+        XCTAssertEqual(restTimer.totalSeconds, SupersetRest.defaultSeconds)
+        XCTAssertEqual(FocusSwitch.debugRestShown?.name, "Dips")
+        XCTAssertEqual(FocusSwitch.debugRestShown?.isDefault, true, "mention « repos par défaut »")
+        restTimer.dismiss()
+        try await settle(6)
+        XCTAssertNotNil(active("Bench"), "repos fermé → A")
+
+        try await step()                                              // A S2 = dernière → log → B
+        XCTAssertNotNil(owner.logResults["Bench"])
+        XCTAssertNotNil(active("Dips"))
+        XCTAssertFalse(restTimer.isVisible, "A n'a pas de repos")
+        try await step()                                              // B S2 = dernier tour → log
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await settle()
+        XCTAssertNotNil(owner.logResults["Dips"])
+        XCTAssertFalse(restTimer.isVisible, "dernier tour : pas de repos")
+        XCTAssertNotNil(active("Dips"), "Transition directe sur le dernier membre")
+        XCTAssertEqual(shown(), "Dips S2/2")
+    }
+
+    /// Undo croisé (série) : A S1 → sur B, undo → retour sur A, S1 à refaire ; B S1 → Repos sur B, undo local → on reste
+    /// sur B, repos arrêté ; B S1 → Repos fermé → A, undo croisé → B, S1 à refaire.
     func testSupersetCrossUndoOfSet() async throws {
         _ = try await mountPair(schemeA: "3x8-10", schemeB: "3x8-10")
         try await step()                                              // A S1 → B
@@ -443,14 +498,24 @@ final class FocusFlowTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(card("Bench").loadCard()).sets[0].done, "S1 non faite (done encodé seulement si true)")
 
         try await step()                                              // A S1 → B
-        try await step()                                              // B S1 → A, repos de B
-        XCTAssertNotNil(active("Bench"))
+        try await step()                                              // B S1 → Repos sur B
+        XCTAssertNotNil(active("Dips"))
         XCTAssertTrue(restTimer.isVisible)
+        try await rest("undo")                                        // undo local depuis le Repos
+        XCTAssertFalse(restTimer.isVisible, "le repos lancé par la série annulée s'arrête")
+        try await settle(6)
+        XCTAssertNotNil(active("Dips"), "undo pendant le Repos : on reste sur B")
+        XCTAssertNil(active("Bench"))
+        XCTAssertEqual(active("Dips")?.currentSetIndex, 0)
+
+        try await step()                                              // B S1 → Repos sur B
+        restTimer.dismiss()                                           // repos fermé → A
+        try await settle(6)
+        XCTAssertNotNil(active("Bench"))
         try await pairUndo()
         XCTAssertNotNil(active("Dips"), "undo croisé → retour sur B")
         XCTAssertEqual(active("Dips")?.currentSetIndex, 0)
         XCTAssertNil(try XCTUnwrap(card("Dips").loadCard()).sets[0].done, "S1 non faite (done encodé seulement si true)")
-        XCTAssertFalse(restTimer.isVisible, "le repos lancé par la série annulée s'arrête")
     }
 
     /// Undo croisé (log) + exception de repos : B finit avant A → log de B + repos de la paire ;

@@ -1162,7 +1162,9 @@ struct WorkoutSeanceView: View {
             pendingPairUndo: presentation == .focus ? focusPendingUndo.flatMap { undo in
                 undo.exercise == name ? (kind: undo.kind, consumed: { focusPendingUndo = nil }) : nil
             } : nil,
-            focusRestAllowed: presentation == .focus && !sessionSupersets.values.contains { $0.a == name || $0.b == name }
+            // 6c : Repos pour un exercice seul et pour B (fin de tour) ; jamais pour A.
+            focusRestAllowed: presentation == .focus && !sessionSupersets.values.contains { $0.a == name },
+            focusRestIsDefault: presentation == .focus && sessionSupersets.values.contains { $0.b == name && $0.rest == nil }
         )
 
         // Row sous la carte selon la SOURCE réelle du poids affiché :
