@@ -1105,7 +1105,7 @@ struct ProgrammeView: View {
                 Text("Aucun programme actif.")
                     .font(.appBody.weight(.semibold))
                     .foregroundColor(Color.appOnBackground.opacity(0.75))
-                Text("Importe ton programme ou démarre une séance libre.")
+                Text("Crée un programme ou démarre une séance libre.")
                     .font(.appLabel.weight(.regular))
                     .foregroundColor(.gray)
                     .multilineTextAlignment(.center)
@@ -1113,7 +1113,7 @@ struct ProgrammeView: View {
             }
             VStack(spacing: 12) {
                 Button { showCreateProgram = true } label: {
-                    Text("Importer un programme")
+                    Text("Nouveau programme")
                         .font(.appBody.weight(.semibold))
                         .foregroundColor(Color.onAccent)
                         .frame(maxWidth: .infinity)
@@ -1607,7 +1607,7 @@ struct ProgrammeView: View {
                                 Text("Aucun programme actif.")
                                     .font(.appBody.weight(.semibold))
                                     .foregroundColor(Color.appOnBackground.opacity(0.75))
-                                Text("Importe ton programme ou démarre une séance libre.")
+                                Text("Crée un programme ou démarre une séance libre.")
                                     .font(.appLabel.weight(.regular))
                                     .foregroundColor(.gray)
                                     .multilineTextAlignment(.center)
@@ -1615,7 +1615,7 @@ struct ProgrammeView: View {
                             }
                             VStack(spacing: 12) {
                                 Button { showCreateProgram = true } label: {
-                                    Text("Importer un programme")
+                                    Text("Nouveau programme")
                                         .font(.appBody.weight(.semibold))
                                         .foregroundColor(Color.onAccent)
                                         .frame(maxWidth: .infinity)
