@@ -54,3 +54,36 @@ class TestProgrammeActiveContext(BaseRouteTest):
         self.assertTrue(self.json(response)["success"])
         self.assertEqual("program-a", self.store["active_program_id"])
         self.assertEqual("program-b", db_mod.save_full_program.call_args.args[1])
+
+    # Lot 0 point 8 : le programme actif n'est jamais supprimable.
+
+    def test_delete_active_program_is_refused_with_409(self):
+        db_mod = sys.modules["db"]
+        db_mod.get_all_programs = MagicMock(return_value=[{"id": "program-a"}, {"id": "program-b"}])
+        db_mod.delete_program = MagicMock(return_value=True)
+
+        response = self.post("/api/programs", {"action": "delete", "program_id": "program-a"})
+
+        self.assertEqual(409, response.status_code)
+        db_mod.delete_program.assert_not_called()
+
+    def test_delete_non_active_program_is_allowed(self):
+        db_mod = sys.modules["db"]
+        db_mod.get_all_programs = MagicMock(return_value=[{"id": "program-a"}, {"id": "program-b"}])
+        db_mod.delete_program = MagicMock(return_value=True)
+
+        response = self.post("/api/programs", {"action": "delete", "program_id": "program-b"})
+
+        self.assertEqual(200, response.status_code)
+        db_mod.delete_program.assert_called_once_with("program-b")
+
+    def test_delete_refused_when_active_program_unreadable(self):
+        db_mod = sys.modules["db"]
+        db_mod.get_all_programs = MagicMock(return_value=[{"id": "program-a"}, {"id": "program-b"}])
+        db_mod.get_active_program_id = MagicMock(side_effect=RuntimeError("Profile unavailable"))
+        db_mod.delete_program = MagicMock(return_value=True)
+
+        response = self.post("/api/programs", {"action": "delete", "program_id": "program-b"})
+
+        self.assertEqual(503, response.status_code)
+        db_mod.delete_program.assert_not_called()

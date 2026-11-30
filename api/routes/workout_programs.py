@@ -87,6 +87,15 @@ def api_programs():
             return jsonify({"error": "program_id requis"}), 400
         if len(_db.get_all_programs()) <= 1:
             return jsonify({"error": "Impossible de supprimer le dernier programme"}), 400
+        # Le programme actif porte le planning en cours : jamais supprimable.
+        # Actif illisible → refus (on ne supprime pas à l'aveugle).
+        try:
+            active_id = _db.get_active_program_id(strict=True)
+        except Exception as e:
+            logger.warning("programs delete: programme actif illisible (%s) — suppression refusée", e)
+            return jsonify({"error": "Programme actif illisible — suppression refusée"}), 503
+        if active_id and pid == active_id:
+            return jsonify({"error": "Impossible de supprimer le programme actif. Active un autre programme d'abord."}), 409
         ok = _db.delete_program(pid)
         return jsonify({"success": ok})
 

@@ -241,6 +241,8 @@ struct ProgrammeView: View {
     @State private var renameProgramName = ""
     @State private var deleteProgramTarget: ProgramInfo? = nil
     @State private var confirmDeleteProgram = false
+    /// Saisie du nom exigée pour confirmer la suppression d'un programme.
+    @State private var deleteProgramTypedName = ""
 
     // MARK: - Helpers d'affichage
     // Volume MEV/MAV (weeklyVolumeByMuscle, volumeAlerts) et doctrine ordre
@@ -507,15 +509,24 @@ struct ProgrammeView: View {
             }
             // ── Supprimer programme ──────────────────────────────
             .alert(deleteProgramTitle, isPresented: $confirmDeleteProgram) {
+                TextField(deleteProgramTarget?.name ?? "", text: $deleteProgramTypedName)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
                 Button("Supprimer", role: .destructive) {
-                    if let target = deleteProgramTarget {
+                    // Nom exact obligatoire (bouton aussi désactivé tant qu'il diffère).
+                    if let target = deleteProgramTarget, deleteProgramNameMatches {
                         Task { await vm.deleteProgram(id: target.id) }
                     }
                     deleteProgramTarget = nil
+                    deleteProgramTypedName = ""
                 }
-                Button("Annuler", role: .cancel) { deleteProgramTarget = nil }
+                .disabled(!deleteProgramNameMatches)
+                Button("Annuler", role: .cancel) {
+                    deleteProgramTarget = nil
+                    deleteProgramTypedName = ""
+                }
             } message: {
-                Text("Toutes les séances de ce programme seront supprimées. Cette action est irréversible.")
+                Text("Toutes les séances de ce programme et son planning seront supprimés. Cette action est irréversible. Tape « \(deleteProgramTarget?.name ?? "") » pour confirmer.")
             }
         }
         .onAppear {
@@ -601,6 +612,10 @@ struct ProgrammeView: View {
     private var deleteSeanceTitle: String  { "Supprimer \(deleteSeanceTarget ?? "") ?" }
     private var applyPhaseTitle: String    { "Appliquer \(currentPhase.rawValue) (\(currentPhase.shortScheme)) ?" }
     private var deleteProgramTitle: String { "Supprimer \(deleteProgramTarget?.name ?? "") ?" }
+    private var deleteProgramNameMatches: Bool {
+        guard let name = deleteProgramTarget?.name else { return false }
+        return deleteProgramTypedName.trimmingCharacters(in: .whitespaces) == name
+    }
 
     @ViewBuilder
     private func sessionCard(for seance: String) -> some View {
@@ -1489,6 +1504,9 @@ struct ProgrammeView: View {
                             renameProgramName   = p.name
                         },
                         onDelete: { p in
+                            // Le programme actif n'est jamais supprimable (serveur 409).
+                            guard p.id != vm.activeProgramId else { return }
+                            deleteProgramTypedName = ""
                             deleteProgramTarget  = p
                             confirmDeleteProgram = true
                         }
@@ -1648,12 +1666,21 @@ struct ProgrammeView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         AppSectionHeader("DANGER")
                             .padding(.horizontal, .appPagePadding)
+                        let isActive = target.id == vm.activeProgramId
                         PrimaryButton(title: "Supprimer \(target.name)", icon: "trash.fill",
-                                      style: .destructive, size: .medium) {
+                                      style: .destructive, size: .medium, isDisabled: isActive) {
+                            deleteProgramTypedName = ""
                             deleteProgramTarget = target
                             confirmDeleteProgram = true
                         }
                         .padding(.horizontal, .appPagePadding)
+                        if isActive {
+                            Text("Programme actif : impossible de le supprimer. Active un autre programme d'abord.")
+                                .font(.appCaption)
+                                .foregroundColor(.appTextSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, .appPagePadding)
+                        }
                     }
                 }
             }
@@ -1739,6 +1766,7 @@ private struct ProgramTabsView: View {
                     .contextMenu {
                         Button("Renommer") { onRename(prog) }
                         Button("Supprimer", role: .destructive) { onDelete(prog) }
+                            .disabled(isActive)
                     }
                 }
                 Button(action: onAdd) {

@@ -785,8 +785,8 @@ def make_store():
     # qui renvoyaient MagicMock non-JSON — cycle_start_date, current_program_id,
     # macros_by_day_type, session_supersets).
 
-    def get_active_program_id():
-        # Retour str stable pour que les endpoints qui piggyback ce champ dans
+    def get_active_program_id(*, strict=False):
+        # Signature miroir db_programs.get_active_program_id. Retour str stable pour que les endpoints qui piggyback ce champ dans
         # leur JSON ne pètent pas. Le fake n'a pas de vraie table programs — la
         # majorité des tests n'a pas besoin d'un ID particulier.
         return store.get("active_program_id", "test-program-id")

@@ -733,7 +733,7 @@ final class ProgrammeViewModel: ObservableObject {
             if selectedProgramId == id { selectedProgramId = programs.first?.id ?? "" }
             await loadData(programId: selectedProgramId.isEmpty ? nil : selectedProgramId)
         } catch {
-            lastSaveError = true
+            fail("Programme non supprimé", error)
         }
     }
 
