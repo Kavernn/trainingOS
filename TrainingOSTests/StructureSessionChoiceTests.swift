@@ -26,7 +26,8 @@ final class StructureSessionChoiceTests: XCTestCase {
     func testOnlyCompleteHistoricalPrefixIsRemovedForDisplay() {
         XCTAssertEqual(StructureSessionOption(id: "Dimanche PM — Mobilité").title, "Mobilité")
         for name in ["Lundi AM — ", "Upper A", "Lundi AM", "Mon AM — Upper"] {
-            XCTAssertEqual(StructureSessionOption(id: name).title, name)
+            // Règle unique : le titre est le nom sans espaces de bord.
+            XCTAssertEqual(StructureSessionOption(id: name).title, name.trimmingCharacters(in: .whitespaces))
             XCTAssertNil(StructureSessionOption(id: name).context)
         }
     }

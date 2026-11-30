@@ -1020,20 +1020,10 @@ struct ProgrammeView: View {
         count == 0 ? "Aucun exercice" : "\(count) exercice\(count > 1 ? "s" : "")"
     }
 
-    private static let historicalSessionPrefixes: [String] = [
-        "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"
-    ].flatMap { day in
-        ["\(day) AM — ", "\(day) PM — "]
-    }
-
-    /// Normalisation d'affichage Today uniquement. Les clés et valeurs stockées
-    /// restent inchangées pour les lookups, mutations et navigations existants.
+    /// Affichage sans jour (règle unique SessionNameFormat). Les noms stockés et les
+    /// clés restent inchangés pour les lookups, mutations et navigations.
     private func displaySessionName(_ session: String) -> String {
-        for prefix in Self.historicalSessionPrefixes where session.hasPrefix(prefix) {
-            let name = String(session.dropFirst(prefix.count))
-            if !name.isEmpty { return name }
-        }
-        return session
+        SessionNameFormat.display(session)
     }
 
     private func exercisePreviewAccessibilityLabel(
@@ -1850,20 +1840,9 @@ struct EditableSeanceProgramCard: View {
         return seen.prefix(2).joined(separator: " · ") + " +\(seen.count - 2)"
     }
 
-    private static let historicalSessionPrefixes: [String] = [
-        "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"
-    ].flatMap { day in
-        ["\(day) AM — ", "\(day) PM — "]
-    }
-
-    /// Normalisation d'affichage uniquement. Le nom stocké et les clés du
-    /// programme restent inchangés.
+    /// Affichage sans jour (règle unique SessionNameFormat) ; nom stocké inchangé.
     private var displayedSessionName: String {
-        for prefix in Self.historicalSessionPrefixes where seance.hasPrefix(prefix) {
-            let name = String(seance.dropFirst(prefix.count))
-            if !name.isEmpty { return name }
-        }
-        return seance
+        SessionNameFormat.display(seance)
     }
 
     private var exerciseCountLabel: String {
@@ -2880,12 +2859,6 @@ private struct WeekDayGroup: View {
         "Ven": "VENDREDI", "Sam": "SAMEDI", "Dim": "DIMANCHE"
     ]
 
-    private static let historicalSessionPrefixes: [String] = [
-        "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"
-    ].flatMap { day in
-        ["\(day) AM — ", "\(day) PM — "]
-    }
-
     private var fullDayName: String {
         Self.fullDayNames[day] ?? day.uppercased()
     }
@@ -3084,13 +3057,7 @@ private struct WeekDayGroup: View {
     }
 
     private func displaySessionName(_ session: String) -> String {
-        for prefix in Self.historicalSessionPrefixes where session.hasPrefix(prefix) {
-            let name = String(session.dropFirst(prefix.count))
-            if !name.isEmpty {
-                return name
-            }
-        }
-        return session
+        SessionNameFormat.display(session)
     }
 
     private func slotSummary(moment: DayMoment, session: String?, exercises: [String: String]) -> String {
@@ -3325,22 +3292,16 @@ private struct StructurePlanningSlotRow: View {
 struct StructureSessionOption: Identifiable, Equatable {
     let id: String
 
+    /// Préfixe retiré par la règle unique (« Lundi », « Lundi AM »), affiché en contexte
+    /// pour départager deux séances au même titre.
     var context: String? {
         guard title != id else { return nil }
-        return String(id.dropLast(title.count + " — ".count))
+        let prefix = id.trimmingCharacters(in: .whitespacesAndNewlines).dropLast(title.count)
+        let cleaned = prefix.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "—–-")))
+        return cleaned.isEmpty ? nil : cleaned
     }
 
-    var title: String {
-        for day in ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] {
-            for moment in ["AM", "PM"] {
-                let prefix = "\(day) \(moment) — "
-                if id.hasPrefix(prefix), id.count > prefix.count {
-                    return String(id.dropFirst(prefix.count))
-                }
-            }
-        }
-        return id
-    }
+    var title: String { SessionNameFormat.display(id) }
 }
 
 /// The parent owns the assignment. This view only gates taps during dismissal;

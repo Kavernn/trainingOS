@@ -1,0 +1,23 @@
+{
+  "_doc": "Règle unique de normalisation des noms de séance (serveur utils.canonical_session_name = app SessionNameFormat.display). Lue par tests/test_session_name_canonical.py ET TrainingOSTests/SessionRecapTests.swift.",
+  "cases": [
+    ["Lundi Push A", "Push A"],
+    ["Lundi AM — Push A", "Push A"],
+    ["Jeudi PM — Core", "Core"],
+    ["Mardi AM - Pull A", "Pull A"],
+    ["Mercredi PM – Legs A", "Legs A"],
+    ["Dimanche — Mobilité", "Mobilité"],
+    ["vendredi pull b", "pull b"],
+    ["SAMEDI Legs B", "Legs B"],
+    ["  Mardi   Pull A  ", "Pull A"],
+    ["Push A", "Push A"],
+    ["Libre 2", "Libre 2"],
+    ["Lundi", "Lundi"],
+    ["Lundi AM", "Lundi AM"],
+    ["Mon AM — Upper", "Mon AM — Upper"],
+    ["Lundi AM —", "Lundi AM —"],
+    ["Upper Lundi", "Upper Lundi"],
+    ["Lundis Push", "Lundis Push"],
+    ["", ""]
+  ]
+}

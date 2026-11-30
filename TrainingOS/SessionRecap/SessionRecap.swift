@@ -519,18 +519,24 @@ enum SessionRecapBuilder {
     }
 }
 
-// MARK: - Nom de séance affiché (sans préfixe de jour de semaine ; données stockées inchangées)
+// MARK: - Nom de séance canonique (sans jour de semaine ; données stockées inchangées)
 
+/// RÈGLE UNIQUE, identique au serveur (api/utils.py canonical_session_name) ; cas
+/// partagés dans tests/fixtures/session_name_canonical.json (pytest + XCTest).
 enum SessionNameFormat {
     private static let weekdays: Set<String> = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
-    /// « Vendredi Pull B » → « Pull B ». Un nom qui n'est QUE le jour reste tel quel.
+    /// « Vendredi Pull B » / « Lundi AM — Push A » → « Pull B » / « Push A ».
+    /// Un nom réduit au jour (« Lundi », « Lundi AM ») reste tel quel.
     static func display(_ name: String) -> String {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard let space = trimmed.firstIndex(of: " ") else { return trimmed }
-        let head = trimmed[..<space].lowercased()
-        let rest = trimmed[space...].trimmingCharacters(in: .whitespaces)
-        return weekdays.contains(head) && !rest.isEmpty ? rest : trimmed
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let match = trimmed.firstMatch(of: #/^(\S+)\s+([\s\S]+)$/#),
+              weekdays.contains(String(match.1).lowercased()),
+              !["AM", "PM"].contains(String(match.2).uppercased()) else { return trimmed }
+        let rest = String(match.2)
+            .replacing(#/^(?:(?:AM|PM)\s*[—–-]|[—–-])\s*/#.ignoresCase(), with: "", maxReplacements: 1)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.isEmpty ? trimmed : rest
     }
 }
 

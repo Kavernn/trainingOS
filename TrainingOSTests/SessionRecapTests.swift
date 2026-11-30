@@ -237,10 +237,17 @@ final class SessionRecapTests: XCTestCase {
     }
 
     /// 6. Nom : préfixe du jour retiré (verdict, en-tête, comparatif lisent recap.sessionName).
-    func testFieldSessionNameWithoutWeekday() {
+    func testFieldSessionNameWithoutWeekday() throws {
         XCTAssertEqual(SessionNameFormat.display("Vendredi Pull B"), "Pull B")
         XCTAssertEqual(SessionNameFormat.display("Pull B"), "Pull B")
         XCTAssertEqual(SessionNameFormat.display("Lundi"), "Lundi")
+        // Lot 2 : mêmes cas que le serveur (utils.canonical_session_name), fixture partagée.
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/fixtures/session_name_canonical.json")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let cases = try XCTUnwrap(json["cases"] as? [[String]])
+        XCTAssertFalse(cases.isEmpty)
+        for pair in cases { XCTAssertEqual(SessionNameFormat.display(pair[0]), pair[1], pair[0]) }
         let recap = SessionRecapBuilder.build(SessionRecapInput(sessionName: "Vendredi Pull B", date: today,
             programExercises: ["Row"], exercises: [exo("Row", today: [s(100, 10)])],
             durationMin: nil, sessionRPE: nil, pastSessionMeta: [:]))
