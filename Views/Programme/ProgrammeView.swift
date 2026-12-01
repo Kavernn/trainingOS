@@ -123,8 +123,8 @@ struct ProgrammeView: View {
     // restent ici.
     @StateObject private var vm = ProgrammeViewModel()
     @ObservedObject private var appTheme = AppTheme.shared
-    // Sert au flush du delete-undo en attente si l'app quitte < 4 s
-    // (cf. commitPendingDelete + .onChange(of: scenePhase)).
+    // Sert au flush du retrait en attente si l'app quitte < 4 s
+    // (vm.commitPendingDelete + .onChange(of: scenePhase)).
     @Environment(\.scenePhase) private var scenePhase
 
     private enum ProgrammeTab: String, CaseIterable, Identifiable {
@@ -176,14 +176,6 @@ struct ProgrammeView: View {
     // Vince direct sur la nouvelle carte + AddExerciseSheet.
     @State private var expandedSeance: String? = nil
 
-    struct UndoDeleteItem {
-        let seance: String
-        let name: String
-        let scheme: String
-        let orderIndex: Int
-    }
-    @State private var undoDeleteItem: UndoDeleteItem? = nil
-    @State private var undoDeleteTask: Task<Void, Never>? = nil
 
     // Structure tab : jour sélectionné dans la barre 7-pills. Init au jour courant
     // MTL. Aucun guard — un jour vide (Sam en repos, par ex.) est sélectionnable
@@ -309,7 +301,7 @@ struct ProgrammeView: View {
                 }
 
                 // Undo toast
-                if let item = undoDeleteItem {
+                if let item = vm.pendingDelete {
                     VStack {
                         Spacer()
                         HStack(spacing: 12) {
@@ -324,7 +316,7 @@ struct ProgrammeView: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(item.name) retiré du programme. Annuler disponible.")
                             Spacer()
-                            Button("Annuler") { undoDelete() }
+                            Button("Annuler") { withAnimation { vm.undoPendingDelete() } }
                                 .font(.appLabel.weight(.bold))
                                 .foregroundColor(Color.forge)
                                 .frame(minWidth: 44, minHeight: 44)
@@ -337,7 +329,7 @@ struct ProgrammeView: View {
                         .padding(.bottom, fabBottomPadding)
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: undoDeleteItem != nil)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: vm.pendingDelete != nil)
                     .zIndex(10)
                 }
 
@@ -502,9 +494,9 @@ struct ProgrammeView: View {
                 await vm.loadSuggestions()
             }
         }
-        .onDisappear { commitPendingDelete() }
+        .onDisappear { _ = vm.commitPendingDelete() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { commitPendingDelete() }
+            if phase != .active { vm.commitPendingDelete() }
             else if selectedTab != .structure { Task { await vm.refreshActiveProgramme() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeProgrammePlanningDidChange)) { _ in
@@ -622,7 +614,7 @@ struct ProgrammeView: View {
                 let w = vm.exerciseWeights[ex]
                 editTarget = ExerciseTarget(seance: seance, exercise: ex, scheme: scheme, lastWeight: w?.weight, lastReps: w?.reps, lastDate: w?.date)
             },
-            onDelete:     { ex in deleteWithUndo(seance: seance, exercise: ex) },
+            onDelete:     { ex in withAnimation { vm.deleteWithUndo(seance: seance, exercise: ex) } },
             onReorder:    { order, previous in Task { await vm.reorderExercises(seance: seance, order: order, previous: previous) } },
             onDeleteSeance: {
                 deleteSeanceTarget = seance
@@ -647,64 +639,9 @@ struct ProgrammeView: View {
         .padding(.horizontal, .appPagePadding)
     }
 
-    // MARK: – Undo delete (UI)
-    //
-    // Seuls handlers async encore en vue : delegate au VM après logique UI-locale.
-    //  - deleteWithUndo : delete local optimiste + task 4s → vm.deleteExercise.
-    //  - undoDelete : cancel task + restore local, zéro POST.
-    //  - pasteSeance (plus haut) : clipboard @AppStorage → vm.addExercises.
+    // Retrait différé + « Annuler » : vm.deleteWithUndo / commitPendingDelete /
+    // undoPendingDelete (ProgrammeViewModel). La bannière disparaît dès l'envoi.
 
-    /// Flush immédiat du delete-undo en attente : cancel le Task différé et
-    /// POST tout de suite. Anti-double-POST par construction : le Task original,
-    /// s'il se réveille après cancel, voit `!Task.isCancelled == false` et
-    /// return (cf. sleep+guard L637-642). Idempotent : 2e invocation quasi-
-    /// simultanée voit undoDeleteItem=nil et no-op.
-    ///
-    /// Appelé depuis 3 sites :
-    ///  - deleteWithUndo (nouveau delete pendant qu'un précédent attend)
-    ///  - .onDisappear (l'onglet Programme quitte)
-    ///  - .onChange(of: scenePhase) quand phase ≠ .active (app background/inactive)
-    private func commitPendingDelete() {
-        guard let item = undoDeleteItem else { return }
-        undoDeleteTask?.cancel()
-        undoDeleteTask = nil
-        undoDeleteItem = nil
-        Task { await vm.deleteExercise(seance: item.seance, exercise: item.name, scheme: item.scheme, orderIndex: item.orderIndex) }
-    }
-
-    /// Delete local optimiste + POST tardif via Task { sleep 4s }. Le cancel
-    /// (undoDelete) restaure l'état local ET annule le task avant le POST — zéro
-    /// trafic serveur si annulé dans les 4s.
-    private func deleteWithUndo(seance: String, exercise: String) {
-        // Commit any previous pending delete immediately
-        commitPendingDelete()
-        // Snapshot for undo
-        let idx = vm.exerciseOrder[seance]?.firstIndex(of: exercise) ?? 0
-        let scheme = vm.fullProgram[seance]?[exercise] ?? ""
-        // Optimistic local removal
-        vm.fullProgram[seance]?.removeValue(forKey: exercise)
-        vm.exerciseOrder[seance]?.removeAll { $0 == exercise }
-        // Show undo toast
-        withAnimation { undoDeleteItem = UndoDeleteItem(seance: seance, name: exercise, scheme: scheme, orderIndex: idx) }
-        // Auto-commit after 4 s
-        undoDeleteTask = Task {
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard !Task.isCancelled else { return }
-            await vm.deleteExercise(seance: seance, exercise: exercise, scheme: scheme, orderIndex: idx)
-            await MainActor.run { withAnimation { undoDeleteItem = nil } }
-        }
-    }
-
-    private func undoDelete() {
-        guard let item = undoDeleteItem else { return }
-        undoDeleteTask?.cancel()
-        undoDeleteTask = nil
-        // Restore local state
-        vm.fullProgram[item.seance, default: [:]][item.name] = item.scheme
-        let idx = min(item.orderIndex, vm.exerciseOrder[item.seance]?.count ?? 0)
-        vm.exerciseOrder[item.seance, default: []].insert(item.name, at: idx)
-        withAnimation { undoDeleteItem = nil }
-    }
     // MARK: - Direction B — tab helpers
 
     // Soir = planning soir uniquement (miroir de planner.sessions_for_date) : vide ou

@@ -677,6 +677,53 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.mutationError)
     }
 
+    // MARK: - Bug prod 2026-12-01 : « Annuler » impossible une fois l'envoi parti
+
+    func test_undoBeforeSend_restoresInPlace_withoutRequest() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12", "Dips": "3x10"]]
+        vm.exerciseOrder = ["Push A": ["Bench", "Fly", "Dips"]]
+        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
+        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Dips"])
+        XCTAssertEqual(vm.pendingDelete?.name, "Fly")
+        vm.undoPendingDelete()
+        XCTAssertNil(vm.pendingDelete)
+        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly", "Dips"])
+        XCTAssertEqual(vm.fullProgram["Push A"]?["Fly"], "3x12")
+        XCTAssertNil(vm.commitPendingDelete(), "plus rien en attente")
+        XCTAssertEqual(calls.programme, 0, "aucune requête")
+    }
+
+    func test_onceSent_bannerGone_andUndoHasNoEffect() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
+        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
+        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
+        let send = vm.commitPendingDelete()
+        XCTAssertNotNil(send)
+        XCTAssertNil(vm.pendingDelete, "bannière retirée AVANT l'envoi")
+        vm.undoPendingDelete()  // trop tard : sans effet
+        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
+        await send?.value
+        XCTAssertEqual(calls.bodies.map { $0["action"] as? String }, ["remove"])
+        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
+    }
+
+    func test_newDelete_sendsPreviousPendingOne() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
+        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
+        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
+        vm.deleteWithUndo(seance: "Push A", exercise: "Bench")
+        XCTAssertEqual(vm.pendingDelete?.name, "Bench")
+        vm.undoPendingDelete()
+        XCTAssertEqual(vm.fullProgram["Push A"]?["Bench"], "4x8", "seul le dernier est annulable")
+        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
+    }
+
     // MARK: - Lot 3 : muscle non suivi (tracked=false)
 
     func test_untrackedMuscle_neverInBadge_hiddenWithoutVolume_greyedWithVolume() async throws {

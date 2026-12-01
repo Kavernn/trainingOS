@@ -616,6 +616,61 @@ final class ProgrammeViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Retrait différé (4 s), annulable AVANT l'envoi seulement
+
+    struct PendingDelete: Equatable {
+        let seance: String
+        let name: String
+        let scheme: String
+        let orderIndex: Int
+    }
+    /// Bannière « Annuler ». Passe à nil dès que l'envoi part. Bug prod 2026-12-01 :
+    /// « Annuler » restait possible pendant l'envoi et remettait l'exercice à l'écran
+    /// alors que le serveur l'avait retiré (écran et serveur divergents).
+    @Published private(set) var pendingDelete: PendingDelete?
+    private var pendingDeleteTimer: Task<Void, Never>?
+
+    /// Retrait affiché tout de suite, envoyé après `delay` (annulable jusque-là).
+    func deleteWithUndo(seance: String, exercise: String, delay: UInt64 = 4_000_000_000) {
+        commitPendingDelete()
+        let item = PendingDelete(seance: seance, name: exercise,
+                                 scheme: fullProgram[seance]?[exercise] ?? "",
+                                 orderIndex: exerciseOrder[seance]?.firstIndex(of: exercise) ?? 0)
+        fullProgram[seance]?.removeValue(forKey: exercise)
+        exerciseOrder[seance]?.removeAll { $0 == exercise }
+        pendingDelete = item
+        pendingDeleteTimer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled else { return }
+            self?.commitPendingDelete()
+        }
+    }
+
+    /// Envoie maintenant le retrait en attente (délai écoulé, nouveau retrait, onglet
+    /// quitté, app en arrière-plan). La bannière disparaît AVANT l'envoi.
+    @discardableResult
+    func commitPendingDelete() -> Task<Void, Never>? {
+        guard let item = pendingDelete else { return nil }
+        pendingDeleteTimer?.cancel()
+        pendingDeleteTimer = nil
+        pendingDelete = nil
+        return Task {
+            await self.deleteExercise(seance: item.seance, exercise: item.name,
+                                      scheme: item.scheme, orderIndex: item.orderIndex)
+        }
+    }
+
+    /// « Annuler » : seulement tant que rien n'est parti — aucune requête.
+    func undoPendingDelete() {
+        guard let item = pendingDelete else { return }
+        pendingDeleteTimer?.cancel()
+        pendingDeleteTimer = nil
+        pendingDelete = nil
+        fullProgram[item.seance, default: [:]][item.name] = item.scheme
+        let idx = min(item.orderIndex, exerciseOrder[item.seance]?.count ?? 0)
+        exerciseOrder[item.seance, default: []].insert(item.name, at: idx)
+    }
+
     /// La vue a déjà retiré l'exercice (undo 4 s). Échec serveur → l'exercice
     /// revient à sa place (scheme + position d'avant).
     func deleteExercise(seance: String, exercise: String, scheme: String, orderIndex: Int) async {
