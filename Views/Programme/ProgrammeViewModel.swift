@@ -558,7 +558,20 @@ final class ProgrammeViewModel: ObservableObject {
 
     private func fail(_ message: String, _ error: Error) {
         lastSaveError = true
-        mutationError = "\(message) — \(error.localizedDescription)"
+        // 404 = l'écran montrait un état que le serveur n'a plus ; la relecture suit.
+        if case APIError.serverError(404, _) = error {
+            mutationError = "\(message) : affichage périmé — rechargé."
+        } else {
+            mutationError = "\(message) — \(error.localizedDescription)"
+        }
+    }
+
+    /// Après TOUTE modification de Structure, réussie ou non : relecture du programme
+    /// depuis le serveur (source unique — l'écran ne garde jamais un état local périmé),
+    /// puis volume de la semaine si l'écriture a réussi.
+    private func reloadStructure(succeeded: Bool) async {
+        await loadData(programId: loadedProgramId.isEmpty ? nil : loadedProgramId, mode: .refresh, invalidate: true)
+        if succeeded { await refreshVolumeAfterEdit() }
     }
 
     // MARK: - Mutations exercice
@@ -595,7 +608,7 @@ final class ProgrammeViewModel: ObservableObject {
             lastSaveError = true
             mutationError = "\(failed) exercice\(failed > 1 ? "s" : "") non ajouté\(failed > 1 ? "s" : "") à « \(seance) » — erreur serveur."
         }
-        if added > 0 { await refreshVolumeAfterEdit() }
+        await reloadStructure(succeeded: added > 0)
         if added > 0 && failed == 0 {
             showSaveSuccess(added == 1 ? "1 exercice ajouté" : "\(added) exercices ajoutés")
         } else if added > 0 {
@@ -608,13 +621,15 @@ final class ProgrammeViewModel: ObservableObject {
     func deleteExercise(seance: String, exercise: String, scheme: String, orderIndex: Int) async {
         let ok = await postProgramme(["action": "remove", "jour": seance, "exercise": exercise],
                                      failure: "« \(exercise) » n'a pas pu être retiré")
-        guard !ok else { await refreshVolumeAfterEdit(); return }
-        fullProgram[seance, default: [:]][exercise] = scheme
-        var order = exerciseOrder[seance] ?? []
-        if !order.contains(exercise) {
-            order.insert(exercise, at: min(max(orderIndex, 0), order.count))
-            exerciseOrder[seance] = order
+        if !ok {
+            fullProgram[seance, default: [:]][exercise] = scheme
+            var order = exerciseOrder[seance] ?? []
+            if !order.contains(exercise) {
+                order.insert(exercise, at: min(max(orderIndex, 0), order.count))
+                exerciseOrder[seance] = order
+            }
         }
+        await reloadStructure(succeeded: ok)
     }
 
     /// La carte a déjà appliqué `order` localement ; `previous` = ordre d'avant,
@@ -630,7 +645,8 @@ final class ProgrammeViewModel: ObservableObject {
         }
         let ok = await postProgramme(["action": "reorder", "jour": seance, "ordre": order],
                                      failure: "Nouvel ordre de « \(seance) » non enregistré")
-        if ok { await refreshVolumeAfterEdit() } else { exerciseOrder[seance] = previous }
+        if !ok { exerciseOrder[seance] = previous }
+        await reloadStructure(succeeded: ok)
     }
 
     /// Renommage = UNE requête (`rename` + `new_scheme`, atomique côté serveur) :
@@ -640,7 +656,9 @@ final class ProgrammeViewModel: ObservableObject {
         if oldName != newName {
             guard await postProgramme(["action": "rename", "jour": seance, "old_exercise": oldName,
                                        "new_exercise": newName, "new_scheme": scheme],
-                                      failure: "Renommage de « \(oldName) » non enregistré") else { return }
+                                      failure: "Renommage de « \(oldName) » non enregistré") else {
+                await reloadStructure(succeeded: false); return
+            }
             for key in fullProgram.keys {
                 if let oldScheme = fullProgram[key]?[oldName] {
                     fullProgram[key]?[newName] = oldScheme
@@ -653,10 +671,12 @@ final class ProgrammeViewModel: ObservableObject {
             fullProgram[seance]?[newName] = scheme
         } else {
             guard await postProgramme(["action": "scheme", "jour": seance, "exercise": oldName, "scheme": scheme],
-                                      failure: "Schéma de « \(oldName) » non enregistré") else { return }
+                                      failure: "Schéma de « \(oldName) » non enregistré") else {
+                await reloadStructure(succeeded: false); return
+            }
             fullProgram[seance]?[oldName] = scheme
         }
-        await refreshVolumeAfterEdit()
+        await reloadStructure(succeeded: true)
         showSaveSuccess("Exercice modifié")
     }
 
@@ -732,10 +752,12 @@ final class ProgrammeViewModel: ObservableObject {
     func createSeance(name: String) async -> Bool {
         var body: [String: Any] = ["action": "create_seance", "jour": name]
         if !selectedProgramId.isEmpty { body["program_id"] = selectedProgramId }
-        guard await postProgramme(body, failure: "Séance « \(name) » non créée") else { return false }
+        guard await postProgramme(body, failure: "Séance « \(name) » non créée") else {
+            await reloadStructure(succeeded: false); return false
+        }
         fullProgram[name] = [:]
         exerciseOrder[name] = []
-        await refreshVolumeAfterEdit()
+        await reloadStructure(succeeded: true)
         return true
     }
 
@@ -746,7 +768,9 @@ final class ProgrammeViewModel: ObservableObject {
         let name = new.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != old else { return false }
         guard await postProgramme(["action": "rename_seance", "jour": old, "new_name": name],
-                                  failure: "Séance « \(old) » non renommée") else { return false }
+                                  failure: "Séance « \(old) » non renommée") else {
+            await reloadStructure(succeeded: false); return false
+        }
         let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
         await loadData(programId: loadedProgramId.isEmpty ? nil : loadedProgramId, mode: .refresh, invalidate: true)
         // Relecture explicite : si le rechargement ci-dessus a échoué, pas d'ancien chiffre.
@@ -759,7 +783,9 @@ final class ProgrammeViewModel: ObservableObject {
     /// Retrait local seulement après succès serveur.
     func deleteSeance(name: String) async {
         guard await postProgramme(["action": "delete_seance", "jour": name],
-                                  failure: "Séance « \(name) » non supprimée") else { return }
+                                  failure: "Séance « \(name) » non supprimée") else {
+            await reloadStructure(succeeded: false); return
+        }
         fullProgram.removeValue(forKey: name)
         exerciseOrder.removeValue(forKey: name)
         // Créneaux matin ET soir qui pointaient vers la séance : vidés à l'écran
@@ -770,7 +796,7 @@ final class ProgrammeViewModel: ObservableObject {
         for (day, seance) in eveningSchedule where seance == name {
             eveningSchedule.removeValue(forKey: day)
         }
-        await refreshVolumeAfterEdit()
+        await reloadStructure(succeeded: true)
     }
 
     // saveSessionOrder supprimé D5 — l'ordre des séances dérive du planning

@@ -547,7 +547,9 @@ final class ProgrammeViewModelTests: XCTestCase {
         var reads = 0
         var fail = false
         func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
-            reads += 1
+            // Seules les lectures du volume comptent (la relecture du programme après
+            // chaque édition passe aussi par ce transport).
+            if request.url?.path == "/api/weekly_volume" { reads += 1 }
             let status = fail ? 503 : 200
             let body = fail ? Data(#"{"error": "volume_unavailable"}"#.utf8) : Data(ProgrammeViewModelTests.weeklyVolumeJSON.utf8)
             return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
@@ -608,6 +610,71 @@ final class ProgrammeViewModelTests: XCTestCase {
         vm.fullProgram = ["Push A": ["Bench": "4x8"]]
         await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
         XCTAssertEqual(server.reads, 0)
+    }
+
+    // MARK: - Bug prod 2026-12-01 : l'écran relit le serveur après chaque modification de Structure
+
+    final class StructureServer {
+        var program: [String: [String: String]]
+        var programmeReads = 0
+        init(_ program: [String: [String: String]]) { self.program = program }
+        func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            let url = request.url!
+            var status = 200
+            var body = Data("{}".utf8)
+            switch url.path {
+            case "/api/programme_data":
+                programmeReads += 1
+                body = try JSONSerialization.data(withJSONObject: [
+                    "active_program_id": "p1", "current_program_id": "p1",
+                    "full_program": program, "schedule": [String: String](),
+                    "exercise_order": program.mapValues { $0.keys.sorted() }])
+            case "/api/evening_schedule": break
+            default: status = 503
+            }
+            return (body, HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    private func vmOnStructureServer(_ server: StructureServer,
+                                     write: @escaping ([String: Any]) throws -> Void) -> ProgrammeViewModel {
+        let writer = ProgrammeWriter(programme: { try write($0) }, morning: { _, _ in }, evening: { _, _ in })
+        let cache = CacheService(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let vm = ProgrammeViewModel(transport: server.transport, cache: cache, writer: writer)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        return vm
+    }
+
+    /// Séquence prod : l'écran montre « Cable Lateral Raise » que le serveur n'a plus.
+    /// Retrait → 404 → message « affichage périmé — rechargé » et l'écran = serveur (plus de fantôme).
+    func test_removeStaleExercise_404_reloadsServerTruth_noGhost() async {
+        let server = StructureServer(["Push A": ["Bench Press": "3x5-8", "Dumbbell Lateral Raise": "3x8-12"]])
+        let vm = vmOnStructureServer(server) { _ in
+            throw APIError.serverError(404, "Exercice introuvable dans la séance")
+        }
+        vm.fullProgram = ["Push A": ["Bench Press": "3x5-8", "Dumbbell Lateral Raise": "3x8-12"]]
+        vm.exerciseOrder = ["Push A": ["Bench Press", "Dumbbell Lateral Raise"]]  // retrait optimiste déjà fait
+        await vm.deleteExercise(seance: "Push A", exercise: "Cable Lateral Raise", scheme: "3x12-15", orderIndex: 1)
+        XCTAssertEqual(server.programmeReads, 1, "relecture serveur après l'échec")
+        XCTAssertEqual(vm.fullProgram["Push A"], server.program["Push A"])
+        XCTAssertNil(vm.fullProgram["Push A"]?["Cable Lateral Raise"], "jamais de fantôme réinséré")
+        XCTAssertEqual(vm.mutationError, "« Cable Lateral Raise » n'a pas pu être retiré : affichage périmé — rechargé.")
+    }
+
+    /// Succès : l'écran prend l'état serveur, pas un rattrapage local.
+    func test_successfulAdd_reloadsServerTruth() async {
+        let server = StructureServer(["Push A": ["Bench Press": "3x5-8"]])
+        let vm = vmOnStructureServer(server) { body in
+            // Le serveur contient déjà un exercice ajouté ailleurs (écran Séance).
+            server.program["Push A"]?[body["exercise"] as! String] = body["scheme"] as? String
+            server.program["Push A"]?["Weighted Crunch"] = "2x10-15"
+        }
+        vm.fullProgram = ["Push A": ["Bench Press": "3x5-8"]]
+        vm.exerciseOrder = ["Push A": ["Bench Press"]]
+        await vm.addExercises(seance: "Push A", exercises: [("Dumbbell Lateral Raise", "3x8-12")])
+        XCTAssertEqual(server.programmeReads, 1)
+        XCTAssertEqual(vm.fullProgram["Push A"], server.program["Push A"])
+        XCTAssertNil(vm.mutationError)
     }
 
     // MARK: - Lot 3 : muscle non suivi (tracked=false)
