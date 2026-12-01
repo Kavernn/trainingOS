@@ -427,7 +427,8 @@ _MUSCLE_ALIASES: dict = {
     "soleus":          "calves",
     # Arms
     "brachialis":      "biceps",
-    "brachioradialis": "biceps",
+    # Brachio-radial = avant-bras (même classement que exercise_taxonomy_data : Avant-bras).
+    "brachioradialis": "forearms",
     "avant bras":      "forearms",
     # External rotators → rear deltoid canonical
     "external rotators": "rear delt",
@@ -466,6 +467,7 @@ _MUSCLE_ALIASES: dict = {
     "trapèzes":            "trapezius",
     "trapèze supérieur":   "trapezius",
     "trapèze inférieur":   "trapezius",
+    "trapèze moyen":       "trapezius",
     # Deltoïdes FR
     "deltoïde antérieur":  "deltoids",
     "deltoïde médial":     "deltoids",
