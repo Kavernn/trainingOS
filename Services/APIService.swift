@@ -64,6 +64,11 @@ struct EffectiveSlot: Codable, Equatable {
     let session: String?
     let planned: String?
     let modified: Bool
+    /// Lot 5 : une séance a été enregistrée sur ce créneau ce jour-là (false pour un jour
+    /// futur ; nil = inconnu, lecture serveur illisible ou payload ancien).
+    var done: Bool? = nil
+    /// Séance du programme réellement faite (même règle que le volume) ; nil sinon.
+    var actual: String? = nil
 }
 
 struct EffectiveDay: Codable, Equatable {

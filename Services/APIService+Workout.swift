@@ -795,10 +795,14 @@ extension APIService {
          "slot": evening ? "evening" : "morning", "session": session]
     }
 
-    func postPlanningChange(_ body: [String: Any]) async throws {
-        _ = try await postProgrammeDirect(endpoint: "/api/planning_change", payload: body)
+    /// Réponse = semaine effective relue, ou aperçu (shift_week dry_run, rien d'écrit).
+    @discardableResult
+    func postPlanningChange(_ body: [String: Any]) async throws -> Data {
+        let data = try await postProgrammeDirect(endpoint: "/api/planning_change", payload: body)
+        guard body["dry_run"] as? Bool != true else { return data }
         CacheInvalidation.programmeMutated.invalidate()
         await publishActivePlanningChange()
+        return data
     }
 
     func createProgram(name: String) async throws -> String {

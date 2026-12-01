@@ -791,6 +791,119 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
     }
 
+    // MARK: - Lot 5 : écran Semaine (lecture = semaine effective, écritures = planning_change)
+
+    /// Semaine du lundi 30 nov. 2026 ; aujourd'hui = mercredi 2 déc.
+    private static func lot5Week() -> [String: Any] {
+        func slot(_ s: String?, _ p: String?, done: Bool? = false, actual: String? = nil) -> [String: Any] {
+            func json(_ v: Any?) -> Any { v ?? NSNull() }
+            return ["session": json(s), "planned": json(p), "modified": s != p,
+                    "done": json(done), "actual": json(actual)]
+        }
+        let days: [[String: Any]] = [
+            ["date": "2026-11-30", "day": "Lun", "morning": slot("Push A", "Push A", done: true, actual: "Libre 2"),
+             "evening": slot(nil, nil)],
+            ["date": "2026-12-01", "day": "Mar", "morning": slot("Push A", "Pull A", done: false), "evening": slot(nil, nil)],
+            ["date": "2026-12-02", "day": "Mer", "morning": slot("Legs A", "Legs A", done: true), "evening": slot("Core", "Core")],
+            ["date": "2026-12-03", "day": "Jeu", "morning": slot("Push B", "Push B"), "evening": slot(nil, nil)],
+            ["date": "2026-12-04", "day": "Ven", "morning": slot(nil, nil), "evening": slot(nil, nil)],
+            ["date": "2026-12-05", "day": "Sam", "morning": slot("Legs B", "Legs B"), "evening": slot(nil, nil)],
+            ["date": "2026-12-06", "day": "Dim", "morning": slot(nil, nil), "evening": slot(nil, nil)],
+        ]
+        return ["current_program_id": "p1", "active_program_id": "p1",
+                "full_program": ["Push A": ["Bench": "3x5", "Fly": "2x12"], "Libre 2": ["Arnold": "3x10"],
+                                 "Legs A": ["Squat": "3x5"], "Core": ["Plank": "3x30"],
+                                 "Push B": ["Dips": "3x8"], "Legs B": ["RDL": "3x8"], "Pull A": ["Row": "3x8"]],
+                "effective_week": ["start": "2026-11-30", "end": "2026-12-13", "days": days]]
+    }
+
+    private func lot5VM(planning: @escaping ([String: Any]) throws -> Data = { _ in Data() }) -> ProgrammeViewModel {
+        let writer = ProgrammeWriter(programme: { _ in }, morning: { _, _ in }, evening: { _, _ in },
+                                     planning: { try planning($0) })
+        let today = DateFormatter.isoDate.date(from: "2026-12-02")!
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, now: { today }, writer: writer)
+        vm.applyJSON(Self.lot5Week())
+        return vm
+    }
+
+    func test_weekRows_followEffectiveWeek_eveningOnlyWhenPlanned() {
+        let rows = lot5VM().weekRows
+        XCTAssertEqual(rows.map(\.id), ["2026-11-30-am", "2026-12-01-am", "2026-12-02-am", "2026-12-02-pm",
+                                        "2026-12-03-am", "2026-12-04-am", "2026-12-05-am", "2026-12-06-am"])
+        let monday = rows[0]
+        XCTAssertEqual(monday.session, "Libre 2", "jour passé fait : séance réellement faite")
+        XCTAssertTrue(monday.isDone)
+        XCTAssertFalse(monday.canMove)
+        let tuesday = rows[1]
+        XCTAssertFalse(tuesday.isDone, "jour passé non fait : pas de coche")
+        XCTAssertTrue(tuesday.isModifiedThisWeek, "changement daté → « Cette semaine »")
+        let today = rows[2]
+        XCTAssertTrue(today.isToday)
+        XCTAssertFalse(today.canMove, "aujourd'hui déjà entamé : pas de déplacement")
+        XCTAssertEqual(rows[3].session, "Core")
+        XCTAssertTrue(rows[4].canMove)
+        XCTAssertEqual(rows[4].exerciseCount, 1)
+        XCTAssertNil(rows[5].session, "repos")
+        XCTAssertFalse(rows[5].canMove)
+    }
+
+    func test_modifiedWeek_bannerSummary() {
+        let vm = lot5VM()
+        XCTAssertEqual(vm.modifiedDaysThisWeek.map(\.date), ["2026-12-01"])
+        XCTAssertEqual(ProgrammeViewModel.modifiedSummary(vm.modifiedDaysThisWeek),
+                       "Mardi modifié par rapport à ton programme.")
+    }
+
+    func test_move_previewAndBody_defaultThisWeek() throws {
+        var posted: [[String: Any]] = []
+        let vm = lot5VM { posted.append($0); return Data() }
+        let thursday = try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-03-am" })
+        XCTAssertEqual(vm.movePreview(from: thursday, to: "2026-12-05"),
+                       "Push B passe au samedi et Legs B au jeudi.")
+        XCTAssertEqual(vm.movePreview(from: thursday, to: "2026-12-04"),
+                       "Push B passe au vendredi ; le jeudi devient un jour de repos.")
+        let swap = vm.moveBody(from: thursday, to: "2026-12-05", allWeeks: false)
+        XCTAssertEqual(swap["action"] as? String, "swap")
+        XCTAssertEqual(swap["scope"] as? String, "week")
+        let move = vm.moveBody(from: thursday, to: "2026-12-04", allWeeks: true)
+        XCTAssertEqual(move["action"] as? String, "move")
+        XCTAssertEqual(move["scope"] as? String, "always")
+        XCTAssertEqual(MoveScope.default, .thisWeek, "portée par défaut : cette semaine seulement")
+        _ = posted
+    }
+
+    func test_restoreWeek_postsThenReloads_failureExplicit() async {
+        var posted: [String] = []
+        let vm = lot5VM { posted.append($0["action"] as? String ?? ""); throw APIError.serverError(409, "refus") }
+        let ok = await vm.restoreWeek()
+        XCTAssertFalse(ok)
+        XCTAssertEqual(posted, ["restore_week"])
+        XCTAssertEqual(vm.mutationError, "Semaine non rétablie — refus")
+    }
+
+    func test_shiftWeek_previewOverflow_thenSkip() async throws {
+        let overflow = #"{"start":"2026-12-02","overflow":true,"candidates":[{"date":"2026-12-03","day":"Jeu","morning":"Push B","evening":null},{"date":"2026-12-06","day":"Dim","morning":"Core","evening":null}],"days":null}"#
+        let skipped = #"{"start":"2026-12-02","overflow":true,"candidates":[],"days":[{"date":"2026-12-02","day":"Mer","morning":null,"evening":null},{"date":"2026-12-03","day":"Jeu","morning":"Legs A","evening":null}]}"#
+        var bodies: [[String: Any]] = []
+        let vm = lot5VM { body in
+            bodies.append(body)
+            return Data((body["skip"] == nil ? overflow : skipped).utf8)
+        }
+        let firstPreview = await vm.shiftWeekPreview()
+        let first = try XCTUnwrap(firstPreview)
+        XCTAssertTrue(first.overflow)
+        XCTAssertNil(first.days, "séance à sauter à choisir")
+        XCTAssertEqual(first.candidates.map(\.date), ["2026-12-03", "2026-12-06"])
+        let secondPreview = await vm.shiftWeekPreview(skip: "2026-12-03")
+        let second = try XCTUnwrap(secondPreview)
+        XCTAssertEqual(second.days?.first?.morning, nil)
+        XCTAssertEqual(bodies.last?["dry_run"] as? Bool, true)
+        await vm.shiftWeek(skip: "2026-12-03")
+        XCTAssertEqual(bodies.last?["action"] as? String, "shift_week")
+        XCTAssertEqual(bodies.last?["skip"] as? String, "2026-12-03")
+        XCTAssertNil(bodies.last?["dry_run"], "confirmation = vraie écriture")
+    }
+
     // MARK: - Lot 3 : muscle non suivi (tracked=false)
 
     func test_untrackedMuscle_neverInBadge_hiddenWithoutVolume_greyedWithVolume() async throws {

@@ -32,6 +32,8 @@ struct ProgrammeWriter {
     var planningChanged: @MainActor () -> Void = {}
     /// POST mésocycle (démarrer, prendre / annuler une décharge) — lot 4.
     var mesocycle: (String, [String: Any]) async throws -> Void = { _, _ in }
+    /// POST /api/planning_change (déplacer, rétablir, décaler) — lot 5. Réponse brute.
+    var planning: ([String: Any]) async throws -> Data = { _ in Data() }
 
     @MainActor static var live: ProgrammeWriter {
         ProgrammeWriter(
@@ -39,7 +41,8 @@ struct ProgrammeWriter {
             morning: { try await APIService.shared.saveMorningSchedule($0, programId: $1) },
             evening: { try await APIService.shared.saveEveningSchedule($0, programId: $1) },
             planningChanged: { APIService.shared.publishActivePlanningChange() },
-            mesocycle: { try await APIService.shared.postMesocycle(path: $0, body: $1) }
+            mesocycle: { try await APIService.shared.postMesocycle(path: $0, body: $1) },
+            planning: { try await APIService.shared.postPlanningChange($0) }
         )
     }
 }
@@ -636,6 +639,23 @@ final class ProgrammeViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Lot 5 : écriture du planning effectif (relecture après succès ou échec)
+
+    func planningWrite(_ body: [String: Any], failure: String) async -> Bool {
+        mutationCount += 1
+        lastSaveError = false
+        defer { mutationCount = max(0, mutationCount - 1) }
+        var ok = true
+        do {
+            _ = try await writer.planning(body)
+        } catch {
+            fail(failure, error)
+            ok = false
+        }
+        await reloadStructure(succeeded: ok)
+        return ok
+    }
+
     // MARK: - Retrait différé (4 s), annulable AVANT l'envoi seulement
 
     struct PendingDelete: Equatable {
@@ -976,5 +996,159 @@ final class ProgrammeViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             withAnimation { self.saveSuccessMsg = nil }
         }
+    }
+}
+
+
+// MARK: - Lot 5 : écran Semaine (lecture = semaine effective serveur ; écritures =
+// /api/planning_change ; jamais d'affichage optimiste : relecture après chaque écriture).
+
+struct WeekRow: Equatable, Identifiable {
+    let date: String
+    let day: String          // « Lun »…
+    let evening: Bool
+    /// Séance affichée : jour passé fait = séance réellement faite ; sinon séance effective.
+    let session: String?
+    let exerciseCount: Int?
+    let isToday: Bool
+    let isPast: Bool
+    /// Jour passé où une séance a été enregistrée sur ce créneau → coche « Faite ».
+    let isDone: Bool
+    /// Créneau modifié par un changement daté → étiquette « Cette semaine ».
+    let isModifiedThisWeek: Bool
+    /// Jour futur ou aujourd'hui sans séries enregistrées, avec une séance.
+    let canMove: Bool
+    var id: String { "\(date)-\(evening ? "pm" : "am")" }
+    var slot: String { evening ? "evening" : "morning" }
+}
+
+/// Portée d'un déplacement. Défaut : cette semaine seulement (changement daté).
+enum MoveScope: Equatable {
+    case thisWeek, allWeeks
+    static let `default` = MoveScope.thisWeek
+}
+
+struct ShiftWeekPreview: Decodable, Equatable {
+    struct Day: Decodable, Equatable {
+        let date: String
+        let day: String
+        let morning: String?
+        let evening: String?
+    }
+    let start: String
+    let overflow: Bool
+    let candidates: [Day]
+    /// nil tant que la séance à sauter n'est pas choisie (débordement).
+    let days: [Day]?
+}
+
+extension ProgrammeViewModel {
+    static let dayNamesFR = ["Lun": "lundi", "Mar": "mardi", "Mer": "mercredi", "Jeu": "jeudi",
+                             "Ven": "vendredi", "Sam": "samedi", "Dim": "dimanche"]
+
+    var todayISO: String { DateFormatter.isoDate.string(from: now()) }
+
+    /// Les 7 jours (lun → dim) de la semaine courante de la semaine effective.
+    var currentWeekDays: [EffectiveDay] { Array(effectiveWeek?.days.prefix(7) ?? []) }
+
+    /// Lignes de l'écran Semaine. Soir : seulement s'il est planifié (ou fait).
+    static func weekRows(days: [EffectiveDay], today: String, program: [String: [String: String]]) -> [WeekRow] {
+        days.flatMap { day -> [WeekRow] in
+            [(false, day.morning), (true, day.evening)].compactMap { evening, slot in
+                let isPast = day.date < today
+                let isDone = isPast && slot.done == true
+                let shown = isDone ? (slot.actual ?? slot.session) : slot.session
+                if evening && shown == nil { return nil }
+                let started = day.date == today && slot.done == true
+                return WeekRow(date: day.date, day: day.day, evening: evening, session: shown,
+                               exerciseCount: shown.flatMap { program[$0]?.count },
+                               isToday: day.date == today, isPast: isPast, isDone: isDone,
+                               isModifiedThisWeek: slot.modified,
+                               canMove: !isPast && !started && slot.session != nil)
+            }
+        }
+    }
+
+    var weekRows: [WeekRow] { Self.weekRows(days: currentWeekDays, today: todayISO, program: fullProgram) }
+
+    /// Jours de la semaine courante modifiés par un changement daté (bandeau + Rétablir).
+    var modifiedDaysThisWeek: [EffectiveDay] {
+        currentWeekDays.filter { $0.morning.modified || $0.evening.modified }
+    }
+
+    static func modifiedSummary(_ days: [EffectiveDay]) -> String {
+        let names = days.map { dayNamesFR[$0.day] ?? $0.day }
+        guard let first = names.first else { return "" }
+        let list = names.count == 1 ? first : names.dropLast().joined(separator: ", ") + " et " + names.last!
+        return (list.prefix(1).uppercased() + list.dropFirst()) + (names.count == 1 ? " modifié" : " modifiés")
+            + " par rapport à ton programme."
+    }
+
+    /// Résumé volume : « N au-dessus, N en dessous » (statut serveur, muscles suivis).
+    static func volumeSummary(_ volume: WeeklyVolume) -> String {
+        let above = volume.muscles.filter { $0.tracked && $0.status == .above }.count
+        let below = volume.muscles.filter { $0.tracked && $0.status == .below }.count
+        return "\(above) au-dessus, \(below) en dessous"
+    }
+
+    // MARK: Déplacer
+
+    /// Séance effective d'un créneau de la semaine courante.
+    func effectiveSession(date: String, evening: Bool) -> String? {
+        currentWeekDays.first { $0.date == date }.flatMap { evening ? $0.evening.session : $0.morning.session }
+    }
+
+    /// Aperçu en clair de l'effet d'un déplacement.
+    func movePreview(from row: WeekRow, to date: String) -> String {
+        guard let session = row.session else { return "" }
+        let target = currentWeekDays.first { $0.date == date }
+        let targetName = Self.dayNamesFR[target?.day ?? ""] ?? date
+        let sourceName = Self.dayNamesFR[row.day] ?? row.day
+        let name = SessionNameFormat.display(session)
+        if let other = effectiveSession(date: date, evening: row.evening) {
+            return "\(name) passe au \(targetName) et \(SessionNameFormat.display(other)) au \(sourceName)."
+        }
+        return "\(name) passe au \(targetName) ; le \(sourceName) devient un jour de repos."
+    }
+
+    /// Corps de la requête : échange si le jour cible a une séance, sinon déplacement.
+    func moveBody(from row: WeekRow, to date: String, allWeeks: Bool) -> [String: Any] {
+        let a: [String: Any] = ["date": row.date, "slot": row.slot]
+        let b: [String: Any] = ["date": date, "slot": row.slot]
+        let swap = effectiveSession(date: date, evening: row.evening) != nil
+        return swap ? ["action": "swap", "a": a, "b": b, "scope": allWeeks ? "always" : "week"]
+                    : ["action": "move", "from": a, "to": b, "scope": allWeeks ? "always" : "week"]
+    }
+
+    @discardableResult
+    func move(from row: WeekRow, to date: String, allWeeks: Bool) async -> Bool {
+        await planningWrite(moveBody(from: row, to: date, allWeeks: allWeeks),
+                            failure: "\(SessionNameFormat.display(row.session ?? "")) non déplacée")
+    }
+
+    @discardableResult
+    func restoreWeek() async -> Bool {
+        await planningWrite(["action": "restore_week"], failure: "Semaine non rétablie")
+    }
+
+    // MARK: Décaler la semaine
+
+    /// Aperçu serveur (dry_run, rien d'écrit). nil + message en cas d'échec.
+    func shiftWeekPreview(skip: String? = nil) async -> ShiftWeekPreview? {
+        var body: [String: Any] = ["action": "shift_week", "dry_run": true]
+        if let skip { body["skip"] = skip }
+        do {
+            return try JSONDecoder().decode(ShiftWeekPreview.self, from: try await writer.planning(body))
+        } catch {
+            fail("Aperçu du décalage indisponible", error)
+            return nil
+        }
+    }
+
+    @discardableResult
+    func shiftWeek(skip: String?) async -> Bool {
+        var body: [String: Any] = ["action": "shift_week"]
+        if let skip { body["skip"] = skip }
+        return await planningWrite(body, failure: "Semaine non décalée")
     }
 }
