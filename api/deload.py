@@ -640,6 +640,8 @@ def analyser_deload(weights: dict) -> dict:
         "recommande":            recommande,
         "planned_deload_due":    planned["due"],
         "weeks_since_deload":    planned.get("weeks_since"),
+        "weeks_target":          planned.get("weeks_target"),
+        "rpe_moyen_3":           fatigue.get("rpe_moyen"),
         "deload_prescription":   prescription,
         "poids_deload":          {ex: data["poids_deload"] for ex, data in prescription.items()},
         "fatigue_score":         fatigue_data["score"],
@@ -657,6 +659,35 @@ def analyser_deload(weights: dict) -> dict:
     }
 
     return rapport
+
+
+def deload_suggestion(rapport: dict) -> dict:
+    """Suggestion de décharge VOLONTAIRE (lot 4) : « suggérée oui/non » + signaux lisibles.
+
+    Réutilise EXACTEMENT les déclencheurs d'analyser_deload (aucun nouveau seuil) :
+    score de fatigue ≥ 75, ≥ 2 stagnations, RPE moyen des 3 dernières séances ≥
+    RPE_FATIGUE_THRESHOLD, chute de 1RM ≥ 10 %, semaines du mésocycle ≥ seuil par niveau
+    (_planned_deload_weeks), ACWR en zone danger avec données fiables.
+    suggested == rapport["recommande"] par construction.
+    """
+    weeks_target = rapport.get("weeks_target")
+    signals = [
+        {"key": "fatigue_score", "label": "Score de fatigue", "value": rapport.get("fatigue_score"),
+         "threshold": "≥ 75", "active": (rapport.get("fatigue_score") or 0) >= 75},
+        {"key": "stagnation", "label": "Exercices en stagnation", "value": len(rapport.get("stagnants") or []),
+         "threshold": "≥ 2", "active": len(rapport.get("stagnants") or []) >= 2,
+         "detail": rapport.get("stagnants") or []},
+        {"key": "rpe", "label": "RPE moyen des 3 dernières séances", "value": rapport.get("rpe_moyen_3"),
+         "threshold": f"≥ {RPE_FATIGUE_THRESHOLD}", "active": bool(rapport.get("fatigue_rpe"))},
+        {"key": "performance_drop", "label": "Chute de 1RM sur les 3 dernières séances",
+         "value": len(rapport.get("performance_drops") or []), "threshold": "≥ 10 % sur un exercice",
+         "active": bool(rapport.get("performance_drops")), "detail": rapport.get("performance_drops") or []},
+        {"key": "weeks", "label": "Semaines depuis le début du mésocycle", "value": rapport.get("weeks_since_deload"),
+         "threshold": f"≥ {weeks_target}" if weeks_target else None, "active": bool(rapport.get("planned_deload_due"))},
+        {"key": "acwr", "label": "Charge aiguë / chronique (ACWR)", "value": rapport.get("acwr"),
+         "threshold": "zone danger, données fiables", "active": bool(rapport.get("acwr_trigger"))},
+    ]
+    return {"suggested": bool(rapport.get("recommande")), "signals": signals}
 
 
 # ─────────────────────────────────────────────────────────────
