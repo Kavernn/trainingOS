@@ -62,28 +62,48 @@ def _planned_deload_weeks() -> int:
 # DÉTECTION STAGNATION PAR EXERCICE
 # ─────────────────────────────────────────────────────────────
 
-def detect_stagnation(weights: dict) -> list[dict]:
-    """Retourne la liste des exercices stagnants."""
-    stagnants = []
+SIGNAL_WINDOW_DAYS = 42   # les 3 séances utilisées datent des 6 dernières semaines
 
+
+def signal_weights(weights: dict, today: str | None = None) -> dict | None:
+    """Exercices éligibles aux signaux stagnation / chute de 1RM (même filtre pour les deux) :
+    - exercice du programme ACTIF ;
+    - force chargée : suivi en reps, hors poids du corps (mobilité / temps / plyo ont un
+      autre suivi) et séances avec poids (1RM estimé présent) ;
+    - 3 séances dans les SIGNAL_WINDOW_DAYS derniers jours.
+    Retourne {exercice: {"history": 3 dernières séances}}. Programme ou catalogue
+    illisible ⇒ None : l'appelant n'invente aucun signal."""
+    from datetime import date as _date, timedelta as _td
+    from inventory import load_inventory
+    schemes = active_program_session_schemes()
+    inventory = load_inventory()
+    if schemes is None or inventory is None:
+        return None
+    floor = (_date.fromisoformat(today or _today_mtl()) - _td(days=SIGNAL_WINDOW_DAYS)).isoformat()
+    eligible = {}
+    for ex in dict.fromkeys(e for exos in schemes.values() for e in exos):
+        info = inventory.get(ex) or {}
+        if info.get("tracking_type", "reps") != "reps" or (info.get("type") or "machine") == "bodyweight":
+            continue
+        last = [e for e in (weights.get(ex) or {}).get("history", []) if e.get("1rm")][:STAGNATION_THRESHOLD]
+        if len(last) < STAGNATION_THRESHOLD or any(str(e.get("date") or "")[:10] < floor for e in last):
+            continue
+        eligible[ex] = {"history": last}
+    return eligible
+
+
+def detect_stagnation(weights: dict) -> list[dict]:
+    """Stagnation = 1RM estimé non croissant sur les 3 dernières séances (les reps comptent) :
+    aucune des 2 séances suivantes ne dépasse le 1RM estimé de la plus ancienne des 3."""
+    stagnants = []
     for ex, data in weights.items():
         if ex == "sessions":
             continue
-        hist = data.get("history", [])
-        if len(hist) < STAGNATION_THRESHOLD:
+        last = [float(e["1rm"]) for e in data.get("history", [])[:STAGNATION_THRESHOLD] if e.get("1rm")]
+        if len(last) < STAGNATION_THRESHOLD:
             continue
-
-        last_n = hist[:STAGNATION_THRESHOLD]
-        poids  = [e["weight"] for e in last_n]
-
-        if len(set(poids)) == 1:
-            stagnants.append({
-                "exercise":  ex,
-                "weight":    poids[0],
-                "séances":   len(hist),
-                "stagnation": STAGNATION_THRESHOLD
-            })
-
+        if max(last[:-1]) <= last[-1]:          # last[0] = plus récente, last[-1] = plus ancienne
+            stagnants.append({"exercise": ex, "1rm": last, "stagnation": STAGNATION_THRESHOLD})
     return stagnants
 
 
@@ -575,11 +595,15 @@ def analyser_deload(weights: dict) -> dict:
     - recommandation deload oui/non
     - poids suggérés adaptés au type de fatigue
     """
-    stagnants    = detect_stagnation(weights)
+    # Stagnation et chute : même filtre (programme actif, force chargée, données récentes).
+    eligible     = signal_weights(weights)
+    if eligible is None:
+        logger.warning("deload: programme ou catalogue illisible — signaux stagnation/chute indisponibles")
+    stagnants    = detect_stagnation(eligible) if eligible is not None else []
     fatigue      = detect_fatigue_rpe()
     fatigue_data = compute_fatigue_score()
     fatigue_diag = diagnose_fatigue_type(weights)
-    drops        = detect_performance_drop(weights)
+    drops        = detect_performance_drop(eligible) if eligible is not None else []
     planned      = check_planned_deload()
     active       = _db.get_active_deload_period() or {}
     deload_actif = bool(active)
@@ -634,6 +658,7 @@ def analyser_deload(weights: dict) -> dict:
         "deload_actif":          deload_actif,
         "deload_since":          active.get("started_at"),
         "deload_reason":         active.get("reason"),
+        "signal_exercises_unavailable": eligible is None,
         "stagnants":             stagnant_names,
         "performance_drops":     drop_names,
         "fatigue_rpe":           fatigue["fatigue"],
@@ -671,17 +696,20 @@ def deload_suggestion(rapport: dict) -> dict:
     suggested == rapport["recommande"] par construction.
     """
     weeks_target = rapport.get("weeks_target")
+    na = bool(rapport.get("signal_exercises_unavailable"))   # illisible : valeur nulle, jamais 0
     signals = [
         {"key": "fatigue_score", "label": "Score de fatigue", "value": rapport.get("fatigue_score"),
          "threshold": "≥ 75", "active": (rapport.get("fatigue_score") or 0) >= 75},
-        {"key": "stagnation", "label": "Exercices en stagnation", "value": len(rapport.get("stagnants") or []),
+        {"key": "stagnation", "label": "Exercices en stagnation",
+         "value": None if na else len(rapport.get("stagnants") or []),
          "threshold": "≥ 2", "active": len(rapport.get("stagnants") or []) >= 2,
-         "detail": rapport.get("stagnants") or []},
+         "detail": None if na else rapport.get("stagnants") or []},
         {"key": "rpe", "label": "RPE moyen des 3 dernières séances", "value": rapport.get("rpe_moyen_3"),
          "threshold": f"≥ {RPE_FATIGUE_THRESHOLD}", "active": bool(rapport.get("fatigue_rpe"))},
         {"key": "performance_drop", "label": "Chute de 1RM sur les 3 dernières séances",
-         "value": len(rapport.get("performance_drops") or []), "threshold": "≥ 10 % sur un exercice",
-         "active": bool(rapport.get("performance_drops")), "detail": rapport.get("performance_drops") or []},
+         "value": None if na else len(rapport.get("performance_drops") or []), "threshold": "≥ 10 % sur un exercice",
+         "active": bool(rapport.get("performance_drops")),
+         "detail": None if na else rapport.get("performance_drops") or []},
         {"key": "weeks", "label": "Semaines depuis le début du mésocycle", "value": rapport.get("weeks_since_deload"),
          "threshold": f"≥ {weeks_target}" if weeks_target else None, "active": bool(rapport.get("planned_deload_due"))},
         {"key": "acwr", "label": "Charge aiguë / chronique (ACWR)", "value": rapport.get("acwr"),

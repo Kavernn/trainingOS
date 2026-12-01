@@ -823,6 +823,17 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(ProgrammeView.signalText(stagnation), "Exercices en stagnation : 2 (seuil ≥ 2) — Bench, Row")
     }
 
+    func test_signalText_countPlusThreeNamesMax() {
+        let many = MesocycleState.Signal(key: "stagnation", label: "Exercices en stagnation", value: 5,
+                                         threshold: "≥ 2", active: true,
+                                         detail: ["Bench Press", "Barbell Curl", "Reverse curls", "Leg Press", "Dips"])
+        XCTAssertEqual(ProgrammeView.signalText(many),
+                       "Exercices en stagnation : 5 (seuil ≥ 2) — Bench Press, Barbell Curl, Reverse curls, …")
+        let three = MesocycleState.Signal(key: "stagnation", label: "Exercices en stagnation", value: 3,
+                                          threshold: "≥ 2", active: true, detail: ["A", "B", "C"])
+        XCTAssertEqual(ProgrammeView.signalText(three), "Exercices en stagnation : 3 (seuil ≥ 2) — A, B, C")
+    }
+
     func test_mesocycle_withoutDate_hasNoCycle() async {
         let vm = ProgrammeViewModel(transport: MesocycleServer(body: Self.mesocycleJSON(cycle: false)).transport)
         await vm.loadMesocycle()

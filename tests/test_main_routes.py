@@ -194,6 +194,11 @@ class TestApiLog(BaseRouteTest):
 
 class TestDeloadStatus(BaseRouteTest):
 
+    def setUp(self):
+        super().setUp()
+        # Fenêtre des signaux (6 semaines) relative à la date figée des fixtures.
+        p = patch("deload._today_mtl", return_value="2026-03-14"); p.start(); self.addCleanup(p.stop)
+
     def test_status_200(self):
         r = self.get("/api/deload_status")
         self.assertEqual(200, r.status_code)
@@ -204,14 +209,15 @@ class TestDeloadStatus(BaseRouteTest):
             self.assertIn(key, data, f"Clé manquante : {key}")
 
     def test_bench_press_stagnation_detected(self):
-        """Bench Press 3 entries à 185 lbs → stagnation. La conftest WEIGHTS a
+        """Bench Press 3 séances récentes, 1RM estimé non croissant → stagnation. La conftest WEIGHTS a
         2 entries (185, 180) qui ne triggent pas stagnation — override local
         pour rendre le test autonome. stagnants = liste de dicts OU strings
         selon shape backend (a évolué) — supporte les deux via extraction."""
+        # 1RM estimé (calculé par load_weights en prod) non croissant sur 3 séances récentes.
         self.store["weights"]["Bench Press"]["history"] = [
-            {"date": "2026-03-10", "weight": 185.0, "reps": "6,6,5,5"},
-            {"date": "2026-03-03", "weight": 185.0, "reps": "6,6,5,5"},
-            {"date": "2026-02-24", "weight": 185.0, "reps": "7,6,5,5"},
+            {"date": "2026-03-10", "weight": 185.0, "reps": "6,6,5,5", "1rm": 215.0},
+            {"date": "2026-03-03", "weight": 185.0, "reps": "6,6,5,5", "1rm": 215.0},
+            {"date": "2026-02-24", "weight": 185.0, "reps": "7,6,5,5", "1rm": 220.0},
         ]
         data = json.loads(self.get("/api/deload_status").data)
         stagnant_names = [s["exercise"] if isinstance(s, dict) else s for s in data["stagnants"]]
@@ -219,15 +225,16 @@ class TestDeloadStatus(BaseRouteTest):
 
     def test_recommande_true_when_stagnation(self):
         """With 2+ stagnant exercises the deload should be recommended."""
+        # 1RM estimé (calculé par load_weights en prod) non croissant sur 3 séances récentes.
         self.store["weights"]["Bench Press"]["history"] = [
-            {"date": "2026-03-10", "weight": 185.0, "reps": "6,6,5,5"},
-            {"date": "2026-03-03", "weight": 185.0, "reps": "6,6,5,5"},
-            {"date": "2026-02-24", "weight": 185.0, "reps": "7,6,5,5"},
+            {"date": "2026-03-10", "weight": 185.0, "reps": "6,6,5,5", "1rm": 215.0},
+            {"date": "2026-03-03", "weight": 185.0, "reps": "6,6,5,5", "1rm": 215.0},
+            {"date": "2026-02-24", "weight": 185.0, "reps": "7,6,5,5", "1rm": 220.0},
         ]
         self.store["weights"]["Back Squat"]["history"] = [
-            {"date": "2026-03-07", "weight": 225.0, "reps": "5,5,5,5"},
-            {"date": "2026-02-28", "weight": 225.0, "reps": "5,5,5,5"},
-            {"date": "2026-02-21", "weight": 225.0, "reps": "5,5,5,5"},
+            {"date": "2026-03-07", "weight": 225.0, "reps": "5,5,5,5", "1rm": 262.5},
+            {"date": "2026-02-28", "weight": 225.0, "reps": "5,5,5,5", "1rm": 262.5},
+            {"date": "2026-02-21", "weight": 225.0, "reps": "5,5,5,5", "1rm": 262.5},
         ]
         data = json.loads(self.get("/api/deload_status").data)
         self.assertTrue(data["recommande"])

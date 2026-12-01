@@ -1295,7 +1295,10 @@ struct ProgrammeView: View {
         var text = signal.label
         if let value = signal.value { text += " : \(WeeklyVolume.format(value))" }
         if let threshold = signal.threshold { text += " (seuil \(threshold))" }
-        if let detail = signal.detail, !detail.isEmpty { text += " — \(detail.joined(separator: ", "))" }
+        // Nombre (value) + 3 noms au plus, « … » s'il y en a d'autres.
+        if let detail = signal.detail, !detail.isEmpty {
+            text += " — \(detail.prefix(3).joined(separator: ", "))" + (detail.count > 3 ? ", …" : "")
+        }
         return text
     }
 
