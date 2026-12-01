@@ -87,19 +87,33 @@ class AddThenRemoveSupersetMember(BaseRouteTest):
         self.assertNotIn("Cable Lateral Raise", self.fake.names())
         self.assertIn("Dumbbell Lateral Raise", self.fake.names())
 
-    def test_reorder_with_a_ghost_name_puts_new_exercise_in_its_place(self):
-        """Ordre local contenant un nom ABSENT du serveur (état local périmé) : le serveur
-        l'ignore et place le suivant à sa position — signature observée en prod."""
+    def test_reorder_with_a_ghost_name_is_refused_and_changes_nothing(self):
+        """Ordre local contenant un nom ABSENT du serveur (écran périmé). Avant le correctif,
+        le serveur l'ignorait et plaçait le suivant à sa position (signature prod :
+        Dumbbell en 4e place, puis retrait 404). Désormais : refus 409, rien ne bouge."""
         self.fake.blocks[("strength", 0)] = [r for r in self.fake.blocks[("strength", 0)]
                                              if r["name"] != "Cable Lateral Raise"]
         self.post("/api/programme", {"action": "add", "jour": SESSION,
                                      "exercise": "Dumbbell Lateral Raise", "scheme": "3x8-12"})
+        before = self.fake.names()
         local_order = ["Bench Press", "Incline DB Press", "Cable Fly / Pec Dec", "Cable Lateral Raise",
                        "Dumbbell Lateral Raise", "Overhead Triceps Extension"]
-        self.assertEqual(200, self.post("/api/programme", {"action": "reorder", "jour": SESSION,
-                                                           "ordre": local_order}).status_code)
-        self.assertEqual(3, self.fake.names().index("Dumbbell Lateral Raise"))
-        r_rm = self.post("/api/programme", {"action": "remove", "jour": SESSION,
-                                            "exercise": "Cable Lateral Raise"})
-        self.assertEqual(404, r_rm.status_code)
-        self.assertEqual("Exercice introuvable dans la séance", r_rm.get_json()["error"])
+        r = self.post("/api/programme", {"action": "reorder", "jour": SESSION, "ordre": local_order})
+        self.assertEqual(409, r.status_code)
+        self.assertIn("Cable Lateral Raise", r.get_json()["error"])
+        self.assertEqual(before, self.fake.names(), "aucun ordre partiel appliqué")
+
+    def test_reorder_missing_or_duplicate_is_refused(self):
+        names = self.fake.names()
+        r = self.post("/api/programme", {"action": "reorder", "jour": SESSION, "ordre": names[:-1]})
+        self.assertEqual(409, r.status_code)
+        self.assertIn("manque", r.get_json()["error"])
+        r = self.post("/api/programme", {"action": "reorder", "jour": SESSION, "ordre": names + names[:1]})
+        self.assertEqual(400, r.status_code)
+        self.assertEqual(names, self.fake.names())
+
+    def test_reorder_complete_order_is_applied(self):
+        names = self.fake.names()
+        r = self.post("/api/programme", {"action": "reorder", "jour": SESSION, "ordre": names[::-1]})
+        self.assertEqual(200, r.status_code)
+        self.assertEqual(names[::-1], self.fake.names())

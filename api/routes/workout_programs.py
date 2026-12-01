@@ -402,9 +402,24 @@ def api_programme():
         # ambiguë (le payload iOS envoie une liste d'exos merged sans dire dans
         # quel bloc). Conserve le comportement legacy strength-only le temps que
         # la doctrine réordre multi-blocs soit tranchée (dossier séparé).
+        # Bug prod 2026-12-01 : un ordre envoyé depuis un écran périmé (nom absent du
+        # serveur) était appliqué partiellement en silence. L'ordre doit désormais
+        # contenir EXACTEMENT les exercices de la séance, sinon refus explicite.
+        ordre = data.get("ordre")
+        if not isinstance(ordre, list) or not all(isinstance(n, str) for n in ordre):
+            return jsonify({"error": "Ordre invalide : liste de noms attendue"}), 400
+        doublons = sorted({n for n in ordre if ordre.count(n) > 1})
+        if doublons:
+            return jsonify({"error": f"Ordre invalide : « {doublons[0]} » en double"}), 400
+        in_session = set(get_strength_exercises(session_def))
+        inconnus = [n for n in ordre if n not in in_session]
+        if inconnus:
+            return jsonify({"error": f"Ordre périmé : « {inconnus[0]} » n'est plus dans la séance — recharge."}), 409
+        manquants = sorted(in_session - set(ordre))
+        if manquants:
+            return jsonify({"error": f"Ordre incomplet : « {manquants[0]} » manque — recharge."}), 409
         strength = get_block(blks, "strength") or make_strength_block({}, order=0)
         exercises = strength.get("exercises", {})
-        ordre = data.get("ordre", [])
         reordered = {ex: exercises[ex] for ex in ordre if ex in exercises}
         for ex, s in exercises.items():
             if ex not in reordered:
