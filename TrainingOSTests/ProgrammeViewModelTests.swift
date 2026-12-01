@@ -872,6 +872,18 @@ final class ProgrammeViewModelTests: XCTestCase {
         _ = posted
     }
 
+    func test_move_withDefaultScope_postsOneWeekChange() async throws {
+        var posted: [[String: Any]] = []
+        let vm = lot5VM { posted.append($0); return Data() }
+        let thursday = try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-03-am" })
+        let ok = await vm.move(from: thursday, to: "2026-12-04", allWeeks: MoveScope.default == .allWeeks)
+        XCTAssertTrue(ok)
+        XCTAssertEqual(posted.count, 1)
+        XCTAssertEqual(posted.first?["action"] as? String, "move")
+        XCTAssertEqual(posted.first?["scope"] as? String, "week")
+        XCTAssertEqual((posted.first?["to"] as? [String: Any])?["date"] as? String, "2026-12-04")
+    }
+
     func test_restoreWeek_postsThenReloads_failureExplicit() async {
         var posted: [String] = []
         let vm = lot5VM { posted.append($0["action"] as? String ?? ""); throw APIError.serverError(409, "refus") }

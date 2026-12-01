@@ -150,6 +150,7 @@ struct ProgrammeView: View {
     @State private var showMesocycleSheet = false
     @State private var showVolumeSheet = false
     @State private var confirmRestoreWeek = false
+    @State private var moveRow: WeekRow?
 
     private var clipboard: [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(clipboardData.utf8))) ?? [:]
@@ -1089,6 +1090,9 @@ struct ProgrammeView: View {
         .sheet(isPresented: $showVolumeSheet) {
             weekDetailSheet(title: "Volume de la semaine") { volumeSection }
         }
+        .sheet(item: $moveRow) { row in
+            MoveSessionSheet(vm: vm, row: row)
+        }
         .confirmationDialog("Rétablir la semaine ?", isPresented: $confirmRestoreWeek, titleVisibility: .visible) {
             Button("Rétablir") { Task { await vm.restoreWeek() } }
             Button("Annuler", role: .cancel) {}
@@ -1189,7 +1193,7 @@ struct ProgrammeView: View {
                 if index > 0 {
                     Rectangle().fill(Color.appTextSecondary.opacity(0.10)).frame(height: .appHairline)
                 }
-                WeekScreenRow(row: row, onMove: nil)
+                WeekScreenRow(row: row, onMove: { moveRow = row })
             }
         }
         .padding(.horizontal, .appCardInsetH)
@@ -2974,6 +2978,109 @@ private struct WeekScreenRow: View {
         if row.isModifiedThisWeek { parts.append("modifié cette semaine") }
         if row.isDone { parts.append("faite") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// Feuille « Déplacer <séance> » (lot 5) : jour cible (jours passés désactivés), aperçu
+/// en clair, portée « Cette semaine seulement » (défaut) / « Toutes les semaines ».
+/// Écriture serveur, jamais optimiste ; échec affiché dans la feuille.
+private struct MoveSessionSheet: View {
+    @ObservedObject var vm: ProgrammeViewModel
+    let row: WeekRow
+    @Environment(\.dismiss) private var dismiss
+    @State private var target: String?
+    @State private var scope: MoveScope = .default
+    @State private var isSaving = false
+    @State private var failed = false
+
+    private var name: String { SessionNameFormat.display(row.session ?? "") }
+
+    private func isSelectable(_ day: EffectiveDay) -> Bool {
+        let slot = row.evening ? day.evening : day.morning
+        if day.date < vm.todayISO || day.date == row.date { return false }
+        return !(day.date == vm.todayISO && slot.done == true)   // aujourd'hui déjà entamé
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Jour") {
+                    ForEach(vm.currentWeekDays, id: \.date) { day in
+                        let session = row.evening ? day.evening.session : day.morning.session
+                        Button { target = day.date } label: {
+                            HStack {
+                                Text((ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized)
+                                    .foregroundColor(.appTextPrimary)
+                                Text(session.map { SessionNameFormat.display($0) } ?? "Repos")
+                                    .foregroundColor(.appTextSecondary)
+                                Spacer()
+                                if target == day.date {
+                                    Image(systemName: "checkmark").foregroundColor(.forge)
+                                }
+                            }
+                            .font(.appLabel)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(!isSelectable(day))
+                        .opacity(isSelectable(day) ? 1 : 0.4)
+                        .accessibilityAddTraits(target == day.date ? .isSelected : [])
+                    }
+                }
+                if let target {
+                    Section("Aperçu") {
+                        Text(vm.movePreview(from: row, to: target)).font(.appLabel)
+                    }
+                }
+                Section("Portée") {
+                    scopeOption(.thisWeek, title: "Cette semaine seulement", detail: nil)
+                    scopeOption(.allWeeks, title: "Toutes les semaines",
+                                detail: "Modifie ton programme de façon permanente.")
+                }
+                if failed, let message = vm.mutationError {
+                    Section { Text(message).font(.appLabel).foregroundColor(.appDanger) }
+                }
+            }
+            .navigationTitle("Déplacer \(name)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Déplacer") {
+                        guard let target else { return }
+                        isSaving = true
+                        failed = false
+                        Task {
+                            let ok = await vm.move(from: row, to: target, allWeeks: scope == .allWeeks)
+                            isSaving = false
+                            if ok { dismiss() } else { failed = true }
+                        }
+                    }
+                    .disabled(target == nil || isSaving)
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func scopeOption(_ option: MoveScope, title: String, detail: String?) -> some View {
+        Button { scope = option } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: scope == option ? "largecircle.fill.circle" : "circle")
+                    .foregroundColor(scope == option ? .forge : .appTextSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.appLabel).foregroundColor(.appTextPrimary)
+                    if let detail {
+                        Text(detail).font(.appCaption).foregroundColor(.statusOrange)
+                    }
+                }
+                Spacer()
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(scope == option ? .isSelected : [])
     }
 }
 
