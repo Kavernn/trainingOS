@@ -556,9 +556,13 @@ struct WeeklyMuscleVolume: Codable, Equatable, Identifiable {
     let mev: Int?
     let mav: Int?
     let mrv: Int?
+    /// false = muscle non suivi (serveur, weekly_volume.UNTRACKED_MUSCLES) : pas de statut,
+    /// hors badge et alertes ; ligne grisée, masquée si prévu = fait = 0.
+    let tracked: Bool
     let status: Status?
 
     var id: String { muscle }
+    var hasVolume: Bool { planned > 0 || done > 0 }
 }
 
 struct WeeklyUnreadableScheme: Codable, Equatable {
@@ -582,6 +586,12 @@ struct WeeklyVolume: Codable, Equatable {
 
     /// Muscles sous MEV (statut serveur) — même liste pour le badge et les barres.
     var belowMEV: [WeeklyMuscleVolume] { muscles.filter { $0.status == .below } }
+
+    /// Lignes affichées : muscles suivis avec seuils, plus tout muscle travaillé cette
+    /// semaine ; un muscle non suivi sans volume (prévu = fait = 0) est masqué.
+    var displayedMuscles: [WeeklyMuscleVolume] {
+        muscles.filter { $0.tracked ? ($0.mev != nil || $0.hasVolume) : $0.hasVolume }
+    }
     var aboveMAV: [WeeklyMuscleVolume] { muscles.filter { $0.status == .above } }
 
     func volume(for muscle: String) -> WeeklyMuscleVolume? { muscles.first { $0.muscle == muscle } }

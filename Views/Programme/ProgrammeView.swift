@@ -1253,8 +1253,8 @@ struct ProgrammeView: View {
     }
 
     private func volumeCard(_ volume: WeeklyVolume) -> some View {
-        // Muscles avec seuils, plus ceux sans seuil mais travaillés cette semaine.
-        let rows = volume.muscles.filter { $0.mev != nil || $0.planned > 0 || $0.done > 0 }
+        // Muscles suivis avec seuils, plus ceux travaillés cette semaine ; non suivi sans volume masqué.
+        let rows = volume.displayedMuscles
         let alerts = volumeAlertLines(volume)
         return VStack(alignment: .leading, spacing: 12) {
             ForEach(rows) { muscleVolume in
@@ -1286,7 +1286,7 @@ struct ProgrammeView: View {
     private func volumeBar(_ v: WeeklyMuscleVolume) -> some View {
         // Statut SERVEUR : sous MEV = orange, zone = vert, au-dessus MAV = rouge ;
         // sans seuil = gris. Remplissage = prévu / MAV ; texte = « prévu/MAV · faites X ».
-        let ratio = min(1.0, v.planned / Double(max(v.mav ?? Int(v.planned.rounded(.up)), 1)))
+        let ratio = min(1.0, v.planned / Double(max((v.tracked ? v.mav : nil) ?? Int(v.planned.rounded(.up)), 1)))
         let color: Color = {
             switch v.status {
             case .below?:  return .statusOrange
@@ -1295,13 +1295,14 @@ struct ProgrammeView: View {
             case nil:      return .appTextSecondary
             }
         }()
-        let target = v.mav.map { "/\($0)" } ?? ""
+        // Muscle non suivi : ligne grisée, sans seuil affiché.
+        let target = v.tracked ? (v.mav.map { "/\($0)" } ?? "") : ""
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 12) {
                 Text(v.muscle)
                     .frame(width: 110, alignment: .leading)
                     .font(.appLabel)
-                    .foregroundColor(.appTextPrimary)
+                    .foregroundColor(v.tracked ? .appTextPrimary : .appTextSecondary)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 4)
@@ -1325,7 +1326,7 @@ struct ProgrammeView: View {
                 .padding(.leading, 122)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(v.muscle) : \(WeeklyVolume.format(v.planned)) séries prévues\(v.mav.map { " sur \($0) maximum" } ?? ""), \(WeeklyVolume.format(v.done)) faites cette semaine.")
+        .accessibilityLabel("\(v.muscle)\(v.tracked ? "" : ", non suivi") : \(WeeklyVolume.format(v.planned)) séries prévues\(v.tracked ? (v.mav.map { " sur \($0) maximum" } ?? "") : ""), \(WeeklyVolume.format(v.done)) faites cette semaine.")
     }
 
     // Mésocycle — lecture pure. Les actions (démarrer, reset, appliquer scheme)

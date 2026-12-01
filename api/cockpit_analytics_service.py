@@ -176,7 +176,10 @@ def _build_targets_map(
         # `workload.muscle` est un nom canonique d'affichage (Pectoraux, Dos,
         # Arrière d'épaule, Abdominaux, …) — `landmarks_for_muscle` passe par
         # `_normalize_muscle` et résout directement quand la plage existe.
-        landmarks = landmarks_for_muscle(workload.muscle)
+        # Muscle non suivi (weekly_volume.UNTRACKED_MUSCLES, liste unique) : aucune plage
+        # → la carte Charge affiche « Pas de repère », jamais d'alerte.
+        from weekly_volume import UNTRACKED_MUSCLES
+        landmarks = None if workload.muscle in UNTRACKED_MUSCLES else landmarks_for_muscle(workload.muscle)
         seen[workload.muscle] = (
             {
                 "mev_week": landmarks["mev"],

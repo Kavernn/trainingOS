@@ -110,7 +110,7 @@ def test_zero_muscles_are_present_and_below_mev():
     r = compute([], {})
     names = [m["muscle"] for m in r["muscles"]]
     assert names[:3] == ["Pectoraux", "Dos", "Épaules"]
-    assert all(m["planned"] == 0 and m["status"] == "below" for m in r["muscles"] if m["mev"])
+    assert all(m["planned"] == 0 and m["status"] == "below" for m in r["muscles"] if m["mev"] and m["tracked"])
 
 
 class TestWeeklyVolumeRoute(BaseRouteTest):
@@ -150,3 +150,35 @@ class TestWeeklyVolumeRoute(BaseRouteTest):
     def test_no_active_program_is_409(self):
         with patch.object(self.db, "get_full_program", return_value={}):
             self.assertEqual(409, self.get("/api/weekly_volume").status_code)
+
+
+# Lot 3 — muscles non suivis (UNTRACKED_MUSCLES = {"Cou"}).
+
+NECK = {"Neck Curl": {"muscle_group": "Cou"}}
+
+
+def test_untracked_muscle_has_no_status_and_no_alert():
+    import weekly_volume
+    with patch("analytics_adapter.is_deload_day", return_value=False):
+        r = weekly_volume.compute_weekly_volume(
+            week_start="2026-03-09", week_end="2026-03-15",
+            effective_days=[_day("2026-03-09", "Neck")], program={"Neck": {"Neck Curl": "2x15"}},
+            catalog={**CATALOG, **NECK}, done_rows=[])
+    neck = muscle(r, "Cou")
+    assert neck["tracked"] is False
+    assert neck["status"] is None                 # 2 < MEV 4, mais aucune alerte
+    assert neck["planned"] == 2                   # toujours compté et affiché
+    assert all(m["tracked"] for m in r["muscles"] if m["muscle"] != "Cou")
+
+
+def test_cockpit_targets_skip_untracked_muscles():
+    from datetime import date
+    from cockpit_analytics_service import _build_targets_map
+    from muscle_workload_analytics import MuscleWorkload
+    def w(name):
+        return MuscleWorkload(muscle=name, direct_set_count=2, indirect_set_count=0, direct_exposure_count=1,
+                              indirect_exposure_count=0, session_count=1, active_day_count=1,
+                              last_exposure_date=date(2026, 3, 10), weekly_effective_sets=2.0)
+    targets = _build_targets_map((w("Cou"), w("Pectoraux")), ())
+    assert targets["Cou"] is None
+    assert targets["Pectoraux"] == {"mev_week": 8, "mav_week": 16, "mrv_week": 22}

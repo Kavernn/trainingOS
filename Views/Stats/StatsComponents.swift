@@ -800,7 +800,8 @@ struct StatsMuscleWorkloadRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let thisWeek {
+            // Muscle non suivi sans volume cette semaine : ligne masquée (même règle que Programme).
+            if let thisWeek, thisWeek.tracked || thisWeek.hasVolume {
                 Text(Self.thisWeekLabel(thisWeek))
                     .font(.appMicro.weight(.semibold))
                     .foregroundColor(.appTextSecondary).monospacedDigit()

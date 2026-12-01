@@ -481,12 +481,13 @@ final class ProgrammeViewModelTests: XCTestCase {
     nonisolated static let weeklyVolumeJSON = """
     {"week_start": "2026-11-30", "week_end": "2026-12-06",
      "muscles": [
-       {"muscle": "Pectoraux", "planned": 4, "done": 3, "mev": 8, "mav": 16, "mrv": 22, "status": "below"},
-       {"muscle": "Dos", "planned": 12, "done": 6, "mev": 10, "mav": 18, "mrv": 25, "status": "within"},
-       {"muscle": "Triceps", "planned": 2.5, "done": 1.5, "mev": 6, "mav": 14, "mrv": 18, "status": "below"},
-       {"muscle": "Quadriceps", "planned": 20, "done": 0, "mev": 8, "mav": 16, "mrv": 22, "status": "above"},
-       {"muscle": "Mollets", "planned": 0, "done": 0, "mev": 8, "mav": 16, "mrv": 20, "status": "below"},
-       {"muscle": "Hors repère", "planned": 3, "done": 0, "mev": null, "mav": null, "mrv": null, "status": null}],
+       {"muscle": "Pectoraux", "planned": 4, "done": 3, "mev": 8, "mav": 16, "mrv": 22, "tracked": true, "status": "below"},
+       {"muscle": "Dos", "planned": 12, "done": 6, "mev": 10, "mav": 18, "mrv": 25, "tracked": true, "status": "within"},
+       {"muscle": "Triceps", "planned": 2.5, "done": 1.5, "mev": 6, "mav": 14, "mrv": 18, "tracked": true, "status": "below"},
+       {"muscle": "Quadriceps", "planned": 20, "done": 0, "mev": 8, "mav": 16, "mrv": 22, "tracked": true, "status": "above"},
+       {"muscle": "Mollets", "planned": 0, "done": 0, "mev": 8, "mav": 16, "mrv": 20, "tracked": true, "status": "below"},
+       {"muscle": "Cou", "planned": 0, "done": 0, "mev": 4, "mav": 10, "mrv": 14, "tracked": false, "status": null},
+       {"muscle": "Hors repère", "planned": 3, "done": 0, "mev": null, "mav": null, "mrv": null, "tracked": true, "status": null}],
      "unreadable": [{"date": "2026-12-01", "slot": "morning", "session": "Push A",
                      "exercise": "Dips", "scheme": "1xmax"}],
      "unmapped": []}
@@ -607,5 +608,23 @@ final class ProgrammeViewModelTests: XCTestCase {
         vm.fullProgram = ["Push A": ["Bench": "4x8"]]
         await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
         XCTAssertEqual(server.reads, 0)
+    }
+
+    // MARK: - Lot 3 : muscle non suivi (tracked=false)
+
+    func test_untrackedMuscle_neverInBadge_hiddenWithoutVolume_greyedWithVolume() async throws {
+        let vm = ProgrammeViewModel(transport: volumeTransport())
+        await vm.loadWeeklyVolume()
+        let volume = try XCTUnwrap(vm.weeklyVolume)
+        XCTAssertFalse(vm.volumeAlerts.contains { $0.hasPrefix("Cou") }, "jamais dans le badge ni les alertes")
+        XCTAssertFalse(volume.displayedMuscles.contains { $0.muscle == "Cou" }, "masqué si prévu = fait = 0")
+        // Même muscle non suivi mais travaillé cette semaine : ligne affichée (grisée, sans statut).
+        let worked = WeeklyMuscleVolume(muscle: "Cou", planned: 2, done: 0, mev: 4, mav: 10, mrv: 14,
+                                        tracked: false, status: nil)
+        let withNeck = WeeklyVolume(weekStart: volume.weekStart, weekEnd: volume.weekEnd,
+                                    muscles: volume.muscles.filter { $0.muscle != "Cou" } + [worked],
+                                    unreadable: [], unmapped: [])
+        XCTAssertTrue(withNeck.displayedMuscles.contains(worked))
+        XCTAssertFalse(withNeck.belowMEV.contains(worked))
     }
 }

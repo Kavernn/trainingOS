@@ -14,7 +14,7 @@ Semaine = lundi → dimanche de la semaine en cours (planning effectif du lot 1)
   (`unmapped`).
 - fait : séries des logs de la semaine (mêmes lignes que les Stats).
 - statut (sur le prévu) : below (< MEV), within (MEV ≤ prévu ≤ MAV), above (> MAV) ;
-  None si le muscle n'a pas de seuils.
+  None si le muscle n'a pas de seuils ou n'est pas suivi (UNTRACKED_MUSCLES, tracked=False).
 """
 from __future__ import annotations
 
@@ -24,8 +24,12 @@ from typing import Any
 from muscle_workload_analytics import INDIRECT_SET_COEFFICIENT, summarize_muscle_workload
 from metric_semantics import DateWindow
 
-# Ordre d'affichage : celui de la table des noms canoniques (haut du corps → bas → tronc).
 _STATUS_BELOW, _STATUS_WITHIN, _STATUS_ABOVE = "below", "within", "above"
+
+# Muscles NON SUIVIS (noms d'affichage canoniques) : comptés et affichés (grisés), mais
+# jamais d'alerte : tracked=False, status=None, hors badge « sous MEV ». Liste UNIQUE,
+# lue aussi par la carte Charge des Stats (cockpit : pas de seuils → « Pas de repère »).
+UNTRACKED_MUSCLES = frozenset({"Cou"})
 
 
 def _status(planned: float, landmarks: dict | None) -> str | None:
@@ -90,6 +94,7 @@ def compute_weekly_volume(*, week_start: str, week_end: str, effective_days: lis
     muscles = []
     for name in names:
         landmarks = landmarks_for_muscle(name)
+        tracked = name not in UNTRACKED_MUSCLES
         planned_sets = _round(planned.get(name, 0.0))
         muscles.append({
             "muscle": name,
@@ -98,7 +103,8 @@ def compute_weekly_volume(*, week_start: str, week_end: str, effective_days: lis
             "mev": landmarks["mev"] if landmarks else None,
             "mav": landmarks["mav"] if landmarks else None,
             "mrv": landmarks["mrv"] if landmarks else None,
-            "status": _status(planned_sets, landmarks),
+            "tracked": tracked,
+            "status": _status(planned_sets, landmarks) if tracked else None,
         })
     return {"week_start": week_start, "week_end": week_end, "muscles": muscles,
             "unreadable": unreadable, "unmapped": sorted(unmapped)}
