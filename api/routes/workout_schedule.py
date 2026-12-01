@@ -514,8 +514,10 @@ def api_morning_schedule():
 def _effective_week_payload(program: dict, start: str, end: str) -> dict:
     import db as _db
     from planner import effective_days
+    from planner import get_today_date
+    from weekly_volume import mark_done
     return {"program_id": _db.get_active_program_id(), "start": start, "end": end,
-            "days": effective_days(start, end, program)}
+            "days": mark_done(effective_days(start, end, program), program or {}, get_today_date())}
 
 
 @workout_schedule_bp.route("/api/effective_week")

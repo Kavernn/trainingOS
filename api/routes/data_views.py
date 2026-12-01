@@ -475,7 +475,12 @@ def api_programme_data():
     if program_id and program_id == active_program_id:
         from planner import effective_days, planning_window
         start, end = planning_window()
-        effective_week = {"start": start, "end": end, "days": effective_days(start, end, flat_program)}
+        from planner import get_today_date
+        from weekly_volume import mark_done
+        # done / actual par créneau (séance réellement enregistrée) : écran Semaine (lot 5).
+        effective_week = {"start": start, "end": end,
+                          "days": mark_done(effective_days(start, end, flat_program), flat_program,
+                                            get_today_date())}
     return jsonify({
         "effective_week":      effective_week,
         "full_program":        flat_program,

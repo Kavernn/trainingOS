@@ -117,11 +117,9 @@ def compute_weekly_volume(*, week_start: str, week_end: str, effective_days: lis
 _DONE_SLOTS = {"morning": "morning", "evening": "evening"}   # bonus : hors prévu
 
 
-def days_with_done_sessions(effective_days: list[dict], done_sessions: list[dict],
-                            program_names, today: str) -> list[dict]:
-    """Jours passés (< today) : la séance du créneau = celle réellement faite ce jour-là
-    (None si rien, ou si elle n'appartient pas au programme). Aujourd'hui et après :
-    planning effectif inchangé. Calcul pur."""
+def done_by_slot(done_sessions: list[dict], program_names) -> dict[tuple[str, str], str | None]:
+    """{(date, créneau): séance du programme faite (None si hors programme)} — une clé
+    présente = une séance a été enregistrée sur ce créneau ce jour-là. Bonus exclus."""
     from session_names import canonical_session_name
     by_canonical = {canonical_session_name(n): n for n in program_names}
     done: dict[tuple[str, str], str | None] = {}
@@ -131,6 +129,15 @@ def days_with_done_sessions(effective_days: list[dict], done_sessions: list[dict
             continue
         done[(str(row["date"])[:10], slot)] = by_canonical.get(
             canonical_session_name(row.get("session_name") or ""))
+    return done
+
+
+def days_with_done_sessions(effective_days: list[dict], done_sessions: list[dict],
+                            program_names, today: str) -> list[dict]:
+    """Jours passés (< today) : la séance du créneau = celle réellement faite ce jour-là
+    (None si rien, ou si elle n'appartient pas au programme). Aujourd'hui et après :
+    planning effectif inchangé. Calcul pur."""
+    done = done_by_slot(done_sessions, program_names)
     days = []
     for day in effective_days:
         if day["date"] >= today:
@@ -141,10 +148,11 @@ def days_with_done_sessions(effective_days: list[dict], done_sessions: list[dict
     return days
 
 
-def _done_sessions(client: Any, start: str, today: str) -> list[dict]:
-    """Séances faites de lundi à hier. Erreur de lecture ⇒ exception (jamais « rien fait »)."""
+def _done_sessions(client: Any, start: str, before: str) -> list[dict]:
+    """Séances enregistrées de `start` à la veille de `before`. Erreur de lecture ⇒
+    exception (jamais « rien fait »)."""
     resp = (client.table("workout_sessions").select("date,session_name,session_type")
-            .gte("date", start).lt("date", today).execute())
+            .gte("date", start).lt("date", before).execute())
     if resp.data is None:
         raise RuntimeError("Séances de la semaine illisibles")
     return resp.data
@@ -173,3 +181,31 @@ def load_weekly_volume(client: Any, today: str | None = None) -> dict:
     return compute_weekly_volume(week_start=start, week_end=end,
                                  effective_days=days,
                                  program=program, catalog=catalog, done_rows=rows)
+
+
+def mark_done(days: list[dict], program_names, today: str) -> list[dict]:
+    """Semaine effective enrichie, créneau par créneau : `done` (une séance a été enregistrée
+    sur ce créneau ce jour-là ; False pour un jour futur) et `actual` (séance du programme
+    faite, même règle que le volume). Lecture illisible ⇒ done None (jamais « rien fait »)."""
+    from datetime import date as _date, timedelta as _td
+    import db as _db
+    if not days:
+        return days
+    tomorrow = (_date.fromisoformat(today) + _td(days=1)).isoformat()
+    try:
+        done = done_by_slot(_done_sessions(_db._client, days[0]["date"], tomorrow), program_names)
+        readable = True
+    except Exception:
+        done, readable = {}, False
+    out = []
+    for day in days:
+        entry = dict(day)
+        for slot in ("morning", "evening"):
+            key = (day["date"], slot)
+            if day["date"] > today:
+                flag = False
+            else:
+                flag = (key in done) if readable else None
+            entry[slot] = {**day[slot], "done": flag, "actual": done.get(key)}
+        out.append(entry)
+    return out

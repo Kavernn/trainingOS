@@ -20,6 +20,11 @@ class PlanningBase(BaseRouteTest):
         self.store["morning_schedule"] = {"Sam": "A", "Dim": "B", "Lun": "A"}
         self.store["evening_schedule"] = {"Sam": "Core"}
 
+    @staticmethod
+    def slot(s):
+        """Résolution du créneau (done / actual : séance enregistrée, testés à part)."""
+        return {k: s[k] for k in ("session", "planned", "modified")}
+
     def day(self, payload, date):
         return next(d for d in payload["days"] if d["date"] == date)
 
@@ -36,13 +41,13 @@ class TestResolution(PlanningBase):
     def test_dated_change_wins_over_weekly_plan(self):
         self.store["planning_changes"] = {("test-program-id", "2026-03-14", "morning"): "Libre"}
         sam = self.day(self.week(), "2026-03-14")
-        self.assertEqual({"session": "Libre", "planned": "A", "modified": True}, sam["morning"])
-        self.assertEqual({"session": "Core", "planned": "Core", "modified": False}, sam["evening"])
+        self.assertEqual({"session": "Libre", "planned": "A", "modified": True}, self.slot(sam["morning"]))
+        self.assertEqual({"session": "Core", "planned": "Core", "modified": False}, self.slot(sam["evening"]))
 
     def test_dated_rest_is_explicit(self):
         self.store["planning_changes"] = {("test-program-id", "2026-03-15", "morning"): None}
         dim = self.day(self.week(), "2026-03-15")
-        self.assertEqual({"session": None, "planned": "B", "modified": True}, dim["morning"])
+        self.assertEqual({"session": None, "planned": "B", "modified": True}, self.slot(dim["morning"]))
 
     def test_week_covers_current_and_next_week(self):
         payload = self.week()
@@ -74,7 +79,7 @@ class TestChanges(PlanningBase):
         payload = self.week()
         self.assertEqual("Libre", self.day(payload, "2026-03-14")["morning"]["session"])
         self.assertEqual({"session": "A", "planned": "A", "modified": False},
-                         self.day(payload, "2026-03-21")["morning"])
+                         self.slot(self.day(payload, "2026-03-21")["morning"]))
 
     def test_always_modifies_weekly_plan(self):
         r = self.change({"action": "set", "scope": "always", "date": "2026-03-15",
@@ -84,7 +89,7 @@ class TestChanges(PlanningBase):
         payload = self.json(r)
         for date in ("2026-03-15", "2026-03-22"):
             self.assertEqual({"session": "Libre", "planned": "Libre", "modified": False},
-                             self.day(payload, date)["morning"])
+                             self.slot(self.day(payload, date)["morning"]))
 
     def test_always_clears_dated_change_of_that_slot(self):
         self.store["planning_changes"] = {("test-program-id", "2026-03-15", "morning"): "Core"}
@@ -308,3 +313,25 @@ class TestOldOverrideRemoved(PlanningBase):
         self.store["profile"] = {"session_override": '{"date": "2026-03-14", "session": "Libre"}'}
         from planner import sessions_for_date
         self.assertEqual("A", sessions_for_date("2026-03-14", {"A": {}, "Libre": {}})[0])
+
+
+class TestDoneFlags(PlanningBase):
+    """Lot 5 : chaque créneau dit si une séance a été enregistrée (done) et laquelle (actual)."""
+
+    def test_done_and_actual_follow_logged_sessions(self):
+        rows = [{"date": "2026-03-13", "session_name": "Vendredi A", "session_type": "morning"},
+                {"date": "2026-03-14", "session_name": "Bonus", "session_type": "bonus"}]
+        with patch("weekly_volume._done_sessions", return_value=rows):
+            payload = self.week()
+        fri = self.day(payload, "2026-03-13")
+        self.assertEqual((True, "A"), (fri["morning"]["done"], fri["morning"]["actual"]))
+        self.assertEqual((False, None), (fri["evening"]["done"], fri["evening"]["actual"]))
+        sat = self.day(payload, "2026-03-14")
+        self.assertFalse(sat["morning"]["done"], "bonus : pas un créneau du planning")
+        self.assertFalse(self.day(payload, "2026-03-16")["morning"]["done"], "jour futur")
+
+    def test_unreadable_sessions_give_null_never_false(self):
+        with patch("weekly_volume._done_sessions", side_effect=RuntimeError("down")):
+            payload = self.week()
+        self.assertIsNone(self.day(payload, "2026-03-13")["morning"]["done"])
+        self.assertFalse(self.day(payload, "2026-03-16")["morning"]["done"])
