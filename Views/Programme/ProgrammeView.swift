@@ -281,6 +281,12 @@ struct ProgrammeView: View {
                                 onDismiss: { vm.mutationError = nil })
                                 .padding(.top, 8)
                         }
+                        if let msg = vm.loadError {
+                            ErrorBannerView(error: msg,
+                                onRetry: { Task { await vm.loadData(programId: vm.loadedProgramId.isEmpty ? nil : vm.loadedProgramId, mode: .refresh, invalidate: true) } },
+                                onDismiss: { vm.loadError = nil })
+                                .padding(.top, 8)
+                        }
                         if let msg = vm.suggestionsError {
                             ErrorBannerView(error: msg,
                                 onRetry: { Task { await vm.loadSuggestions() } },

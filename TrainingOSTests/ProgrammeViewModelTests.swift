@@ -617,6 +617,7 @@ final class ProgrammeViewModelTests: XCTestCase {
     final class StructureServer {
         var program: [String: [String: String]]
         var programmeReads = 0
+        var failProgramme = false
         init(_ program: [String: [String: String]]) { self.program = program }
         func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
             let url = request.url!
@@ -625,6 +626,7 @@ final class ProgrammeViewModelTests: XCTestCase {
             switch url.path {
             case "/api/programme_data":
                 programmeReads += 1
+                if failProgramme { status = 503; break }
                 body = try JSONSerialization.data(withJSONObject: [
                     "active_program_id": "p1", "current_program_id": "p1",
                     "full_program": program, "schedule": [String: String](),
@@ -675,6 +677,22 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(server.programmeReads, 1)
         XCTAssertEqual(vm.fullProgram["Push A"], server.program["Push A"])
         XCTAssertNil(vm.mutationError)
+    }
+
+    /// Rechargement raté : signalé, jamais avalé ; l'écran garde le dernier état connu.
+    func test_failedProgrammeReload_isSignalled_notSwallowed() async {
+        let server = StructureServer(["Push A": ["Bench": "3x5"]])
+        let vm = vmOnStructureServer(server) { _ in }
+        await vm.loadData()
+        XCTAssertNil(vm.loadError)
+        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "3x5"])
+        server.failProgramme = true
+        await vm.refreshActiveProgramme()
+        XCTAssertNotNil(vm.loadError)
+        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "3x5"], "dernier état connu conservé")
+        server.failProgramme = false
+        await vm.refreshActiveProgramme()
+        XCTAssertNil(vm.loadError, "effacé au chargement réussi suivant")
     }
 
     // MARK: - Bug prod 2026-12-01 : « Annuler » impossible une fois l'envoi parti

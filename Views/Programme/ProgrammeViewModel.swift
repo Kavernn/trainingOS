@@ -183,6 +183,9 @@ final class ProgrammeViewModel: ObservableObject {
     /// Message explicite du dernier échec d'écriture (l'écran est déjà revenu
     /// à l'état d'avant). nil = rien à signaler. Effacé par la bannière.
     @Published var mutationError: String?
+    /// Dernier chargement du programme raté (jamais avalé) : l'écran garde l'état
+    /// précédent mais le DIT. nil après un chargement réussi.
+    @Published var loadError: String?
     /// Flag "activation de programme en cours" — disable le bouton.
     @Published var isSettingActive: Bool = false
     /// Toast success 1.5s — muté par showSaveSuccess.
@@ -450,6 +453,7 @@ final class ProgrammeViewModel: ObservableObject {
             // intervening await.
             if loadedProgramId != currentId { programSuggestions = [:] }
             applyJSON(json)
+            loadError = nil
             todayPlans = [:]
             eveningSchedule = currentId == activeId ? evening.filter { fullProgram[$0.value] != nil } : evening
             planningRevision += 1
@@ -477,7 +481,12 @@ final class ProgrammeViewModel: ObservableObject {
             if current(), currentId == activeId { await loadWeeklyVolume(); await loadMesocycle() }
             else if current() { weeklyVolume = nil; weeklyVolumeError = nil; mesocycle = nil; mesocycleError = nil }
             if current() { await migrateLegacyCycleStartDateIfNeeded() }
-        } catch { /* A cancelled/failed refresh retains the entire last presentation. */ }
+        } catch {
+            // Lecture remplacée par une plus récente / annulée : rien à signaler.
+            guard current(), !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
+            // L'écran garde le dernier état connu, mais l'échec est visible.
+            loadError = "Programme non rechargé — l'affichage peut être périmé. Tire vers le bas pour réessayer."
+        }
     }
 
     func loadSuggestions() async {
