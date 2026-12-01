@@ -255,6 +255,36 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNotNil(vm.mutationError)
     }
 
+    // MARK: - Incident 2026-12-01 : un créneau modifie TOUTES les semaines → confirmation d'abord
+
+    func test_slotAssignment_writesNothingBeforeConfirmation() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.schedule = ["Mar": "Pull A"]
+        vm.requestAssignment(day: "Mar", evening: false, seance: "Push A")
+        XCTAssertEqual(vm.pendingAssignment?.message,
+                       "Chaque mardi matin : « Push A ». Ce changement modifie ton planning de toutes les semaines.")
+        XCTAssertEqual(ProgrammeViewModel.PendingAssignment.title, "S'applique à toutes les semaines")
+        XCTAssertEqual(calls.morning, 0, "aucune écriture avant confirmation")
+        vm.cancelAssignment()
+        XCTAssertNil(vm.pendingAssignment)
+        XCTAssertEqual(vm.schedule["Mar"], "Pull A")
+        XCTAssertEqual(calls.morning, 0)
+    }
+
+    func test_slotAssignment_confirmedWritesOnce_evenIfAlertDismissedFirst() async throws {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        vm.requestAssignment(day: "Jeu", evening: true, seance: nil)
+        XCTAssertEqual(vm.pendingAssignment?.message,
+                       "Chaque jeudi soir : repos. Ce changement modifie ton planning de toutes les semaines.")
+        let pending = try XCTUnwrap(vm.pendingAssignment)
+        vm.cancelAssignment()   // l'alerte se ferme avant que la tâche d'écriture ne s'exécute
+        await vm.confirmAssignment(pending)
+        XCTAssertEqual(calls.evening, 1)
+        XCTAssertEqual(calls.morning, 0)
+    }
+
     func test_assignMorning_failure_restoresSlot() async {
         let vm = vmWithWriter(fail: true)
         vm.schedule = ["Lun": "Push A"]

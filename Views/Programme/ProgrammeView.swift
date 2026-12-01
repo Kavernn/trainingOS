@@ -254,15 +254,15 @@ struct ProgrammeView: View {
 
     // Assignation AM/PM depuis les rows Structure. nil = vider le créneau.
     // AM : "Repos" est la convention "pas de séance" côté schedule ; PM : suppression clé.
+    // Confirmation explicite « S'applique à toutes les semaines » AVANT l'écriture
+    // (vm.pendingAssignment → alerte). « Cette semaine seulement » : lot 5.
     private func assignAM(seance: String?) {
         guard isSelectedProgramActive else { return }
-        let day = selectedDay
-        Task { await vm.assignMorning(day: day, seance: seance) }
+        vm.requestAssignment(day: selectedDay, evening: false, seance: seance)
     }
     private func assignPM(seance: String?) {
         guard isSelectedProgramActive else { return }
-        let day = selectedDay
-        Task { await vm.assignEvening(day: day, seance: seance) }
+        vm.requestAssignment(day: selectedDay, evening: true, seance: seance)
     }
 
     // orderedSeances migré dans vm — computed sur vm.fullProgram + TrainingDoctrine.
@@ -428,6 +428,16 @@ struct ProgrammeView: View {
             } message: {
                 Text("Tous les exercices de cette séance seront supprimés. Cette action est irréversible.")
             }
+            // ── Créneau du planning : s'applique à toutes les semaines ──
+            .alert(ProgrammeViewModel.PendingAssignment.title, isPresented: pendingAssignmentBinding,
+                   presenting: vm.pendingAssignment) { pending in
+                Button("Modifier toutes les semaines") {
+                    Task { await vm.confirmAssignment(pending) }
+                }
+                Button("Annuler", role: .cancel) { vm.cancelAssignment() }
+            } message: { pending in
+                Text(pending.message)
+            }
             // ── Créer programme ──────────────────────────────────
             .alert("Nouveau programme", isPresented: $showCreateProgram) {
                 TextField("Nom du programme", text: $newProgramName)
@@ -557,6 +567,13 @@ struct ProgrammeView: View {
         //     pas à « réparer » machinalement).
         var seen = Set<String>()
         return vm.orderedSeances.filter { seen.insert($0).inserted }
+    }
+
+    private var pendingAssignmentBinding: Binding<Bool> {
+        Binding(
+            get: { vm.pendingAssignment != nil },
+            set: { if !$0 { vm.cancelAssignment() } }
+        )
     }
 
     private var renameSeanceBinding: Binding<Bool> {

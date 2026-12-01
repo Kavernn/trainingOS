@@ -757,6 +757,40 @@ final class ProgrammeViewModel: ObservableObject {
 
     // MARK: - Mutations planning
 
+    /// Assignation de créneau en attente de confirmation : elle modifie le planning HEBDO
+    /// (toutes les semaines). Rien n'est écrit avant `confirmAssignment` (incident
+    /// 2026-12-01 : un « décalage de semaine » avait remplacé Pull A pour toujours).
+    struct PendingAssignment: Equatable {
+        let day: String
+        let evening: Bool
+        let seance: String?
+        static let title = "S'applique à toutes les semaines"
+        var message: String {
+            let names = ["Lun": "lundi", "Mar": "mardi", "Mer": "mercredi", "Jeu": "jeudi",
+                         "Ven": "vendredi", "Sam": "samedi", "Dim": "dimanche"]
+            let what = seance.map { "« \(SessionNameFormat.display($0)) »" } ?? "repos"
+            return "Chaque \(names[day] ?? day) \(evening ? "soir" : "matin") : \(what). Ce changement modifie ton planning de toutes les semaines."
+        }
+    }
+    @Published private(set) var pendingAssignment: PendingAssignment?
+
+    func requestAssignment(day: String, evening: Bool, seance: String?) {
+        pendingAssignment = PendingAssignment(day: day, evening: evening, seance: seance)
+    }
+
+    func cancelAssignment() { pendingAssignment = nil }
+
+    /// `pending` est passé explicitement : l'alerte remet sa présentation à faux (donc
+    /// cancelAssignment) avant que la tâche d'écriture ne s'exécute.
+    func confirmAssignment(_ pending: PendingAssignment) async {
+        pendingAssignment = nil
+        if pending.evening {
+            await assignEvening(day: pending.day, seance: pending.seance)
+        } else {
+            await assignMorning(day: pending.day, seance: pending.seance)
+        }
+    }
+
     /// Assigne (ou vide si nil) le créneau du matin de `day`. Échec → le créneau
     /// revient à sa valeur d'avant + message.
     func assignMorning(day: String, seance: String?) async {
