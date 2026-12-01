@@ -30,13 +30,16 @@ struct ProgrammeWriter {
     var evening: ([String: String], String) async throws -> Void
     /// Prévient les autres écrans (dashboard, Séance) qu'un nom du planning actif a changé.
     var planningChanged: @MainActor () -> Void = {}
+    /// POST mésocycle (démarrer, prendre / annuler une décharge) — lot 4.
+    var mesocycle: (String, [String: Any]) async throws -> Void = { _, _ in }
 
     @MainActor static var live: ProgrammeWriter {
         ProgrammeWriter(
             programme: { try await APIService.shared.postProgrammeMutation($0) },
             morning: { try await APIService.shared.saveMorningSchedule($0, programId: $1) },
             evening: { try await APIService.shared.saveEveningSchedule($0, programId: $1) },
-            planningChanged: { APIService.shared.publishActivePlanningChange() }
+            planningChanged: { APIService.shared.publishActivePlanningChange() },
+            mesocycle: { try await APIService.shared.postMesocycle(path: $0, body: $1) }
         )
     }
 }
@@ -234,6 +237,56 @@ final class ProgrammeViewModel: ObservableObject {
         }.sorted()
     }
 
+    // MARK: - Mésocycle (lot 4) — horloge unique serveur, aucune horloge locale
+
+    @Published private(set) var mesocycle: MesocycleState?
+    @Published private(set) var mesocycleError: String?
+
+    func loadMesocycle() async {
+        do {
+            var request = URLRequest(url: try APIService.shared.buildURL(path: "/api/mesocycle"),
+                                     cachePolicy: .reloadIgnoringLocalCacheData)
+            request.timeoutInterval = 15
+            let (data, response) = try await transport(request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+                let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+                throw APIError.serverError(code, message ?? "GET /api/mesocycle")
+            }
+            mesocycle = try JSONDecoder().decode(MesocycleState.self, from: data)
+            mesocycleError = nil
+        } catch {
+            mesocycle = nil
+            mesocycleError = "Mésocycle indisponible — \(APIError.userMessage(for: error))"
+        }
+    }
+
+    func startMesocycle() async {
+        await mesocycleAction("/api/mesocycle/start", failure: "Mésocycle non démarré")
+    }
+
+    func planDeload() async {
+        await mesocycleAction("/api/mesocycle/deload", failure: "Décharge non planifiée")
+    }
+
+    func cancelDeload() async {
+        await mesocycleAction("/api/mesocycle/deload/cancel", failure: "Décharge non annulée")
+    }
+
+    /// Aucun affichage optimiste : succès → relecture serveur ; échec → message, état inchangé.
+    private func mesocycleAction(_ path: String, failure: String) async {
+        mutationCount += 1
+        lastSaveError = false
+        defer { mutationCount = max(0, mutationCount - 1) }
+        do {
+            try await writer.mesocycle(path, [:])
+        } catch {
+            fail(failure, error)
+            return
+        }
+        await loadMesocycle()
+    }
+
     /// Après toute édition RÉUSSIE de la structure du programme actif : relit le volume
     /// serveur. Échec de la relecture ⇒ weeklyVolume = nil (« Indisponible »), jamais
     /// l'ancien chiffre. Programme consulté non actif : pas de volume de semaine.
@@ -421,8 +474,8 @@ final class ProgrammeViewModel: ObservableObject {
                 }
             }
             // Volume de la semaine : programme ACTIF seulement (planning effectif).
-            if current(), currentId == activeId { await loadWeeklyVolume() }
-            else if current() { weeklyVolume = nil; weeklyVolumeError = nil }
+            if current(), currentId == activeId { await loadWeeklyVolume(); await loadMesocycle() }
+            else if current() { weeklyVolume = nil; weeklyVolumeError = nil; mesocycle = nil; mesocycleError = nil }
             if current() { await migrateLegacyCycleStartDateIfNeeded() }
         } catch { /* A cancelled/failed refresh retains the entire last presentation. */ }
     }

@@ -119,11 +119,10 @@ fileprivate enum Phase: String, CaseIterable {
         return all[(i + 1) % all.count]
     }
 
-    static func at(week: Int) -> Phase {
-        let w = max(1, week)
-        // Fallback .peak : plus de deload calendaire (décision 2026-11).
-        // phase='deload' vient uniquement du backend (is_deload_today, deload_periods).
-        return Phase.allCases.first { $0.weeks.contains(w) } ?? .peak
+    /// Phase reçue du serveur (« accumulation », « deload »…) ; nil si inconnue.
+    init?(serverKey: String) {
+        guard let phase = Phase.allCases.first(where: { $0.rawValue.lowercased() == serverKey.lowercased() }) else { return nil }
+        self = phase
     }
 }
 
@@ -166,13 +165,6 @@ struct ProgrammeView: View {
     @State private var renameSeanceName = ""
     @AppStorage("programme_clipboard")      private var clipboardData: String = "{}"
     @AppStorage("programme_clipboard_name") private var clipboardName: String = ""
-    // Source unique : vm.cycleStartDate (@Published, hydraté depuis /api/programme_data).
-    // Le @AppStorage("periodisation_start") legacy est migré au premier load via
-    // ProgrammeViewModel.migrateLegacyCycleStartDateIfNeeded — cette computed
-    // laisse les 4 readers inchangés (ils lisent .isEmpty comme avant).
-    private var periodisationStart: String { vm.cycleStartDate ?? "" }
-    @State private var showResetMesocycle = false
-    @State private var showApplyPhaseConfirm = false
     @State private var expandedWeekSlot: String? = nil
 
     private var clipboard: [String: String] {
@@ -194,23 +186,9 @@ struct ProgrammeView: View {
         Task { await vm.addExercises(seance: seance, exercises: pasted.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }) }
     }
 
-    // MARK: - Périodisation (enum Phase = source unique au niveau fichier)
-    private var mesocycleWeek: Int {
-        guard !periodisationStart.isEmpty,
-              let start = DateFormatter.isoDate.date(from: periodisationStart) else { return 0 }
-        let days = Int(Date().timeIntervalSince(start) / 86400)
-        return max(1, days / 7 + 1)
-    }
-    private var currentPhase: Phase { Phase.at(week: mesocycleWeek) }
-
-    private func applyPhaseScheme() async {
-        let scheme = currentPhase.shortScheme
-        for (seance, exercises) in vm.fullProgram {
-            for exercise in exercises.keys {
-                await vm.editExercise(seance: seance, oldName: exercise, newName: exercise, scheme: scheme)
-            }
-        }
-    }
+    // MARK: - Périodisation : semaine et phase viennent du serveur (vm.mesocycle,
+    // horloge unique) ; l'enum Phase ne sert plus qu'aux textes affichés.
+    private var serverPhase: Phase? { vm.mesocycle?.cycle.flatMap { Phase(serverKey: $0.phase) } }
 
     // Accordion Structure : une seule séance dépliée à la fois. nil = tout replié
     // (défaut). Rempli par tap header, ou auto après createSeance pour amener
@@ -471,22 +449,6 @@ struct ProgrammeView: View {
             } message: {
                 Text("Tous les exercices de cette séance seront supprimés. Cette action est irréversible.")
             }
-            .alert(applyPhaseTitle, isPresented: $showApplyPhaseConfirm) {
-                Button("Appliquer", role: .destructive) {
-                    Task { await applyPhaseScheme() }
-                }
-                Button("Annuler", role: .cancel) {}
-            } message: {
-                Text("Tous les exercices du programme passeront au scheme \(currentPhase.shortScheme). Cette action est réversible exercice par exercice.")
-            }
-            .alert("Nouveau mésocycle ?", isPresented: $showResetMesocycle) {
-                Button("Recommencer", role: .destructive) {
-                    Task { await vm.saveCycleStartDate(DateFormatter.isoDate.string(from: Date())) }
-                }
-                Button("Annuler", role: .cancel) {}
-            } message: {
-                Text("La semaine 1 recommencera à partir d'aujourd'hui.")
-            }
             // ── Créer programme ──────────────────────────────────
             .alert("Nouveau programme", isPresented: $showCreateProgram) {
                 TextField("Nom du programme", text: $newProgramName)
@@ -633,7 +595,6 @@ struct ProgrammeView: View {
     }
 
     private var deleteSeanceTitle: String  { "Supprimer \(deleteSeanceTarget ?? "") ?" }
-    private var applyPhaseTitle: String    { "Appliquer \(currentPhase.rawValue) (\(currentPhase.shortScheme)) ?" }
     private var deleteProgramTitle: String { "Supprimer \(deleteProgramTarget?.name ?? "") ?" }
     private var deleteProgramNameMatches: Bool {
         guard let name = deleteProgramTarget?.name else { return false }
@@ -710,7 +671,6 @@ struct ProgrammeView: View {
     // Seuls handlers async encore en vue : delegate au VM après logique UI-locale.
     //  - deleteWithUndo : delete local optimiste + task 4s → vm.deleteExercise.
     //  - undoDelete : cancel task + restore local, zéro POST.
-    //  - applyPhaseScheme (plus haut) : loop → vm.editExercise.
     //  - pasteSeance (plus haut) : clipboard @AppStorage → vm.addExercises.
 
     /// Flush immédiat du delete-undo en attente : cancel le Task différé et
@@ -1097,12 +1057,7 @@ struct ProgrammeView: View {
                 Image(systemName: "waveform.path.ecg").foregroundColor(.forge)
                 Text("Mésocycle").font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Spacer()
-                if periodisationStart.isEmpty {
-                    Text("Non démarré").font(.appLabel).foregroundColor(.appTextSecondary)
-                } else {
-                    Text("\(currentPhase.verb) · S\(mesocycleWeek)")
-                        .font(.appLabel).foregroundColor(.appTextSecondary)
-                }
+                Text(mesocycleRowText).font(.appLabel).foregroundColor(.appTextSecondary)
                 Image(systemName: "chevron.right").foregroundColor(.appTextSecondary)
             }
             .frame(height: 44)
@@ -1110,6 +1065,14 @@ struct ProgrammeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var mesocycleRowText: String {
+        guard let state = vm.mesocycle else { return vm.mesocycleError == nil ? "…" : "Indisponible" }
+        guard let cycle = state.cycle else { return "Non démarré" }
+        if state.deload.active != nil { return "Décharge · S\(cycle.week)" }
+        let verb = serverPhase?.verb ?? cycle.phaseLabel
+        return state.suggestion.suggested ? "\(verb) · S\(cycle.week) · décharge suggérée" : "\(verb) · S\(cycle.week)"
     }
 
     private var emptyProgrammePlaceholder: some View {
@@ -1329,8 +1292,8 @@ struct ProgrammeView: View {
         .accessibilityLabel("\(v.muscle)\(v.tracked ? "" : ", non suivi") : \(WeeklyVolume.format(v.planned)) séries prévues\(v.tracked ? (v.mav.map { " sur \($0) maximum" } ?? "") : ""), \(WeeklyVolume.format(v.done)) faites cette semaine.")
     }
 
-    // Mésocycle — lecture pure. Les actions (démarrer, reset, appliquer scheme)
-    // vivent dans le tab Structure (mesocycleActions).
+    // Mésocycle — lecture pure (état serveur /api/mesocycle). Les actions (démarrer,
+    // prendre / annuler une décharge) vivent dans le tab Structure (mesocycleActions).
 
     private var mesocycleSection: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1339,64 +1302,80 @@ struct ProgrammeView: View {
         }
     }
 
+    private func mesocycleMessage(_ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "waveform.path.ecg").foregroundColor(.appTextSecondary)
+            Text(text).font(.appLabel).foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+        }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, .appCardInsetV)
+        .glassCard()
+    }
+
     @ViewBuilder
     private var mesocycleCard: some View {
-        if periodisationStart.isEmpty {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform.path.ecg")
-                    .foregroundColor(.appTextSecondary)
-                Text("Aucun mésocycle en cours.")
-                    .font(.appLabel)
-                    .foregroundColor(.appTextSecondary)
-                Spacer()
+        if let state = vm.mesocycle {
+            if let cycle = state.cycle {
+                mesocycleCycleCard(state: state, cycle: cycle)
+            } else {
+                mesocycleMessage("Aucun mésocycle en cours.")
             }
-            .padding(.horizontal, .appCardInsetH)
-            .padding(.vertical, .appCardInsetV)
-            .glassCard()
         } else {
-            let phase = currentPhase
-            // Au-delà de S10, Peak prolongé : libellé honnête 'Peak · semaine N',
-            // pas 'S9-S10'. La décharge arrive au moment choisi, pas calendaire.
-            let weekLabel: String = {
-                if phase == .peak && mesocycleWeek > 10 { return "Peak · semaine \(mesocycleWeek)" }
-                return "Semaine \(mesocycleWeek)"
-            }()
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(weekLabel)
-                        .font(.appBody.weight(.semibold))
-                        .foregroundColor(.appTextPrimary)
-                    Spacer()
-                    AppBadge(phase.rawValue.uppercased(), role: phase.badgeRole)
-                }
-                Text(phase.verb)
-                    .font(.appBody.weight(.semibold))
-                    .foregroundColor(.appTextPrimary)
-                Text(phase.scheme)
-                    .font(.appLabel)
-                    .foregroundColor(.appTextSecondary)
-                Text("Repos \(phase.rest)")
-                    .font(.appLabel)
-                    .foregroundColor(.appTextSecondary)
-                Rectangle()
-                    .fill(Color.appTextSecondary.opacity(0.10))
-                    .frame(height: .appHairline)
-                Text(phase.why)
-                    .font(.appLabel)
-                    .italic()
-                    .foregroundColor(.appTextSecondary)
-            }
-            .padding(.horizontal, .appCardInsetH)
-            .padding(.vertical, .appCardInsetV)
-            .glassCard()
+            mesocycleMessage(vm.mesocycleError ?? "Mésocycle en cours de chargement…")
         }
     }
 
-    // MARK: - Tab Structure (édition pure — clôture Direction B)
-
-    private var totalExoCount: Int {
-        vm.fullProgram.values.reduce(0) { $0 + $1.count }
+    private func mesocycleCycleCard(state: MesocycleState, cycle: MesocycleState.Cycle) -> some View {
+        let phase = Phase(serverKey: cycle.phase)
+        let active = state.suggestion.signals.filter(\.active)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Semaine \(cycle.week)")
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                Spacer()
+                AppBadge(cycle.phaseLabel.uppercased(), role: phase?.badgeRole ?? .info)
+            }
+            if let phase {
+                Text(phase.verb).font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
+                Text(phase.scheme).font(.appLabel).foregroundColor(.appTextSecondary)
+                Text("Repos \(phase.rest)").font(.appLabel).foregroundColor(.appTextSecondary)
+            }
+            Rectangle().fill(Color.appTextSecondary.opacity(0.10)).frame(height: .appHairline)
+            if let window = state.deload.active {
+                Text("Décharge en cours jusqu'au \(MesocycleState.shortDate(window.end)).")
+                    .font(.appLabel.weight(.semibold)).foregroundColor(.forge)
+            } else if let window = state.deload.planned {
+                Text("Décharge planifiée du \(MesocycleState.shortDate(window.start)) au \(MesocycleState.shortDate(window.end)).")
+                    .font(.appLabel.weight(.semibold)).foregroundColor(.forge)
+            } else {
+                Text(state.suggestion.suggested ? "Décharge suggérée : oui" : "Décharge suggérée : non")
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(state.suggestion.suggested ? .statusOrange : .appTextSecondary)
+                ForEach(active) { signal in
+                    Text("• \(Self.signalText(signal))")
+                        .font(.appCaption).foregroundColor(.appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, .appCardInsetV)
+        .glassCard()
     }
+
+    /// « Semaines depuis le début du mésocycle : 7 (seuil ≥ 6) » ; détail des exercices si présent.
+    static func signalText(_ signal: MesocycleState.Signal) -> String {
+        var text = signal.label
+        if let value = signal.value { text += " : \(WeeklyVolume.format(value))" }
+        if let threshold = signal.threshold { text += " (seuil \(threshold))" }
+        if let detail = signal.detail, !detail.isEmpty { text += " — \(detail.joined(separator: ", "))" }
+        return text
+    }
+
+    // MARK: - Tab Structure (édition pure — clôture Direction B)
 
     private var deletableProgram: ProgramInfo? {
         if let selectedProgram = vm.programs.first(where: { $0.id == vm.selectedProgramId }) {
@@ -1405,24 +1384,33 @@ struct ProgrammeView: View {
         return vm.programs.first { $0.id == vm.activeProgramId }
     }
 
+    // Actions mésocycle (état serveur, aucune horloge locale). « Réinitialiser » et
+    // « Appliquer le schéma de la phase » retirés (lot 4) ; décision au lot 7.
     @ViewBuilder
     private var mesocycleActions: some View {
-        if periodisationStart.isEmpty {
-            PrimaryButton(title: "Démarrer un mésocycle", icon: "play.fill") {
-                Task { await vm.saveCycleStartDate(DateFormatter.isoDate.string(from: Date())) }
+        if let state = vm.mesocycle {
+            if state.cycle == nil {
+                PrimaryButton(title: "Démarrer un mésocycle", icon: "play.fill") {
+                    Task { await vm.startMesocycle() }
+                }
+                .padding(.horizontal, .appPagePadding)
+            } else if let planned = state.deload.planned {
+                Text("Décharge planifiée du \(MesocycleState.shortDate(planned.start)) au \(MesocycleState.shortDate(planned.end)).")
+                    .font(.appLabel).foregroundColor(.appTextSecondary)
+                    .padding(.horizontal, .appPagePadding)
+                PrimaryButton(title: "Annuler la décharge", style: .ghost, size: .medium) {
+                    Task { await vm.cancelDeload() }
+                }
+                .padding(.horizontal, .appPagePadding)
+            } else if state.deload.active == nil {
+                PrimaryButton(title: "Je prends ma décharge", icon: "bed.double.fill", style: .outlined, size: .medium) {
+                    Task { await vm.planDeload() }
+                }
+                .padding(.horizontal, .appPagePadding)
             }
-            .padding(.horizontal, .appPagePadding)
-        } else {
-            PrimaryButton(title: "Appliquer \(currentPhase.shortScheme) aux \(totalExoCount) exercices",
-                          icon: "arrow.triangle.2.circlepath") {
-                showApplyPhaseConfirm = true
-            }
-            .padding(.horizontal, .appPagePadding)
-            PrimaryButton(title: "Réinitialiser le mésocycle",
-                          style: .ghost, size: .medium) {
-                showResetMesocycle = true
-            }
-            .padding(.horizontal, .appPagePadding)
+        } else if let error = vm.mesocycleError {
+            Text(error).font(.appLabel).foregroundColor(.appTextSecondary)
+                .padding(.horizontal, .appPagePadding)
         }
     }
 

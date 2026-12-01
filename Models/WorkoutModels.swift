@@ -1235,3 +1235,66 @@ enum WorkoutCompletion {
         trackedNames(names, tracking: tracking).filter { results[$0] == nil }
     }
 }
+
+// MARK: - Mésocycle (lot 4) — GET /api/mesocycle, horloge unique serveur
+
+/// État du mésocycle calculé par le serveur (utils._resolve_cycle_start) : semaine et
+/// phase, décharge active / planifiée, suggestion de décharge sur les signaux existants.
+/// L'app n'a plus d'horloge propre.
+struct MesocycleState: Codable, Equatable {
+    struct Cycle: Codable, Equatable {
+        let start: String
+        let week: Int
+        let phase: String
+        let phaseLabel: String
+        let rpeTarget: String?
+        let note: String?
+        let isDeloadToday: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case start, week, phase, note
+            case phaseLabel = "phase_label", rpeTarget = "rpe_target", isDeloadToday = "is_deload_today"
+        }
+    }
+
+    struct Window: Codable, Equatable {
+        let start: String
+        let end: String
+    }
+
+    struct Deload: Codable, Equatable {
+        let active: Window?
+        let planned: Window?
+    }
+
+    struct Signal: Codable, Equatable, Identifiable {
+        let key: String
+        let label: String
+        let value: Double?
+        let threshold: String?
+        let active: Bool
+        let detail: [String]?
+        var id: String { key }
+    }
+
+    struct Suggestion: Codable, Equatable {
+        let suggested: Bool
+        let signals: [Signal]
+    }
+
+    let today: String
+    /// nil = pas de mésocycle (aucune date de début : rien d'inventé).
+    let cycle: Cycle?
+    let deload: Deload
+    let suggestion: Suggestion
+
+    /// « 7 déc. » depuis une date ISO, pour « Décharge planifiée du … au … ».
+    static func shortDate(_ iso: String) -> String {
+        guard let date = DateFormatter.isoDate.date(from: iso) else { return iso }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_CA")
+        f.timeZone = DateFormatter.isoDate.timeZone
+        f.dateFormat = "d MMM"
+        return f.string(from: date)
+    }
+}

@@ -627,4 +627,88 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertTrue(withNeck.displayedMuscles.contains(worked))
         XCTAssertFalse(withNeck.belowMEV.contains(worked))
     }
+
+    // MARK: - Lot 4 : mésocycle = état serveur (horloge unique), actions sans optimisme
+
+    nonisolated static func mesocycleJSON(cycle: Bool = true, planned: Bool = false) -> String {
+        let cycleJSON = cycle ? """
+        {"start": "2026-10-05", "week": 9, "phase": "peak", "phase_label": "S9-S10", "rpe_target": "9",
+         "note": "Test max", "is_deload_today": false}
+        """ : "null"
+        let plannedJSON = planned ? #"{"start": "2026-12-07", "end": "2026-12-13"}"# : "null"
+        return """
+        {"today": "2026-12-02", "cycle": \(cycleJSON),
+         "deload": {"active": null, "planned": \(plannedJSON)},
+         "suggestion": {"suggested": true, "signals": [
+           {"key": "weeks", "label": "Semaines depuis le début du mésocycle", "value": 8.3, "threshold": "≥ 6",
+            "active": true, "detail": null},
+           {"key": "stagnation", "label": "Exercices en stagnation", "value": 2, "threshold": "≥ 2",
+            "active": true, "detail": ["Bench", "Row"]},
+           {"key": "acwr", "label": "Charge aiguë / chronique (ACWR)", "value": 1.0,
+            "threshold": "zone danger, données fiables", "active": false, "detail": null}]}}
+        """
+    }
+
+    final class MesocycleServer {
+        var reads = 0
+        var body: String
+        init(body: String) { self.body = body }
+        func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
+            XCTAssertEqual(request.url?.path, "/api/mesocycle")
+            reads += 1
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    func test_mesocycle_isReadFromServer_noLocalClock() async throws {
+        let server = MesocycleServer(body: Self.mesocycleJSON())
+        let vm = ProgrammeViewModel(transport: server.transport)
+        await vm.loadMesocycle()
+        let state = try XCTUnwrap(vm.mesocycle)
+        XCTAssertEqual(state.cycle?.week, 9)
+        XCTAssertEqual(state.cycle?.phase, "peak")
+        XCTAssertTrue(state.suggestion.suggested)
+        let stagnation = try XCTUnwrap(state.suggestion.signals.first { $0.key == "stagnation" })
+        XCTAssertEqual(ProgrammeView.signalText(stagnation), "Exercices en stagnation : 2 (seuil ≥ 2) — Bench, Row")
+    }
+
+    func test_mesocycle_withoutDate_hasNoCycle() async {
+        let vm = ProgrammeViewModel(transport: MesocycleServer(body: Self.mesocycleJSON(cycle: false)).transport)
+        await vm.loadMesocycle()
+        XCTAssertNotNil(vm.mesocycle)
+        XCTAssertNil(vm.mesocycle?.cycle)
+    }
+
+    func test_planDeload_postsThenReloadsServerState() async {
+        let server = MesocycleServer(body: Self.mesocycleJSON())
+        var posted: [String] = []
+        let writer = ProgrammeWriter(programme: { _ in }, morning: { _, _ in }, evening: { _, _ in },
+                                     mesocycle: { path, _ in posted.append(path); server.body = Self.mesocycleJSON(planned: true) })
+        let vm = ProgrammeViewModel(transport: server.transport, writer: writer)
+        await vm.loadMesocycle()
+        await vm.planDeload()
+        XCTAssertEqual(posted, ["/api/mesocycle/deload"])
+        XCTAssertEqual(server.reads, 2, "relecture serveur après succès")
+        XCTAssertEqual(vm.mesocycle?.deload.planned, MesocycleState.Window(start: "2026-12-07", end: "2026-12-13"))
+        await vm.cancelDeload()
+        await vm.startMesocycle()
+        XCTAssertEqual(posted, ["/api/mesocycle/deload", "/api/mesocycle/deload/cancel", "/api/mesocycle/start"])
+    }
+
+    func test_mesocycleActionFailure_isExplicit_andChangesNothing() async {
+        let server = MesocycleServer(body: Self.mesocycleJSON())
+        let writer = ProgrammeWriter(programme: { _ in }, morning: { _, _ in }, evening: { _, _ in },
+                                     mesocycle: { _, _ in throw APIError.serverError(409, "Une décharge est déjà planifiée.") })
+        let vm = ProgrammeViewModel(transport: server.transport, writer: writer)
+        await vm.loadMesocycle()
+        let before = vm.mesocycle
+        await vm.planDeload()
+        XCTAssertEqual(vm.mesocycle, before, "aucun affichage optimiste")
+        XCTAssertEqual(server.reads, 1, "aucune relecture après un refus")
+        XCTAssertTrue(vm.mutationError?.contains("déjà planifiée") == true)
+    }
+
+    func test_mesocycleShortDate() {
+        XCTAssertEqual(MesocycleState.shortDate("2026-12-07").hasPrefix("7"), true)
+    }
 }

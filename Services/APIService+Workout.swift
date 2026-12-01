@@ -781,6 +781,13 @@ extension APIService {
     /// cache seance_data UNIQUEMENT après succès.
     /// Changement du planning effectif (POST /api/planning_change, structure = direct + throw).
     /// Réponse serveur = semaine effective relue ; l'app relit ensuite ses écrans (jamais optimiste).
+    /// Mésocycle (lot 4) : POST direct + throw (structure, jamais offlinePost). Invalide
+    /// les écrans qui affichent la phase (séance, dashboard).
+    func postMesocycle(path: String, body: [String: Any]) async throws {
+        _ = try await postProgrammeDirect(endpoint: path, payload: body)
+        CacheInvalidation.programmeMutated.invalidate()
+    }
+
     /// Corps du sélecteur de séance : changement daté d'aujourd'hui sur le créneau de l'écran.
     /// Le serveur refuse (409, message affiché tel quel) un créneau déjà entamé.
     static func todaySessionChange(date: String, evening: Bool, session: String) -> [String: Any] {
