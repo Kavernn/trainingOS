@@ -123,6 +123,17 @@ def api_programme():
     jour       = data.get("jour")
     program_id = data.get("program_id") or None
 
+    # Lot 6 : édition de séance PAR IDENTIFIANT (session_edit.py). Les actions qui
+    # réutilisent un chemin existant y entrent avec la séance résolue par son id.
+    from session_edit import ID_ACTIONS, LEGACY_BY_ID, handle_by_id, session_or_error
+    if action in ID_ACTIONS:
+        return handle_by_id(action, data)
+    if action in LEGACY_BY_ID:
+        session, error = session_or_error(data.get("session_id"))
+        if error:
+            return error
+        action, jour, program_id = LEGACY_BY_ID[action], session["name"], session["program_id"]
+
     # Structure peut éditer le contenu d'un programme non actif. Un ID explicite
     # est donc autoritaire ; seul un appel legacy sans ID retombe sur l'actif.
     # Le planning hebdomadaire reste, lui, global et actif-only via ses routes

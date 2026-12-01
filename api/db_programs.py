@@ -244,8 +244,8 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
         q = db_core._client.table("program_sessions").select(
             "id, name, order_index, "
             "program_blocks(id, type, order_index, hiit_config, "
-            "program_block_exercises(scheme, order_index, rest_seconds, target_rir_min, "
-            "target_rir_max, is_optional, exercises(id, name)))"
+            "program_block_exercises(id, scheme, order_index, rest_seconds, target_rir_min, "
+            "target_rir_max, is_optional, superset_group, superset_position, exercises(id, name)))"
         ).order("order_index")
         if program_id:
             q = q.eq("program_id", program_id)
@@ -280,6 +280,7 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                     exercises = {}
                     exercise_ids = {}
                     exercise_meta = {}
+                    rows = []     # lot 6 : lignes identifiées (program_block_exercises.id)
                     for r in ex_rows:
                         ex_join = r.get("exercises") or {}
                         name = ex_join.get("name")
@@ -292,16 +293,23 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                         # Valeurs propres de l'exercice de programme (migration 111).
                         exercise_meta[name] = {k: r.get(k) for k in PROGRAM_EXERCISE_META}
                         exercise_meta[name]["is_optional"] = bool(r.get("is_optional"))
+                        rows.append({"id": r.get("id"), "exercise": name, "exercise_id": ex_id,
+                                     "scheme": r.get("scheme", "3x8-12"),
+                                     **{k: r.get(k) for k in PROGRAM_EXERCISE_META},
+                                     "is_optional": bool(r.get("is_optional")),
+                                     "superset_group": r.get("superset_group"),
+                                     "superset_position": r.get("superset_position")})
                     built_blocks.append({
                         "type": btype, "order": border,
                         "exercises": exercises,
                         "exercise_ids": exercise_ids,
                         "exercise_meta": exercise_meta,
+                        "rows": rows,
                     })
                 else:
                     built_blocks.append({"type": btype, "order": border,
                                          "hiit_config": block.get("hiit_config") or {}})
-            program[sname] = {"blocks": built_blocks}
+            program[sname] = {"blocks": built_blocks, "session_id": session.get("id")}
         return program
 
     try:
@@ -857,3 +865,79 @@ def apply_planning_rows(changes: list, weekly: list, clear: list,
     except Exception as e:
         db_core.logger.error("apply_planning_rows error: %s", e)
         return False
+
+
+# ── Lot 6 : édition de séance PAR IDENTIFIANT ─────────────────────────────────
+# Lectures strictes (une erreur remonte, jamais « vide » supposé) ; écritures d'UNE
+# ligne en une requête ; écritures multi-lignes via les fonctions SQL de la migration 116.
+
+def _strict_client():
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError("Supabase indisponible")
+    return db_core._client
+
+
+def get_program_session(session_id: str) -> dict | None:
+    """{id, name, program_id} ou None si la séance n'existe pas."""
+    rows = (_strict_client().table("program_sessions").select("id, name, program_id")
+            .eq("id", session_id).limit(1).execute().data)
+    if rows is None:
+        raise RuntimeError("program_sessions illisible")
+    return rows[0] if rows else None
+
+
+def get_session_rows(session_id: str) -> list[dict]:
+    """Lignes d'exercice de la séance, ordre d'affichage (bloc puis ligne)."""
+    c = _strict_client()
+    blocks = (c.table("program_blocks").select("id, type, order_index")
+              .eq("session_id", session_id).in_("type", list(REPS_BLOCKS)).execute().data)
+    if blocks is None:
+        raise RuntimeError("program_blocks illisible")
+    if not blocks:
+        return []
+    order = {b["id"]: (b.get("order_index") or 0, b["type"]) for b in blocks}
+    rows = (c.table("program_block_exercises")
+            .select("id, block_id, exercise_id, scheme, order_index, rest_seconds, target_rir_min, "
+                    "target_rir_max, is_optional, superset_group, superset_position, exercises(name)")
+            .in_("block_id", list(order)).execute().data)
+    if rows is None:
+        raise RuntimeError("program_block_exercises illisible")
+    out = [{**{k: v for k, v in r.items() if k != "exercises"},
+            "exercise": (r.get("exercises") or {}).get("name"),
+            "block_order": order[r["block_id"]][0], "block_type": order[r["block_id"]][1]}
+           for r in rows]
+    return sorted(out, key=lambda r: (r["block_order"], r.get("order_index") or 0))
+
+
+def update_program_row(row_id: str, fields: dict) -> bool:
+    resp = _strict_client().table("program_block_exercises").update(dict(fields)).eq("id", row_id).execute()
+    return bool(resp.data)
+
+
+def delete_program_row(row_id: str) -> bool:
+    resp = _strict_client().table("program_block_exercises").delete().eq("id", row_id).execute()
+    return bool(resp.data)
+
+
+def clear_superset(block_id: str, group: str) -> bool:
+    resp = (_strict_client().table("program_block_exercises")
+            .update({"superset_group": None, "superset_position": None})
+            .eq("block_id", block_id).eq("superset_group", group).execute())
+    return bool(resp.data)
+
+
+def reorder_program_rows(row_ids: list[str]) -> None:
+    _strict_client().rpc("reorder_program_rows", {"p_row_ids": row_ids}).execute()
+
+
+def set_superset_pair(first_id: str, second_id: str, group: str) -> None:
+    _strict_client().rpc("set_superset_pair",
+                         {"p_first": first_id, "p_second": second_id, "p_group": group}).execute()
+
+
+def duplicate_program_session(session_id: str, name: str) -> str:
+    data = _strict_client().rpc("duplicate_program_session",
+                                {"p_session_id": session_id, "p_name": name}).execute().data
+    if not data:
+        raise RuntimeError("duplication sans résultat")
+    return data if isinstance(data, str) else data[0] if isinstance(data, list) else str(data)

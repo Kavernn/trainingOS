@@ -467,6 +467,15 @@ def api_programme_data():
     inventory_muscles  = {name: info.get("muscles") or []             for name, info in inv.items()}
     inventory_patterns = {name: info.get("pattern") or ""             for name, info in inv.items()}
     exercise_order     = {seance: list(exs.keys()) for seance, exs in flat_program.items()}
+    # Lot 6 : séances et lignes d'exercice identifiées (édition par id, jamais par nom).
+    # Ordre d'affichage = blocs par ordre puis lignes par ordre (comme flat_program).
+    session_rows = {
+        seance: {"session_id": sdef.get("session_id"),
+                 "rows": [{**row, "scheme": cap_scheme_sets(row["scheme"]), "block_type": b.get("type")}
+                          for b in sorted(sdef.get("blocks", []), key=lambda b: b.get("order", 0))
+                          for row in b.get("rows", [])]}
+        for seance, sdef in full_program.items() if sdef.get("session_id")
+    }
     from db import get_current_1rm_estimates
     inventory_1rm = {r["name"]: r["estimated_1rm"] for r in get_current_1rm_estimates()}
     # Planning effectif uniquement pour le programme actif (un programme consulté n'a
@@ -484,6 +493,7 @@ def api_programme_data():
     return jsonify({
         "effective_week":      effective_week,
         "full_program":        flat_program,
+        "session_rows":        session_rows,
         "session_order":       list(flat_program.keys()),
         "schedule":            schedule,
         "inventory":           list(inv.keys()),
