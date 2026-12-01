@@ -129,6 +129,9 @@ class TestWeeklyVolumeRoute(BaseRouteTest):
                               ("analytics_adapter.is_deload_day", False)):
             p = patch(target, return_value=value); p.start(); self.addCleanup(p.stop)
         self.store["morning_schedule"] = {"Lun": "Push", "Sam": "Legs"}
+        # Lundi 9 (passé) : Push réellement fait le matin.
+        self.done = [{"date": "2026-03-09", "session_name": "Lundi Push", "session_type": "morning"}]
+        p = patch("weekly_volume._done_sessions", side_effect=lambda *a: self.done); p.start(); self.addCleanup(p.stop)
 
     def volume(self):
         r = self.get("/api/weekly_volume")
@@ -146,6 +149,21 @@ class TestWeeklyVolumeRoute(BaseRouteTest):
         self.assertEqual(0, muscle(after, "Quadriceps")["planned"])
         self.assertEqual("2026-03-09", after["week_start"])
         self.assertEqual("2026-03-15", after["week_end"])
+
+    def test_past_day_counts_the_session_actually_done(self):
+        # Lundi : Libre faite à la place de Push → prévu de lundi = Legs (séance faite), pas Push.
+        self.done = [{"date": "2026-03-09", "session_name": "Legs", "session_type": "morning"}]
+        r = self.volume()
+        self.assertEqual(0, muscle(r, "Pectoraux")["planned"])
+        self.assertEqual(10, muscle(r, "Quadriceps")["planned"], "Legs lundi (fait) + Legs samedi (planning)")
+
+    def test_past_day_without_session_counts_zero(self):
+        self.done = []
+        self.assertEqual(0, muscle(self.volume(), "Pectoraux")["planned"])
+
+    def test_done_sessions_unreadable_is_503_not_zero(self):
+        with patch("weekly_volume._done_sessions", side_effect=RuntimeError("down")):
+            self.assertEqual(503, self.get("/api/weekly_volume").status_code)
 
     def test_no_active_program_is_409(self):
         with patch.object(self.db, "get_full_program", return_value={}):
@@ -182,3 +200,18 @@ def test_cockpit_targets_skip_untracked_muscles():
     targets = _build_targets_map((w("Cou"), w("Pectoraux")), ())
     assert targets["Cou"] is None
     assert targets["Pectoraux"] == {"mev_week": 8, "mav_week": 16, "mrv_week": 22}
+
+
+# Jours passés : séance réellement faite (date + créneau), bonus hors prévu.
+
+def test_days_with_done_sessions_rules():
+    import weekly_volume
+    days = [_day("2026-03-09", "Push", "Core"), _day("2026-03-10", "Pull"), _day("2026-03-14", "Legs")]
+    done = [{"date": "2026-03-09", "session_name": "Lundi AM — Legs", "session_type": "morning"},
+            {"date": "2026-03-09", "session_name": "Bonus", "session_type": "bonus"},
+            {"date": "2026-03-10", "session_name": "Inconnue", "session_type": "morning"}]
+    out = weekly_volume.days_with_done_sessions(days, done, ["Push", "Pull", "Legs", "Core"], "2026-03-14")
+    assert out[0]["morning"]["session"] == "Legs"      # faite, nom canonique
+    assert out[0]["evening"]["session"] is None        # soir rien fait (bonus hors prévu)
+    assert out[1]["morning"]["session"] is None        # hors programme → hors prévu
+    assert out[2]["morning"]["session"] == "Legs"      # aujourd'hui : planning effectif

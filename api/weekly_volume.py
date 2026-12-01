@@ -8,8 +8,12 @@ Même moteur que la carte Charge des Stats :
   chaque secondaire ;
 - seuils : utils.MUSCLE_LANDMARKS (MEV / MAV / MRV), seule table de seuils.
 
-Semaine = lundi → dimanche de la semaine en cours (planning effectif du lot 1).
-- prévu : séances effectives de la semaine × schémas du programme ; un schéma illisible
+Semaine = lundi → dimanche de la semaine en cours.
+- prévu, jours PASSÉS : la séance réellement faite ce jour-là sur ce créneau
+  (workout_sessions, date + créneau, rattachée au programme par canonical_session_name) ;
+  rien de fait = 0 ; séance bonus ou hors programme = hors prévu (comptée dans « fait »).
+- prévu, aujourd'hui et après : planning effectif (lot 1).
+- prévu × schémas du programme ; un schéma illisible
   est listé (`unreadable`), jamais compté par défaut ; un exercice sans muscle est listé
   (`unmapped`).
 - fait : séries des logs de la semaine (mêmes lignes que les Stats).
@@ -110,6 +114,42 @@ def compute_weekly_volume(*, week_start: str, week_end: str, effective_days: lis
             "unreadable": unreadable, "unmapped": sorted(unmapped)}
 
 
+_DONE_SLOTS = {"morning": "morning", "evening": "evening"}   # bonus : hors prévu
+
+
+def days_with_done_sessions(effective_days: list[dict], done_sessions: list[dict],
+                            program_names, today: str) -> list[dict]:
+    """Jours passés (< today) : la séance du créneau = celle réellement faite ce jour-là
+    (None si rien, ou si elle n'appartient pas au programme). Aujourd'hui et après :
+    planning effectif inchangé. Calcul pur."""
+    from session_names import canonical_session_name
+    by_canonical = {canonical_session_name(n): n for n in program_names}
+    done: dict[tuple[str, str], str | None] = {}
+    for row in done_sessions:
+        slot = _DONE_SLOTS.get(row.get("session_type"))
+        if slot is None:
+            continue
+        done[(str(row["date"])[:10], slot)] = by_canonical.get(
+            canonical_session_name(row.get("session_name") or ""))
+    days = []
+    for day in effective_days:
+        if day["date"] >= today:
+            days.append(day)
+            continue
+        days.append({**day, **{slot: {**day[slot], "session": done.get((day["date"], slot))}
+                               for slot in ("morning", "evening")}})
+    return days
+
+
+def _done_sessions(client: Any, start: str, today: str) -> list[dict]:
+    """Séances faites de lundi à hier. Erreur de lecture ⇒ exception (jamais « rien fait »)."""
+    resp = (client.table("workout_sessions").select("date,session_name,session_type")
+            .gte("date", start).lt("date", today).execute())
+    if resp.data is None:
+        raise RuntimeError("Séances de la semaine illisibles")
+    return resp.data
+
+
 def load_weekly_volume(client: Any, today: str | None = None) -> dict:
     """Lit le planning effectif, le programme actif, le catalogue et les logs de la semaine."""
     from analytics_adapter import fetch_raw_analytics_rows
@@ -128,6 +168,8 @@ def load_weekly_volume(client: Any, today: str | None = None) -> dict:
     if catalog is None:
         raise RuntimeError("Catalogue d'exercices indisponible")
     rows = fetch_raw_analytics_rows(client, period=DateWindow(date.fromisoformat(start), date.fromisoformat(end)))
+    days = days_with_done_sessions(effective_days(start, end, structured),
+                                   _done_sessions(client, start, today), structured.keys(), today)
     return compute_weekly_volume(week_start=start, week_end=end,
-                                 effective_days=effective_days(start, end, structured),
+                                 effective_days=days,
                                  program=program, catalog=catalog, done_rows=rows)
