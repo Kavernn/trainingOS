@@ -716,6 +716,18 @@ def make_store():
         store["deload_periods"] = periods
         return True
 
+    def close_overdue_deload_periods(today):
+        for p in store.get("deload_periods", []):
+            if p.get("completed_at") is None and str(p["scheduled_end"])[:10] < today:
+                p["completed_at"] = str(p["scheduled_end"])[:10]
+        return True
+
+    def delete_planned_deload_period(today):
+        periods = store.get("deload_periods", [])
+        keep = [p for p in periods if not (p.get("completed_at") is None and str(p["started_at"])[:10] > today)]
+        store["deload_periods"] = keep
+        return len(periods) - len(keep)
+
     def complete_active_deload_period(completed_at):
         for p in store.get("deload_periods", []):
             if p.get("completed_at") is None:
@@ -1032,6 +1044,8 @@ def make_store():
         get_last_completed_deload=get_last_completed_deload,
         insert_deload_period=insert_deload_period,
         complete_active_deload_period=complete_active_deload_period,
+        close_overdue_deload_periods=close_overdue_deload_periods,
+        delete_planned_deload_period=delete_planned_deload_period,
         get_all_programs=get_all_programs,
         get_all_session_names=get_all_session_names,
         complete_workout_session=complete_workout_session,

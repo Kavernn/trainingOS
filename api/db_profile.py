@@ -462,6 +462,39 @@ def insert_deload_period(
         return False
 
 
+def close_overdue_deload_periods(today: str) -> bool:
+    """Clôt les décharges ouvertes dont la fin prévue est passée : completed_at =
+    scheduled_end (leur fin effective, déjà utilisée par is_deload_day). Nécessaire
+    avant d'en planifier une nouvelle (index unique « une seule ouverte »)."""
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        return False
+    try:
+        rows = (db_core._client.table("deload_periods").select("id, scheduled_end")
+                .is_("completed_at", "null").lt("scheduled_end", today).execute().data) or []
+        for row in rows:
+            (db_core._client.table("deload_periods")
+             .update({"completed_at": str(row["scheduled_end"])[:10]}).eq("id", row["id"]).execute())
+        return True
+    except Exception as e:
+        db_core.logger.error("close_overdue_deload_periods error: %s", e)
+        return False
+
+
+def delete_planned_deload_period(today: str) -> int:
+    """Supprime la décharge PLANIFIÉE pas encore commencée (started_at > today,
+    completed_at NULL). Retourne le nombre de lignes supprimées ; -1 si erreur.
+    Une décharge commencée ou passée n'est jamais touchée (historique)."""
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        return -1
+    try:
+        resp = (db_core._client.table("deload_periods").delete()
+                .is_("completed_at", "null").gt("started_at", today).execute())
+        return len(resp.data or [])
+    except Exception as e:
+        db_core.logger.error("delete_planned_deload_period error: %s", e)
+        return -1
+
+
 def complete_active_deload_period(completed_at: str) -> bool:
     """Set completed_at on the row where completed_at IS NULL. No-op if none."""
     if db_core._client is None or db_core.MODE == "OFFLINE":

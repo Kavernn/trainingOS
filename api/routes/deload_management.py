@@ -68,3 +68,113 @@ def api_deload_activate():
 def api_deload_deactivate():
     desactiver_deload()
     return jsonify({"ok": True, "completed_at": _today_mtl()})
+
+
+# ── Mésocycle + décharge VOLONTAIRE (lot 4) ─────────────────────────────────
+# Horloge unique : utils._resolve_cycle_start (cycle_start_date du programme actif).
+# « Je prends ma décharge » = ligne deload_periods de lundi prochain à dimanche ;
+# pendant cette semaine la logique de décharge EXISTANTE s'applique (is_deload_day →
+# phase « deload », analyser_deload → prescription calculer_poids_deload) ; le
+# lendemain de sa fin, le nouveau cycle démarre au lundi (calcul à la lecture).
+
+def _monday(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def _planned_deload(today: str) -> dict | None:
+    """Décharge planifiée pas encore commencée (started_at > aujourd'hui)."""
+    return next((p for p in db.get_deload_periods() or []
+                 if not p.get("completed_at") and str(p.get("started_at"))[:10] > today), None)
+
+
+def _window(period: dict | None) -> dict | None:
+    if not period:
+        return None
+    return {"start": str(period["started_at"])[:10], "end": str(period["scheduled_end"])[:10]}
+
+
+def _mesocycle_payload() -> dict:
+    from utils import _resolve_cycle_start, get_mesocycle_info
+    from deload import analyser_deload, deload_suggestion
+    from weights import load_weights
+    today = _today_mtl()
+    start, db_error = _resolve_cycle_start()
+    if db_error:
+        raise RuntimeError("Mésocycle illisible")
+    info = get_mesocycle_info() if start else None
+    cycle = None
+    if info is not None:
+        cycle = {"start": start.isoformat(), "week": info["week"], "phase": info["phase"],
+                 "phase_label": info["phase_label"], "rpe_target": info["rpe_target"],
+                 "note": info["note"], "is_deload_today": info["is_deload_today"]}
+    return {
+        "today": today,
+        "cycle": cycle,                                   # None = pas de mésocycle
+        "deload": {"active": _window(db.get_active_deload_period()),
+                   "planned": _window(_planned_deload(today))},
+        "suggestion": deload_suggestion(analyser_deload(load_weights())),
+    }
+
+
+def _payload_or_error():
+    try:
+        return jsonify(_mesocycle_payload())
+    except Exception as e:
+        import logging
+        logging.getLogger("trainingos").warning("mesocycle payload: %s", e)
+        return jsonify({"error": "Mésocycle illisible"}), 503
+
+
+@deload_management_bp.route("/api/mesocycle", methods=["GET"])
+def api_mesocycle():
+    """Semaine + phase (horloge unique), décharge active / planifiée, suggestion."""
+    return _payload_or_error()
+
+
+@deload_management_bp.route("/api/mesocycle/start", methods=["POST"])
+def api_mesocycle_start():
+    """Démarre un mésocycle au lundi de la semaine courante (ou de `date` fournie)."""
+    data = request.get_json(silent=True) or {}
+    try:
+        day = date.fromisoformat(data.get("date") or _today_mtl())
+    except ValueError:
+        return jsonify({"error": "date invalide"}), 400
+    if not db.set_cycle_start_date(_monday(day).isoformat()):
+        return jsonify({"error": "Début de mésocycle non enregistré"}), 500
+    return _payload_or_error()
+
+
+@deload_management_bp.route("/api/mesocycle/deload", methods=["POST"])
+def api_mesocycle_plan_deload():
+    """« Je prends ma décharge » : semaine suivante (lundi → dimanche) en décharge."""
+    from utils import _resolve_cycle_start
+    today = _today_mtl()
+    start, db_error = _resolve_cycle_start()
+    if db_error:
+        return jsonify({"error": "Mésocycle illisible — rien n'a été planifié"}), 503
+    if start is None:
+        return jsonify({"error": "Aucun mésocycle en cours : démarre-le d'abord."}), 409
+    if db.get_active_deload_period() is not None:
+        return jsonify({"error": "Une décharge est déjà en cours."}), 409
+    if _planned_deload(today) is not None:
+        return jsonify({"error": "Une décharge est déjà planifiée."}), 409
+    if not db.close_overdue_deload_periods(today):
+        return jsonify({"error": "Décharge précédente non clôturée — rien n'a été planifié"}), 500
+    next_monday = _monday(date.fromisoformat(today)) + timedelta(days=7)
+    if not db.insert_deload_period(started_at=next_monday.isoformat(), duration_days=6,
+                                   reason="Décharge volontaire (planifiée)"):
+        return jsonify({"error": "Décharge non planifiée"}), 500
+    return _payload_or_error()
+
+
+@deload_management_bp.route("/api/mesocycle/deload/cancel", methods=["POST"])
+def api_mesocycle_cancel_deload():
+    """Annule la décharge planifiée tant qu'elle n'a pas commencé."""
+    today = _today_mtl()
+    if _planned_deload(today) is None:
+        if db.get_active_deload_period() is not None:
+            return jsonify({"error": "La décharge a déjà commencé : elle ne s'annule plus."}), 409
+        return jsonify({"error": "Aucune décharge planifiée."}), 409
+    if db.delete_planned_deload_period(today) < 1:
+        return jsonify({"error": "Annulation non enregistrée"}), 500
+    return _payload_or_error()

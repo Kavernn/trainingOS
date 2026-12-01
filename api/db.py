@@ -144,6 +144,8 @@ from db_profile import (
     get_last_completed_deload,
     insert_deload_period,
     complete_active_deload_period,
+    close_overdue_deload_periods,
+    delete_planned_deload_period,
 )
 
 # ── Programs ──────────────────────────────────────────────────────────────────
