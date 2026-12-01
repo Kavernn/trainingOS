@@ -49,9 +49,11 @@ extension APIService {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: ["reason": reason, "duration_days": durationDays])
-        let (_, resp) = try await URLSession.authed.data(for: req)
+        let (data, resp) = try await URLSession.authed.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw APIError.serverError(http.statusCode, "Activation deload échouée : HTTP \(http.statusCode)")
+            // Même logique serveur que « je prends ma décharge » (lot 4) : on affiche SON message.
+            let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            throw APIError.serverError(http.statusCode, msg ?? "Activation deload échouée : HTTP \(http.statusCode)")
         }
         UserDefaults.standard.set(true, forKey: "deload_active")
         NotificationService.cancelDeloadNotifications()

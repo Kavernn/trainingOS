@@ -99,3 +99,40 @@ class MesocycleRoutes(BaseRouteTest):
         self.store["cycle_start_date"] = "2026-10-05"
         with patch.object(sys.modules["db"], "insert_deload_period", return_value=False):
             self.assertEqual(500, self.post("/api/mesocycle/deload", {}).status_code)
+
+    # ── Stats « activer maintenant » = même logique que « je prends ma décharge » ──
+    def test_same_refusals_and_messages(self):
+        for setup in ("no_cycle", "planned", "active"):
+            self.store["deload_periods"] = []
+            self.store["cycle_start_date"] = None if setup == "no_cycle" else "2026-10-05"
+            if setup == "planned":
+                self.post("/api/mesocycle/deload", {})
+            if setup == "active":
+                self.post("/api/deload/activate", {})
+            before = list(self.store["deload_periods"])
+            a = self.post("/api/deload/activate", {})
+            b = self.post("/api/mesocycle/deload", {})
+            self.assertEqual((409, 409), (a.status_code, b.status_code), setup)
+            self.assertEqual(self.json(a)["error"], self.json(b)["error"], setup)
+            self.assertEqual(before, self.store["deload_periods"], f"{setup} : aucune écriture")
+
+    def test_activate_starts_today_and_returns_the_reread_state(self):
+        self.store["cycle_start_date"] = "2026-10-05"
+        payload = self.json(self.post("/api/deload/activate", {"duration_days": 7}))
+        self.assertEqual({"start": "2026-12-02", "end": "2026-12-09"}, payload["deload"]["active"])
+        self.assertEqual("deload", payload["cycle"]["phase"])
+
+    def test_activate_closes_overdue_deload_instead_of_index_error(self):
+        self.store["cycle_start_date"] = "2026-10-05"
+        self.store["deload_periods"] = [{"started_at": "2026-11-16", "scheduled_end": "2026-11-22",
+                                         "completed_at": None, "duration_days": 6}]
+        self.assertEqual(200, self.post("/api/deload/activate", {}).status_code)
+        self.assertEqual("2026-11-22", self.store["deload_periods"][0]["completed_at"])
+
+    def test_activate_write_failure_is_explicit(self):
+        import sys
+        self.store["cycle_start_date"] = "2026-10-05"
+        with patch.object(sys.modules["db"], "insert_deload_period", return_value=False):
+            r = self.post("/api/deload/activate", {})
+        self.assertEqual(500, r.status_code)
+        self.assertEqual("Décharge non planifiée", self.json(r)["error"])

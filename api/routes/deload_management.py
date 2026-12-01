@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from flask import Blueprint, jsonify, request
 
 import db
-from deload import activer_deload, desactiver_deload
+from deload import desactiver_deload
 from utils import _today_mtl
 
 deload_management_bp = Blueprint("deload_management", __name__)
@@ -52,16 +52,17 @@ def api_deload_status():
 
 @deload_management_bp.route("/api/deload/activate", methods=["POST"])
 def api_deload_activate():
+    """Stats « activer maintenant » : décharge dès aujourd'hui, MÊME logique (refus,
+    messages, payload relu) que « je prends ma décharge » — voir _take_deload."""
     body = request.get_json(silent=True) or {}
-    reason = (body.get("reason") or "Repos volontaire").strip()
-    duration_days = int(body.get("duration_days") or 7)
-    started_at = body.get("started_at") or _today_mtl()
+    try:
+        duration_days = int(body.get("duration_days") or 7)
+    except (TypeError, ValueError):
+        return jsonify({"error": "duration_days invalide"}), 400
     if duration_days < 1 or duration_days > 21:
         return jsonify({"error": "duration_days doit être entre 1 et 21"}), 400
-    if db.get_active_deload_period() is not None:
-        return jsonify({"error": "Une décharge est déjà active"}), 409
-    activer_deload(reason=reason, duration_days=duration_days, started_at=started_at)
-    return jsonify({"ok": True, "started_at": started_at, "duration_days": duration_days})
+    reason = (body.get("reason") or "Repos volontaire").strip()
+    return _take_deload(_today_mtl(), starts_today=True, duration_days=duration_days, reason=reason)
 
 
 @deload_management_bp.route("/api/deload/deactivate", methods=["POST"])
@@ -144,11 +145,11 @@ def api_mesocycle_start():
     return _payload_or_error()
 
 
-@deload_management_bp.route("/api/mesocycle/deload", methods=["POST"])
-def api_mesocycle_plan_deload():
-    """« Je prends ma décharge » : semaine suivante (lundi → dimanche) en décharge."""
+def _take_deload(today: str, *, starts_today: bool, duration_days: int, reason: str):
+    """Logique UNIQUE de prise de décharge : « je prends ma décharge » (lundi prochain)
+    et Stats « activer maintenant » (aujourd'hui). Refus explicites AVANT écriture —
+    jamais d'erreur brute de l'index « une seule décharge ouverte »."""
     from utils import _resolve_cycle_start
-    today = _today_mtl()
     start, db_error = _resolve_cycle_start()
     if db_error:
         return jsonify({"error": "Mésocycle illisible — rien n'a été planifié"}), 503
@@ -160,11 +161,19 @@ def api_mesocycle_plan_deload():
         return jsonify({"error": "Une décharge est déjà planifiée."}), 409
     if not db.close_overdue_deload_periods(today):
         return jsonify({"error": "Décharge précédente non clôturée — rien n'a été planifié"}), 500
-    next_monday = _monday(date.fromisoformat(today)) + timedelta(days=7)
-    if not db.insert_deload_period(started_at=next_monday.isoformat(), duration_days=6,
-                                   reason="Décharge volontaire (planifiée)"):
+    day = date.fromisoformat(today)
+    started_at = day if starts_today else _monday(day) + timedelta(days=7)
+    if not db.insert_deload_period(started_at=started_at.isoformat(), duration_days=duration_days,
+                                   reason=reason):
         return jsonify({"error": "Décharge non planifiée"}), 500
     return _payload_or_error()
+
+
+@deload_management_bp.route("/api/mesocycle/deload", methods=["POST"])
+def api_mesocycle_plan_deload():
+    """« Je prends ma décharge » : semaine suivante (lundi → dimanche) en décharge."""
+    return _take_deload(_today_mtl(), starts_today=False, duration_days=6,
+                        reason="Décharge volontaire (planifiée)")
 
 
 @deload_management_bp.route("/api/mesocycle/deload/cancel", methods=["POST"])
