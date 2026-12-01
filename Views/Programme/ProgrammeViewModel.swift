@@ -1051,13 +1051,23 @@ extension ProgrammeViewModel {
     /// Les 7 jours (lun → dim) de la semaine courante de la semaine effective.
     var currentWeekDays: [EffectiveDay] { Array(effectiveWeek?.days.prefix(7) ?? []) }
 
+    /// Séance affichée d'un créneau — règle UNIQUE (écran Semaine, feuilles) : jour passé
+    /// fait = séance réellement faite (actual) ; sinon séance effective.
+    static func displayedSession(_ slot: EffectiveSlot, date: String, today: String) -> String? {
+        date < today && slot.done == true ? (slot.actual ?? slot.session) : slot.session
+    }
+
+    func displayedSession(day: EffectiveDay, evening: Bool) -> String? {
+        Self.displayedSession(evening ? day.evening : day.morning, date: day.date, today: todayISO)
+    }
+
     /// Lignes de l'écran Semaine. Soir : seulement s'il est planifié (ou fait).
     static func weekRows(days: [EffectiveDay], today: String, program: [String: [String: String]]) -> [WeekRow] {
         days.flatMap { day -> [WeekRow] in
             [(false, day.morning), (true, day.evening)].compactMap { evening, slot in
                 let isPast = day.date < today
                 let isDone = isPast && slot.done == true
-                let shown = isDone ? (slot.actual ?? slot.session) : slot.session
+                let shown = displayedSession(slot, date: day.date, today: today)
                 if evening && shown == nil { return nil }
                 let started = day.date == today && slot.done == true
                 return WeekRow(date: day.date, day: day.day, evening: evening, session: shown,

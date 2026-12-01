@@ -881,6 +881,15 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.moveTargetBlock(for: core, day: vm.currentWeekDays[4]), "soir : créneau du soir regardé")
     }
 
+    func test_sheetsShowActualSessionForPastDoneDays() {
+        let vm = lot5VM()
+        let shown = vm.currentWeekDays.map { vm.displayedSession(day: $0, evening: false) }
+        XCTAssertEqual(shown.first ?? nil, "Libre 2", "lundi passé fait : séance réellement faite, pas Push A")
+        XCTAssertEqual(shown[1], "Push A", "mardi passé non fait : séance effective")
+        XCTAssertEqual(shown[2], "Legs A", "aujourd'hui : séance effective même si entamée")
+        XCTAssertEqual(vm.weekRows.first?.session, shown.first ?? nil, "même règle que l'écran Semaine")
+    }
+
     func test_move_withDefaultScope_postsOneWeekChange() async throws {
         var posted: [[String: Any]] = []
         let vm = lot5VM { posted.append($0); return Data() }

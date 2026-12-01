@@ -3115,7 +3115,7 @@ private struct MoveSessionSheet: View {
                           actionEnabled: target != nil, isSaving: isSaving, action: save) {
             weekSheetSection("Vers quel jour ?") {
                 ForEach(vm.currentWeekDays, id: \.date) { day in
-                    let session = row.evening ? day.evening.session : day.morning.session
+                    let session = vm.displayedSession(day: day, evening: row.evening)
                     WeekChoiceRow(title: (ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized,
                                   detail: session.map { SessionNameFormat.display($0) } ?? "Repos",
                                   selected: target == day.date,
