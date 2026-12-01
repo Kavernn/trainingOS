@@ -546,6 +546,57 @@ def api_weekly_volume():
         return jsonify({"error": "volume_unavailable"}), 503
 
 
+def _shift_week(data: dict, days: dict, today: str, start: str, slots, _db):
+    """Écritures de « Décaler la semaine d'un jour » (liste de ((date, slot), séance)),
+    ou réponse Flask (aperçu dry_run / refus). Calcul sur la semaine effective."""
+    from datetime import datetime, timedelta
+
+    def iso(d):
+        return d.strftime("%Y-%m-%d")
+    monday = datetime.strptime(start, "%Y-%m-%d")
+    sunday = iso(monday + timedelta(days=6))
+    try:
+        today_started = any(_db.slot_has_logged_sets(today, slot) for slot in slots)
+    except Exception as e:
+        logger.warning("shift_week: séries du jour illisibles: %s", e)
+        return jsonify({"error": "Séries du jour illisibles — rien n'a été modifié"}), 503
+    first = datetime.strptime(today, "%Y-%m-%d") + timedelta(days=1 if today_started else 0)
+    span = []
+    while iso(first) <= sunday:
+        span.append(iso(first))
+        first += timedelta(days=1)
+    if len(span) < 2:
+        return jsonify({"error": "Plus assez de jours cette semaine pour décaler."}), 409
+
+    def sessions(d):
+        return {slot: days[d][slot]["session"] for slot in slots}
+
+    def has_session(d):
+        return any(sessions(d).values())
+
+    overflow = has_session(sunday)
+    candidates = [{"date": d, "day": days[d]["day"], **sessions(d)} for d in span if has_session(d)]
+    skip = data.get("skip")
+    if skip is not None and (skip not in span or not has_session(skip)):
+        return jsonify({"error": "Jour à sauter invalide : il doit avoir une séance, d'aujourd'hui à dimanche."}), 400
+    if skip is None and overflow:
+        if data.get("dry_run"):
+            return jsonify({"start": span[0], "overflow": True, "candidates": candidates, "days": None})
+        return jsonify({"error": "La dernière séance déborde après dimanche : choisis la séance à sauter.",
+                        "skip_required": True, "candidates": candidates}), 409
+    last = span.index(skip) if skip is not None else len(span) - 1
+    shifted = span[:last + 1]
+    writes = [((d, slot), sessions(shifted[i - 1])[slot] if i > 0 else None)
+              for i, d in enumerate(shifted) for slot in slots]
+    if data.get("dry_run"):
+        after = {d: sessions(d) for d in span}
+        for (d, slot), sess in writes:
+            after[d][slot] = sess
+        return jsonify({"start": span[0], "overflow": overflow, "skip": skip, "candidates": candidates,
+                        "days": [{"date": d, "day": days[d]["day"], **after[d]} for d in span]})
+    return writes
+
+
 @workout_schedule_bp.route("/api/planning_change", methods=["POST"])
 def api_planning_change():
     """Modifie le planning effectif. Réponse = semaine effective relue (jamais optimiste).
@@ -555,6 +606,12 @@ def api_planning_change():
     {action: "move", from: {date, slot}, to: {date, slot}, scope}   (origine → repos)
     {action: "restore", date}        (les 2 créneaux reviennent au planning hebdo)
     {action: "restore_week"}         (aujourd'hui → dimanche reviennent au planning hebdo)
+    {action: "shift_week", skip?: date, dry_run?: bool}
+        Décale d'un jour, CETTE semaine seulement, chaque jour restant (aujourd'hui, ou
+        demain si aujourd'hui a déjà des séries) : le jour de départ devient repos. Si
+        dimanche a une séance (débordement), `skip` = jour dont la séance est sautée : seuls
+        les jours avant lui glissent, ceux après restent en place. dry_run = aperçu, rien
+        n'est écrit. restore_week l'annule.
     scope "week" = changements datés ; "always" = planning hebdomadaire (et efface les
     changements datés des créneaux touchés). Dates passées ou hors fenêtre : refusées.
     Créneau d'aujourd'hui déjà entamé (séries enregistrées) : refusé (409).
@@ -638,6 +695,12 @@ def api_planning_change():
                 clears.append(d.strftime("%Y-%m-%d"))
                 d += timedelta(days=1)
         writes = []
+    elif action == "shift_week":
+        scope = "week"   # toujours « cette semaine seulement »
+        result = _shift_week(data, days, today, start, PLANNING_SLOTS, _db)
+        if not isinstance(result, list):
+            return result          # aperçu (dry_run) ou refus explicite
+        writes = result
     else:
         return jsonify({"error": "action inconnue"}), 400
 
