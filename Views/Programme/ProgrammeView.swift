@@ -377,7 +377,7 @@ struct ProgrammeView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .font(.appCaption)
-                                Text("Erreur réseau")
+                                Text(vm.saveErrorLabel)
                                     .font(.appCaption.weight(.semibold))
                             }
                             .foregroundColor(Color.appDanger)

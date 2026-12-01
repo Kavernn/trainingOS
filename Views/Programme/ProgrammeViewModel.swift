@@ -178,8 +178,15 @@ final class ProgrammeViewModel: ObservableObject {
 
     /// Compteur de mutations en vol — chip "Sauvegarde…" en toolbar.
     @Published var mutationCount: Int = 0
-    /// Flag "dernière mutation en erreur" — chip "Erreur réseau" en toolbar.
-    @Published var lastSaveError: Bool = false
+    /// Flag "dernière mutation en erreur" — chip en toolbar (saveErrorLabel).
+    @Published var lastSaveError: Bool = false {
+        didSet { if !lastSaveError { lastSaveErrorIsNetwork = false } }
+    }
+    /// true seulement pour une vraie coupure réseau (URLError). Un refus serveur
+    /// (404, 409, 500…) n'est PAS une erreur réseau.
+    @Published private(set) var lastSaveErrorIsNetwork = false
+    /// Libellé du chip toolbar.
+    var saveErrorLabel: String { lastSaveErrorIsNetwork ? "Erreur réseau" : "Non enregistré" }
     /// Message explicite du dernier échec d'écriture (l'écran est déjà revenu
     /// à l'état d'avant). nil = rien à signaler. Effacé par la bannière.
     @Published var mutationError: String?
@@ -567,6 +574,7 @@ final class ProgrammeViewModel: ObservableObject {
 
     private func fail(_ message: String, _ error: Error) {
         lastSaveError = true
+        lastSaveErrorIsNetwork = error is URLError
         // 404 = l'écran montrait un état que le serveur n'a plus ; la relecture suit.
         if case APIError.serverError(404, _) = error {
             mutationError = "\(message) : affichage périmé — rechargé."
@@ -603,6 +611,7 @@ final class ProgrammeViewModel: ObservableObject {
 
         var added = 0
         var failed = 0
+        var networkFailure = false
         for (ex, scheme) in toAdd {
             do {
                 try await postProgrammeThrowing(["action": "add", "jour": seance, "exercise": ex, "scheme": scheme])
@@ -611,10 +620,12 @@ final class ProgrammeViewModel: ObservableObject {
                 added += 1
             } catch {
                 failed += 1
+                if error is URLError { networkFailure = true }
             }
         }
         if failed > 0 {
             lastSaveError = true
+            lastSaveErrorIsNetwork = networkFailure
             mutationError = "\(failed) exercice\(failed > 1 ? "s" : "") non ajouté\(failed > 1 ? "s" : "") à « \(seance) » — erreur serveur."
         }
         await reloadStructure(succeeded: added > 0)

@@ -695,6 +695,25 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.loadError, "effacé au chargement réussi suivant")
     }
 
+    /// Chip toolbar : « Erreur réseau » seulement pour une coupure ; un refus serveur = « Non enregistré ».
+    func test_saveErrorLabel_networkOnlyForRealConnectionLoss() async {
+        let refused = vmWithWriter(fail: true)   // APIError.serverError(500)
+        await refused.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        XCTAssertTrue(refused.lastSaveError)
+        XCTAssertEqual(refused.saveErrorLabel, "Non enregistré")
+
+        let writer = ProgrammeWriter(programme: { _ in throw URLError(.notConnectedToInternet) },
+                                     morning: { _, _ in }, evening: { _, _ in })
+        let offline = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        offline.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        await offline.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        XCTAssertEqual(offline.saveErrorLabel, "Erreur réseau")
+        await offline.addExercises(seance: "Push A", exercises: [("Fly", "3x12")])
+        XCTAssertEqual(offline.saveErrorLabel, "Erreur réseau")
+        offline.lastSaveError = false
+        XCTAssertFalse(offline.lastSaveErrorIsNetwork, "remis à zéro avec le témoin")
+    }
+
     // MARK: - Bug prod 2026-12-01 : « Annuler » impossible une fois l'envoi parti
 
     func test_undoBeforeSend_restoresInPlace_withoutRequest() async {
