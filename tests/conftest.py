@@ -679,8 +679,12 @@ def make_store():
         return True
 
     def get_active_deload_period():
+        # Miroir du réel : completed_at NULL ET started_at ≤ aujourd'hui ≤ scheduled_end.
+        from utils import _today_mtl
+        today = _today_mtl()
         for p in store.get("deload_periods", []):
-            if p.get("completed_at") is None:
+            if (p.get("completed_at") is None and str(p.get("started_at"))[:10] <= today
+                    and (not p.get("scheduled_end") or today <= str(p["scheduled_end"])[:10])):
                 return copy.deepcopy(p)
         return None
 

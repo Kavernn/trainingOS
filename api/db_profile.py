@@ -327,15 +327,23 @@ def update_nutrition_entry(entry_id: str, patch: dict) -> bool:
 # Décharge active = completed_at IS NULL (unique via index partiel).
 
 def get_active_deload_period() -> Optional[dict]:
-    """Return the active deload row (completed_at IS NULL) or None."""
+    """Return the deload row EN COURS aujourd'hui, or None.
+
+    En cours = completed_at IS NULL ET started_at ≤ aujourd'hui ≤ scheduled_end.
+    Une décharge planifiée pas encore commencée, ou dont la fin prévue est passée
+    sans arrêt manuel, n'est pas « active » (même fenêtre que is_deload_day).
+    """
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return None
+    today = _today_mtl()
 
     def _do() -> Optional[dict]:
         resp = (
             db_core._client.table("deload_periods")
             .select("*")
             .is_("completed_at", "null")
+            .lte("started_at", today)
+            .gte("scheduled_end", today)
             .limit(1)
             .execute()
         )

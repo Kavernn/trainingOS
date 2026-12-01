@@ -342,9 +342,9 @@ def api_one_rm_programming():
 def api_mesocycle_status():
     """Current mesocycle phase. Source unique : utils.get_mesocycle_info().
 
-    Doctrine (2026-11) : la décharge volontaire clôt le cycle ; cycle_start =
-    fin de la dernière deload_period terminée, sinon programs.cycle_start_date.
-    Absence explicite (phase=null) si ni décharge terminée ni cycle_start.
+    Horloge unique (lot 4) : cycle_start = programs.cycle_start_date du programme
+    actif, avancée au lundi qui suit une décharge terminée (utils._resolve_cycle_start).
+    Absence explicite (phase=null) sans cycle_start_date.
     Phase="deload" uniquement si is_deload_day(today). Pas d'auto-wrap S11 —
     Peak prolongé avec libellé "Peak · semaine N".
     """

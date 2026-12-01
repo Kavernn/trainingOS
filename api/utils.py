@@ -157,41 +157,59 @@ def get_current_week() -> int:
     return max(1, (delta.days // 7) + 1)
 
 
-def _resolve_cycle_start() -> tuple[date | None, bool]:
-    """Return (cycle_start, db_error).
+def _monday_on_or_after(day: date) -> date:
+    return day + timedelta(days=(7 - day.weekday()) % 7)
 
-    Doctrine : la décharge volontaire clôt le cycle. Début du mésocycle courant =
-    `max(deload_periods.completed_at)` si au moins une décharge est terminée,
-    sinon `programs.cycle_start_date`, sinon None. Pas d'auto-wrap calendaire
-    (fantôme éradiqué 714848e). `db_error` = True seulement si la lecture DB
-    a levé une exception (consommé par /api/mesocycle_status pour reason="error").
+
+def deload_period_end(period: dict) -> date | None:
+    """Fin effective d'une décharge : completed_at (arrêt) sinon scheduled_end."""
+    raw = period.get("completed_at") or period.get("scheduled_end")
+    try:
+        return date.fromisoformat(str(raw)[:10]) if raw else None
+    except Exception:
+        return None
+
+
+def _resolve_cycle_start(today: date | None = None) -> tuple[date | None, bool]:
+    """HORLOGE UNIQUE du mésocycle (lot 4). Return (cycle_start, db_error).
+
+    Début = programs.cycle_start_date du programme actif ; pas de date = pas de
+    mésocycle (None, jamais de valeur inventée). Une décharge TERMINÉE après ce
+    début ouvre un nouveau cycle au lundi qui suit sa fin (lundi même si elle finit
+    un lundi) — calculé à la lecture, aucune tâche planifiée.
+    `db_error` = True seulement si une lecture DB a levé une exception.
     """
     import db as _db
-    db_error = False
-    completed: list[date] = []
-    try:
-        for p in (_db.get_deload_periods() or []):
-            c = p.get("completed_at")
-            if not c:
-                continue
-            try:
-                completed.append(date.fromisoformat(str(c)[:10]))
-            except Exception:
-                pass
-    except Exception:
-        db_error = True
-    if completed:
-        return max(completed), False
+    today = today or date.fromisoformat(_today_mtl())
     try:
         start_str = _db.get_cycle_start_date()
     except Exception:
         return None, True
     if not start_str:
-        return None, db_error
+        return None, False
     try:
-        return date.fromisoformat(str(start_str)[:10]), False
+        start = date.fromisoformat(str(start_str)[:10])
     except Exception:
-        return None, db_error
+        return None, False
+    try:
+        periods = _db.get_deload_periods() or []
+    except Exception:
+        return None, True
+    for period in periods:
+        end = deload_period_end(period)
+        if end is None or end >= today:
+            continue  # décharge en cours ou à venir : le cycle courant continue
+        start = max(start, _monday_on_or_after(end))
+    return start, False
+
+
+def weeks_since_cycle_start(today: date | None = None) -> float | None:
+    """Semaines écoulées depuis le début du cycle courant (horloge unique) ; None sans cycle."""
+    start, _ = _resolve_cycle_start(today)
+    if start is None:
+        return None
+    today = today or date.fromisoformat(_today_mtl())
+    return round((today - start).days / 7, 1)
 
 
 def get_mesocycle_info() -> dict | None:
@@ -199,9 +217,9 @@ def get_mesocycle_info() -> dict | None:
 
     Sources (décision 2026-11 : la décharge volontaire est la seule chose qui
     clôt le cycle, pas la semaine calendaire) :
-      - cycle_start = fin de la dernière deload_period terminée, sinon
-        programs.cycle_start_date, sinon None (pas de date = pas de mésocycle,
-        même règle que /api/mesocycle_status — jamais de date inventée).
+      - cycle_start = horloge unique _resolve_cycle_start : programs.cycle_start_date
+        du programme actif, avancée au lundi qui suit une décharge terminée ;
+        None sans date (pas de mésocycle, jamais de date inventée).
       - phase = 'deload' si is_deload_day(today), sinon par semaine :
         S1-S2 accumulation / S3-S4 intensification / S5-S8 force /
         S9-S10 peak / S11+ Peak prolongé (label "Peak · semaine N").

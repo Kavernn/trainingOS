@@ -244,26 +244,20 @@ def get_cached_fatigue_score() -> int:
 
 def check_planned_deload() -> dict:
     """
-    Check if a planned deload is due based on time elapsed since last deload.
+    Décharge « due » selon les semaines écoulées depuis le début du MÉSOCYCLE
+    (horloge unique utils._resolve_cycle_start — plus d'horloge propre ici).
     Returns {due: bool, weeks_since: float | None, weeks_target: int}.
-    "Dernière décharge" = row deload_periods la plus récente avec completed_at
-    renseigné.
+    Pas de mésocycle (pas de date) → weeks_since None, due False.
+    weeks_target = seuil existant par niveau (_planned_deload_weeks).
     """
-    from datetime import date
-    last_str = _db.get_last_completed_deload()
+    from utils import weeks_since_cycle_start
     weeks_target = _planned_deload_weeks()
-    if not last_str:
-        return {"due": False, "weeks_since": None, "weeks_target": weeks_target}
-    try:
-        last        = date.fromisoformat(last_str)
-        weeks_since = (date.fromisoformat(_today_mtl()) - last).days / 7
-        return {
-            "due":          weeks_since >= weeks_target,
-            "weeks_since":  round(weeks_since, 1),
-            "weeks_target": weeks_target,
-        }
-    except Exception:
-        return {"due": False, "weeks_since": None, "weeks_target": weeks_target}
+    weeks_since = weeks_since_cycle_start()
+    return {
+        "due":          weeks_since is not None and weeks_since >= weeks_target,
+        "weeks_since":  weeks_since,
+        "weeks_target": weeks_target,
+    }
 
 
 def activer_deload(reason: str, duration_days: int = 7, started_at: str | None = None):
