@@ -884,6 +884,19 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual((posted.first?["to"] as? [String: Any])?["date"] as? String, "2026-12-04")
     }
 
+    func test_shiftPreviewLines_listOnlyChangedSlots() throws {
+        let vm = lot5VM()
+        let json = #"{"start":"2026-12-02","overflow":false,"candidates":[],"days":[{"date":"2026-12-02","day":"Mer","morning":null,"evening":"Core"},{"date":"2026-12-03","day":"Jeu","morning":"Legs A","evening":null},{"date":"2026-12-04","day":"Ven","morning":"Push B","evening":null},{"date":"2026-12-05","day":"Sam","morning":null,"evening":null},{"date":"2026-12-06","day":"Dim","morning":"Legs B","evening":null}]}"#
+        let preview = try JSONDecoder().decode(ShiftWeekPreview.self, from: Data(json.utf8))
+        XCTAssertEqual(vm.shiftPreviewLines(preview), [
+            "Mercredi : Legs A → repos",
+            "Jeudi : Push B → Legs A",
+            "Vendredi : repos → Push B",
+            "Samedi : Legs B → repos",
+            "Dimanche : repos → Legs B",
+        ])
+    }
+
     func test_restoreWeek_postsThenReloads_failureExplicit() async {
         var posted: [String] = []
         let vm = lot5VM { posted.append($0["action"] as? String ?? ""); throw APIError.serverError(409, "refus") }

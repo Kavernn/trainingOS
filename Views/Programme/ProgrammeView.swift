@@ -151,6 +151,7 @@ struct ProgrammeView: View {
     @State private var showVolumeSheet = false
     @State private var confirmRestoreWeek = false
     @State private var moveRow: WeekRow?
+    @State private var showShiftSheet = false
 
     private var clipboard: [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(clipboardData.utf8))) ?? [:]
@@ -1078,6 +1079,7 @@ struct ProgrammeView: View {
                     weekMesocycleBand
                     if !vm.modifiedDaysThisWeek.isEmpty { weekModifiedBanner }
                     weekRowsCard
+                    weekShiftButton
                     weekVolumeSummary
                 }
                 .padding(.vertical, 16)
@@ -1092,6 +1094,9 @@ struct ProgrammeView: View {
         }
         .sheet(item: $moveRow) { row in
             MoveSessionSheet(vm: vm, row: row)
+        }
+        .sheet(isPresented: $showShiftSheet) {
+            ShiftWeekSheet(vm: vm)
         }
         .confirmationDialog("Rétablir la semaine ?", isPresented: $confirmRestoreWeek, titleVisibility: .visible) {
             Button("Rétablir") { Task { await vm.restoreWeek() } }
@@ -1184,6 +1189,17 @@ struct ProgrammeView: View {
         .padding(.horizontal, .appCardInsetH)
         .padding(.top, .appCardInsetV)
         .glassCard()
+    }
+
+    private var weekShiftButton: some View {
+        Button { showShiftSheet = true } label: {
+            Label("Décaler la semaine d'un jour", systemImage: "calendar.badge.clock")
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(.forge)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Chaque séance restante glisse d'un jour, cette semaine seulement")
     }
 
     private var weekRowsCard: some View {
@@ -3081,6 +3097,99 @@ private struct MoveSessionSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(scope == option ? .isSelected : [])
+    }
+}
+
+/// « Décaler la semaine d'un jour » (lot 5) : aperçu serveur (dry_run) avant
+/// confirmation ; si la dernière séance déborde après dimanche, choix de la séance à
+/// sauter. Cette semaine seulement ; « Rétablir » l'annule.
+private struct ShiftWeekSheet: View {
+    @ObservedObject var vm: ProgrammeViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var preview: ShiftWeekPreview?
+    @State private var skip: String?
+    @State private var loading = true
+    @State private var isSaving = false
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if loading {
+                    Section { ProgressView("Calcul de l'aperçu…") }
+                } else if let preview {
+                    if preview.overflow {
+                        Section {
+                            ForEach(preview.candidates, id: \.date) { day in
+                                Button { choose(day.date) } label: {
+                                    HStack {
+                                        Text((ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized)
+                                            .foregroundColor(.appTextPrimary)
+                                        Text([day.morning, day.evening].compactMap { $0 }
+                                                .map { SessionNameFormat.display($0) }.joined(separator: " + "))
+                                            .foregroundColor(.appTextSecondary)
+                                        Spacer()
+                                        if skip == day.date { Image(systemName: "checkmark").foregroundColor(.forge) }
+                                    }
+                                    .font(.appLabel)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .accessibilityAddTraits(skip == day.date ? .isSelected : [])
+                            }
+                        } header: {
+                            Text("Quelle séance sauter ?")
+                        } footer: {
+                            Text("Ta dernière séance dépasse dimanche : choisis celle que tu sautes cette semaine.")
+                        }
+                    }
+                    if preview.days != nil {
+                        Section("Aperçu — cette semaine seulement") {
+                            let lines = vm.shiftPreviewLines(preview)
+                            if lines.isEmpty {
+                                Text("Aucun changement.").font(.appLabel).foregroundColor(.appTextSecondary)
+                            }
+                            ForEach(lines, id: \.self) { Text($0).font(.appLabel) }
+                        }
+                    }
+                }
+                if failed, let message = vm.mutationError {
+                    Section { Text(message).font(.appLabel).foregroundColor(.appDanger) }
+                }
+            }
+            .navigationTitle("Décaler la semaine")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Décaler") {
+                        isSaving = true
+                        failed = false
+                        Task {
+                            let ok = await vm.shiftWeek(skip: skip)
+                            isSaving = false
+                            if ok { dismiss() } else { failed = true }
+                        }
+                    }
+                    .disabled(preview?.days == nil || isSaving || loading)
+                }
+            }
+            .task { await load(skip: nil) }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func choose(_ date: String) {
+        skip = date
+        Task { await load(skip: date) }
+    }
+
+    private func load(skip: String?) async {
+        loading = true
+        failed = false
+        preview = await vm.shiftWeekPreview(skip: skip)
+        if preview == nil { failed = true }
+        loading = false
     }
 }
 

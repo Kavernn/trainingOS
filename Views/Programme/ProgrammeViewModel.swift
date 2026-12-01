@@ -1145,6 +1145,20 @@ extension ProgrammeViewModel {
         }
     }
 
+    /// Aperçu lisible : une ligne par créneau qui change (« Mercredi : Legs A → repos »).
+    func shiftPreviewLines(_ preview: ShiftWeekPreview) -> [String] {
+        guard let days = preview.days else { return [] }
+        func label(_ s: String?) -> String { s.map { SessionNameFormat.display($0) } ?? "repos" }
+        return days.flatMap { after -> [String] in
+            let before = currentWeekDays.first { $0.date == after.date }
+            let name = (Self.dayNamesFR[after.day] ?? after.day).capitalized
+            return [("", before?.morning.session, after.morning), (" soir", before?.evening.session, after.evening)]
+                .compactMap { suffix, old, new in
+                    old == new ? nil : "\(name)\(suffix) : \(label(old)) → \(label(new))"
+                }
+        }
+    }
+
     @discardableResult
     func shiftWeek(skip: String?) async -> Bool {
         var body: [String: Any] = ["action": "shift_week"]
