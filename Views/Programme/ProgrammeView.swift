@@ -29,9 +29,10 @@ private enum SessionType {
 }
 
 // MARK: - Périodisation (source unique 5 phases)
-// Une seule définition : cases, semaines, verbe, spec chiffrée, repos, pourquoi,
-// short scheme, rôle badge. Tout consommateur (mesocycleCard, mesocycleRow,
-// mesocycleActions) dérive d'ici.
+// Une seule définition : cases, verbe, spec chiffrée, repos, pourquoi, rôle badge.
+// La phase vient du serveur (horloge unique, lot 4) ; « Appliquer le schéma de la
+// phase » retiré (lot 4 — l'action serveur générique « scheme » reste).
+// Tout consommateur (mesocycleCard, mesocycleRow, mesocycleActions) dérive d'ici.
 fileprivate enum Phase: String, CaseIterable {
     case accumulation    = "Accumulation"
     case intensification = "Intensification"
@@ -40,16 +41,6 @@ fileprivate enum Phase: String, CaseIterable {
     case deload          = "Deload"
     // .completed retiré (2026-11) : la décharge volontaire clôt le cycle —
     // plus d'auto-wrap calendaire. S11+ sans décharge = Peak prolongé.
-
-    var weeks: ClosedRange<Int> {
-        switch self {
-        case .accumulation:    return 1...2
-        case .intensification: return 3...4
-        case .force:           return 5...8
-        case .peak:            return 9...Int.max    // Peak prolongé après S10
-        case .deload:          return 0...0           // jamais via `at(week:)` — backend only
-        }
-    }
 
     var verb: String {
         switch self {
@@ -68,16 +59,6 @@ fileprivate enum Phase: String, CaseIterable {
         case .force:           return "4-5 × 4-6, 82-90% 1RM"
         case .peak:            return "5 × 1-3, 90-95% 1RM"
         case .deload:          return "3 × 8-10, 55-65% 1RM"
-        }
-    }
-
-    var shortScheme: String {
-        switch self {
-        case .accumulation:    return "4x11"
-        case .intensification: return "4x7"
-        case .force:           return "5x5"
-        case .peak:            return "5x2"
-        case .deload:          return "3x9"
         }
     }
 
