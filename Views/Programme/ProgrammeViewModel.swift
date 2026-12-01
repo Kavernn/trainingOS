@@ -1111,6 +1111,15 @@ extension ProgrammeViewModel {
         return "\(name) passe au \(targetName) ; le \(sourceName) devient un jour de repos."
     }
 
+    /// Pourquoi un jour cible n'est pas sélectionnable (mention courte), nil s'il l'est.
+    func moveTargetBlock(for row: WeekRow, day: EffectiveDay) -> String? {
+        if day.date == row.date { return "séance actuelle" }
+        if day.date < todayISO { return "passé" }
+        let slot = row.evening ? day.evening : day.morning
+        if day.date == todayISO && slot.done == true { return "séries enregistrées" }
+        return nil
+    }
+
     /// Corps de la requête : échange si le jour cible a une séance, sinon déplacement.
     func moveBody(from row: WeekRow, to date: String, allWeeks: Bool) -> [String: Any] {
         let a: [String: Any] = ["date": row.date, "slot": row.slot]

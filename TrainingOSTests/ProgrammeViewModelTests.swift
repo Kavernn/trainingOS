@@ -872,6 +872,15 @@ final class ProgrammeViewModelTests: XCTestCase {
         _ = posted
     }
 
+    func test_moveTargets_blockedDaysExplainWhy() throws {
+        let vm = lot5VM()
+        let thursday = try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-03-am" })
+        let reasons = vm.currentWeekDays.map { vm.moveTargetBlock(for: thursday, day: $0) }
+        XCTAssertEqual(reasons, ["passé", "passé", "séries enregistrées", "séance actuelle", nil, nil, nil])
+        let core = try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-02-pm" })
+        XCTAssertNil(vm.moveTargetBlock(for: core, day: vm.currentWeekDays[4]), "soir : créneau du soir regardé")
+    }
+
     func test_move_withDefaultScope_postsOneWeekChange() async throws {
         var posted: [[String: Any]] = []
         let vm = lot5VM { posted.append($0); return Data() }

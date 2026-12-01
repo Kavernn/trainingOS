@@ -2997,9 +2997,108 @@ private struct WeekScreenRow: View {
     }
 }
 
-/// Feuille « Déplacer <séance> » (lot 5) : jour cible (jours passés désactivés), aperçu
-/// en clair, portée « Cette semaine seulement » (défaut) / « Toutes les semaines ».
-/// Écriture serveur, jamais optimiste ; échec affiché dans la feuille.
+// MARK: - Feuilles Semaine (lot 5) : fermeture ×, lignes compactes 44 pt, action en bas
+// après l'aperçu. Mise en page maîtrisée (pas de Form : hauteurs de ligne imprévisibles).
+
+private struct WeekSheetScaffold<Content: View>: View {
+    let title: String
+    let actionTitle: String
+    let actionEnabled: Bool
+    let isSaving: Bool
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: .appSectionSpacing) { content() }
+                    .padding(.horizontal, .appPagePadding)
+                    .padding(.vertical, 16)
+            }
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton(title: actionTitle, isLoading: isSaving, isDisabled: !actionEnabled, action: action)
+                    .padding(.horizontal, .appPagePadding)
+                    .padding(.vertical, 8)
+                    .background(Color.appBg.opacity(0.95))
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(.appTextPrimary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Annuler")
+                }
+            }
+        }
+    }
+}
+
+private func weekSheetSection<Content: View>(_ title: String, footer: String? = nil,
+                                             @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        Text(title.uppercased())
+            .font(.appCaption.weight(.bold))
+            .foregroundColor(.appTextSecondary)
+        VStack(spacing: 2) { content() }
+            .padding(6)
+            .glassCard()
+        if let footer {
+            Text(footer).font(.appCaption).foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Ligne de choix compacte : coche + accent si choisie ; mention courte si indisponible.
+private struct WeekChoiceRow: View {
+    let title: String
+    let detail: String
+    let selected: Bool
+    var blockedReason: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(.appLabel.weight(selected ? .bold : .regular))
+                    .foregroundColor(selected ? .forge : .appTextPrimary)
+                Text(detail)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if let blockedReason {
+                    Text(blockedReason).font(.appCaption).foregroundColor(.appTextSecondary)
+                } else if selected {
+                    Image(systemName: "checkmark").font(.appLabel.weight(.bold)).foregroundColor(.forge)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
+            .background(selected ? Color.forge.opacity(0.12) : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(blockedReason != nil)
+        .opacity(blockedReason == nil ? 1 : 0.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, detail, blockedReason].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Feuille « Déplacer <séance> » : jour cible (indisponibles avec leur raison), aperçu
+/// juste sous la liste dès qu'un jour est choisi, portée (« Cette semaine seulement » par
+/// défaut), puis « Déplacer » (actif seulement avec un jour choisi). Jamais optimiste.
 private struct MoveSessionSheet: View {
     @ObservedObject var vm: ProgrammeViewModel
     let row: WeekRow
@@ -3011,98 +3110,80 @@ private struct MoveSessionSheet: View {
 
     private var name: String { SessionNameFormat.display(row.session ?? "") }
 
-    private func isSelectable(_ day: EffectiveDay) -> Bool {
-        let slot = row.evening ? day.evening : day.morning
-        if day.date < vm.todayISO || day.date == row.date { return false }
-        return !(day.date == vm.todayISO && slot.done == true)   // aujourd'hui déjà entamé
-    }
-
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Jour") {
-                    ForEach(vm.currentWeekDays, id: \.date) { day in
-                        let session = row.evening ? day.evening.session : day.morning.session
-                        Button { target = day.date } label: {
-                            HStack {
-                                Text((ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized)
-                                    .foregroundColor(.appTextPrimary)
-                                Text(session.map { SessionNameFormat.display($0) } ?? "Repos")
-                                    .foregroundColor(.appTextSecondary)
-                                Spacer()
-                                if target == day.date {
-                                    Image(systemName: "checkmark").foregroundColor(.forge)
-                                }
-                            }
-                            .font(.appLabel)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .disabled(!isSelectable(day))
-                        .opacity(isSelectable(day) ? 1 : 0.4)
-                        .accessibilityAddTraits(target == day.date ? .isSelected : [])
-                    }
-                }
-                if let target {
-                    Section("Aperçu") {
-                        Text(vm.movePreview(from: row, to: target)).font(.appLabel)
-                    }
-                }
-                Section("Portée") {
-                    scopeOption(.thisWeek, title: "Cette semaine seulement", detail: nil)
-                    scopeOption(.allWeeks, title: "Toutes les semaines",
-                                detail: "Modifie ton programme de façon permanente.")
-                }
-                if failed, let message = vm.mutationError {
-                    Section { Text(message).font(.appLabel).foregroundColor(.appDanger) }
+        WeekSheetScaffold(title: "Déplacer \(name)", actionTitle: "Déplacer",
+                          actionEnabled: target != nil, isSaving: isSaving, action: save) {
+            weekSheetSection("Vers quel jour ?") {
+                ForEach(vm.currentWeekDays, id: \.date) { day in
+                    let session = row.evening ? day.evening.session : day.morning.session
+                    WeekChoiceRow(title: (ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized,
+                                  detail: session.map { SessionNameFormat.display($0) } ?? "Repos",
+                                  selected: target == day.date,
+                                  blockedReason: vm.moveTargetBlock(for: row, day: day)) { target = day.date }
                 }
             }
-            .navigationTitle("Déplacer \(name)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Déplacer") {
-                        guard let target else { return }
-                        isSaving = true
-                        failed = false
-                        Task {
-                            let ok = await vm.move(from: row, to: target, allWeeks: scope == .allWeeks)
-                            isSaving = false
-                            if ok { dismiss() } else { failed = true }
-                        }
-                    }
-                    .disabled(target == nil || isSaving)
-                }
+            if let target {
+                Text(vm.movePreview(from: row, to: target))
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, .appCardInsetH)
+                    .padding(.vertical, 12)
+                    .glassCard()
+                    .accessibilityLabel("Aperçu : \(vm.movePreview(from: row, to: target))")
+            }
+            weekSheetSection("Portée") {
+                scopeOption(.thisWeek, title: "Cette semaine seulement", detail: nil)
+                scopeOption(.allWeeks, title: "Toutes les semaines",
+                            detail: "Modifie ton programme de façon permanente.")
+            }
+            if failed, let message = vm.mutationError {
+                Text(message).font(.appLabel).foregroundColor(.appDanger)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .presentationDetents([.large])
     }
 
+    private func save() {
+        guard let target else { return }
+        isSaving = true
+        failed = false
+        Task {
+            let ok = await vm.move(from: row, to: target, allWeeks: scope == .allWeeks)
+            isSaving = false
+            if ok { dismiss() } else { failed = true }
+        }
+    }
+
     private func scopeOption(_ option: MoveScope, title: String, detail: String?) -> some View {
         Button { scope = option } label: {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: scope == option ? "largecircle.fill.circle" : "circle")
                     .foregroundColor(scope == option ? .forge : .appTextSecondary)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.appLabel).foregroundColor(.appTextPrimary)
                     if let detail {
                         Text(detail).font(.appCaption).foregroundColor(.statusOrange)
                     }
                 }
-                Spacer()
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 10)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(scope == option ? .isSelected : [])
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(scope == option ? [.isButton, .isSelected] : .isButton)
     }
 }
 
-/// « Décaler la semaine d'un jour » (lot 5) : aperçu serveur (dry_run) avant
-/// confirmation ; si la dernière séance déborde après dimanche, choix de la séance à
-/// sauter. Cette semaine seulement ; « Rétablir » l'annule.
+/// « Décaler la semaine d'un jour » : aperçu serveur (dry_run) ; si la dernière séance
+/// dépasse dimanche, choix de la séance à sauter, puis aperçu de la semaine résultante
+/// AVANT « Décaler ». Cette semaine seulement ; « Rétablir » l'annule.
 private struct ShiftWeekSheet: View {
     @ObservedObject var vm: ProgrammeViewModel
     @Environment(\.dismiss) private var dismiss
@@ -3113,70 +3194,43 @@ private struct ShiftWeekSheet: View {
     @State private var failed = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if loading {
-                    Section { ProgressView("Calcul de l'aperçu…") }
-                } else if let preview {
-                    if preview.overflow {
-                        Section {
-                            ForEach(preview.candidates, id: \.date) { day in
-                                Button { choose(day.date) } label: {
-                                    HStack {
-                                        Text((ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized)
-                                            .foregroundColor(.appTextPrimary)
-                                        Text([day.morning, day.evening].compactMap { $0 }
-                                                .map { SessionNameFormat.display($0) }.joined(separator: " + "))
-                                            .foregroundColor(.appTextSecondary)
-                                        Spacer()
-                                        if skip == day.date { Image(systemName: "checkmark").foregroundColor(.forge) }
-                                    }
-                                    .font(.appLabel)
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .accessibilityAddTraits(skip == day.date ? .isSelected : [])
-                            }
-                        } header: {
-                            Text("Quelle séance sauter ?")
-                        } footer: {
-                            Text("Ta dernière séance dépasse dimanche : choisis celle que tu sautes cette semaine.")
-                        }
+        WeekSheetScaffold(title: "Décaler la semaine", actionTitle: "Décaler",
+                          actionEnabled: preview?.days != nil && !loading, isSaving: isSaving, action: save) {
+            if let preview, preview.overflow {
+                weekSheetSection("Quelle séance sauter ?",
+                                 footer: "Ta dernière séance dépasse dimanche : choisis celle que tu sautes cette semaine.") {
+                    ForEach(preview.candidates, id: \.date) { day in
+                        WeekChoiceRow(title: (ProgrammeViewModel.dayNamesFR[day.day] ?? day.day).capitalized,
+                                      detail: [day.morning, day.evening].compactMap { $0 }
+                                          .map { SessionNameFormat.display($0) }.joined(separator: " + "),
+                                      selected: skip == day.date) { choose(day.date) }
                     }
-                    if preview.days != nil {
-                        Section("Aperçu — cette semaine seulement") {
-                            let lines = vm.shiftPreviewLines(preview)
-                            if lines.isEmpty {
-                                Text("Aucun changement.").font(.appLabel).foregroundColor(.appTextSecondary)
-                            }
-                            ForEach(lines, id: \.self) { Text($0).font(.appLabel) }
-                        }
-                    }
-                }
-                if failed, let message = vm.mutationError {
-                    Section { Text(message).font(.appLabel).foregroundColor(.appDanger) }
                 }
             }
-            .navigationTitle("Décaler la semaine")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Décaler") {
-                        isSaving = true
-                        failed = false
-                        Task {
-                            let ok = await vm.shiftWeek(skip: skip)
-                            isSaving = false
-                            if ok { dismiss() } else { failed = true }
-                        }
+            if loading {
+                ProgressView("Calcul de l'aperçu…").frame(maxWidth: .infinity, minHeight: 44)
+            } else if let preview, preview.days != nil {
+                let lines = vm.shiftPreviewLines(preview)
+                weekSheetSection("Aperçu — cette semaine seulement") {
+                    if lines.isEmpty {
+                        Text("Aucun changement.").font(.appLabel).foregroundColor(.appTextSecondary)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 10)
                     }
-                    .disabled(preview?.days == nil || isSaving || loading)
+                    ForEach(lines, id: \.self) { line in
+                        Text(line).font(.appLabel).foregroundColor(.appTextPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                            .padding(.horizontal, 10)
+                    }
                 }
             }
-            .task { await load(skip: nil) }
+            if failed, let message = vm.mutationError {
+                Text(message).font(.appLabel).foregroundColor(.appDanger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .task { await load(skip: nil) }
     }
 
     private func choose(_ date: String) {
@@ -3187,9 +3241,19 @@ private struct ShiftWeekSheet: View {
     private func load(skip: String?) async {
         loading = true
         failed = false
-        preview = await vm.shiftWeekPreview(skip: skip)
-        if preview == nil { failed = true }
+        let result = await vm.shiftWeekPreview(skip: skip)
+        if let result { preview = result } else { failed = true }
         loading = false
+    }
+
+    private func save() {
+        isSaving = true
+        failed = false
+        Task {
+            let ok = await vm.shiftWeek(skip: skip)
+            isSaving = false
+            if ok { dismiss() } else { failed = true }
+        }
     }
 }
 
