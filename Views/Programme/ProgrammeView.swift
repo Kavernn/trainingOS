@@ -146,7 +146,10 @@ struct ProgrammeView: View {
     @State private var renameSeanceName = ""
     @AppStorage("programme_clipboard")      private var clipboardData: String = "{}"
     @AppStorage("programme_clipboard_name") private var clipboardName: String = ""
-    @State private var expandedWeekSlot: String? = nil
+    // Écran Semaine (lot 5)
+    @State private var showMesocycleSheet = false
+    @State private var showVolumeSheet = false
+    @State private var confirmRestoreWeek = false
 
     private var clipboard: [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(clipboardData.utf8))) ?? [:]
@@ -1061,10 +1064,9 @@ struct ProgrammeView: View {
         .padding(.vertical, 40)
     }
 
-    // MARK: - Tab Semaine (7 groupes de jour + volume + mésocycle)
-    // Consultation pure : AM et PM sont comparables dans un même groupe,
-    // un seul créneau peut dévoiler sa preview, puis « Modifier » bascule vers
-    // Structure et déplie la bonne séance (expandedSeance + selectedTab).
+    // MARK: - Tab Semaine (lot 5) — semaine effective serveur, une ligne par jour.
+    // Bande mésocycle et résumé volume ouvrent les écrans existants (feuilles).
+    // Écritures (rétablir, déplacer, décaler) : /api/planning_change, relecture après.
 
     private var weekContent: some View {
         ScrollView {
@@ -1072,14 +1074,40 @@ struct ProgrammeView: View {
                 emptyProgrammePlaceholder
             } else {
                 VStack(spacing: .appSectionSpacing) {
-                    weekAgendaSection
-                    volumeSection
-                    mesocycleSection
+                    weekMesocycleBand
+                    if !vm.modifiedDaysThisWeek.isEmpty { weekModifiedBanner }
+                    weekRowsCard
+                    weekVolumeSummary
                 }
                 .padding(.vertical, 16)
                 .padding(.horizontal, .appPagePadding)
             }
         }
+        .sheet(isPresented: $showMesocycleSheet) {
+            weekDetailSheet(title: "Mésocycle") { mesocycleSection }
+        }
+        .sheet(isPresented: $showVolumeSheet) {
+            weekDetailSheet(title: "Volume de la semaine") { volumeSection }
+        }
+        .confirmationDialog("Rétablir la semaine ?", isPresented: $confirmRestoreWeek, titleVisibility: .visible) {
+            Button("Rétablir") { Task { await vm.restoreWeek() } }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("D'aujourd'hui à dimanche, chaque jour revient à ton programme.")
+        }
+    }
+
+    private func weekDetailSheet<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        NavigationStack {
+            ScrollView {
+                content()
+                    .padding(.horizontal, .appPagePadding)
+                    .padding(.vertical, 16)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private var todayDayName: String {
@@ -1089,33 +1117,84 @@ struct ProgrammeView: View {
         return TrainingDoctrine.dayNames[idx]
     }
 
-    private func openInStructure(_ seance: String?) {
-        guard let s = seance else { return }
-        if !vm.activeProgramId.isEmpty {
-            vm.userDidSelect = true
-            vm.selectedProgramId = vm.activeProgramId
-        }
-        expandedSeance = s
-        withAnimation { selectedTab = .structure }
+    private var weekMesocycleText: String {
+        guard let state = vm.mesocycle else { return vm.mesocycleError ?? "Mésocycle en cours de chargement…" }
+        guard let cycle = state.cycle else { return "Mésocycle non démarré" }
+        let phase = Phase(serverKey: cycle.phase)?.rawValue ?? cycle.phase
+        return "Semaine \(cycle.week) · \(phase) · Décharge suggérée : \(state.suggestion.suggested ? "oui" : "non")"
     }
 
-    private var weekAgendaSection: some View {
-        VStack(spacing: 10) {
-            ForEach(TrainingDoctrine.dayNames, id: \.self) { day in
-                let am = vm.weekSlot(day: day, evening: false)
-                let pm = vm.weekSlot(day: day, evening: true)
-                WeekDayGroup(
-                    day: day,
-                    isToday: day == todayDayName,
-                    amSession: am,
-                    pmSession: pm,
-                    amExercises: vm.fullProgram[am ?? ""] ?? [:],
-                    pmExercises: vm.fullProgram[pm ?? ""] ?? [:],
-                    expandedSlot: $expandedWeekSlot,
-                    onEdit: openInStructure
-                )
+    private var weekMesocycleBand: some View {
+        Button { showMesocycleSheet = true } label: {
+            weekLinkRow(icon: "waveform.path.ecg", text: weekMesocycleText)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Ouvre le détail du mésocycle")
+    }
+
+    private var weekVolumeSummary: some View {
+        Button { showVolumeSheet = true } label: {
+            weekLinkRow(icon: "chart.bar.fill",
+                        text: vm.weeklyVolume.map { "Volume : " + ProgrammeViewModel.volumeSummary($0) }
+                            ?? (vm.weeklyVolumeError ?? "Volume en cours de chargement…"))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Ouvre le volume par muscle")
+    }
+
+    private func weekLinkRow(icon: String, text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundColor(.forge)
+            Text(text)
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(.appTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.appCaption.weight(.semibold))
+                .foregroundColor(.appTextSecondary)
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, 10)
+        .glassCard()
+        .contentShape(Rectangle())
+    }
+
+    private var weekModifiedBanner: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Cette semaine est modifiée")
+                .font(.appLabel.weight(.bold))
+                .foregroundColor(.appTextPrimary)
+            Text(ProgrammeViewModel.modifiedSummary(vm.modifiedDaysThisWeek))
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Rétablir") { confirmRestoreWeek = true }
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(.forge)
+                .frame(minHeight: 44)
+                .accessibilityHint("Remet les jours restants de la semaine selon ton programme")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.top, .appCardInsetV)
+        .glassCard()
+    }
+
+    private var weekRowsCard: some View {
+        let rows = vm.weekRows
+        return VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if index > 0 {
+                    Rectangle().fill(Color.appTextSecondary.opacity(0.10)).frame(height: .appHairline)
+                }
+                WeekScreenRow(row: row, onMove: nil)
             }
         }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, 6)
+        .glassCard()
     }
 
     // Volume — source unique serveur (/api/weekly_volume, même calcul que les Stats) :
@@ -2815,237 +2894,86 @@ private enum DayMoment {
     var spokenLabel: String { self == .am ? "Matin" : "Soir" }
 }
 
-/// Lecture compacte du template hebdomadaire. Chaque jour n'apparaît qu'une
-/// fois, avec ses créneaux AM/PM côte à côte. Les mutations restent dans
-/// Structure : un créneau vide est descriptif et « Modifier » ne fait que
-/// naviguer vers l'éditeur existant.
-private struct WeekDayGroup: View {
-    let day: String
-    let isToday: Bool
-    let amSession: String?
-    let pmSession: String?
-    let amExercises: [String: String]
-    let pmExercises: [String: String]
-    @Binding var expandedSlot: String?
-    let onEdit: (String?) -> Void
+/// Écran Semaine (lot 5) : une ligne par créneau. Pastille jour/date (aujourd'hui
+/// accentué), séance sans jour, « N exercices », coche « Faite » (jour passé fait),
+/// étiquette « Cette semaine » (changement daté), bouton déplacer 44 pt.
+private struct WeekScreenRow: View {
+    let row: WeekRow
+    let onMove: (() -> Void)?
 
-    private static let fullDayNames: [String: String] = [
-        "Lun": "LUNDI", "Mar": "MARDI", "Mer": "MERCREDI", "Jeu": "JEUDI",
-        "Ven": "VENDREDI", "Sam": "SAMEDI", "Dim": "DIMANCHE"
-    ]
-
-    private var fullDayName: String {
-        Self.fullDayNames[day] ?? day.uppercased()
-    }
-
-    private var amSlotID: String { "\(day)-am" }
-    private var pmSlotID: String { "\(day)-pm" }
-
-    private var dayAccessibilitySummary: String {
-        let today = isToday ? ", aujourd’hui" : ""
-        return "\(fullDayName.capitalized)\(today). \(slotSummary(moment: .am, session: amSession, exercises: amExercises)) \(slotSummary(moment: .pm, session: pmSession, exercises: pmExercises))"
-    }
+    private var title: String { row.session.map { SessionNameFormat.display($0) } ?? "Repos" }
+    private var dayNumber: String { String(Int(row.date.suffix(2)) ?? 0) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(fullDayName)
-                    .font(.appCaption.weight(.bold))
-                    .tracking(1)
-                    .foregroundColor(isToday ? .forge : .appTextPrimary)
-                if isToday {
-                    Text("AUJOURD'HUI")
-                        .font(.appMicro.weight(.black))
-                        .tracking(1)
-                        .foregroundColor(.forge)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Color.forge.opacity(0.12))
-                        .cornerRadius(5)
+        HStack(spacing: 12) {
+            VStack(spacing: 0) {
+                Text(row.day.uppercased()).font(.appMicro.weight(.bold))
+                Text(dayNumber).font(.appLabel.weight(.semibold)).monospacedDigit()
+            }
+            .frame(width: 44, height: 44)
+            .foregroundColor(row.isToday ? .forge : .appTextPrimary)
+            .background((row.isToday ? Color.forge : Color.appTextSecondary).opacity(row.isToday ? 0.15 : 0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .opacity(row.evening ? 0 : 1)       // soir : même jour, pastille non répétée
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    if row.evening {
+                        Image(systemName: "moon.stars.fill").font(.appCaption).foregroundColor(.statusBlue)
+                            .accessibilityHidden(true)
+                    }
+                    Text(title)
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(row.session == nil ? .appTextSecondary : .appTextPrimary)
+                        .lineLimit(1)
+                    if row.isModifiedThisWeek {
+                        Text("Cette semaine")
+                            .font(.appMicro.weight(.bold))
+                            .foregroundColor(.forge)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.forge.opacity(0.12))
+                            .cornerRadius(5)
+                    }
                 }
-                Spacer()
+                if row.session != nil, let count = row.exerciseCount {
+                    Text("\(count) exercice\(count > 1 ? "s" : "")")
+                        .font(.appCaption)
+                        .foregroundColor(.appTextSecondary)
+                }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(dayAccessibilitySummary)
-
-            HStack(alignment: .top, spacing: 8) {
-                slot(
-                    moment: .am,
-                    session: amSession,
-                    exercises: amExercises,
-                    slotID: amSlotID
-                )
-                slot(
-                    moment: .pm,
-                    session: pmSession,
-                    exercises: pmExercises,
-                    slotID: pmSlotID
-                )
+            Spacer(minLength: 8)
+            if row.isDone {
+                Label("Faite", systemImage: "checkmark.circle.fill")
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(.appSuccess)
             }
-
-            if expandedSlot == amSlotID, let amSession {
-                preview(moment: .am, session: amSession, exercises: amExercises)
-            } else if expandedSlot == pmSlotID, let pmSession {
-                preview(moment: .pm, session: pmSession, exercises: pmExercises)
-            }
-        }
-        .padding(12)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(isToday ? Color.forge.opacity(0.45) : Color.appSeparatorSubtle, lineWidth: 1)
-        )
-        .cornerRadius(.appCardRadius)
-    }
-
-    @ViewBuilder
-    private func slot(
-        moment: DayMoment,
-        session: String?,
-        exercises: [String: String],
-        slotID: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let session {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        expandedSlot = expandedSlot == slotID ? nil : slotID
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            momentLabel(moment)
-                            Spacer()
-                            Image(systemName: expandedSlot == slotID ? "chevron.up" : "chevron.down")
-                                .font(.appMicro.weight(.semibold))
-                                .foregroundColor(.appTextSecondary)
-                                .accessibilityHidden(true)
-                        }
-                        Text(displaySessionName(session))
-                            .font(.appLabel.weight(.semibold))
-                            .foregroundColor(.appTextPrimary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                        Text(exercisesCountLabel(exercises.count))
-                            .font(.appMicro)
-                            .foregroundColor(.appTextSecondary)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                    .contentShape(Rectangle())
+            if row.canMove, let onMove {
+                Button(action: onMove) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.forge)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(slotAccessibilityLabel(moment: moment, session: session, exercises: exercises))
-                .accessibilityValue(expandedSlot == slotID ? "Déplié" : "Replié")
-                .accessibilityHint("Affiche les exercices de la séance.")
-            } else {
-                VStack(alignment: .leading, spacing: 5) {
-                    momentLabel(moment)
-                    Text("Repos")
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(.appTextSecondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-                .accessibilityHidden(true)
+                .accessibilityLabel("Déplacer \(title)")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(10)
-        .background(moment.color.opacity(session == nil ? 0.04 : 0.08))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(moment.color.opacity(session == nil ? 0.12 : 0.25), lineWidth: 1)
-        )
-        .cornerRadius(10)
+        .padding(.vertical, 6)
+        .opacity(row.isPast && !row.isDone ? 0.55 : 1)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityText)
     }
 
-    private func momentLabel(_ moment: DayMoment) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: moment.icon)
-                .font(.appMicro.weight(.regular))
-            Text(moment.label)
-                .font(.appMicro.weight(.bold))
-                .tracking(1)
-        }
-        .foregroundColor(moment.color)
-    }
-
-    private func modifyButton(session: String, moment: DayMoment) -> some View {
-        Button {
-            onEdit(session)
-        } label: {
-            HStack(spacing: 4) {
-                Text("Modifier")
-                    .font(.appMicro.weight(.semibold))
-                Image(systemName: "arrow.right")
-                    .font(.appMicro.weight(.semibold))
-            }
-            .foregroundColor(moment.color)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(modifyAccessibilityLabel(session: session, moment: moment))
-        .accessibilityHint("Ouvre cette séance dans Structure.")
-    }
-
-    private func preview(moment: DayMoment, session: String, exercises: [String: String]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("\(moment.label) · \(displaySessionName(session))")
-                .font(.appMicro.weight(.bold))
-                .tracking(0.5)
-                .foregroundColor(moment.color)
-            if exercises.isEmpty {
-                Text("Aucun exercice programmé.")
-                    .font(.appCaption)
-                    .foregroundColor(.appTextSecondary)
-            } else {
-                ForEach(Array(exercises.sorted(by: { $0.key < $1.key }).prefix(6)), id: \.key) { exercise, scheme in
-                    HStack(spacing: 8) {
-                        Text(exercise)
-                            .font(.appCaption)
-                            .foregroundColor(.appTextPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer()
-                        Text(scheme)
-                            .font(.appMicro.weight(.semibold))
-                            .foregroundColor(moment.color)
-                    }
-                }
-                if exercises.count > 6 {
-                    Text("+ \(exercises.count - 6) autres")
-                        .font(.appMicro)
-                        .foregroundColor(.appTextSecondary)
-                }
-            }
-            modifyButton(session: session, moment: moment)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appSurfaceInset)
-        .cornerRadius(10)
-    }
-
-    private func exercisesCountLabel(_ count: Int) -> String {
-        count == 0 ? "Aucun exercice" : "\(count) exercice\(count > 1 ? "s" : "")"
-    }
-
-    private func displaySessionName(_ session: String) -> String {
-        SessionNameFormat.display(session)
-    }
-
-    private func slotSummary(moment: DayMoment, session: String?, exercises: [String: String]) -> String {
-        guard let session else { return "\(moment.spokenLabel), repos." }
-        return "\(moment.spokenLabel), \(displaySessionName(session)), \(exercisesCountLabel(exercises.count))."
-    }
-
-    private func slotAccessibilityLabel(moment: DayMoment, session: String, exercises: [String: String]) -> String {
-        "\(moment.spokenLabel), \(displaySessionName(session)), \(exercisesCountLabel(exercises.count))."
-    }
-
-    private func modifyAccessibilityLabel(session: String, moment: DayMoment) -> String {
-        "Modifier \(displaySessionName(session)), \(moment.spokenLabel.lowercased()) de \(fullDayName.lowercased())"
+    private var accessibilityText: String {
+        let day = ProgrammeViewModel.dayNamesFR[row.day] ?? row.day
+        var parts = ["\(day.capitalized) \(dayNumber)\(row.evening ? ", soir" : "")", title]
+        if row.isToday { parts.append("aujourd'hui") }
+        if row.isModifiedThisWeek { parts.append("modifié cette semaine") }
+        if row.isDone { parts.append("faite") }
+        return parts.joined(separator: ", ")
     }
 }
 
