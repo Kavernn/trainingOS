@@ -188,57 +188,6 @@ struct NutritionDay: Codable, Identifiable {
     let proteines: Double?
 }
 
-// MARK: - Nutrition Correlations
-struct NutritionCorrelations: Decodable {
-    let protRpe:    ProtRpeInsight?
-    let calRec:     CalRecInsight?
-    let volCal:     VolCalInsight?
-    let sampleDays: Int
-
-    struct ProtRpeInsight: Decodable {
-        let highProtAvgRpe: Double
-        let lowProtAvgRpe:  Double
-        let diff:           Double
-        let sampleHigh:     Int
-        let sampleLow:      Int
-        enum CodingKeys: String, CodingKey {
-            case highProtAvgRpe = "high_prot_avg_rpe"
-            case lowProtAvgRpe  = "low_prot_avg_rpe"
-            case diff
-            case sampleHigh = "sample_high"
-            case sampleLow  = "sample_low"
-        }
-    }
-
-    struct CalRecInsight: Decodable {
-        let onTargetAvg:  Double
-        let offTargetAvg: Double
-        let diff:         Double
-        let sampleOn:     Int
-        let sampleOff:    Int
-        enum CodingKeys: String, CodingKey {
-            case onTargetAvg  = "on_target_avg"
-            case offTargetAvg = "off_target_avg"
-            case diff
-            case sampleOn  = "sample_on"
-            case sampleOff = "sample_off"
-        }
-    }
-
-    struct VolCalInsight: Decodable {
-        let highVolAvgCal: Int
-        let lowVolAvgCal:  Int
-        let diff:          Int
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case protRpe   = "prot_rpe"
-        case calRec    = "cal_rec"
-        case volCal    = "vol_cal"
-        case sampleDays = "sample_days"
-    }
-}
-
 // MARK: - Nutrition Timing
 
 struct NutritionTimingData: Codable {

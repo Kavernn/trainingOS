@@ -94,7 +94,6 @@ _db_startup.ensure_schema_migrations()
 from routes.profile      import profile_bp
 from routes.body_weight  import body_weight_bp
 from routes.nutrition_entries   import nutrition_bp
-from routes.nutrition_analytics import nutrition_analytics_bp
 from routes.ai_coach_memory  import ai_coach_memory_bp
 from routes.analytics_load  import analytics_load_bp
 from routes.analytics_coach import analytics_coach_bp
@@ -160,7 +159,6 @@ from routes.educational          import educational_bp
 app.register_blueprint(profile_bp)
 app.register_blueprint(body_weight_bp)
 app.register_blueprint(nutrition_bp)
-app.register_blueprint(nutrition_analytics_bp)
 app.register_blueprint(ai_coach_memory_bp)
 app.register_blueprint(analytics_load_bp)
 app.register_blueprint(analytics_coach_bp)

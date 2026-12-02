@@ -239,41 +239,74 @@ struct MorningBriefComponents: Codable {
     }
 }
 
-// MARK: - Cross-Correlation Insights
-struct CorrelationInsight: Codable, Identifiable {
-    var id: String { insightId }
-    let insightId:      String
-    let label:          String
-    let insightDesc:    String
-    let correlation:    Double
-    let strength:       String
-    let xVar:           String
-    let yVar:           String
-    let nPoints:        Int
-    let icon:           String
-    let color:          String
+// MARK: - Corrélations personnelles (V2 — /api/insights/correlations)
+struct CorrelationVariable: Codable {
+    let key:   String
+    let label: String
+    let unit:  String
+}
+
+struct CorrelationGroup: Codable {
+    let label: String
+    let mean:  Double
+    let n:     Int
+}
+
+struct CorrelationGroups: Codable {
+    let threshold:       Double
+    let thresholdSource: String   // "pair" | "median"
+    let unit:            String
+    let low:             CorrelationGroup
+    let high:            CorrelationGroup
+    let diff:            Double
+    let diffPct:         Double?
 
     enum CodingKeys: String, CodingKey {
-        case label, correlation, strength, icon, color
-        case insightId   = "id"
-        case insightDesc = "description"
-        case xVar        = "x_var"
-        case yVar        = "y_var"
-        case nPoints     = "n_points"
+        case threshold, unit, low, high, diff
+        case thresholdSource = "threshold_source"
+        case diffPct         = "diff_pct"
+    }
+}
+
+struct CorrelationInsight: Codable, Identifiable {
+    let id:             String
+    let domains:        [String]
+    let indicators:     [String]   // clés des deux indicateurs (filtrer « ce qui fait bouger ta HRV »)
+    let predictor:      CorrelationVariable
+    let outcome:        CorrelationVariable
+    let lag:            Int        // 0 = même jour, 1 = lendemain / nuit suivante
+    let sentence:       String
+    let groups:         CorrelationGroups
+    let n:              Int
+    let rho:            Double
+    let p:              Double
+    let q:              Double
+    let stable:         Bool
+    let classification: String    // "confirmed" | "piste"
+    let magnitude:      String     // "faible" | "modérée" | "forte"
+
+    var isConfirmed: Bool { classification == "confirmed" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, domains, indicators, predictor, outcome, lag, sentence, groups, n, rho, p, q, stable, magnitude
+        case classification = "class"
     }
 }
 
 struct CorrelationsData: Codable {
-    let periodDays: Int
-    let dataPoints: Int
-    let computedAt: String
-    let insights:   [CorrelationInsight]
+    let date:           String
+    let computedAt:     String
+    let windowDays:     Int
+    let catalogueSize:  Int
+    let evaluatedPairs: Int
+    let correlations:   [CorrelationInsight]
 
     enum CodingKeys: String, CodingKey {
-        case insights
-        case periodDays = "period_days"
-        case dataPoints = "data_points"
-        case computedAt = "computed_at"
+        case date, correlations
+        case computedAt     = "computed_at"
+        case windowDays     = "window_days"
+        case catalogueSize  = "catalogue_size"
+        case evaluatedPairs = "evaluated_pairs"
     }
 }
 

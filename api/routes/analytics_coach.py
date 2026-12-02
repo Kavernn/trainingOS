@@ -113,12 +113,15 @@ def api_proactive_alerts():
 
 @analytics_coach_bp.route("/api/insights/correlations")
 def api_insights_correlations():
-    try:
-        days = int(request.args.get("days", 60))
-    except ValueError:
-        days = 60
+    """Corrélations V2 (catalogue fixe). ?refresh=1 recalcule (sinon cache du jour).
+    Lecture stricte : une erreur base = 503 explicite, jamais une liste vide trompeuse."""
     from correlations import get_correlations
-    return jsonify(get_correlations(days))
+    try:
+        return jsonify(get_correlations(refresh=request.args.get("refresh") == "1"))
+    except Exception as e:
+        logger.error("insights/correlations : lecture impossible : %s", e)
+        return jsonify({"error": "correlations_unavailable",
+                        "message": "Données illisibles — corrélations non calculées, réessaie."}), 503
 
 
 @analytics_coach_bp.route("/api/smart_day")

@@ -234,5 +234,55 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual(c.group_labels(SLEEP_RPE, 6.5), ("moins de 6 h 30", "6 h 30 et plus"))
 
 
+class EndpointTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from flask import Flask
+        from routes.analytics_coach import analytics_coach_bp
+        c._CACHE.clear()
+        series = {}
+        series.update(_series(_linked(60), "sleep_hours", "rpe"))
+        series.update(_series(_noise(60, seed=9), "calories", "hrv", lag=1))
+        self.load = patch.object(c, "load_series", return_value=series)
+        self.today = patch.object(c, "_today_mtl", return_value="2026-12-01")
+        self.mock_load = self.load.start(); self.today.start()
+        app = Flask(__name__)
+        app.register_blueprint(analytics_coach_bp)
+        self.client = app.test_client()
+
+    def tearDown(self):
+        self.load.stop(); self.today.stop(); c._CACHE.clear()
+
+    def test_payload_fields(self):
+        body = self.client.get("/api/insights/correlations").get_json()
+        self.assertEqual(body["catalogue_size"], 24)
+        self.assertGreaterEqual(body["evaluated_pairs"], 2)              # croisements du catalogue sur ces séries
+        self.assertEqual(body["window_days"], 180)
+        item = body["correlations"][0]
+        self.assertEqual(item["id"], "sleep_hours_rpe")
+        self.assertEqual(item["class"], "confirmed")
+        self.assertEqual(item["indicators"], ["sleep_hours", "rpe"])
+        self.assertEqual(item["domains"], ["sommeil", "entraînement"])
+        self.assertTrue(item["sentence"].startswith("Quand tu dors moins de 6 h 30, ton RPE est plus élevé : "))
+        self.assertEqual(item["groups"]["low"]["label"], "moins de 6 h 30")
+        for key in ("n", "rho", "p", "q", "stable", "magnitude", "lag", "predictor", "outcome"):
+            self.assertIn(key, item)
+        classes = {i["id"]: i["class"] for i in body["correlations"]}
+        self.assertNotEqual(classes.get("calories_hrv"), "confirmed")   # bruit : jamais confirmé
+
+    def test_cached_per_day_and_explicit_refresh(self):
+        self.client.get("/api/insights/correlations")
+        self.client.get("/api/insights/correlations")
+        self.assertEqual(self.mock_load.call_count, 1)
+        self.client.get("/api/insights/correlations?refresh=1")
+        self.assertEqual(self.mock_load.call_count, 2)
+
+    def test_db_error_is_explicit_503(self):
+        self.mock_load.side_effect = RuntimeError("down")
+        r = self.client.get("/api/insights/correlations?refresh=1")
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.get_json()["error"], "correlations_unavailable")
+
+
 if __name__ == "__main__":
     unittest.main()

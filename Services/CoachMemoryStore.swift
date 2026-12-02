@@ -214,18 +214,17 @@ enum CoachMemoryAnalyzer {
             ))
         }
 
-        // 6. CORRÉLATION — top 3 personal correlations (was: only 1)
+        // 6. CORRÉLATION — 3 corrélations CONFIRMÉES les plus nettes (jamais les pistes)
         let strongCorrs = correlations
-            .filter { abs($0.correlation) >= 0.4 }
-            .sorted { abs($0.correlation) > abs($1.correlation) }
+            .filter(\.isConfirmed)
+            .sorted { abs($0.rho) > abs($1.rho) }
             .prefix(3)
         for (i, top) in strongCorrs.enumerated() {
-            let dir = top.correlation > 0 ? "↑" : "↓"
             results.append(CoachMemoryEntry(
-                id: "correlation.top\(i).\(top.xVar).\(top.yVar)",
+                id: "correlation.top\(i).\(top.id)",
                 type: .correlation,
-                content: "\(top.label) (r=\(String(format: "%.2f", top.correlation))) — \(top.xVar)\(dir) influence \(top.yVar)",
-                createdAt: today, updatedAt: today, confidence: min(1.0, abs(top.correlation))
+                content: top.sentence,
+                createdAt: today, updatedAt: today, confidence: min(1.0, abs(top.rho))
             ))
         }
 
