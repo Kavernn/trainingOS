@@ -1820,8 +1820,8 @@ struct SessionEditView: View {
     private func unitView(_ seance: String, _ unit: RowUnit) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if unit.isSuperset {
-                // Repos du superset : valeur réellement utilisée en séance (SupersetRest).
-                Text("SUPERSET · REPOS \(ProgramRow.clock(SupersetRest.defaultSeconds)) APRÈS LE TOUR")
+                // Repos du superset : valeur réglée, sinon le défaut que la Séance applique.
+                Text("SUPERSET · REPOS \(ProgramRow.clock(SupersetRest.secondMemberRest(unit.supersetRest))) APRÈS LE TOUR")
                     .font(.appCaption.weight(.bold))
                     .tracking(1)
                     .foregroundColor(.forge)
@@ -1830,6 +1830,7 @@ struct SessionEditView: View {
                 rowView(seance, unit, row, badge: unit.isSuperset ? "A\(index + 1)" : nil)
             }
             if unit.isSuperset {
+                SupersetRestEditor(vm: vm, seance: seance, unit: unit)
                 Button {
                     Task { await vm.unlinkSuperset(seance, unit.rows[0]) }
                 } label: {
@@ -2062,6 +2063,55 @@ private struct RowEditor: View {
             StepperCell(title: "RIR CIBLE", value: ProgramRow.rirLabel(draft.rirMin, draft.rirMax) ?? "—",
                         minus: { draft.stepRIR(-1) }, plus: { draft.stepRIR(1) })
         }
+    }
+}
+
+/// Repos après le tour du superset : stepper (pas de 15 s), écrit ~0,8 s après le dernier
+/// appui sur les deux membres, puis relecture. Sans réglage, part du défaut de la Séance.
+private struct SupersetRestEditor: View {
+    @ObservedObject var vm: ProgrammeViewModel
+    let seance: String
+    let unit: RowUnit
+    @State private var value: Int?
+    @State private var sent: Int?
+
+    init(vm: ProgrammeViewModel, seance: String, unit: RowUnit) {
+        self.vm = vm
+        self.seance = seance
+        self.unit = unit
+        _value = State(initialValue: unit.supersetRest)
+    }
+
+    private var isDirty: Bool { value != unit.supersetRest && value != sent }
+
+    private func step(_ direction: Int) {
+        let base = value ?? SupersetRest.defaultSeconds
+        value = min(max(base + direction * RowDraft.restStep, RowDraft.restStep), RowDraft.restMax)
+    }
+
+    private func send() {
+        let seconds = value
+        sent = seconds
+        Task {
+            if !(await vm.setSupersetRest(seance, unit, seconds: seconds)) { value = unit.supersetRest; sent = nil }
+        }
+    }
+
+    var body: some View {
+        StepperCell(title: "REPOS APRÈS LE TOUR",
+                    value: ProgramRow.clock(value ?? SupersetRest.defaultSeconds) + (value == nil ? " (défaut)" : ""),
+                    minus: { step(-1) }, plus: { step(1) })
+            .task(id: value) {
+                guard isDirty else { return }
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled, isDirty else { return }
+                send()
+            }
+            .onChange(of: unit.supersetRest) { _, newValue in
+                value = newValue
+                sent = nil
+            }
+            .onDisappear { if isDirty { send() } }
     }
 }
 

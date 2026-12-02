@@ -177,6 +177,7 @@ from db_programs import (
     set_superset_pair,
     duplicate_program_session,
     duplicate_program,
+    set_superset_rest,
     get_planning_changes,
     apply_planning_rows,
     get_cycle_start_date,

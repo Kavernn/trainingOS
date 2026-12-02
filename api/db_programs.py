@@ -245,7 +245,8 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
             "id, name, order_index, "
             "program_blocks(id, type, order_index, hiit_config, "
             "program_block_exercises(id, scheme, order_index, rest_seconds, target_rir_min, "
-            "target_rir_max, is_optional, superset_group, superset_position, exercises(id, name)))"
+            "target_rir_max, is_optional, superset_group, superset_position, rest_after_superset, "
+            "exercises(id, name)))"
         ).order("order_index")
         if program_id:
             q = q.eq("program_id", program_id)
@@ -298,7 +299,8 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                                      **{k: r.get(k) for k in PROGRAM_EXERCISE_META},
                                      "is_optional": bool(r.get("is_optional")),
                                      "superset_group": r.get("superset_group"),
-                                     "superset_position": r.get("superset_position")})
+                                     "superset_position": r.get("superset_position"),
+                                     "rest_after_superset": r.get("rest_after_superset")})
                     built_blocks.append({
                         "type": btype, "order": border,
                         "exercises": exercises,
@@ -356,7 +358,8 @@ def set_program_exercise_meta(program_id: str, session_name: str, exercise_name:
 def get_session_supersets(program_id: str | None = None) -> dict:
     """Return superset structure for all sessions of a program.
 
-    Shape: {session_name: {"SS1": {"A": ex_name, "B": ex_name, "rest": int}, ...}}
+    Shape: {session_name: {"SS1": {"A": ex_name, "B": ex_name, "rest": int | None}, ...}}
+    rest = repos après le tour (rest_after_superset) ; None = non réglé → défaut côté app.
     Only exercises with superset_group set are included.
     Returns {} on error or if no superset data exists.
     """
@@ -390,12 +393,14 @@ def get_session_supersets(program_id: str | None = None) -> dict:
                     if not grp or not ex_name:
                         continue
                     if grp not in ss_map:
-                        ss_map[grp] = {}
+                        ss_map[grp] = {"rest": None}
                     if pos == 1:
                         ss_map[grp]["A"] = ex_name
                     elif pos == 2:
                         ss_map[grp]["B"] = ex_name
-                        ss_map[grp]["rest"] = 120
+                    # Lot 6 : repos de fin de tour réglé dans l'édition (écrit sur les deux membres).
+                    if isinstance(row.get("rest_after_superset"), int) and ss_map[grp]["rest"] is None:
+                        ss_map[grp]["rest"] = row["rest_after_superset"]
             if ss_map:
                 result[sname] = ss_map
         return result
@@ -898,7 +903,8 @@ def get_session_rows(session_id: str) -> list[dict]:
     order = {b["id"]: (b.get("order_index") or 0, b["type"]) for b in blocks}
     rows = (c.table("program_block_exercises")
             .select("id, block_id, exercise_id, scheme, order_index, rest_seconds, target_rir_min, "
-                    "target_rir_max, is_optional, superset_group, superset_position, exercises(name)")
+                    "target_rir_max, is_optional, superset_group, superset_position, rest_after_superset, "
+                    "exercises(name)")
             .in_("block_id", list(order)).execute().data)
     if rows is None:
         raise RuntimeError("program_block_exercises illisible")
@@ -922,6 +928,14 @@ def delete_program_row(row_id: str) -> bool:
 def clear_superset(block_id: str, group: str) -> bool:
     resp = (_strict_client().table("program_block_exercises")
             .update({"superset_group": None, "superset_position": None})
+            .eq("block_id", block_id).eq("superset_group", group).execute())
+    return bool(resp.data)
+
+
+def set_superset_rest(block_id: str, group: str, seconds: int | None) -> bool:
+    """Repos de fin de tour d'un superset : une seule requête sur les membres du groupe."""
+    resp = (_strict_client().table("program_block_exercises")
+            .update({"rest_after_superset": seconds})
             .eq("block_id", block_id).eq("superset_group", group).execute())
     return bool(resp.data)
 

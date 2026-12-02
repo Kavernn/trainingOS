@@ -1016,6 +1016,8 @@ struct ProgramRow: Equatable, Identifiable {
     var isOptional = false
     var supersetGroup: String? = nil
     var supersetPosition: Int? = nil
+    /// Repos après le tour du superset (s) ; nil = défaut de l'app (SupersetRest).
+    var restAfterSuperset: Int? = nil
 }
 
 extension ProgramRow {
@@ -1025,7 +1027,8 @@ extension ProgramRow {
         self.init(id: id, exercise: exercise, scheme: json["scheme"] as? String ?? "",
                   restSeconds: int("rest_seconds"), rirMin: int("target_rir_min"), rirMax: int("target_rir_max"),
                   isOptional: json["is_optional"] as? Bool ?? false,
-                  supersetGroup: json["superset_group"] as? String, supersetPosition: int("superset_position"))
+                  supersetGroup: json["superset_group"] as? String, supersetPosition: int("superset_position"),
+                  restAfterSuperset: int("rest_after_superset"))
     }
 
     /// « 3 × 5-8 · repos 3:00 · RIR 1-2 » (repos / RIR omis s'ils ne sont pas fixés).
@@ -1127,6 +1130,8 @@ struct RowUnit: Equatable, Identifiable {
     var id: String { rows[0].id }
     var isSuperset: Bool { rows.count > 1 }
     var isBonus: Bool { rows.allSatisfy(\.isOptional) }
+    /// Repos après le tour réglé (nil = défaut, comme la Séance : SupersetRest.secondMemberRest).
+    var supersetRest: Int? { rows.lazy.compactMap(\.restAfterSuperset).first }
 }
 
 extension ProgrammeViewModel {
@@ -1187,7 +1192,7 @@ extension ProgrammeViewModel {
         func sets(_ row: ProgramRow) -> Int { TrainingDoctrine.setCount(in: row.scheme) ?? 0 }
         if unit.isSuperset {
             let n = unit.rows.map(sets).max() ?? 0
-            return n * effort * unit.rows.count + max(n - 1, 0) * SupersetRest.defaultSeconds
+            return n * effort * unit.rows.count + max(n - 1, 0) * SupersetRest.secondMemberRest(unit.supersetRest)
         }
         let row = unit.rows[0], n = sets(row)
         return n * effort + max(n - 1, 0) * (row.restSeconds ?? SupersetRest.defaultSeconds)
@@ -1295,6 +1300,14 @@ extension ProgrammeViewModel {
     func linkSuperset(_ seance: String, _ row: ProgramRow) async -> Bool {
         await sessionEdit(seance, ["action": "session_superset_link", "row_id": row.id],
                           failure: "Superset non créé")
+    }
+
+    /// Repos après le tour, écrit sur tout le superset (nil = défaut de l'app).
+    @discardableResult
+    func setSupersetRest(_ seance: String, _ unit: RowUnit, seconds: Int?) async -> Bool {
+        await sessionEdit(seance, ["action": "session_superset_rest", "row_id": unit.rows[0].id,
+                                   "rest_seconds": seconds ?? NSNull()],
+                          failure: "Repos du superset non enregistré")
     }
 
     @discardableResult

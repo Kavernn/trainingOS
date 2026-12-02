@@ -1104,4 +1104,36 @@ final class ProgrammeViewModelTests: XCTestCase {
                               "Ghost": (10, "8", "2026-11-30"), "Dips": (0, "8", "2026-11-28")]
         XCTAssertEqual(vm.recentExercises(for: "Push A"), ["Curl"], "Bench et Dips déjà dans la séance, Ghost hors catalogue")
     }
+
+    // MARK: - Lot 6 : repos de fin de tour du superset réglable, lu par la Séance
+
+    func test_supersetRest_decoded_writtenByIdOnWholeSuperset() async throws {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        var json = Self.lot6JSON()
+        json["session_rows"] = ["Push A": ["session_id": "s1", "rows": [
+            ["id": "r2", "exercise": "Fly", "scheme": "2x10", "superset_group": "SS1", "superset_position": 1,
+             "rest_after_superset": 90],
+            ["id": "r3", "exercise": "Raise", "scheme": "2x12", "superset_group": "SS1", "superset_position": 2,
+             "rest_after_superset": 90]]]]
+        vm.applyJSON(json)
+        let unit = try XCTUnwrap(vm.sections("Push A").essentials.first)
+        XCTAssertEqual(unit.supersetRest, 90)
+        XCTAssertEqual(ProgrammeViewModel.estimatedSeconds(unit), 2 * 40 * 2 + 1 * 90, "durée avec le repos réglé")
+        await vm.setSupersetRest("Push A", unit, seconds: 105)
+        await vm.setSupersetRest("Push A", unit, seconds: nil)
+        XCTAssertEqual(calls.bodies.map { $0["action"] as? String }, ["session_superset_rest", "session_superset_rest"])
+        XCTAssertEqual(calls.bodies[0]["session_id"] as? String, "s1")
+        XCTAssertEqual(calls.bodies[0]["row_id"] as? String, "r2")
+        XCTAssertEqual(calls.bodies[0]["rest_seconds"] as? Int, 105)
+        XCTAssertTrue(calls.bodies[1]["rest_seconds"] is NSNull, "nil = défaut de l'app")
+    }
+
+    /// Séance / Focus : SupersetEntry.rest vient du serveur ; vide → défaut 120 s conservé.
+    func test_seanceSupersetRest_readsServerValue_defaultWhenEmpty() throws {
+        let set = try JSONDecoder().decode(SupersetEntry.self, from: Data(#"{"A": "Fly", "B": "Raise", "rest": 75}"#.utf8))
+        let unset = try JSONDecoder().decode(SupersetEntry.self, from: Data(#"{"A": "Fly", "B": "Raise", "rest": null}"#.utf8))
+        XCTAssertEqual(SupersetRest.secondMemberRest(set.rest), 75)
+        XCTAssertEqual(SupersetRest.secondMemberRest(unset.rest), SupersetRest.defaultSeconds)
+    }
 }

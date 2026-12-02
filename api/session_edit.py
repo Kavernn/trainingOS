@@ -15,6 +15,8 @@ Actions (POST /api/programme) :
   session_rows_reorder {session_id, row_ids}  (exactement les lignes de la séance)
   session_superset_link   {session_id, row_id}  (paire avec la ligne suivante, même bloc)
   session_superset_unlink {session_id, row_id}
+  session_superset_rest   {session_id, row_id, rest_seconds}  (repos après le tour, sur tout le
+                        superset ; null = défaut de l'app ; 1 à MAX_SUPERSET_REST s)
   session_duplicate    {session_id, name?}
 Délégués aux chemins existants (séance résolue par id) : session_row_add → add,
 session_rename → rename_seance, session_delete → delete_seance.
@@ -25,11 +27,12 @@ from flask import jsonify
 
 ID_ACTIONS = frozenset({
     "session_row_update", "session_row_remove", "session_row_replace", "session_rows_reorder",
-    "session_superset_link", "session_superset_unlink", "session_duplicate",
+    "session_superset_link", "session_superset_unlink", "session_superset_rest", "session_duplicate",
 })
 LEGACY_BY_ID = {"session_row_add": "add", "session_rename": "rename_seance", "session_delete": "delete_seance"}
 
 MAX_SETS, MAX_REPS = 12, 50
+MAX_SUPERSET_REST = 600
 
 
 def session_or_error(session_id):
@@ -159,6 +162,17 @@ def _apply(action, data, session, rows, row):
         if not row.get("superset_group"):
             return jsonify({"error": "Cet exercice n'est pas en superset"}), 409
         if not _db.clear_superset(row["block_id"], row["superset_group"]):
+            return _not_found()
+        return jsonify({"success": True})
+
+    if action == "session_superset_rest":
+        if not row.get("superset_group"):
+            return jsonify({"error": "Cet exercice n'est pas en superset"}), 409
+        seconds = data.get("rest_seconds")
+        if seconds is not None and (isinstance(seconds, bool) or not isinstance(seconds, int)
+                                    or not 1 <= seconds <= MAX_SUPERSET_REST):
+            return jsonify({"error": f"Repos après le tour invalide (1 à {MAX_SUPERSET_REST} s, ou null)"}), 400
+        if not _db.set_superset_rest(row["block_id"], row["superset_group"], seconds):
             return _not_found()
         return jsonify({"success": True})
 
