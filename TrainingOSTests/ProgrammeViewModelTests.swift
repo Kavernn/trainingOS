@@ -1136,4 +1136,21 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(SupersetRest.secondMemberRest(set.rest), 75)
         XCTAssertEqual(SupersetRest.secondMemberRest(unset.rest), SupersetRest.defaultSeconds)
     }
+
+    // MARK: - Lot 7 : durée réelle moyenne vs estimation
+
+    func test_durationLabel_realAverageElseEstimate() {
+        let vm = lot6VM(calls: Counter())
+        XCTAssertTrue(vm.durationLabel("Push A")?.hasPrefix("≈ ") == true)
+        XCTAssertTrue(vm.durationLabel("Push A")?.hasSuffix(" min estimé") == true)
+        var json = Self.lot6JSON()
+        json["session_durations"] = ["Push A": ["avg_min": 44, "n": 3], "Push B": ["avg_min": 36, "n": 1],
+                                     "Legs A": ["avg_min": 65, "n": 2]]
+        vm.applyJSON(json)
+        XCTAssertEqual(vm.durationLabel("Push A"), "~44 min en moyenne")
+        XCTAssertEqual(vm.durationLabel("Push B"), "~36 min en moyenne (1 séance)")
+        XCTAssertEqual(vm.durationLabel("Legs A"), "~1 h 05 en moyenne (2 séances)")
+        vm.applyJSON(Self.lot6JSON())
+        XCTAssertTrue(vm.durationLabel("Push A")?.hasSuffix(" estimé") == true, "clé absente → estimation")
+    }
 }

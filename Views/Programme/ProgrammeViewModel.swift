@@ -153,6 +153,8 @@ final class ProgrammeViewModel: ObservableObject {
     @Published var exerciseSupersets: [String: [String: SupersetEntry]] = [:]
     /// Lot 6 : séance → id + lignes identifiées (édition par id, jamais par nom).
     @Published private(set) var sessionRows: [String: SessionRows] = [:]
+    /// Lot 7 : durée réelle moyenne par séance (3 dernières dates). Absente = pas d'historique mesuré.
+    @Published private(set) var sessionDurations: [String: (avgMin: Int, n: Int)] = [:]
 
     // MARK: - Multi-programmes (SERVEUR)
 
@@ -360,6 +362,11 @@ final class ProgrammeViewModel: ObservableObject {
         // Absent = aucune séance éditable par id (jamais d'ids périmés d'un autre programme).
         sessionRows = ((json["session_rows"] as? [String: [String: Any]]) ?? [:])
             .compactMapValues(SessionRows.init(json:))
+        sessionDurations = ((json["session_durations"] as? [String: [String: Any]]) ?? [:])
+            .compactMapValues { d in
+                guard let avg = d["avg_min"] as? Int, let n = d["n"] as? Int, avg > 0, n > 0 else { return nil }
+                return (avg, n)
+            }
         if let rawPrograms = json["programs"] as? [[String: Any]] {
             programs = rawPrograms.compactMap { d in
                 guard let id = d["id"] as? String, let name = d["name"] as? String else { return nil }
@@ -1181,10 +1188,17 @@ extension ProgrammeViewModel {
         return text
     }
 
-    /// « ≈ 55 min » (essentiels seulement) ; nil si rien d'estimable.
+    /// Durée réelle si mesurée : « ~44 min en moyenne » (+ « (N séance[s]) » si N < 3) ;
+    /// sinon l'estimation « ≈ 30 min estimé » (essentiels seulement) ; nil si rien d'estimable.
     func durationLabel(_ seance: String) -> String? {
+        if let real = sessionDurations[seance] {
+            let m = real.avgMin
+            let time = m < 60 ? "\(m) min" : "\(m / 60) h \(String(format: "%02d", m % 60))"
+            let count = real.n < 3 ? " (\(real.n) séance\(real.n > 1 ? "s" : ""))" : ""
+            return "~\(time) en moyenne\(count)"
+        }
         let seconds = sections(seance).essentials.reduce(0) { $0 + Self.estimatedSeconds($1) }
-        return seconds > 0 ? DayComposerDuration.totalLabel(seconds) : nil
+        return seconds > 0 ? DayComposerDuration.totalLabel(seconds) + " estimé" : nil
     }
 
     static func estimatedSeconds(_ unit: RowUnit) -> Int {
