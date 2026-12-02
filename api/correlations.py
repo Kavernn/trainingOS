@@ -447,3 +447,76 @@ def get_correlations(days: int = 60) -> dict:
         "computed_at": today,
         "insights":    insights,
     }
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Corrélations V2 (chantier Santé, lot 3) — catalogue fixe, Spearman, BH, stabilité.
+# ══════════════════════════════════════════════════════════════════════════════
+from dataclasses import dataclass
+
+# Variable → (libellé, unité, domaine, phrase « groupe bas » avec {t}, nom dans la phrase, accord)
+# accord : m / f / mp / fp (masc./fém., singulier/pluriel) pour « plus élevé(e)(s) ».
+VARIABLES: dict[str, tuple[str, str, str, str, str, str]] = {
+    "sleep_hours":       ("Durée de sommeil",   "h",    "sommeil",       "tu dors moins de {t}",                   "ta durée de sommeil",   "f"),
+    "sleep_quality":     ("Qualité de sommeil", "/10",  "sommeil",       "ta qualité de sommeil est sous {t}",     "ta qualité de sommeil", "f"),
+    "hrv":               ("HRV",                "ms",   "récupération",  "ta HRV est sous {t}",                    "ta HRV",                "f"),
+    "resting_hr":        ("FC repos",           "bpm",  "récupération",  "ta FC repos est sous {t}",               "ta FC repos",           "f"),
+    "fatigue_perceived": ("Fatigue perçue",     "/10",  "récupération",  "ta fatigue perçue est sous {t}",         "ta fatigue perçue",     "f"),
+    "energy_morning":    ("Énergie du matin",   "/10",  "récupération",  "ton énergie du matin est sous {t}",      "ton énergie du matin",  "f"),
+    "soreness":          ("Courbatures",        "/10",  "récupération",  "tes courbatures sont sous {t}",          "tes courbatures",       "fp"),
+    "readiness":         ("Readiness",          "/100", "récupération",  "ta readiness est sous {t}",              "ta readiness",          "f"),
+    "rpe":               ("RPE de séance",      "/10",  "entraînement",  "ton RPE est sous {t}",                   "ton RPE",               "m"),
+    "volume":            ("Volume de séance",   "lbs",  "entraînement",  "ton volume de séance est sous {t}",      "ton volume de séance",  "m"),
+    "steps":             ("Pas",                "pas",  "activité",      "tu fais moins de {t}",                   "tes pas",               "mp"),
+    "active_energy":     ("Énergie active",     "kcal", "activité",      "ton énergie active est sous {t}",        "ton énergie active",    "f"),
+    "calories":          ("Calories",           "kcal", "nutrition",     "tu manges moins de {t}",                 "tes calories",          "fp"),
+    "proteines":         ("Protéines",          "g",    "nutrition",     "tu manges moins de {t} de protéines",    "tes protéines",         "fp"),
+}
+
+
+@dataclass(frozen=True)
+class Pair:
+    """Une paire du catalogue. lag 0 = même jour (la nuit datée J finit le matin de J) ;
+    lag 1 = résultat le lendemain (pour le sommeil : la nuit suivante, datée J+1).
+    threshold None → groupes coupés à la médiane personnelle du prédicteur.
+    min_diff : écart pratique minimal entre groupes (unité du résultat, ou % si min_diff_pct)."""
+    id: str
+    x: str
+    y: str
+    lag: int
+    threshold: float | None
+    min_diff: float
+    min_diff_pct: bool = False
+
+    @property
+    def domains(self) -> tuple[str, ...]:
+        dx, dy = VARIABLES[self.x][2], VARIABLES[self.y][2]
+        return (dx,) if dx == dy else (dx, dy)
+
+
+# Écarts pratiques minimaux par résultat.
+_MIN_RPE, _MIN_VOLUME_PCT, _MIN_HRV, _MIN_SLEEP_H, _MIN_SCALE10, _MIN_READINESS = 0.5, 10.0, 3.0, 0.33, 1.0, 5.0
+_SLEEP_SHORT_H = 6.5
+
+CATALOGUE: tuple[Pair, ...] = (
+    # Nuit / matin → séance du même jour (RPE, volume)
+    *(p for x, t in (("sleep_hours", _SLEEP_SHORT_H), ("sleep_quality", None), ("hrv", None),
+                     ("resting_hr", None), ("fatigue_perceived", None), ("energy_morning", None))
+      for p in (Pair(f"{x}_rpe", x, "rpe", 0, t, _MIN_RPE),
+                Pair(f"{x}_volume", x, "volume", 0, t, _MIN_VOLUME_PCT, min_diff_pct=True))),
+    # Récupération, même jour
+    Pair("sleep_hrv",          "sleep_hours",   "hrv",               0, _SLEEP_SHORT_H, _MIN_HRV),
+    Pair("rhr_hrv",            "resting_hr",    "hrv",               0, None,           _MIN_HRV),
+    Pair("sleep_fatigue",      "sleep_hours",   "fatigue_perceived", 0, _SLEEP_SHORT_H, _MIN_SCALE10),
+    Pair("hrv_readiness",      "hrv",           "readiness",         0, None,           _MIN_READINESS),
+    # Journée J → nuit suivante (sommeil daté J+1)
+    Pair("steps_sleep",        "steps",         "sleep_hours",       1, None,           _MIN_SLEEP_H),
+    Pair("calories_sleep",     "calories",      "sleep_hours",       1, None,           _MIN_SLEEP_H),
+    Pair("volume_sleep",       "volume",        "sleep_hours",       1, None,           _MIN_SLEEP_H),
+    # Journée J → lendemain
+    Pair("volume_hrv",         "volume",        "hrv",               1, None,           _MIN_HRV),
+    Pair("calories_hrv",       "calories",      "hrv",               1, None,           _MIN_HRV),
+    Pair("active_energy_hrv",  "active_energy", "hrv",               1, None,           _MIN_HRV),
+    Pair("calories_soreness",  "calories",      "soreness",          1, None,           _MIN_SCALE10),
+    Pair("proteines_soreness", "proteines",     "soreness",          1, None,           _MIN_SCALE10),
+)
