@@ -177,7 +177,7 @@ final class DayComposerFinalizationStoreTests: XCTestCase {
 
     func testFinalInputsChangeOnlyFinalPayloadVersionAndKey() throws {
         let source = try version(), id = try identity(), original = try finalVersion()
-        for data in [try finalBytes(duration: 31), try finalBytes(energy: 4),
+        for data in [try finalBytes(duration: 31),
                      try finalBytes(comment: "edited"), try finalBytes(date: "2026-09-28"), try finalBytes(source: .evening)] {
             let changed = try DayComposerFinalPayloadVersion(payloadData: data)
             XCTAssertNotEqual(original, changed)
@@ -186,6 +186,8 @@ final class DayComposerFinalizationStoreTests: XCTestCase {
         XCTAssertEqual(try source.digest, try version().digest)
         XCTAssertEqual(source.exerciseVersions, try version().exerciseVersions)
         XCTAssertEqual(original, try finalVersion())
+        // Énergie avant séance retirée (2026-12-01) : jamais envoyée, ne change ni le payload ni la clé.
+        XCTAssertEqual(original, try DayComposerFinalPayloadVersion(payloadData: finalBytes(energy: 4)))
         // An empty, non-performance session omits RPE; it cannot change its key.
         let untrackedRPE = try DayComposerFinalPayloadVersion(payloadData: finalBytes(rpe: 8))
         XCTAssertEqual(original, untrackedRPE)
