@@ -858,13 +858,16 @@ def _component_flag(key: str, details: dict) -> str | None:
     return None
 
 
-def _components(raw: list, composite: float, details: dict, rec_logs: list) -> list[dict]:
+def _components(raw: list, composite: float, details: dict, rec_logs: list,
+                reference: float, ae_mult: float = 1.0, ae_applied: bool = False) -> list[dict]:
     """Composants du score : valeur (score du module), poids, impact, écart à la normale, drapeau.
 
-    impact = poids effectif × (score du module − composite) : la somme des impacts vaut 0 ;
-    négatif = « ce qui pèse », positif ou nul = « ce qui tient ». Calculé sur le composite
-    pondéré, avant le modificateur d'énergie active. Un composant porteur d'un drapeau
-    (chute HRV, manque de sommeil) est toujours rangé dans « ce qui pèse ».
+    impact = poids effectif × (score du module − référence), la référence étant ta normale du
+    score (ou, sans normale, la moyenne pondérée du jour). Le modificateur d'énergie active est
+    un composant à part entière : impact = composite × (multiplicateur − 1).
+    Donc référence + Σ impacts = score affiché (à l'arrondi près : score entier, impacts au dixième).
+    Négatif = « ce qui pèse », positif ou nul = « ce qui tient ». Un composant porteur d'un
+    drapeau (chute HRV, manque de sommeil) est toujours rangé dans « ce qui pèse ».
     """
     from personal_normals import compute_normals
     today   = _today_mtl()
@@ -873,7 +876,7 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list) -> l
     out = []
     for key, s, w in raw:
         eff    = (w / total_w) if (s is not None and total_w) else None
-        impact = round(eff * (s - composite), 1) if eff is not None else None
+        impact = round(eff * (s - reference), 1) if eff is not None else None
         ind_key = _MODULE_INDICATOR.get(key)
         if key == "subjective" and details.get("subjective", {}).get("signal") != "fatigue_perceived":
             ind_key = None   # repli courbatures : pas un indicateur de « ta normale »
@@ -901,6 +904,18 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list) -> l
             "flag":             flag,
             "indicator":        indicator,
         })
+    ae_impact = round(composite * (ae_mult - 1.0), 1)
+    out.append({
+        "key":              "active_energy",   # jour de repos et > 800 kcal d'énergie active → −5 %
+        "score":            None,
+        "weight":           None,
+        "effective_weight": None,
+        "impact":           ae_impact,
+        "side":             "weighs" if ae_impact < 0 else "holds",
+        "flag":             "active_energy_penalty" if ae_applied else None,
+        "indicator":        None,
+        "multiplier":       ae_mult,
+    })
     return out
 
 
@@ -954,7 +969,7 @@ def compute() -> dict:
         _avail   = [(s, w) for _, s, w in _raw if s is not None]
         _total_w = sum(w for _, w in _avail)
 
-        components = None
+        components = impact_reference = None
         if insufficient:
             score = verdict = baseline = downgrade_reason = None
             is_relative, ae_applied = False, False
@@ -967,8 +982,13 @@ def compute() -> dict:
             verdict, is_relative, downgrade_reason = _verdict(
                 float(score), baseline, hrv_score=hrv_score, rhr_score=rhr_score
             )
+            has_normal = bool(baseline) and baseline.get("mean") is not None
+            impact_reference = {"value": round(baseline["mean"], 1) if has_normal else round(composite, 1),
+                                "source": "normal" if has_normal else "weighted_average"}
             components = _components(_raw, composite, {"hrv": hrv_det, "sleep_quality": sq_det,
-                                                               "sleep_duration": sd_det, "subjective": sub_det}, rec_logs)
+                                                       "sleep_duration": sd_det, "subjective": sub_det},
+                                     rec_logs, baseline["mean"] if has_normal else composite,
+                                     ae_mult=ae_mult, ae_applied=ae_applied)
 
         def _mod_score(s: float | None) -> int | None:
             return round(s) if s is not None else None
@@ -1033,6 +1053,8 @@ def compute() -> dict:
                                       else "insufficient_history" if not baseline or baseline.get("mean") is None
                                       else None),
             "components":            components,
+            # Référence des impacts : référence + Σ impacts = score affiché (à l'arrondi près).
+            "impact_reference":      impact_reference,
             "verdict_method":        None if insufficient else ("relative" if is_relative else "absolute_cold_start"),
             "baseline":              baseline if is_relative else None,
             "downgrade_reason":      downgrade_reason,

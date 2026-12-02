@@ -25,7 +25,7 @@ def _rec(d, **kw):
     return row
 
 
-def _compute(rec_rows, history, scores, dets=None):
+def _compute(rec_rows, history, scores, dets=None, ae=(1.0, False)):
     hrv, rhr, sq, sd, sub = scores
     dets = dets or {}
     with ExitStack() as s:
@@ -42,7 +42,7 @@ def _compute(rec_rows, history, scores, dets=None):
         s.enter_context(patch.object(r, "_score_muscle_recovery", return_value=(80.0, {}, {})))
         s.enter_context(patch.object(r, "_score_nutrition", return_value=(50.0, {"target_missing": True})))
         s.enter_context(patch.object(r, "_score_pattern", return_value=(70.0, {})))
-        s.enter_context(patch.object(r, "_active_energy_modifier", return_value=(1.0, False)))
+        s.enter_context(patch.object(r, "_active_energy_modifier", return_value=ae))
         s.enter_context(patch.object(r, "_session_done_today", return_value=False))
         s.enter_context(patch("planner.get_today", return_value=None))
         s.enter_context(patch.object(r.db, "upsert_readiness_daily", MagicMock()))
@@ -79,8 +79,10 @@ class ReadinessComponentsTests(unittest.TestCase):
     def test_components_weight_impact_and_deviation(self):
         data = _compute(self.rows, [], (40.0, 70.0, 90.0, 90.0, 70.0))
         comps = {c["key"]: c for c in data["components"]}
-        self.assertEqual(len(comps), 9)
-        self.assertAlmostEqual(sum(c["impact"] for c in comps.values() if c["impact"] is not None), 0.0, delta=0.6)
+        self.assertEqual(len(comps), 10)                                  # 9 modules + énergie active
+        self.assertEqual(data["impact_reference"]["source"], "weighted_average")   # pas de normale
+        total = data["impact_reference"]["value"] + sum(c["impact"] for c in comps.values() if c["impact"] is not None)
+        self.assertAlmostEqual(total, data["score"], delta=1.0)
         self.assertEqual(comps["hrv"]["side"], "weighs")                 # module bas → pèse
         self.assertEqual(comps["sleep_quality"]["side"], "holds")
         self.assertIsNone(comps["nutrition"]["impact"])                   # module absent : ni poids ni impact
@@ -99,6 +101,25 @@ class ReadinessComponentsTests(unittest.TestCase):
         self.assertIsNone(data["components"])
         self.assertIsNone(data["normal"])
         self.assertIsNone(data["verdict_label"])
+
+    def test_normal_plus_impacts_equals_displayed_score_with_active_energy(self):
+        history = [{"date": _ago(i), "score": 70 + (i % 2) * 10} for i in range(1, 21)]   # normale 75
+        data = _compute(self.rows, history, (60.0, 70.0, 90.0, 90.0, 70.0), ae=(0.95, True))
+        comps = {c["key"]: c for c in data["components"]}
+        self.assertEqual(data["impact_reference"], {"value": 75.0, "source": "normal"})
+        ae = comps["active_energy"]
+        self.assertEqual(ae["flag"], "active_energy_penalty")
+        self.assertLess(ae["impact"], 0)
+        self.assertEqual(ae["side"], "weighs")
+        total = 75.0 + sum(c["impact"] for c in comps.values() if c["impact"] is not None)
+        self.assertAlmostEqual(total, data["score"], delta=1.0)          # score AFFICHÉ (après −5 %)
+        self.assertEqual(comps["hrv"]["side"], "weighs")                 # 60 < normale 75
+        self.assertEqual(comps["sleep_quality"]["side"], "holds")        # 90 > normale 75
+
+    def test_active_energy_not_applied_has_zero_impact(self):
+        data = _compute(self.rows, [], (80.0,) * 5)
+        ae = next(c for c in data["components"] if c["key"] == "active_energy")
+        self.assertEqual((ae["impact"], ae["flag"], ae["multiplier"]), (0.0, None, 1.0))
 
 
 class ReadinessFlagsAsComponentsTests(unittest.TestCase):
