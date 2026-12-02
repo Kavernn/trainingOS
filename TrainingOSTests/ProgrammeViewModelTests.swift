@@ -1059,4 +1059,164 @@ final class ProgrammeViewModelTests: XCTestCase {
     func test_mesocycleShortDate() {
         XCTAssertEqual(MesocycleState.shortDate("2026-12-07").hasPrefix("7"), true)
     }
+
+    // MARK: - Lot 6 : édition de séance par identifiant
+
+    private static func lot6JSON() -> [String: Any] {
+        func row(_ id: String, _ ex: String, _ scheme: String, rest: Any = NSNull(), rir: (Any, Any) = (NSNull(), NSNull()),
+                 optional: Bool = false, group: Any = NSNull(), pos: Any = NSNull()) -> [String: Any] {
+            ["id": id, "exercise": ex, "scheme": scheme, "rest_seconds": rest, "target_rir_min": rir.0,
+             "target_rir_max": rir.1, "is_optional": optional, "superset_group": group, "superset_position": pos]
+        }
+        return ["current_program_id": "p1", "active_program_id": "p1",
+                "schedule": ["Lun": "Push A"], "inventory": ["Bench", "Fly", "Raise", "Arnold", "Dips", "Curl"],
+                "inventory_muscle_groups": ["Bench": "Pectoraux", "Raise": "Épaules"],
+                "session_rows": ["Push A": ["session_id": "s1", "rows": [
+                    row("r1", "Bench", "3x5-8", rest: 180, rir: (1, 2)),
+                    row("r2", "Fly", "2x10-15", group: "SS1", pos: 1),
+                    row("r3", "Raise", "3x12-20", group: "SS1", pos: 2),
+                    row("r4", "Arnold", "3x8-12", rest: 120, optional: true),
+                    row("r5", "Dips", "1xmax"),
+                ]]]]
+    }
+
+    private func lot6VM(calls: Counter, fail: Bool = false) -> ProgrammeViewModel {
+        let vm = vmWithWriter(fail: fail, calls: calls)   // relecture en échec : les ids restent chargés
+        vm.applyJSON(Self.lot6JSON())
+        return vm
+    }
+
+    func test_sessionRows_decoded_sectionsAndSuperset() throws {
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(Self.lot6JSON())
+        let rows = try XCTUnwrap(vm.sessionRows["Push A"])
+        XCTAssertEqual(rows.sessionId, "s1")
+        XCTAssertEqual(rows.rows.map(\.id), ["r1", "r2", "r3", "r4", "r5"])
+        XCTAssertEqual(rows.rows[0].summary, "3 × 5-8 · repos 3:00 · RIR 1-2")
+        XCTAssertEqual(rows.rows[4].summary, "1 × max")
+        let (essentials, bonus) = vm.sections("Push A")
+        XCTAssertEqual(essentials.map { $0.rows.map(\.id) }, [["r1"], ["r2", "r3"], ["r5"]])
+        XCTAssertEqual(bonus.map(\.id), ["r4"])
+        XCTAssertEqual(vm.usualDays("Push A"), ["Lun"])
+        XCTAssertEqual(vm.muscleSummary("Push A"), "Pectoraux · Épaules")
+        XCTAssertTrue(vm.sessionSummary("Push A").hasPrefix("4 exercices + 1 bonus · ≈ "))
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
+        XCTAssertNil(vm.sessionRows["Push A"], "clé absente = aucun id périmé gardé")
+    }
+
+    func test_steppers_canonicalScheme_withinServerBounds() {
+        XCTAssertEqual(SchemeParts("3x8-12"), SchemeParts(sets: 3, repMin: 8, repMax: 12))
+        XCTAssertEqual(SchemeParts("4 x 10")?.canonical, "4x10")
+        XCTAssertNil(SchemeParts("3x30s"))
+        let p = SchemeParts(sets: 12, repMin: 8, repMax: 8)
+        XCTAssertEqual(p.adjusted(sets: 1).sets, 12)
+        XCTAssertEqual(p.adjusted(repMin: 1).canonical, "12x9", "min > max ⇒ max suit")
+        XCTAssertEqual(p.adjusted(repMax: -1).canonical, "12x7", "max < min ⇒ min suit")
+        XCTAssertEqual(SchemeParts(sets: 1, repMin: 1, repMax: 1).adjusted(sets: -1, repMin: -1).canonical, "1x1")
+        var draft = RowDraft(ProgramRow(id: "r", exercise: "X", scheme: "3x8"))
+        draft.stepRest(-1)
+        XCTAssertEqual(draft.restSeconds, 105, "sans repos fixé : part du défaut 2:00")
+        draft.stepRIR(-1)
+        XCTAssertNil(draft.rirMin)
+        draft.stepRIR(1)
+        XCTAssertEqual([draft.rirMin, draft.rirMax], [0, 1])
+        draft.rirMin = 4; draft.rirMax = 5
+        draft.stepRIR(1)
+        XCTAssertEqual([draft.rirMin, draft.rirMax], [4, 5], "borne 5")
+    }
+
+    func test_updateRow_sendsIdsAndStepperValues_thenReloads() async throws {
+        let calls = Counter()
+        let vm = lot6VM(calls: calls)
+        let row = try XCTUnwrap(vm.sessionRows["Push A"]?.rows.first)
+        var draft = RowDraft(row)
+        XCTAssertNil(ProgrammeViewModel.updateBody(sessionId: "s1", row: row, draft: draft), "rien à écrire")
+        draft.scheme = draft.scheme?.adjusted(sets: 1, repMax: 2)
+        draft.restSeconds = nil
+        let ok = await vm.updateRow("Push A", row, draft: draft)
+        XCTAssertTrue(ok)
+        let body = try XCTUnwrap(calls.bodies.last)
+        XCTAssertEqual(body["action"] as? String, "session_row_update")
+        XCTAssertEqual(body["session_id"] as? String, "s1")
+        XCTAssertEqual(body["row_id"] as? String, "r1")
+        XCTAssertEqual(body["sets"] as? Int, 4)
+        XCTAssertEqual(body["rep_min"] as? Int, 5)
+        XCTAssertEqual(body["rep_max"] as? Int, 10)
+        XCTAssertTrue(body["rest_seconds"] is NSNull)
+        XCTAssertNil(body["target_rir_min"], "RIR inchangé : non envoyé")
+        XCTAssertNil(body["exercise"], "jamais de nom pour identifier")
+        XCTAssertNotNil(vm.loadError, "relecture tentée après l'écriture")
+    }
+
+    func test_rowActions_identifyByIdOnly() async throws {
+        let calls = Counter()
+        let vm = lot6VM(calls: calls)
+        let rows = try XCTUnwrap(vm.sessionRows["Push A"]?.rows)
+        await vm.setBonus("Push A", rows[0], true)
+        await vm.removeRow("Push A", rows[4])
+        await vm.replaceRow("Push A", rows[0], with: "Incline Bench")
+        await vm.linkSuperset("Push A", rows[0])
+        await vm.unlinkSuperset("Push A", rows[2])
+        await vm.duplicateSession("Push A")
+        await vm.renameSession("Push A", to: " Push C ")
+        await vm.deleteSession("Push A")
+        await vm.addRows("Push A", [("Curl", "3x10")])
+        XCTAssertEqual(calls.bodies.map { $0["action"] as? String },
+                       ["session_row_update", "session_row_remove", "session_row_replace", "session_superset_link",
+                        "session_superset_unlink", "session_duplicate", "session_rename", "session_delete", "session_row_add"])
+        XCTAssertTrue(calls.bodies.allSatisfy { $0["session_id"] as? String == "s1" })
+        XCTAssertNil(calls.bodies.first { $0["jour"] != nil }, "jamais le nom de séance")
+        XCTAssertEqual(calls.bodies.compactMap { $0["row_id"] as? String }, ["r1", "r5", "r1", "r1", "r3"])
+        XCTAssertEqual(calls.bodies[0]["is_optional"] as? Bool, true)
+        XCTAssertEqual(calls.bodies[2]["exercise"] as? String, "Incline Bench")
+        XCTAssertEqual(calls.bodies[6]["new_name"] as? String, "Push C")
+        XCTAssertEqual(calls.bodies[8]["exercise"] as? String, "Curl")
+    }
+
+    func test_reorderAndMove_sendAllRowIds_withinSection() async throws {
+        let calls = Counter()
+        let vm = lot6VM(calls: calls)
+        let (essentials, _) = vm.sections("Push A")
+        await vm.move("Push A", unit: essentials[1], by: -1)   // le superset monte d'un cran
+        XCTAssertEqual(calls.bodies.last?["row_ids"] as? [String], ["r2", "r3", "r1", "r5", "r4"])
+        let moved = await vm.move("Push A", unit: essentials[0], by: -1)
+        XCTAssertFalse(moved, "déjà en tête : rien n'est envoyé")
+        XCTAssertEqual(calls.programme, 1)
+    }
+
+    func test_superset_linkOnlyWithNextInSameSection() throws {
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(Self.lot6JSON())
+        let rows = try XCTUnwrap(vm.sessionRows["Push A"]?.rows)
+        XCTAssertFalse(vm.canLinkNext(rows[0], in: "Push A"), "suivant déjà en superset")
+        XCTAssertFalse(vm.canLinkNext(rows[3], in: "Push A"), "bonus suivi d'un essentiel")
+        XCTAssertFalse(vm.canLinkNext(rows[4], in: "Push A"), "dernier")
+    }
+
+    func test_missingSessionId_sendsNothing_andExplains() async {
+        let calls = Counter()
+        let vm = vmWithWriter(fail: false, calls: calls)
+        await vm.removeRow("Push A", ProgramRow(id: "r1", exercise: "Bench", scheme: "3x5"))
+        XCTAssertEqual(calls.programme, 0)
+        XCTAssertTrue(vm.mutationError?.contains("sans identifiant") == true)
+    }
+
+    func test_serverRefusal_404_explainsStaleScreen() async throws {
+        let writer = ProgrammeWriter(programme: { _ in throw APIError.serverError(404, "Exercice introuvable dans la séance") },
+                                     morning: { _, _ in }, evening: { _, _ in })
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        vm.applyJSON(Self.lot6JSON())
+        let row = try XCTUnwrap(vm.sessionRows["Push A"]?.rows.first)
+        let ok = await vm.removeRow("Push A", row)
+        XCTAssertFalse(ok)
+        XCTAssertEqual(vm.mutationError, "« Bench » n'a pas pu être retiré : affichage périmé — rechargé.")
+    }
+
+    func test_recentExercises_lastLoggedFirst_notInSession() {
+        let vm = ProgrammeViewModel()
+        vm.applyJSON(Self.lot6JSON())
+        vm.exerciseWeights = ["Curl": (20, "10", "2026-11-29"), "Bench": (100, "5", "2026-11-30"),
+                              "Ghost": (10, "8", "2026-11-30"), "Dips": (0, "8", "2026-11-28")]
+        XCTAssertEqual(vm.recentExercises(for: "Push A"), ["Curl"], "Bench et Dips déjà dans la séance, Ghost hors catalogue")
+    }
 }

@@ -151,6 +151,8 @@ final class ProgrammeViewModel: ObservableObject {
     @Published var inventoryPatterns: [String: String] = [:]
     @Published var inventoryOneRM: [String: Double] = [:]
     @Published var exerciseSupersets: [String: [String: SupersetEntry]] = [:]
+    /// Lot 6 : séance → id + lignes identifiées (édition par id, jamais par nom).
+    @Published private(set) var sessionRows: [String: SessionRows] = [:]
 
     // MARK: - Multi-programmes (SERVEUR)
 
@@ -355,6 +357,9 @@ final class ProgrammeViewModel: ObservableObject {
             }
             exerciseSupersets = parsed
         }
+        // Absent = aucune séance éditable par id (jamais d'ids périmés d'un autre programme).
+        sessionRows = ((json["session_rows"] as? [String: [String: Any]]) ?? [:])
+            .compactMapValues(SessionRows.init(json:))
         if let rawPrograms = json["programs"] as? [[String: Any]] {
             programs = rawPrograms.compactMap { d in
                 guard let id = d["id"] as? String, let name = d["name"] as? String else { return nil }
@@ -1183,5 +1188,355 @@ extension ProgrammeViewModel {
         var body: [String: Any] = ["action": "shift_week"]
         if let skip { body["skip"] = skip }
         return await planningWrite(body, failure: "Semaine non décalée")
+    }
+}
+
+// MARK: - Lot 6 : séances et lignes d'exercice identifiées
+
+/// Ligne d'exercice d'une séance = program_block_exercises.id. Toute écriture l'identifie
+/// par `id` (et la séance par `SessionRows.sessionId`), jamais par nom.
+struct ProgramRow: Equatable, Identifiable {
+    let id: String
+    let exercise: String
+    let scheme: String
+    var restSeconds: Int? = nil
+    var rirMin: Int? = nil
+    var rirMax: Int? = nil
+    var isOptional = false
+    var supersetGroup: String? = nil
+    var supersetPosition: Int? = nil
+}
+
+extension ProgramRow {
+    init?(json: [String: Any]) {
+        guard let id = json["id"] as? String, let exercise = json["exercise"] as? String else { return nil }
+        func int(_ key: String) -> Int? { (json[key] as? NSNumber)?.intValue }
+        self.init(id: id, exercise: exercise, scheme: json["scheme"] as? String ?? "",
+                  restSeconds: int("rest_seconds"), rirMin: int("target_rir_min"), rirMax: int("target_rir_max"),
+                  isOptional: json["is_optional"] as? Bool ?? false,
+                  supersetGroup: json["superset_group"] as? String, supersetPosition: int("superset_position"))
+    }
+
+    /// « 3 × 5-8 · repos 3:00 · RIR 1-2 » (repos / RIR omis s'ils ne sont pas fixés).
+    var summary: String {
+        var parts = [scheme.replacing(#/^\s*(\d+)\s*[xX×]\s*/#, maxReplacements: 1) { "\($0.1) × " }]
+        if let rest = restSeconds { parts.append("repos \(ProgramRow.clock(rest))") }
+        if let rir = ProgramRow.rirLabel(rirMin, rirMax) { parts.append("RIR \(rir)") }
+        return parts.joined(separator: " · ")
+    }
+
+    static func clock(_ seconds: Int) -> String { "\(seconds / 60):\(String(format: "%02d", seconds % 60))" }
+
+    static func rirLabel(_ lo: Int?, _ hi: Int?) -> String? {
+        guard let lo, let hi else { return nil }
+        return lo == hi ? "\(lo)" : "\(lo)-\(hi)"
+    }
+}
+
+struct SessionRows: Equatable {
+    let sessionId: String
+    let rows: [ProgramRow]
+}
+
+extension SessionRows {
+    init?(json: [String: Any]) {
+        guard let id = json["session_id"] as? String else { return nil }
+        self.init(sessionId: id, rows: ((json["rows"] as? [[String: Any]]) ?? []).compactMap(ProgramRow.init(json:)))
+    }
+}
+
+/// Séries × reps des steppers ; schéma canonique identique au serveur (session_edit.canonical_scheme).
+struct SchemeParts: Equatable {
+    static let maxSets = 12, maxReps = 50
+    var sets: Int
+    var repMin: Int
+    var repMax: Int
+
+    /// nil = schéma non éditable aux steppers (« 3x30s », « 1xmax »…) : affiché tel quel.
+    init?(_ scheme: String) {
+        guard let m = scheme.wholeMatch(of: #/\s*(\d+)\s*[xX×]\s*(\d+)(?:\s*-\s*(\d+))?\s*/#),
+              let sets = Int(m.1), let lo = Int(m.2) else { return nil }
+        self.init(sets: sets, repMin: lo, repMax: m.3.flatMap { Int($0) } ?? lo)
+    }
+
+    init(sets: Int, repMin: Int, repMax: Int) {
+        self.sets = sets; self.repMin = repMin; self.repMax = repMax
+    }
+
+    var canonical: String { repMin == repMax ? "\(sets)x\(repMin)" : "\(sets)x\(repMin)-\(repMax)" }
+
+    /// Bornes du serveur : séries 1…12, reps 1…50, min ≤ max (le stepper ne sort jamais de là).
+    func adjusted(sets ds: Int = 0, repMin dlo: Int = 0, repMax dhi: Int = 0) -> SchemeParts {
+        var next = self
+        next.sets = min(max(sets + ds, 1), Self.maxSets)
+        next.repMin = min(max(repMin + dlo, 1), Self.maxReps)
+        next.repMax = min(max(repMax + dhi, 1), Self.maxReps)
+        if dlo != 0 { next.repMax = max(next.repMax, next.repMin) }
+        if dhi != 0 { next.repMin = min(next.repMin, next.repMax) }
+        return next
+    }
+}
+
+/// Valeurs en cours d'édition d'une ligne (steppers). `updateBody` n'envoie que ce qui change.
+struct RowDraft: Equatable {
+    static let restStep = 15, restMax = 600, rirMax = 5
+    var scheme: SchemeParts?
+    var restSeconds: Int?
+    var rirMin: Int?
+    var rirMax: Int?
+
+    init(_ row: ProgramRow) {
+        scheme = SchemeParts(row.scheme)
+        restSeconds = row.restSeconds
+        rirMin = row.rirMin
+        rirMax = row.rirMax
+    }
+
+    /// Repos non fixé (bibliothèque) : le premier appui part du repos par défaut.
+    mutating func stepRest(_ direction: Int) {
+        let base = restSeconds ?? SupersetRest.defaultSeconds
+        restSeconds = min(max(base + direction * Self.restStep, Self.restStep), Self.restMax)
+    }
+
+    /// Décale la plage RIR en gardant son écart (0…5). Sans cible : + crée « 0-1 ».
+    mutating func stepRIR(_ direction: Int) {
+        guard let lo = rirMin, let hi = rirMax else {
+            if direction > 0 { rirMin = 0; rirMax = 1 }
+            return
+        }
+        let shift = direction > 0 ? min(1, Self.rirMax - hi) : max(-1, -lo)
+        rirMin = lo + shift
+        rirMax = hi + shift
+    }
+}
+
+/// Unité affichée : un exercice seul ou un superset (membres consécutifs du même groupe).
+struct RowUnit: Equatable, Identifiable {
+    let rows: [ProgramRow]
+    var id: String { rows[0].id }
+    var isSuperset: Bool { rows.count > 1 }
+    var isBonus: Bool { rows.allSatisfy(\.isOptional) }
+}
+
+extension ProgrammeViewModel {
+    static func units(_ rows: [ProgramRow]) -> [RowUnit] {
+        var out: [[ProgramRow]] = []
+        for row in rows {
+            if let group = row.supersetGroup, let last = out.last?.last, last.supersetGroup == group {
+                out[out.count - 1].append(row)
+            } else {
+                out.append([row])
+            }
+        }
+        return out.map(RowUnit.init(rows:))
+    }
+
+    /// (Essentiels, Bonus) dans l'ordre serveur.
+    func sections(_ seance: String) -> (essentials: [RowUnit], bonus: [RowUnit]) {
+        let all = Self.units(sessionRows[seance]?.rows ?? [])
+        return (all.filter { !$0.isBonus }, all.filter(\.isBonus))
+    }
+
+    /// Jours habituels (planning hebdo, matin ou soir), Lun → Dim. Programme actif seulement.
+    func usualDays(_ seance: String) -> [String] {
+        TrainingDoctrine.dayNames.filter { schedule[$0] == seance || eveningSchedule[$0] == seance }
+    }
+
+    /// « Pectoraux · Épaules · Triceps » : 3 groupes doctrinaux max, ordre d'apparition.
+    func muscleSummary(_ seance: String) -> String {
+        var seen: [String] = []
+        for row in sessionRows[seance]?.rows ?? [] {
+            guard let db = inventoryMuscleGroups[row.exercise],
+                  let group = TrainingDoctrine.doctrinalMuscleGroup(for: db), !seen.contains(group) else { continue }
+            seen.append(group)
+        }
+        return seen.prefix(3).joined(separator: " · ")
+    }
+
+    /// « 7 exercices + 2 bonus · ≈ 55 min ». Durée = essentiels seulement, forfait du Day
+    /// Composer (40 s par série + repos fixé, sinon repos par défaut) : indicatif.
+    func sessionSummary(_ seance: String) -> String {
+        let (essentials, bonus) = sections(seance)
+        let count = essentials.reduce(0) { $0 + $1.rows.count }
+        let bonusCount = bonus.reduce(0) { $0 + $1.rows.count }
+        var text = count == 1 ? "1 exercice" : "\(count) exercices"
+        if bonusCount > 0 { text += " + \(bonusCount) bonus" }
+        let seconds = essentials.reduce(0) { $0 + Self.estimatedSeconds($1) }
+        if seconds > 0 { text += " · \(DayComposerDuration.totalLabel(seconds))" }
+        return text
+    }
+
+    static func estimatedSeconds(_ unit: RowUnit) -> Int {
+        let effort = DayComposerDuration.effortSecondsPerSet
+        func sets(_ row: ProgramRow) -> Int { TrainingDoctrine.setCount(in: row.scheme) ?? 0 }
+        if unit.isSuperset {
+            let n = unit.rows.map(sets).max() ?? 0
+            return n * effort * unit.rows.count + max(n - 1, 0) * SupersetRest.defaultSeconds
+        }
+        let row = unit.rows[0], n = sets(row)
+        return n * effort + max(n - 1, 0) * (row.restSeconds ?? SupersetRest.defaultSeconds)
+    }
+
+    /// « Lier au suivant » : la ligne suivante (ordre serveur, que le serveur lie) est dans la
+    /// même section et aucune des deux n'est déjà en superset.
+    func canLinkNext(_ row: ProgramRow, in seance: String) -> Bool {
+        guard let rows = sessionRows[seance]?.rows, let i = rows.firstIndex(of: row), i + 1 < rows.count else { return false }
+        let next = rows[i + 1]
+        return row.supersetGroup == nil && next.supersetGroup == nil && row.isOptional == next.isOptional
+    }
+
+    /// Récents du sélecteur : derniers exercices loggés (date desc), au catalogue, pas déjà dans la séance.
+    func recentExercises(for seance: String, limit: Int = 8) -> [String] {
+        let present = Set((sessionRows[seance]?.rows ?? []).map(\.exercise))
+        let catalog = Set(inventory)
+        return exerciseWeights
+            .compactMap { name, w in w.date.flatMap { $0.isEmpty ? nil : (name, $0) } }
+            .filter { catalog.contains($0.0) && !present.contains($0.0) }
+            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
+            .prefix(limit).map(\.0)
+    }
+
+    // MARK: Écritures par identifiant (POST puis relecture du programme, succès ou échec)
+
+    static func updateBody(sessionId: String, row: ProgramRow, draft: RowDraft) -> [String: Any]? {
+        var body: [String: Any] = ["action": "session_row_update", "session_id": sessionId, "row_id": row.id]
+        if let parts = draft.scheme, parts != SchemeParts(row.scheme) {
+            body["sets"] = parts.sets; body["rep_min"] = parts.repMin; body["rep_max"] = parts.repMax
+        }
+        if draft.restSeconds != row.restSeconds { body["rest_seconds"] = draft.restSeconds ?? NSNull() }
+        if draft.rirMin != row.rirMin || draft.rirMax != row.rirMax {
+            body["target_rir_min"] = draft.rirMin ?? NSNull()
+            body["target_rir_max"] = draft.rirMax ?? NSNull()
+        }
+        return body.count > 3 ? body : nil
+    }
+
+    private func sessionEdit(_ seance: String, _ fields: [String: Any], failure: String) async -> Bool {
+        guard let sid = sessionRows[seance]?.sessionId else {
+            lastSaveError = true
+            lastSaveErrorIsNetwork = false
+            mutationError = "\(failure) : séance sans identifiant — recharge."
+            await reloadStructure(succeeded: false)
+            return false
+        }
+        let ok = await postProgramme(fields.merging(["session_id": sid]) { a, _ in a }, failure: failure)
+        await reloadStructure(succeeded: ok)
+        return ok
+    }
+
+    @discardableResult
+    func updateRow(_ seance: String, _ row: ProgramRow, draft: RowDraft) async -> Bool {
+        guard let sid = sessionRows[seance]?.sessionId,
+              let body = Self.updateBody(sessionId: sid, row: row, draft: draft) else { return false }
+        return await sessionEdit(seance, body, failure: "« \(row.exercise) » non modifié")
+    }
+
+    @discardableResult
+    func setBonus(_ seance: String, _ row: ProgramRow, _ isOptional: Bool) async -> Bool {
+        await sessionEdit(seance, ["action": "session_row_update", "row_id": row.id, "is_optional": isOptional],
+                          failure: "« \(row.exercise) » non modifié")
+    }
+
+    @discardableResult
+    func removeRow(_ seance: String, _ row: ProgramRow) async -> Bool {
+        await sessionEdit(seance, ["action": "session_row_remove", "row_id": row.id],
+                          failure: "« \(row.exercise) » n'a pas pu être retiré")
+    }
+
+    /// Cette séance seulement ; schéma, repos, RIR, bonus et superset gardés (serveur).
+    @discardableResult
+    func replaceRow(_ seance: String, _ row: ProgramRow, with exercise: String) async -> Bool {
+        await sessionEdit(seance, ["action": "session_row_replace", "row_id": row.id, "exercise": exercise],
+                          failure: "« \(row.exercise) » non remplacé")
+    }
+
+    /// Ordre affiché (Essentiels puis Bonus) → toutes les lignes de la séance, par id.
+    @discardableResult
+    func reorder(_ seance: String, essentials: [RowUnit], bonus: [RowUnit]) async -> Bool {
+        let ids = (essentials + bonus).flatMap { $0.rows.map(\.id) }
+        guard ids != sessionRows[seance]?.rows.map(\.id) else { return true }
+        return await sessionEdit(seance, ["action": "session_rows_reorder", "row_ids": ids],
+                                 failure: "Nouvel ordre non enregistré")
+    }
+
+    /// Déplacement d'un cran dans sa section (actions VoiceOver « Monter » / « Descendre »).
+    @discardableResult
+    func move(_ seance: String, unit: RowUnit, by offset: Int) async -> Bool {
+        var (essentials, bonus) = sections(seance)
+        func shift(_ list: inout [RowUnit]) -> Bool {
+            guard let i = list.firstIndex(of: unit), list.indices.contains(i + offset) else { return false }
+            list.swapAt(i, i + offset)
+            return true
+        }
+        guard unit.isBonus ? shift(&bonus) : shift(&essentials) else { return false }
+        return await reorder(seance, essentials: essentials, bonus: bonus)
+    }
+
+    @discardableResult
+    func linkSuperset(_ seance: String, _ row: ProgramRow) async -> Bool {
+        await sessionEdit(seance, ["action": "session_superset_link", "row_id": row.id],
+                          failure: "Superset non créé")
+    }
+
+    @discardableResult
+    func unlinkSuperset(_ seance: String, _ row: ProgramRow) async -> Bool {
+        await sessionEdit(seance, ["action": "session_superset_unlink", "row_id": row.id],
+                          failure: "Superset non défait")
+    }
+
+    /// Ajout séquentiel ; un échec n'interrompt pas les suivants. Relecture une fois à la fin.
+    func addRows(_ seance: String, _ exercises: [(String, String)]) async {
+        guard !exercises.isEmpty else { return }
+        guard let sid = sessionRows[seance]?.sessionId else {
+            _ = await sessionEdit(seance, [:], failure: "Exercices non ajoutés")
+            return
+        }
+        mutationCount += 1
+        lastSaveError = false
+        defer { mutationCount = max(0, mutationCount - 1) }
+        var added = 0, failed = 0
+        var lastError: Error?
+        for (exercise, scheme) in exercises {
+            do {
+                try await postProgrammeThrowing(["action": "session_row_add", "session_id": sid,
+                                                 "exercise": exercise, "scheme": scheme])
+                added += 1
+            } catch {
+                failed += 1
+                lastError = error
+            }
+        }
+        if let lastError {
+            fail(failed == 1 ? "1 exercice non ajouté" : "\(failed) exercices non ajoutés", lastError)
+        }
+        await reloadStructure(succeeded: added > 0)
+        if added > 0 { showSaveSuccess(added == 1 ? "1 exercice ajouté" : "\(added) exercices ajoutés") }
+    }
+
+    @discardableResult
+    func renameSession(_ seance: String, to newName: String) async -> Bool {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != seance, name != SessionNameFormat.display(seance) else { return false }
+        let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
+        guard await sessionEdit(seance, ["action": "session_rename", "new_name": name],
+                                failure: "Séance non renommée") else { return false }
+        if wasActive { writer.planningChanged() }
+        showSaveSuccess("Séance renommée")
+        return true
+    }
+
+    @discardableResult
+    func duplicateSession(_ seance: String) async -> Bool {
+        guard await sessionEdit(seance, ["action": "session_duplicate"], failure: "Séance non dupliquée") else { return false }
+        showSaveSuccess("Séance dupliquée")
+        return true
+    }
+
+    @discardableResult
+    func deleteSession(_ seance: String) async -> Bool {
+        let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
+        guard await sessionEdit(seance, ["action": "session_delete"], failure: "Séance non supprimée") else { return false }
+        if wasActive { writer.planningChanged() }
+        return true
     }
 }
