@@ -1389,11 +1389,14 @@ extension ProgrammeViewModel {
     func recentExercises(for seance: String, limit: Int = 8) -> [String] {
         let present = Set((sessionRows[seance]?.rows ?? []).map(\.exercise))
         let catalog = Set(inventory)
-        return exerciseWeights
-            .compactMap { name, w in w.date.flatMap { $0.isEmpty ? nil : (name, $0) } }
-            .filter { catalog.contains($0.0) && !present.contains($0.0) }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-            .prefix(limit).map(\.0)
+        var dated: [(name: String, date: String)] = []
+        for (name, weight) in exerciseWeights {
+            guard let date = weight.date, !date.isEmpty,
+                  catalog.contains(name), !present.contains(name) else { continue }
+            dated.append((name, date))
+        }
+        dated.sort { a, b in a.date != b.date ? a.date > b.date : a.name < b.name }
+        return dated.prefix(limit).map { $0.name }
     }
 
     // MARK: Écritures par identifiant (POST puis relecture du programme, succès ou échec)
