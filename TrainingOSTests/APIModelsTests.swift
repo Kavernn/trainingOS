@@ -397,6 +397,28 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(LogRecoverySheet.editedHKFields(current: ["hrv": "40"], baseline: [:]), ["hrv"])
     }
 
+    @MainActor
+    func testRecoverySheetSendsHealthKitFilledFieldsWithoutDeclaringThem() {
+        // « Remplir depuis Apple Santé » : la référence devient la valeur remplie.
+        let filled = ["steps": "9876", "active_energy": "612", "hr_evening": "", "hrv": "41"]
+        // Logger sans retouche : pas et énergie active ENVOYÉS, aucun champ déclaré manuel ;
+        // FC soir vide (rien à envoyer) ; HRV non remplie par HealthKit → non envoyée.
+        var r = LogRecoverySheet.hkFieldsToSend(current: filled, baseline: filled,
+                                                filledFromHK: ["steps", "active_energy", "hr_evening"])
+        XCTAssertEqual(r.send, ["steps", "active_energy"])
+        XCTAssertEqual(r.manual, [])
+        // Retouche des pas après le remplissage : envoyés ET déclarés manuels.
+        var current = filled; current["steps"] = "10000"
+        r = LogRecoverySheet.hkFieldsToSend(current: current, baseline: filled,
+                                            filledFromHK: ["steps", "active_energy"])
+        XCTAssertEqual(r.send, ["steps", "active_energy"])
+        XCTAssertEqual(r.manual, ["steps"])
+        // Sans remplissage : comportement inchangé (seuls les champs modifiés partent).
+        r = LogRecoverySheet.hkFieldsToSend(current: current, baseline: filled, filledFromHK: [])
+        XCTAssertEqual(r.send, ["steps"])
+        XCTAssertEqual(r.manual, ["steps"])
+    }
+
     // MARK: - Build 3a : readiness rechargée après check-in, séance, tirer-pour-rafraîchir
 
     @MainActor

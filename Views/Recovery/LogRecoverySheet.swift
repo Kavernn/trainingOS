@@ -34,6 +34,8 @@ struct LogRecoverySheet: View {
     /// Valeur affichée de chaque champ HealthKit au pré-remplissage (entrée existante ou
     /// HealthKit, asynchrone). Sert à n'envoyer que ce que l'utilisateur a modifié.
     @State private var hkBaseline: [String: String] = [:]
+    /// Champs remplis par « Remplir depuis Apple Santé » : envoyés par « Logger », non déclarés manuels.
+    @State private var hkFilled: Set<String> = []
     @State private var confirmDiscard = false
 
     private var isEditing: Bool { prefillEntry != nil }
@@ -87,6 +89,15 @@ struct LogRecoverySheet: View {
     /// Champs HealthKit modifiés par rapport au pré-remplissage (vides exclus : rien à saisir).
     static func editedHKFields(current: [String: String], baseline: [String: String]) -> Set<String> {
         Set(current.filter { !$0.value.isEmpty && $0.value != (baseline[$0.key] ?? "") }.keys)
+    }
+
+    /// Champs HealthKit envoyés par « Logger » : modifiés (déclarés manuels) + remplis depuis
+    /// Apple Santé (envoyés pour mettre la ligne à jour, sans protection : la synchro garde la main).
+    static func hkFieldsToSend(current: [String: String], baseline: [String: String],
+                               filledFromHK: Set<String>) -> (send: Set<String>, manual: Set<String>) {
+        let manual = editedHKFields(current: current, baseline: baseline)
+        let filled = filledFromHK.filter { !(current[$0] ?? "").isEmpty }
+        return (manual.union(filled), manual)
     }
 
     private var dateStr: String {
@@ -372,7 +383,18 @@ struct LogRecoverySheet: View {
             if let e  = snap.hrEvening     { hrEveningStr     = String(format: "%.0f", e) }
             if let win = snap.sleepWindow  { bedtime = win.bedtime; hasBedtime = true
                                              wakeTime = win.wakeTime; hasWakeTime = true }
-            hkBaseline = hkFieldValues   // pré-rempli par HealthKit = non saisi
+            var filled: Set<String> = []
+            if snap.sleepHours    != nil { filled.insert("sleep_hours") }
+            if snap.restingHr     != nil { filled.insert("resting_hr") }
+            if snap.hrv           != nil { filled.insert("hrv") }
+            if snap.steps         != nil { filled.insert("steps") }
+            if snap.activeEnergy  != nil { filled.insert("active_energy") }
+            if snap.hrMorning     != nil { filled.insert("hr_morning") }
+            if snap.hrPostWorkout != nil { filled.insert("hr_post_workout") }
+            if snap.hrEvening     != nil { filled.insert("hr_evening") }
+            if snap.sleepWindow   != nil { filled.formUnion(["bedtime", "wake_time"]) }
+            hkFilled = filled
+            hkBaseline = hkFieldValues   // pré-rempli par HealthKit = non saisi (pas manual_fields)
             isLoadingHK = false
         }
     }
@@ -383,10 +405,11 @@ struct LogRecoverySheet: View {
             fullUseCount += 1
             if fullUseCount >= 3 { prefersFull = true }
         }
-        // Champs HealthKit : n'envoyer QUE ceux modifiés, déclarés manuels. Les valeurs
-        // pré-remplies non touchées restent à la synchro (précision complète, mise à jour).
-        let edited = Self.editedHKFields(current: hkFieldValues, baseline: hkBaseline)
-        func hkValue<T>(_ key: String, _ value: T?) -> T? { edited.contains(key) ? value : nil }
+        // Champs HealthKit : envoyer ceux modifiés (déclarés manuels) et ceux remplis depuis
+        // Apple Santé (non déclarés). Les valeurs de l'entrée existante non touchées ne partent pas.
+        let fields = Self.hkFieldsToSend(current: hkFieldValues, baseline: hkBaseline, filledFromHK: hkFilled)
+        let edited = fields.manual
+        func hkValue<T>(_ key: String, _ value: T?) -> T? { fields.send.contains(key) ? value : nil }
         Task {
             do {
                 try await APIService.shared.logRecovery(
