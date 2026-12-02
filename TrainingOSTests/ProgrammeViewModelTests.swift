@@ -1069,6 +1069,7 @@ final class ProgrammeViewModelTests: XCTestCase {
              "target_rir_max": rir.1, "is_optional": optional, "superset_group": group, "superset_position": pos]
         }
         return ["current_program_id": "p1", "active_program_id": "p1",
+                "full_program": ["Push A": ["Bench": "3x5-8"]],  // planning actif : séance connue sinon « Repos »
                 "schedule": ["Lun": "Push A"], "inventory": ["Bench", "Fly", "Raise", "Arnold", "Dips", "Curl"],
                 "inventory_muscle_groups": ["Bench": "Pectoraux", "Raise": "Épaules"],
                 "session_rows": ["Push A": ["session_id": "s1", "rows": [
