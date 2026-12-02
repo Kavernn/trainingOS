@@ -130,7 +130,7 @@ struct ProgrammeView: View {
     private enum ProgrammeTab: String, CaseIterable, Identifiable {
         case today = "Aujourd'hui"
         case week = "Semaine"
-        case structure = "Structure"
+        case structure = "Séances"   // lot 6 : écran Séances (remplace Structure)
         var id: String { rawValue }
     }
     @State private var selectedTab: ProgrammeTab = .today
@@ -152,6 +152,10 @@ struct ProgrammeView: View {
     @State private var confirmRestoreWeek = false
     @State private var moveRow: WeekRow?
     @State private var showShiftSheet = false
+    // Écran Séances (lot 6)
+    @State private var editingSessionId: String?
+    @State private var showPlanningSheet = false
+    @State private var confirmActivateProgram: ProgramInfo?
 
     private var clipboard: [String: String] {
         (try? JSONDecoder().decode([String: String].self, from: Data(clipboardData.utf8))) ?? [:]
@@ -403,8 +407,7 @@ struct ProgrammeView: View {
                     Task {
                         // Focus auto uniquement si la séance existe vraiment côté serveur.
                         guard await vm.createSeance(name: name) else { return }
-                        expandedSeance = name
-                        addTarget = SeanceName(id: name)
+                        openSession(name)
                     }
                 }
             }
@@ -433,15 +436,21 @@ struct ProgrammeView: View {
             } message: {
                 Text("Tous les exercices de cette séance seront supprimés. Cette action est irréversible.")
             }
-            // ── Créneau du planning : s'applique à toutes les semaines ──
-            .alert(ProgrammeViewModel.PendingAssignment.title, isPresented: pendingAssignmentBinding,
-                   presenting: vm.pendingAssignment) { pending in
-                Button("Modifier toutes les semaines") {
-                    Task { await vm.confirmAssignment(pending) }
+            // ── Écran Séances : séance ouverte, planning permanent, programme actif ──
+            .navigationDestination(item: $editingSessionId) { id in
+                SessionEditView(vm: vm, sessionId: id)
+            }
+            .sheet(isPresented: $showPlanningSheet) { permanentPlanningSheet }
+            .alert("Changer de programme actif ?", isPresented: activateProgramBinding,
+                   presenting: confirmActivateProgram) { program in
+                Button("Activer « \(program.name) »") {
+                    vm.userDidSelect = true
+                    vm.selectedProgramId = program.id
+                    Task { await vm.setActiveProgramme() }
                 }
-                Button("Annuler", role: .cancel) { vm.cancelAssignment() }
-            } message: { pending in
-                Text(pending.message)
+                Button("Annuler", role: .cancel) { confirmActivateProgram = nil }
+            } message: { _ in
+                Text("Le planning et la séance du jour suivront ce programme.")
             }
             // ── Créer programme ──────────────────────────────────
             .alert("Nouveau programme", isPresented: $showCreateProgram) {
@@ -572,6 +581,10 @@ struct ProgrammeView: View {
         //     pas à « réparer » machinalement).
         var seen = Set<String>()
         return vm.orderedSeances.filter { seen.insert($0).inserted }
+    }
+
+    private var activateProgramBinding: Binding<Bool> {
+        Binding(get: { confirmActivateProgram != nil }, set: { if !$0 { confirmActivateProgram = nil } })
     }
 
     private var pendingAssignmentBinding: Binding<Bool> {
@@ -1420,13 +1433,6 @@ struct ProgrammeView: View {
 
     // MARK: - Tab Structure (édition pure — clôture Direction B)
 
-    private var deletableProgram: ProgramInfo? {
-        if let selectedProgram = vm.programs.first(where: { $0.id == vm.selectedProgramId }) {
-            return selectedProgram
-        }
-        return vm.programs.first { $0.id == vm.activeProgramId }
-    }
-
     // Actions mésocycle (état serveur, aucune horloge locale). « Réinitialiser » et
     // « Appliquer le schéma de la phase » retirés (lot 4) ; décision au lot 7.
     @ViewBuilder
@@ -1455,32 +1461,6 @@ struct ProgrammeView: View {
             Text(error).font(.appLabel).foregroundColor(.appTextSecondary)
                 .padding(.horizontal, .appPagePadding)
         }
-    }
-
-    private var activateSelectedProgramButton: some View {
-        Button {
-            Task { await vm.setActiveProgramme() }
-        } label: {
-            HStack(spacing: 8) {
-                if vm.isSettingActive {
-                    ProgressView().tint(.appSuccess).scaleEffect(0.8)
-                } else {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.appLabel.weight(.regular))
-                }
-                Text("Définir comme programme actif")
-                    .font(.appLabel.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color.appSuccess.opacity(0.15))
-            .foregroundColor(.appSuccess)
-            .cornerRadius(.appCardRadius)
-            .overlay(RoundedRectangle(cornerRadius: .appCardRadius).stroke(Color.appSuccess.opacity(0.3), lineWidth: 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(vm.isSettingActive)
-        .accessibilityHint("Active ce programme et permet de modifier son planning.")
     }
 
     private var activePlanningEditor: some View {
@@ -1539,305 +1519,431 @@ struct ProgrammeView: View {
         }
     }
 
-    private var structureContent: some View {
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(spacing: .appSectionSpacing) {
-                // ── Onglets programmes (multi-progs seulement) ────
-                if vm.programs.count > 1 {
-                    ProgramTabsView(
-                        programs: vm.programs,
-                        selectedId: $vm.selectedProgramId,
-                        activeId: vm.activeProgramId,
-                        onSelect: { vm.userDidSelect = true },
-                        onAdd: { showCreateProgram = true },
-                        onRename: { p in
-                            renameProgramTarget = p
-                            renameProgramName   = p.name
-                        },
-                        onDelete: { p in
-                            // Le programme actif n'est jamais supprimable (serveur 409).
-                            guard p.id != vm.activeProgramId else { return }
-                            deleteProgramTypedName = ""
-                            deleteProgramTarget  = p
-                            confirmDeleteProgram = true
-                        }
-                    )
-                    .padding(.horizontal, .appPagePadding)
+    // MARK: - Écran Séances (lot 6) : une carte par séance, menu ⋯ du programme
 
-                }
+    private var displayedProgram: ProgramInfo? {
+        vm.programs.first { $0.id == vm.selectedProgramId }
+    }
 
-                // ── Clipboard (si non-vide) ───────────────────────
-                if !clipboard.isEmpty {
-                    let clipboardCount = clipboard.count == 1
-                        ? "1 exercice"
-                        : "\(clipboard.count) exercices"
-                    let clipboardLabel: String = clipboardName.isEmpty
-                        ? clipboardCount
-                        : "\(clipboardName) · \(clipboardCount)"
-                    HStack(spacing: 10) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "doc.on.clipboard.fill")
-                                .font(.appLabel.weight(.regular))
-                                .foregroundColor(Color.forge)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("Clipboard")
-                                    .font(.appCaption.weight(.bold))
-                                    .tracking(1)
-                                    .foregroundColor(.gray)
-                                Text(clipboardLabel)
-                                    .font(.appLabel.weight(.semibold))
-                                    .foregroundColor(.appTextPrimary)
-                            }
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Clipboard. \(clipboardLabel).")
-                        Spacer()
+    /// Jour habituel (planning hebdo du programme actif) ; nil hors programme actif.
+    private func dayLabel(_ seance: String) -> String? {
+        guard isSelectedProgramActive else { return nil }
+        let days = vm.usualDays(seance)
+        return days.isEmpty ? "Non planifiée" : days.joined(separator: " · ")
+    }
+
+    private func openSession(_ seance: String) {
+        guard let id = vm.sessionRows[seance]?.sessionId else {
+            vm.mutationError = "« \(SessionNameFormat.display(seance)) » : séance sans identifiant — tire pour recharger."
+            return
+        }
+        editingSessionId = id
+    }
+
+    private var programHeader: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isSelectedProgramActive ? "PROGRAMME ACTIF" : "PROGRAMME NON ACTIF")
+                    .font(.appCaption.weight(.bold))
+                    .tracking(1.5)
+                    .foregroundColor(isSelectedProgramActive ? .appTextSecondary : .appWarning)
+                Text((displayedProgram?.name ?? "Programme").uppercased())
+                    .font(.appTitle)
+                    .foregroundColor(.appTextPrimary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            programMenu
+        }
+    }
+
+    private var programMenu: some View {
+        Menu {
+            if let program = displayedProgram {
+                Button {
+                    renameProgramTarget = program
+                    renameProgramName = program.name
+                } label: { Label("Renommer", systemImage: "pencil") }
+                Button {
+                    Task { await vm.duplicateProgram(id: program.id) }
+                } label: { Label("Dupliquer", systemImage: "plus.square.on.square") }
+            }
+            let others = vm.programs.filter { $0.id != vm.activeProgramId }
+            if !others.isEmpty {
+                Menu {
+                    ForEach(others) { p in
+                        Button(p.name) { confirmActivateProgram = p }
+                    }
+                } label: { Label("Changer de programme actif", systemImage: "checkmark.seal") }
+            }
+            if vm.programs.count > 1 {
+                Menu {
+                    ForEach(vm.programs) { p in
                         Button {
-                            clipboardData = "{}"
-                            clipboardName = ""
+                            vm.userDidSelect = true
+                            vm.selectedProgramId = p.id
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.appBody)
-                                .foregroundColor(.gray.opacity(0.5))
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Effacer le clipboard")
-                    }
-                    .padding(.horizontal, .appCardInsetH).padding(.vertical, .appCardInsetV)
-                    .background(Color.forge.opacity(0.07))
-                    .overlay(RoundedRectangle(cornerRadius: .appCardRadius).stroke(Color.forge.opacity(0.2), lineWidth: 1))
-                    .cornerRadius(.appCardRadius)
-                    .padding(.horizontal, .appPagePadding)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-
-                // ── PLANNING (barre semaine + 2 cartes du jour sélectionné) ──
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        AppSectionHeader("PLANNING")
-                        Text("Choisis quand chaque séance est prévue.")
-                            .font(.appCaption)
-                            .foregroundColor(.appTextSecondary)
-                    }
-                    .padding(.horizontal, .appPagePadding)
-                    if isSelectedProgramActive {
-                        activePlanningEditor
-                    } else {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Label("Active ce programme pour modifier son planning.",
-                                  systemImage: "lock.fill")
-                                .font(.appLabel)
-                                .foregroundColor(.appTextSecondary)
-                                .accessibilityLabel("Planning non modifiable. Active ce programme pour modifier son planning.")
-                            activateSelectedProgramButton
-                        }
-                        .padding(.horizontal, .appCardInsetH)
-                        .padding(.vertical, .appCardInsetV)
-                        .glassCard()
-                        .padding(.horizontal, .appPagePadding)
-                    }
-                }
-
-                // ── SÉANCES ───────────────────────────────────────
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        AppSectionHeader("SÉANCES")
-                        Text("Modifie le contenu de tes séances.")
-                            .font(.appCaption)
-                            .foregroundColor(.appTextSecondary)
-                    }
-                    .padding(.horizontal, .appPagePadding)
-                    if vm.orderedSeances.isEmpty {
-                        VStack(spacing: 20) {
-                            VStack(spacing: 8) {
-                                Image(systemName: "list.bullet.clipboard")
-                                    .font(.system(size: 40))
-                                    .foregroundColor(.gray.opacity(0.4))
-                                Text("Aucun programme actif.")
-                                    .font(.appBody.weight(.semibold))
-                                    .foregroundColor(Color.appOnBackground.opacity(0.75))
-                                Text("Crée un programme ou démarre une séance libre.")
-                                    .font(.appLabel.weight(.regular))
-                                    .foregroundColor(.gray)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, .appPagePadding)
+                            if p.id == vm.selectedProgramId {
+                                Label(p.name, systemImage: "checkmark")
+                            } else {
+                                Text(p.id == vm.activeProgramId ? "\(p.name) (actif)" : p.name)
                             }
-                            VStack(spacing: 12) {
-                                Button { showCreateProgram = true } label: {
-                                    Text("Nouveau programme")
-                                        .font(.appBody.weight(.semibold))
-                                        .foregroundColor(Color.onAccent)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(Color.forge)
-                                        .cornerRadius(.appCardRadius)
-                                }
-                                .buttonStyle(.plain)
-                                Button {
-                                    AppState.shared.pendingDeepLink = "seance"
-                                } label: {
-                                    Text("Séance libre")
-                                        .font(.appBody.weight(.medium))
-                                        .foregroundColor(Color.forge)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(Color.forge.opacity(0.10))
-                                        .cornerRadius(.appCardRadius)
-                                        .overlay(RoundedRectangle(cornerRadius: .appCardRadius).stroke(Color.forge.opacity(0.25), lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .padding(.horizontal, 24)
                         }
-                        .padding(.vertical, 40)
-                    } else {
-                        ForEach(vm.orderedSeances, id: \.self) { seance in
-                            sessionCard(for: seance)
-                                .id(seance)
-                        }
-                        PrimaryButton(title: "Nouvelle séance", icon: "plus",
-                                      style: .outlined, size: .medium) {
-                            showCreateSeance = true
-                        }
-                        .padding(.horizontal, .appPagePadding)
                     }
+                } label: { Label("Afficher un programme", systemImage: "rectangle.stack") }
+            }
+            Button { showCreateProgram = true } label: { Label("Nouveau programme", systemImage: "plus") }
+            if isSelectedProgramActive {
+                Button { showPlanningSheet = true } label: {
+                    Label("Planning de toutes les semaines", systemImage: "calendar")
                 }
+            }
+            Divider()
+            if isSelectedProgramActive {
+                Button {} label: { Label("Supprimer : impossible, programme actif", systemImage: "trash") }
+                    .disabled(true)
+            } else if let program = displayedProgram {
+                Button(role: .destructive) {
+                    deleteProgramTypedName = ""
+                    deleteProgramTarget = program
+                    confirmDeleteProgram = true
+                } label: { Label("Supprimer le programme…", systemImage: "trash") }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.appBody.weight(.semibold))
+                .foregroundColor(.appTextPrimary)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.appCard))
+                .overlay(Circle().stroke(Color.appSeparator, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("Options du programme")
+    }
 
-                // ── MÉSOCYCLE — actions pures ─────────────────────
+    private var newSessionButton: some View {
+        Button { showCreateSeance = true } label: {
+            Label("Nouvelle séance", systemImage: "plus")
+                .font(.appBody.weight(.semibold))
+                .foregroundColor(.forge)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .overlay(
+                    RoundedRectangle(cornerRadius: .appCardRadius)
+                        .strokeBorder(Color.forge.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var emptyProgrammeState: some View {
+        VStack(spacing: 20) {
+            VStack(spacing: 8) {
+                Image(systemName: "list.bullet.clipboard")
+                    .font(.system(size: 40))
+                    .foregroundColor(.appTextSecondary.opacity(0.5))
+                    .accessibilityHidden(true)
+                Text("Aucune séance dans ce programme.")
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                Text("Crée une séance, un programme, ou démarre une séance libre.")
+                    .font(.appLabel)
+                    .foregroundColor(.appTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            PrimaryButton(title: "Nouveau programme", style: .outlined, size: .medium) { showCreateProgram = true }
+            PrimaryButton(title: "Séance libre", style: .ghost, size: .medium) {
+                AppState.shared.pendingDeepLink = "seance"
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+
+    private var structureContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: .appCardSpacing) {
+                programHeader
+                    .padding(.bottom, 4)
+                if vm.orderedSeances.isEmpty {
+                    emptyProgrammeState
+                }
+                ForEach(vm.orderedSeances, id: \.self) { seance in
+                    Button { openSession(seance) } label: {
+                        SessionListCard(name: SessionNameFormat.display(seance),
+                                        dayLabel: dayLabel(seance),
+                                        muscles: vm.muscleSummary(seance),
+                                        summary: vm.sessionSummary(seance))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Ouvre la séance pour la modifier.")
+                }
+                newSessionButton
+                Text("Le jour affiché est le jour habituel de la séance. Supprimer ou dupliquer une séance : depuis la séance. Supprimer le programme : menu ⋯, jamais le programme actif.")
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+
+                // Actions mésocycle : ici jusqu'à l'onglet Cycle (lot 7).
                 VStack(alignment: .leading, spacing: 12) {
                     AppSectionHeader("MÉSOCYCLE")
                         .padding(.horizontal, .appPagePadding)
                     mesocycleActions
                 }
-
-                // ── DANGER ────────────────────────────────────────
-                if let target = deletableProgram {
-                    VStack(alignment: .leading, spacing: 12) {
-                        AppSectionHeader("DANGER")
-                            .padding(.horizontal, .appPagePadding)
-                        let isActive = target.id == vm.activeProgramId
-                        PrimaryButton(title: "Supprimer \(target.name)", icon: "trash.fill",
-                                      style: .destructive, size: .medium, isDisabled: isActive) {
-                            deleteProgramTypedName = ""
-                            deleteProgramTarget = target
-                            confirmDeleteProgram = true
-                        }
-                        .padding(.horizontal, .appPagePadding)
-                        if isActive {
-                            Text("Programme actif : impossible de le supprimer. Active un autre programme d'abord.")
-                                .font(.appCaption)
-                                .foregroundColor(.appTextSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, .appPagePadding)
-                        }
-                    }
-                }
+                .padding(.horizontal, -CGFloat.appPagePadding)   // mesocycleActions porte sa marge
+                .padding(.top, CGFloat.appSectionSpacing - CGFloat.appCardSpacing)
             }
+            .padding(.horizontal, .appPagePadding)
             .padding(.vertical, 16)
         }
-        .scrollDismissesKeyboard(.interactively)
         .refreshable {
             CacheService.shared.clear(for: "programme_data")
             seance2ExosToday = APIService.shared.dashboard?.pushedToEvening ?? []
             await vm.loadData(programId: vm.selectedProgramId.isEmpty ? nil : vm.selectedProgramId, mode: .refresh)
         }
-        .onChange(of: expandedSeance) { _, new in
-            guard let s = new else { return }
-            Task {
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                withAnimation { proxy.scrollTo(s, anchor: .top) }
+    }
+
+    /// Planning de toutes les semaines (créneaux matin / soir). Chaque choix demande la
+    /// confirmation « S'applique à toutes les semaines » avant d'écrire.
+    private var permanentPlanningSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Ce planning se répète chaque semaine. Pour changer une seule semaine : onglet Semaine.")
+                        .font(.appCaption)
+                        .foregroundColor(.appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, .appPagePadding)
+                    activePlanningEditor
+                }
+                .padding(.vertical, 16)
             }
-        }
+            .background(Color.appBg.ignoresSafeArea())
+            .navigationTitle("Planning de toutes les semaines")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { showPlanningSheet = false } label: {
+                        Image(systemName: "xmark")
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(.appTextPrimary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Fermer")
+                }
+            }
+            // L'alerte vit DANS la feuille (une alerte du parent ne s'affiche pas par-dessus).
+            .alert(ProgrammeViewModel.PendingAssignment.title, isPresented: pendingAssignmentBinding,
+                   presenting: vm.pendingAssignment) { pending in
+                Button("Modifier toutes les semaines") {
+                    Task { await vm.confirmAssignment(pending) }
+                }
+                Button("Annuler", role: .cancel) { vm.cancelAssignment() }
+            } message: { pending in
+                Text(pending.message)
+            }
         }
     }
 
 }
 
-// MARK: - ProgramTabsView
+// MARK: - Carte de séance (écran Séances)
 
-private struct ProgramTabsView: View {
-    let programs: [ProgramInfo]
-    @Binding var selectedId: String
-    let activeId: String
-    let onSelect: () -> Void
-    let onAdd: () -> Void
-    let onRename: (ProgramInfo) -> Void
-    let onDelete: (ProgramInfo) -> Void
+private struct SessionListCard: View {
+    let name: String
+    let dayLabel: String?
+    let muscles: String
+    let summary: String
 
-    private var sortedPrograms: [ProgramInfo] {
-        programs.sorted { a, _ in a.id == activeId }
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(name.uppercased())
+                        .font(.appHeadline.weight(.heavy))
+                        .foregroundColor(.appTextPrimary)
+                        .lineLimit(1)
+                    if let dayLabel {
+                        let planned = dayLabel != "Non planifiée"
+                        Text(dayLabel)
+                            .font(.appCaption.weight(.semibold))
+                            .foregroundColor(planned ? .forge : .appTextSecondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background((planned ? Color.forge : Color.appTextSecondary).opacity(0.14))
+                            .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
+                    }
+                }
+                if !muscles.isEmpty {
+                    Text(muscles)
+                        .font(.appLabel)
+                        .foregroundColor(.appTextPrimary)
+                        .lineLimit(1)
+                }
+                Text(summary)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(.appTextSecondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, .appCardInsetV)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([name, dayLabel, muscles.isEmpty ? nil : muscles.replacingOccurrences(of: " · ", with: ", "), summary]
+            .compactMap { $0 }.joined(separator: ". "))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - Écran Modifier une séance (lot 6)
+
+struct SessionEditView: View {
+    @ObservedObject var vm: ProgrammeViewModel
+    let sessionId: String
+
+    /// Résolu par id à chaque relecture : un renommage garde l'écran ouvert.
+    private var seance: String? { vm.sessionRows.first { $0.value.sessionId == sessionId }?.key }
+
+    private static let fullDays = ["Lun": "Lundi", "Mar": "Mardi", "Mer": "Mercredi", "Jeu": "Jeudi",
+                                   "Ven": "Vendredi", "Sam": "Samedi", "Dim": "Dimanche"]
+
+    private func subtitle(_ seance: String) -> String {
+        var parts: [String] = []
+        if !vm.loadedProgramId.isEmpty, vm.loadedProgramId == vm.activeProgramId {
+            let days = vm.usualDays(seance).map { Self.fullDays[$0] ?? $0 }
+            parts.append(days.isEmpty ? "Non planifiée" : days.joined(separator: ", ") + ", chaque semaine")
+        }
+        if let duration = vm.durationLabel(seance) { parts.append(duration) }
+        return parts.joined(separator: " · ")
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(sortedPrograms) { prog in
-                    let isSelected = selectedId == prog.id
-                    let isActive   = prog.id == activeId
-
-                    Button {
-                        onSelect()
-                        selectedId = prog.id
-                    } label: {
-                        HStack(spacing: 5) {
-                            if isActive {
-                                Circle()
-                                    .fill(Color.appSuccess)
-                                    .frame(width: 6, height: 6)
-                                    .accessibilityHidden(true)
-                            }
-                            Text(prog.name)
-                                .font(.appLabel.weight(isSelected ? .semibold : .regular))
-                                .foregroundColor(
-                                    isSelected ? .onAccent
-                                    : isActive  ? .appOnSurface
-                                                : Color.appOnSurface.opacity(0.55)
-                                )
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(isSelected ? Color.forge : Color.appSurfaceInset)
-                        )
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+        ScrollView {
+            if let seance {
+                VStack(alignment: .leading, spacing: .appCardSpacing) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SessionNameFormat.display(seance).uppercased())
+                            .font(.appTitle)
+                            .foregroundColor(.appTextPrimary)
+                        Text(subtitle(seance))
+                            .font(.appLabel)
+                            .foregroundColor(.appTextSecondary)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(prog.name)
-                    .accessibilityValue(
-                        [isSelected ? "Sélectionné" : "Non sélectionné", isActive ? "Actif" : nil]
-                            .compactMap { $0 }
-                            .joined(separator: ". ")
-                    )
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .contextMenu {
-                        Button("Renommer") { onRename(prog) }
-                        Button("Supprimer", role: .destructive) { onDelete(prog) }
-                            .disabled(isActive)
-                    }
+                    .accessibilityElement(children: .combine)
+                    sectionsContent(seance)
                 }
-                Button(action: onAdd) {
-                    Image(systemName: "plus")
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.forge)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(Color.forge.opacity(0.5), lineWidth: 1)
-                        )
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Ajouter un programme")
+                .padding(.horizontal, .appPagePadding)
+                .padding(.vertical, 16)
+            } else {
+                Text("Cette séance n'existe plus.")
+                    .font(.appBody)
+                    .foregroundColor(.appTextSecondary)
+                    .padding(.top, 40)
             }
-            .padding(.vertical, 4)
         }
+        .background(Color.appBg.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func sectionsContent(_ seance: String) -> some View {
+        let sections = vm.sections(seance)
+        let essentialCount = sections.essentials.reduce(0) { $0 + $1.rows.count }
+        let bonusCount = sections.bonus.reduce(0) { $0 + $1.rows.count }
+        sectionTitle("ESSENTIELS · \(essentialCount)")
+        ForEach(sections.essentials) { unit in SessionUnitView(unit: unit, bonus: false) }
+        if bonusCount > 0 {
+            sectionTitle("BONUS · \(bonusCount) OPTIONNEL\(bonusCount > 1 ? "S" : "")")
+            ForEach(sections.bonus) { unit in SessionUnitView(unit: unit, bonus: true) }
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.appCaption.weight(.bold))
+            .tracking(1.5)
+            .foregroundColor(.appTextSecondary)
+            .padding(.top, 8)
+    }
+}
+
+/// Un exercice seul, ou un superset (A1 / A2, repos après le tour).
+private struct SessionUnitView: View {
+    let unit: RowUnit
+    let bonus: Bool
+
+    var body: some View {
+        if unit.isSuperset {
+            VStack(alignment: .leading, spacing: 8) {
+                // Repos du superset : valeur réellement utilisée en séance (SupersetRest).
+                Text("SUPERSET · REPOS \(ProgramRow.clock(SupersetRest.defaultSeconds)) APRÈS LE TOUR")
+                    .font(.appCaption.weight(.bold))
+                    .tracking(1)
+                    .foregroundColor(.forge)
+                ForEach(Array(unit.rows.enumerated()), id: \.element.id) { index, row in
+                    SessionRowCard(row: row, badge: "A\(index + 1)", bonus: bonus)
+                }
+            }
+            .padding(.leading, 12)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2).fill(Color.forge).frame(width: 3)
+            }
+        } else {
+            SessionRowCard(row: unit.rows[0], badge: nil, bonus: bonus)
+        }
+    }
+}
+
+private struct SessionRowCard: View {
+    let row: ProgramRow
+    let badge: String?
+    let bonus: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "line.3.horizontal")
+                .font(.appLabel)
+                .foregroundColor(.appTextSecondary)
+                .accessibilityHidden(true)
+            if let badge {
+                Text(badge)
+                    .font(.appLabel.weight(.heavy))
+                    .foregroundColor(.forge)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.exercise)
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                Text(row.summary)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(bonus ? Color.clear : Color.appCard)
+        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .overlay {
+            if bonus {
+                RoundedRectangle(cornerRadius: .appCardRadius)
+                    .strokeBorder(Color.appSeparator, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

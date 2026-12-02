@@ -982,6 +982,19 @@ final class ProgrammeViewModel: ObservableObject {
         }
     }
 
+    /// Copie affichée tout de suite (non active) ; relecture serveur.
+    func duplicateProgram(id: String) async {
+        do {
+            let newId = try await APIService.shared.duplicateProgram(id: id)
+            userDidSelect = true
+            selectedProgramId = newId
+            await loadData(programId: newId, mode: .refresh, invalidate: true)
+            showSaveSuccess("Programme dupliqué")
+        } catch {
+            fail("Programme non dupliqué", error)
+        }
+    }
+
     func deleteProgram(id: String) async {
         do {
             try await APIService.shared.deleteProgram(id: id)
@@ -1361,9 +1374,14 @@ extension ProgrammeViewModel {
         let bonusCount = bonus.reduce(0) { $0 + $1.rows.count }
         var text = count == 1 ? "1 exercice" : "\(count) exercices"
         if bonusCount > 0 { text += " + \(bonusCount) bonus" }
-        let seconds = essentials.reduce(0) { $0 + Self.estimatedSeconds($1) }
-        if seconds > 0 { text += " · \(DayComposerDuration.totalLabel(seconds))" }
+        if let duration = durationLabel(seance) { text += " · \(duration)" }
         return text
+    }
+
+    /// « ≈ 55 min » (essentiels seulement) ; nil si rien d'estimable.
+    func durationLabel(_ seance: String) -> String? {
+        let seconds = sections(seance).essentials.reduce(0) { $0 + Self.estimatedSeconds($1) }
+        return seconds > 0 ? DayComposerDuration.totalLabel(seconds) : nil
     }
 
     static func estimatedSeconds(_ unit: RowUnit) -> Int {

@@ -831,6 +831,19 @@ extension APIService {
         CacheInvalidation.programmeMutated.invalidate()
     }
 
+    /// Copie complète (séances, lignes, planning hebdo) sous « X (copie) ». Renvoie l'id créé.
+    func duplicateProgram(id: String) async throws -> String {
+        let data = try await postProgrammeDirect(endpoint: "/api/programs",
+                                                  payload: ["action": "duplicate", "program_id": id])
+        CacheInvalidation.programmeMutated.invalidate()
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let pid  = json["id"] as? String else {
+            throw APIError.decodingFailed(endpoint: "/api/programs",
+                                          error: NSError(domain: "programs", code: 0))
+        }
+        return pid
+    }
+
     func deleteProgram(id: String) async throws {
         _ = try await postProgrammeDirect(endpoint: "/api/programs",
                                            payload: ["action": "delete", "program_id": id])
