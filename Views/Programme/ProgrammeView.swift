@@ -107,13 +107,13 @@ fileprivate enum Phase: String, CaseIterable {
     }
 }
 
-/// Hero du soir (onglet Programme) : PM planifiée, exos poussés seuls, ou rien.
-enum EveningHero: Equatable {
-    case planned(String), pushedOnly(Int), none
-    static func resolve(eveningSchedule: String?, pushedCount: Int) -> EveningHero {
-        if let name = eveningSchedule, !name.isEmpty, name != "Repos" { return .planned(name) }
-        return pushedCount > 0 ? .pushedOnly(pushedCount) : .none
-    }
+/// Onglets du Programme (lot 7) : l'onglet « Aujourd'hui » est retiré — la séance du jour
+/// vit dans Aujourd'hui (app) et Séance.
+enum ProgrammeTab: String, CaseIterable, Identifiable {
+    case week = "Semaine"
+    case structure = "Séances"
+    case cycle = "Cycle"
+    var id: String { rawValue }
 }
 
 struct ProgrammeView: View {
@@ -125,20 +125,9 @@ struct ProgrammeView: View {
     // Retour au premier plan : relecture du programme actif.
     @Environment(\.scenePhase) private var scenePhase
 
-    private enum ProgrammeTab: String, CaseIterable, Identifiable {
-        case today = "Aujourd'hui"
-        case week = "Semaine"
-        case structure = "Séances"   // lot 6 : écran Séances (remplace Structure)
-        var id: String { rawValue }
-    }
-    @State private var selectedTab: ProgrammeTab = .today
-    @State private var expandedTodayCard: String? = nil
-    @State private var showSeanceSoirSheet = false
-    @State private var seance2ExosToday: Set<String> = []
+    @State private var selectedTab: ProgrammeTab = .week
     @State private var showCreateSeance = false
     // Écran Semaine (lot 5)
-    @State private var showMesocycleSheet = false
-    @State private var showVolumeSheet = false
     @State private var confirmRestoreWeek = false
     @State private var moveRow: WeekRow?
     @State private var showShiftSheet = false
@@ -146,10 +135,6 @@ struct ProgrammeView: View {
     @State private var editingSessionId: String?
     @State private var showPlanningSheet = false
     @State private var confirmActivateProgram: ProgramInfo?
-
-    // MARK: - Périodisation : semaine et phase viennent du serveur (vm.mesocycle,
-    // horloge unique) ; l'enum Phase ne sert plus qu'aux textes affichés.
-    private var serverPhase: Phase? { vm.mesocycle?.cycle.flatMap { Phase(serverKey: $0.phase) } }
 
     // Structure tab : jour sélectionné dans la barre 7-pills. Init au jour courant
     // MTL. Aucun guard — un jour vide (Sam en repos, par ex.) est sélectionnable
@@ -182,18 +167,6 @@ struct ProgrammeView: View {
 
     private var expectedVisibleProgramId: String {
         selectedTab == .structure ? vm.selectedProgramId : vm.activeProgramId
-    }
-
-    private var todaySessionName: String? {
-        vm.plannedMorning(on: Date())
-    }
-
-    private var todayDateStr: String {
-        DateFormatter.isoDate.string(from: Date())
-    }
-
-    private var activeProgrammeName: String {
-        vm.programs.first { $0.id == vm.activeProgramId }?.name ?? ""
     }
 
     // MARK: - Planning UI helpers (structure tab)
@@ -267,9 +240,9 @@ struct ProgrammeView: View {
                             programmeContextLoadError
                         } else {
                             switch selectedTab {
-                            case .today:     todayContent
                             case .week:      weekContent
                             case .structure: structureContent
+                            case .cycle:     cycleContent
                             }
                         }
                     }
@@ -338,11 +311,6 @@ struct ProgrammeView: View {
                     }
                 }
             }
-            // Doctrine SeanceSoirView : toujours .fullScreenCover, jamais push
-            // (voir la contrainte de présentation dans SeanceSoirView.swift).
-            .fullScreenCover(isPresented: $showSeanceSoirSheet) {
-                SeanceSoirView(sessionName: manualEveningSessionName)
-            }
             // ── Écran Séances : séance ouverte, planning permanent, programme actif ──
             .navigationDestination(item: $editingSessionId) { id in
                 SessionEditView(vm: vm, sessionId: id)
@@ -404,7 +372,6 @@ struct ProgrammeView: View {
             }
         }
         .onAppear {
-            seance2ExosToday = APIService.shared.dashboard?.pushedToEvening ?? []
             // Reset synchrone AVANT le Task → applyJSON du refresh lira false.
             // Consolidé avec le loadData ici (au lieu de .task séparé) car
             // .task ne re-fire pas au retour d'onglet en TabView ; .onAppear si.
@@ -490,17 +457,6 @@ struct ProgrammeView: View {
 
     // MARK: - Direction B — tab helpers
 
-    // Soir = planning soir uniquement (miroir de planner.sessions_for_date) : vide ou
-    // Repos = aucune séance du soir, jamais le nom du matin.
-    // Soir effectif (planning hebdo + changements datés), même résolution que Séance.
-    private var manualEveningSessionName: String? {
-        vm.plannedEvening(on: Date())
-    }
-
-    private var eveningHero: EveningHero {
-        EveningHero.resolve(eveningSchedule: manualEveningSessionName, pushedCount: seance2ExosToday.count)
-    }
-
     @ViewBuilder
     private var segmentedControl: some View {
         HStack(spacing: 0) {
@@ -550,295 +506,6 @@ struct ProgrammeView: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: - Tab Aujourd'hui
-
-    private var todayContent: some View {
-        ScrollView {
-            if vm.fullProgram.isEmpty {
-                emptyProgrammePlaceholder
-            } else {
-                VStack(spacing: .appSectionSpacing) {
-                    heroMatin
-                    heroSoir
-                    volumeRow
-                    mesocycleRow
-                }
-                .padding(.vertical, 16)
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable {
-            seance2ExosToday = APIService.shared.dashboard?.pushedToEvening ?? []
-            await vm.refreshActiveProgramme()
-        }
-    }
-
-    @ViewBuilder
-    private var heroMatin: some View {
-        if let name = todaySessionName {
-            let displayedName = displaySessionName(name)
-            heroCard(sessionName: name, source: .morning, badge: "MATIN", role: .info) {
-                NavigationLink(destination: SeanceView()) {
-                    heroCTA
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Commencer la séance du matin, \(displayedName).")
-            }
-        } else {
-            restCard(text: "Repos aujourd'hui")
-        }
-    }
-
-    @ViewBuilder
-    private var heroSoir: some View {
-        switch eveningHero {
-        case .planned(let name):
-            let displayedName = displaySessionName(name)
-            heroCard(sessionName: name, source: .evening, badge: "SOIR", role: .evening) {
-                Button {
-                    showSeanceSoirSheet = true
-                } label: {
-                    heroCTA
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Commencer la séance du soir, \(displayedName).")
-            }
-        case .pushedOnly(let n):
-            pushedHeroSoir(count: n)
-        case .none:
-            restCard(text: "Repos ce soir")
-        }
-    }
-
-    // Hero SOIR sans PM planifiée : seulement si des exos ont été envoyés vers le soir
-    // (pseudo-séance « Séance soir » côté serveur, seance_soir_data).
-    @ViewBuilder
-    private func pushedHeroSoir(count n: Int) -> some View {
-        let subtitle = "\(n) exercice\(n > 1 ? "s" : "") envoyé\(n > 1 ? "s" : "") ce matin"
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 16) {
-                AppBadge("SOIR", role: .evening)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Séance soir").font(.appHero).foregroundColor(.appTextPrimary)
-                    Text(subtitle).font(.appLabel).foregroundColor(.appTextSecondary)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Soir. Séance soir. \(subtitle).")
-            Button {
-                showSeanceSoirSheet = true
-            } label: {
-                heroCTA
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Commencer la séance du soir, \(subtitle).")
-        }
-        .padding(.horizontal, .appCardInsetH).padding(.vertical, .appCardInsetV)
-        .glassCard()
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    private var heroCTA: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "play.fill")
-            Text("COMMENCER")
-        }
-        .font(.appLabel.weight(.bold))
-        .tracking(1.5)
-        .foregroundColor(.onAccent)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(Color.forge)
-        .cornerRadius(.appCardRadius)
-    }
-
-    @ViewBuilder
-    private func heroCard<Cta: View>(
-        sessionName: String,
-        source: DayComposerSource,
-        badge: String,
-        role: BadgeRole,
-        @ViewBuilder cta: () -> Cta
-    ) -> some View {
-        let plan = vm.todayPlan(session: sessionName, source: source)
-        let exercises = plan?.fullProgram[sessionName]?.mapValues(\.value) ?? [:]
-        let displayedName = displaySessionName(sessionName)
-        let savedOrder = plan?.exerciseOrder[sessionName] ?? []
-        let ordered = savedOrder.filter { exercises[$0] != nil }
-            + exercises.keys.filter { !savedOrder.contains($0) }.sorted()
-        let isExpanded = expandedTodayCard == badge
-        let visibleExercises = isExpanded ? ordered : Array(ordered.prefix(3))
-        let remainingCount = max(exercises.count - 3, 0)
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 16) {
-                AppBadge(badge, role: role)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(displayedName).font(.appHero).foregroundColor(.appTextPrimary)
-                    Text(exercisesCountLabel(exercises.count))
-                        .font(.appLabel).foregroundColor(.appTextSecondary)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(badge.capitalized). \(displayedName). \(exercisesCountLabel(exercises.count)).")
-            if plan == nil {
-                Text("Actualiser pour charger la séance du jour.")
-                    .font(.appLabel).foregroundColor(.appTextSecondary)
-                cta()
-            } else if exercises.isEmpty {
-                Text("Aucun exercice programmé.")
-                    .font(.appLabel).foregroundColor(.appTextSecondary)
-                    .accessibilityHidden(true)
-                Button {
-                    if !vm.activeProgramId.isEmpty {
-                        vm.userDidSelect = true
-                        vm.selectedProgramId = vm.activeProgramId
-                    }
-                    withAnimation { selectedTab = .structure }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Voir dans Structure")
-                        Image(systemName: "arrow.right")
-                    }
-                    .font(.appLabel.weight(.semibold))
-                    .foregroundColor(.forge)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                cta()
-                VStack(spacing: 10) {
-                    ForEach(visibleExercises, id: \.self) { ex in
-                        if let scheme = exercises[ex] {
-                            HStack {
-                                Text(ex).font(.appBody).foregroundColor(.appTextPrimary)
-                                Spacer()
-                                Text(scheme).font(.appLabel.weight(.medium)).foregroundColor(.appTextSecondary)
-                            }
-                        }
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(exercisePreviewAccessibilityLabel(visibleExercises, exercises: exercises))
-                if exercises.count > 3 {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            expandedTodayCard = isExpanded ? nil : badge
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(isExpanded ? "Réduire" : "Voir les \(remainingCount) autres")
-                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                .accessibilityHidden(true)
-                        }
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(.appTextSecondary)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        isExpanded
-                            ? "Réduire la liste des exercices."
-                            : "Voir les \(remainingCount) autres exercices."
-                    )
-                    .accessibilityValue(isExpanded ? "Déplié" : "Replié")
-                    .accessibilityHint(
-                        isExpanded
-                            ? "Réduit le détail des exercices."
-                            : "Ouvre le détail des exercices."
-                    )
-                }
-            }
-        }
-        .padding(.horizontal, .appCardInsetH).padding(.vertical, .appCardInsetV)
-        .glassCard()
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    private func restCard(text: String) -> some View {
-        HStack(spacing: 12) {
-            AppBadge("REPOS", role: .evening)
-            Text(text).font(.appLabel).foregroundColor(.appTextSecondary)
-            Spacer()
-        }
-        .padding(.horizontal, .appCardInsetH).padding(.vertical, .appCardInsetV)
-        .glassCard()
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    private func exercisesCountLabel(_ count: Int) -> String {
-        count == 0 ? "Aucun exercice" : "\(count) exercice\(count > 1 ? "s" : "")"
-    }
-
-    /// Affichage sans jour (règle unique SessionNameFormat). Les noms stockés et les
-    /// clés restent inchangés pour les lookups, mutations et navigations.
-    private func displaySessionName(_ session: String) -> String {
-        SessionNameFormat.display(session)
-    }
-
-    private func exercisePreviewAccessibilityLabel(
-        _ exerciseNames: [String],
-        exercises: [String: String]
-    ) -> String {
-        let details = exerciseNames.compactMap { name in
-            exercises[name].map { "\(name), \($0)" }
-        }
-        return "Exercices. \(details.joined(separator: ". "))."
-    }
-
-    private var volumeRow: some View {
-        Button {
-            withAnimation { selectedTab = .week }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "chart.bar.fill").foregroundColor(.forge)
-                Text("Volume").font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
-                Spacer()
-                if vm.weeklyVolume == nil {
-                    // Pas de volume chargé : jamais de « OK » supposé.
-                    Text("Indisponible").font(.appLabel).foregroundColor(.appTextSecondary)
-                } else if vm.volumeAlerts.isEmpty {
-                    Text("OK").font(.appLabel).foregroundColor(.appTextSecondary)
-                    Image(systemName: "checkmark").foregroundColor(.appSuccess)
-                } else {
-                    AppBadge("\(vm.volumeAlerts.count) sous MEV", role: .warning)
-                }
-                Image(systemName: "chevron.right").foregroundColor(.appTextSecondary)
-            }
-            .frame(height: 44)
-            .padding(.horizontal, .appPagePadding)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var mesocycleRow: some View {
-        Button {
-            withAnimation { selectedTab = .week }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform.path.ecg").foregroundColor(.forge)
-                Text("Mésocycle").font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
-                Spacer()
-                Text(mesocycleRowText).font(.appLabel).foregroundColor(.appTextSecondary)
-                Image(systemName: "chevron.right").foregroundColor(.appTextSecondary)
-            }
-            .frame(height: 44)
-            .padding(.horizontal, .appPagePadding)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var mesocycleRowText: String {
-        guard let state = vm.mesocycle else { return vm.mesocycleError == nil ? "…" : "Indisponible" }
-        guard let cycle = state.cycle else { return "Non démarré" }
-        if state.deload.active != nil { return "Décharge · S\(cycle.week)" }
-        let verb = serverPhase?.verb ?? cycle.phaseLabel
-        return state.suggestion.suggested ? "\(verb) · S\(cycle.week) · décharge suggérée" : "\(verb) · S\(cycle.week)"
-    }
-
     private var emptyProgrammePlaceholder: some View {
         VStack(spacing: 20) {
             VStack(spacing: 8) {
@@ -884,6 +551,23 @@ struct ProgrammeView: View {
         .padding(.vertical, 40)
     }
 
+    // MARK: - Onglet Cycle (lot 7) — mésocycle, décharge, volume de la semaine.
+    // Actions de cycle ici seulement (sorties de l'écran Séances).
+
+    private var cycleContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: .appSectionSpacing) {
+                mesocycleSection
+                VStack(alignment: .leading, spacing: 12) { mesocycleActions }
+                    .padding(.horizontal, -CGFloat.appPagePadding)   // mesocycleActions porte sa marge
+                volumeSection
+            }
+            .padding(.vertical, 16)
+            .padding(.horizontal, .appPagePadding)
+        }
+        .refreshable { await vm.refreshActiveProgramme() }
+    }
+
     // MARK: - Tab Semaine (lot 5) — semaine effective serveur, une ligne par jour.
     // Bande mésocycle et résumé volume ouvrent les écrans existants (feuilles).
     // Écritures (rétablir, déplacer, décaler) : /api/planning_change, relecture après.
@@ -904,12 +588,6 @@ struct ProgrammeView: View {
                 .padding(.horizontal, .appPagePadding)
             }
         }
-        .sheet(isPresented: $showMesocycleSheet) {
-            weekDetailSheet(title: "Mésocycle") { mesocycleSection }
-        }
-        .sheet(isPresented: $showVolumeSheet) {
-            weekDetailSheet(title: "Volume de la semaine") { volumeSection }
-        }
         .sheet(item: $moveRow) { row in
             MoveSessionSheet(vm: vm, row: row)
         }
@@ -922,19 +600,6 @@ struct ProgrammeView: View {
         } message: {
             Text("D'aujourd'hui à dimanche, chaque jour revient à ton programme.")
         }
-    }
-
-    private func weekDetailSheet<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        NavigationStack {
-            ScrollView {
-                content()
-                    .padding(.horizontal, .appPagePadding)
-                    .padding(.vertical, 16)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
     }
 
     private var todayDayName: String {
@@ -952,21 +617,21 @@ struct ProgrammeView: View {
     }
 
     private var weekMesocycleBand: some View {
-        Button { showMesocycleSheet = true } label: {
+        Button { withAnimation { selectedTab = .cycle } } label: {
             weekLinkRow(icon: "waveform.path.ecg", text: weekMesocycleText)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Ouvre le détail du mésocycle")
+        .accessibilityHint("Ouvre l'onglet Cycle")
     }
 
     private var weekVolumeSummary: some View {
-        Button { showVolumeSheet = true } label: {
+        Button { withAnimation { selectedTab = .cycle } } label: {
             weekLinkRow(icon: "chart.bar.fill",
                         text: vm.weeklyVolume.map { "Volume : " + ProgrammeViewModel.volumeSummary($0) }
                             ?? (vm.weeklyVolumeError ?? "Volume en cours de chargement…"))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Ouvre le volume par muscle")
+        .accessibilityHint("Ouvre l'onglet Cycle")
     }
 
     private func weekLinkRow(icon: String, text: String) -> some View {
@@ -1491,22 +1156,12 @@ struct ProgrammeView: View {
                     .foregroundColor(.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
-
-                // Actions mésocycle : ici jusqu'à l'onglet Cycle (lot 7).
-                VStack(alignment: .leading, spacing: 12) {
-                    AppSectionHeader("MÉSOCYCLE")
-                        .padding(.horizontal, .appPagePadding)
-                    mesocycleActions
-                }
-                .padding(.horizontal, -CGFloat.appPagePadding)   // mesocycleActions porte sa marge
-                .padding(.top, CGFloat.appSectionSpacing - CGFloat.appCardSpacing)
             }
             .padding(.horizontal, .appPagePadding)
             .padding(.vertical, 16)
         }
         .refreshable {
             CacheService.shared.clear(for: "programme_data")
-            seance2ExosToday = APIService.shared.dashboard?.pushedToEvening ?? []
             await vm.loadData(programId: vm.selectedProgramId.isEmpty ? nil : vm.selectedProgramId, mode: .refresh)
         }
     }

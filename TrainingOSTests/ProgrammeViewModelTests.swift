@@ -1178,4 +1178,10 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(DayComposerDuration.sessionSeconds(vm.sections("Push B").essentials.map(vm.durationBlock)),
                        1835 + 3 * 40, "unilatéral : effort ×2, repos inchangé")
     }
+
+    // MARK: - Lot 7 : onglets du Programme
+
+    func test_programmeTabs_weekSessionsCycle_noToday() {
+        XCTAssertEqual(ProgrammeTab.allCases.map(\.rawValue), ["Semaine", "Séances", "Cycle"])
+    }
 }

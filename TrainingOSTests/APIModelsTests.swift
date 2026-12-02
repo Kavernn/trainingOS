@@ -722,12 +722,6 @@ final class APIModelsTests: XCTestCase {
         XCTAssertTrue(DashboardData.isSecondSessionPending(hasEveningSession: true, pushedCount: 0, completed: false))
         XCTAssertTrue(DashboardData.isSecondSessionPending(hasEveningSession: false, pushedCount: 2, completed: false))
         XCTAssertFalse(DashboardData.isSecondSessionPending(hasEveningSession: true, pushedCount: 2, completed: true))
-
-        XCTAssertEqual(EveningHero.resolve(eveningSchedule: nil, pushedCount: 0), .none)
-        XCTAssertEqual(EveningHero.resolve(eveningSchedule: "", pushedCount: 0), .none)
-        XCTAssertEqual(EveningHero.resolve(eveningSchedule: "Repos", pushedCount: 0), .none)
-        XCTAssertEqual(EveningHero.resolve(eveningSchedule: nil, pushedCount: 3), .pushedOnly(3))
-        XCTAssertEqual(EveningHero.resolve(eveningSchedule: "Yoga", pushedCount: 3), .planned("Yoga"))
     }
 
     /// Lien profond inconnu (ex. l'ancien « intelligence ») : avertissement nommant le lien,

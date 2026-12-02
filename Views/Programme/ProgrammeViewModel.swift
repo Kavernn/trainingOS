@@ -112,11 +112,6 @@ final class ProgrammeViewModel: ObservableObject {
     }
 
     /// Soir effectif du payload brut (avant applyJSON) : semaine effective, sinon planning du soir.
-    private func effectiveEveningName(json: [String: Any], evening: [String: String], date: Date) -> String? {
-        if let day = Self.effectiveWeek(from: json)?.day(on: date) { return day.evening.session }
-        return evening[TrainingDoctrine.dayName(on: date)]
-    }
-
     /// Séance du soir effective (nil = aucune). Même règle que plannedMorning.
     func plannedEvening(on date: Date) -> String? {
         guard !activeProgramId.isEmpty, loadedProgramId == activeProgramId else { return nil }
@@ -124,15 +119,6 @@ final class ProgrammeViewModel: ObservableObject {
             ?? eveningSchedule[TrainingDoctrine.dayName(on: date)]
         guard let name, !name.isEmpty, name != "Repos", fullProgram[name] != nil else { return nil }
         return name
-    }
-
-    // Today's cards use the dated execution endpoints, never the editable template.
-    @Published private(set) var todayPlans: [String: SeanceData] = [:]
-
-    func todayPlan(session: String, source: DayComposerSource) -> SeanceData? {
-        guard loadedProgramId == activeProgramId, let plan = todayPlans[source.rawValue],
-              plan.today == session, plan.todayDate == DateFormatter.isoDate.string(from: now()) else { return nil }
-        return plan
     }
 
     // MARK: - Inventaire (SERVEUR — hydraté par applyJSON)
@@ -466,37 +452,17 @@ final class ProgrammeViewModel: ObservableObject {
             if let preview { query.append(URLQueryItem(name: "session_name", value: preview.morning.session)) }
             let weightsURL = try APIService.shared.buildURL(path: "/api/seance_data", queryItems: query)
             let morning = Task { try await self.read(weightsURL).0 }
-            let pmName = currentId == activeId ? effectiveEveningName(json: json, evening: evening, date: capturedDate) : nil
-            let pmURL = try pmName.map { name in
-                try APIService.shared.buildURL(path: "/api/seance_data", queryItems: [
-                    URLQueryItem(name: "date", value: date), URLQueryItem(name: "program_id", value: activeId),
-                    URLQueryItem(name: "session_name", value: name)])
-            }
-            let eveningPlan = Task<Data?, Never> {
-                guard let pmURL else { return nil }
-                return try? await self.read(pmURL).0
-            }
             // Publish the whole planning replacement on MainActor, without an
             // intervening await.
             if loadedProgramId != currentId { programSuggestions = [:] }
             applyJSON(json)
             loadError = nil
-            todayPlans = [:]
             eveningSchedule = currentId == activeId ? evening.filter { fullProgram[$0.value] != nil } : evening
             planningRevision += 1
             isLoading = false
             if currentId == activeId { cache.save(data, for: "programme_data") }
             // No cancellation of this read by a disappearing refresh waiter.
             let morningData = try? await morning.value
-            let eveningPlanData = await eveningPlan.value
-            if current(), currentId == activeId {
-                var plans: [String: SeanceData] = [:]
-                for (source, bytes) in [("morning", morningData), ("evening", eveningPlanData)] {
-                    if let bytes, let plan = try? APIService.decoder.decode(SeanceData.self, from: bytes),
-                       plan.todayDate == date { plans[source] = plan }
-                }
-                todayPlans = plans
-            }
             if let wData = morningData, current(),
                let wJson = try JSONSerialization.jsonObject(with: wData) as? [String: Any],
                let weights = wJson["weights"] as? [String: [String: Any]] {
