@@ -1809,9 +1809,21 @@ private struct SessionListCard: View {
 
 // MARK: - Écran Modifier une séance (lot 6)
 
+/// Édition d'une séance PAR IDENTIFIANT : chaque action envoie session_id + id de ligne,
+/// puis le programme est relu. Aucun nom ne sert à identifier une séance ou un exercice.
 struct SessionEditView: View {
     @ObservedObject var vm: ProgrammeViewModel
     let sessionId: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var expandedRowId: String?
+    @State private var showAdd = false
+    @State private var replaceTarget: ProgramRow?
+    @State private var removeTarget: ProgramRow?
+    @State private var showRename = false
+    @State private var renameText = ""
+    @State private var confirmDelete = false
+    /// Ordre glissé affiché le temps de l'écriture ; la relecture serveur le remplace toujours.
+    @State private var pendingOrder: [String]?
 
     /// Résolu par id à chaque relecture : un renommage garde l'écran ouvert.
     private var seance: String? { vm.sessionRows.first { $0.value.sessionId == sessionId }?.key }
@@ -1829,45 +1841,161 @@ struct SessionEditView: View {
         return parts.joined(separator: " · ")
     }
 
+    private func displayed(_ seance: String) -> (essentials: [RowUnit], bonus: [RowUnit]) {
+        let sections = vm.sections(seance)
+        guard let order = pendingOrder else { return sections }
+        func sorted(_ units: [RowUnit]) -> [RowUnit] {
+            units.sorted { (order.firstIndex(of: $0.id) ?? 0) < (order.firstIndex(of: $1.id) ?? 0) }
+        }
+        return (sorted(sections.essentials), sorted(sections.bonus))
+    }
+
+    private func moveUnits(_ seance: String, bonus: Bool, from: IndexSet, to: Int) {
+        let current = displayed(seance)
+        var essentials = current.essentials
+        var bonusUnits = current.bonus
+        if bonus { bonusUnits.move(fromOffsets: from, toOffset: to) } else { essentials.move(fromOffsets: from, toOffset: to) }
+        pendingOrder = (essentials + bonusUnits).map(\.id)
+        Task {
+            await vm.reorder(seance, essentials: essentials, bonus: bonusUnits)
+            pendingOrder = nil
+        }
+    }
+
+    /// Catalogue proposé : sans les exercices déjà dans la séance.
+    private func available(_ seance: String) -> [String] {
+        let present = Set((vm.sessionRows[seance]?.rows ?? []).map(\.exercise))
+        return vm.inventory.filter { !present.contains($0) }
+    }
+
     var body: some View {
-        ScrollView {
+        Group {
             if let seance {
-                VStack(alignment: .leading, spacing: .appCardSpacing) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(SessionNameFormat.display(seance).uppercased())
-                            .font(.appTitle)
-                            .foregroundColor(.appTextPrimary)
-                        Text(subtitle(seance))
-                            .font(.appLabel)
-                            .foregroundColor(.appTextSecondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    sectionsContent(seance)
-                }
-                .padding(.horizontal, .appPagePadding)
-                .padding(.vertical, 16)
+                editList(seance)
             } else {
                 Text("Cette séance n'existe plus.")
                     .font(.appBody)
                     .foregroundColor(.appTextSecondary)
-                    .padding(.top, 40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color.appBg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if vm.mutationCount > 0 {
+                    ProgressView().tint(.forge).accessibilityLabel("Sauvegarde en cours")
+                }
+            }
+        }
+        .sheet(isPresented: $showAdd) {
+            if let seance {
+                AddExerciseSheet(seance: SessionNameFormat.display(seance), inventory: available(seance),
+                                 inventorySchemes: vm.inventorySchemes, inventoryMuscleGroups: vm.inventoryMuscleGroups,
+                                 recentExercises: vm.recentExercises(for: seance)) { list in
+                    Task { await vm.addRows(seance, list) }
+                }
+            }
+        }
+        .sheet(item: $replaceTarget) { row in
+            if let seance {
+                AddExerciseSheet(seance: SessionNameFormat.display(seance), inventory: available(seance),
+                                 inventorySchemes: vm.inventorySchemes, inventoryMuscleGroups: vm.inventoryMuscleGroups,
+                                 recentExercises: vm.recentExercises(for: seance),
+                                 singleSelection: true, title: "Remplacer \(row.exercise)") { list in
+                    guard let name = list.first?.0 else { return }
+                    Task { await vm.replaceRow(seance, row, with: name) }
+                }
+            }
+        }
+        .confirmationDialog(removeTarget.map { "Retirer « \($0.exercise) » de la séance ?" } ?? "",
+                            isPresented: removeBinding, titleVisibility: .visible, presenting: removeTarget) { row in
+            Button("Retirer", role: .destructive) {
+                guard let seance else { return }
+                expandedRowId = nil
+                Task { await vm.removeRow(seance, row) }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
+            Text("L'exercice reste dans l'inventaire et l'historique.")
+        }
+        .alert("Renommer la séance", isPresented: $showRename) {
+            TextField("Nom de la séance", text: $renameText)
+            Button("Renommer") {
+                guard let seance else { return }
+                let name = renameText
+                Task { await vm.renameSession(seance, to: name) }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Le planning suit la séance renommée. L'historique garde l'ancien nom.")
+        }
+        .alert("Supprimer la séance ?", isPresented: $confirmDelete) {
+            Button("Supprimer", role: .destructive) {
+                guard let seance else { return }
+                Task { if await vm.deleteSession(seance) { dismiss() } }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Ses exercices sont retirés et ses créneaux du planning vidés. L'historique des séances faites est conservé.")
+        }
     }
 
-    @ViewBuilder
-    private func sectionsContent(_ seance: String) -> some View {
-        let sections = vm.sections(seance)
+    private var removeBinding: Binding<Bool> {
+        Binding(get: { removeTarget != nil }, set: { if !$0 { removeTarget = nil } })
+    }
+
+    private func editList(_ seance: String) -> some View {
+        let sections = displayed(seance)
         let essentialCount = sections.essentials.reduce(0) { $0 + $1.rows.count }
         let bonusCount = sections.bonus.reduce(0) { $0 + $1.rows.count }
-        sectionTitle("ESSENTIELS · \(essentialCount)")
-        ForEach(sections.essentials) { unit in SessionUnitView(unit: unit, bonus: false) }
-        if bonusCount > 0 {
-            sectionTitle("BONUS · \(bonusCount) OPTIONNEL\(bonusCount > 1 ? "S" : "")")
-            ForEach(sections.bonus) { unit in SessionUnitView(unit: unit, bonus: true) }
+        return List {
+            header(seance).sessionListRow()
+            if let message = vm.mutationError {
+                ErrorBannerView(error: message, onDismiss: { vm.mutationError = nil }).sessionListRow()
+            }
+            sectionTitle("ESSENTIELS · \(essentialCount)").sessionListRow()
+            ForEach(sections.essentials) { unit in unitView(seance, unit) }
+                .onMove { moveUnits(seance, bonus: false, from: $0, to: $1) }
+            if bonusCount > 0 {
+                sectionTitle("BONUS · \(bonusCount) OPTIONNEL\(bonusCount > 1 ? "S" : "")").sessionListRow()
+                ForEach(sections.bonus) { unit in unitView(seance, unit) }
+                    .onMove { moveUnits(seance, bonus: true, from: $0, to: $1) }
+            }
+            footer(seance).sessionListRow()
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 0)
+    }
+
+    private func header(_ seance: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SessionNameFormat.display(seance).uppercased())
+                    .font(.appTitle)
+                    .foregroundColor(.appTextPrimary)
+                Text(subtitle(seance))
+                    .font(.appLabel)
+                    .foregroundColor(.appTextSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            Button {
+                renameText = SessionNameFormat.display(seance)
+                showRename = true
+            } label: {
+                Text("Renommer")
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.appCard))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.appSeparator, lineWidth: 1))
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.top, 8)
     }
 
     private func sectionTitle(_ text: String) -> some View {
@@ -1877,31 +2005,294 @@ struct SessionEditView: View {
             .foregroundColor(.appTextSecondary)
             .padding(.top, 8)
     }
-}
 
-/// Un exercice seul, ou un superset (A1 / A2, repos après le tour).
-private struct SessionUnitView: View {
-    let unit: RowUnit
-    let bonus: Bool
-
-    var body: some View {
-        if unit.isSuperset {
-            VStack(alignment: .leading, spacing: 8) {
+    /// Un exercice seul, ou un superset (A1 / A2, repos après le tour) déplacé d'un bloc.
+    private func unitView(_ seance: String, _ unit: RowUnit) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if unit.isSuperset {
                 // Repos du superset : valeur réellement utilisée en séance (SupersetRest).
                 Text("SUPERSET · REPOS \(ProgramRow.clock(SupersetRest.defaultSeconds)) APRÈS LE TOUR")
                     .font(.appCaption.weight(.bold))
                     .tracking(1)
                     .foregroundColor(.forge)
-                ForEach(Array(unit.rows.enumerated()), id: \.element.id) { index, row in
-                    SessionRowCard(row: row, badge: "A\(index + 1)", bonus: bonus)
-                }
             }
-            .padding(.leading, 12)
-            .overlay(alignment: .leading) {
+            ForEach(Array(unit.rows.enumerated()), id: \.element.id) { index, row in
+                rowView(seance, unit, row, badge: unit.isSuperset ? "A\(index + 1)" : nil)
+            }
+            if unit.isSuperset {
+                Button {
+                    Task { await vm.unlinkSuperset(seance, unit.rows[0]) }
+                } label: {
+                    Text("Défaire le superset")
+                        .font(.appCaption.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 8).stroke(Color.appSeparator, lineWidth: 1))
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(.leading, unit.isSuperset ? 12 : 0)
+        .overlay(alignment: .leading) {
+            if unit.isSuperset {
                 RoundedRectangle(cornerRadius: 2).fill(Color.forge).frame(width: 3)
             }
+        }
+        .sessionListRow()
+    }
+
+    @ViewBuilder
+    private func rowView(_ seance: String, _ unit: RowUnit, _ row: ProgramRow, badge: String?) -> some View {
+        if expandedRowId == row.id {
+            RowEditor(vm: vm, seance: seance, row: row, canLinkNext: vm.canLinkNext(row, in: seance),
+                      onCollapse: { withAnimation { expandedRowId = nil } },
+                      onReplace: { replaceTarget = row },
+                      onRemove: { removeTarget = row })
         } else {
-            SessionRowCard(row: unit.rows[0], badge: nil, bonus: bonus)
+            Button {
+                withAnimation { expandedRowId = row.id }
+            } label: {
+                SessionRowCard(row: row, badge: badge, bonus: unit.isBonus)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint("Ouvre le réglage. Maintenir puis glisser pour déplacer.")
+            .accessibilityAction(named: "Monter") { Task { await vm.move(seance, unit: unit, by: -1) } }
+            .accessibilityAction(named: "Descendre") { Task { await vm.move(seance, unit: unit, by: 1) } }
+        }
+    }
+
+    private func footer(_ seance: String) -> some View {
+        VStack(spacing: 12) {
+            Button { showAdd = true } label: {
+                Label("Ajouter un exercice", systemImage: "plus")
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(.forge)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: .appCardRadius)
+                            .strokeBorder(Color.forge.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            HStack(spacing: 12) {
+                Button {
+                    Task { await vm.duplicateSession(seance) }
+                } label: {
+                    Text("Dupliquer la séance")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.appCard))
+                }
+                .buttonStyle(.borderless)
+                Button { confirmDelete = true } label: {
+                    Text("Supprimer la séance")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.appDanger)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.appDanger.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(.vertical, 16)
+    }
+}
+
+private extension View {
+    /// Ligne de la liste Modifier une séance : sans fond, sans séparateur, marges de page.
+    func sessionListRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 5, leading: .appPagePadding, bottom: 5, trailing: .appPagePadding))
+    }
+}
+
+/// Réglage d'un exercice : steppers (écriture ~0,8 s après le dernier appui, puis relecture),
+/// bonus, remplacer, retirer, lier au suivant.
+private struct RowEditor: View {
+    @ObservedObject var vm: ProgrammeViewModel
+    let seance: String
+    let row: ProgramRow
+    let canLinkNext: Bool
+    let onCollapse: () -> Void
+    let onReplace: () -> Void
+    let onRemove: () -> Void
+    @State private var draft: RowDraft
+    /// Dernière valeur envoyée : évite de renvoyer la même à la fermeture.
+    @State private var sent: RowDraft?
+
+    init(vm: ProgrammeViewModel, seance: String, row: ProgramRow, canLinkNext: Bool,
+         onCollapse: @escaping () -> Void, onReplace: @escaping () -> Void, onRemove: @escaping () -> Void) {
+        self.vm = vm
+        self.seance = seance
+        self.row = row
+        self.canLinkNext = canLinkNext
+        self.onCollapse = onCollapse
+        self.onReplace = onReplace
+        self.onRemove = onRemove
+        _draft = State(initialValue: RowDraft(row))
+    }
+
+    private var isDirty: Bool { draft != RowDraft(row) && draft != sent }
+
+    /// Envoi hors de la tâche du stepper : un nouvel appui n'annule jamais une requête partie.
+    private func send() {
+        let value = draft
+        sent = value
+        Task {
+            let ok = await vm.updateRow(seance, row, draft: value)
+            if !ok { draft = RowDraft(row); sent = nil }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Button(action: onCollapse) {
+                HStack {
+                    Text(row.exercise)
+                        .font(.appHeadline)
+                        .foregroundColor(.appTextPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.up")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.appTextSecondary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint("Replie le réglage.")
+
+            steppers
+
+            if draft.scheme == nil {
+                Text("Schéma « \(row.scheme) » : séries et reps non modifiables ici.")
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+            }
+
+            Toggle(isOn: Binding(get: { row.isOptional },
+                                 set: { value in Task { await vm.setBonus(seance, row, value) } })) {
+                Text("Exercice bonus (optionnel)")
+                    .font(.appBody)
+                    .foregroundColor(.appTextPrimary)
+            }
+            .tint(.forge)
+
+            HStack(spacing: 12) {
+                Button(action: onReplace) {
+                    Text("Remplacer")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 10).stroke(Color.appSeparator, lineWidth: 1))
+                }
+                .buttonStyle(.borderless)
+                Button(action: onRemove) {
+                    Text("Retirer")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.appDanger)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 10).stroke(Color.appDanger.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.borderless)
+            }
+
+            if canLinkNext {
+                Button {
+                    Task { await vm.linkSuperset(seance, row) }
+                } label: {
+                    Label("Lier au suivant (superset)", systemImage: "link")
+                        .font(.appLabel.weight(.semibold))
+                        .foregroundColor(.forge)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+            }
+
+            Text("Remplacer change l'exercice dans cette séance seulement. Renommer un exercice partout se fait dans l'Inventaire.")
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
+        .overlay(RoundedRectangle(cornerRadius: .appCardRadius).stroke(Color.forge.opacity(0.6), lineWidth: 1.5))
+        .task(id: draft) {
+            guard isDirty else { return }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled, isDirty else { return }
+            send()
+        }
+        .onChange(of: row) { _, newRow in
+            draft = RowDraft(newRow)
+            sent = nil
+        }
+        .onDisappear { if isDirty { send() } }
+    }
+
+    private var steppers: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], alignment: .leading, spacing: 12) {
+            if let parts = draft.scheme {
+                StepperCell(title: "SÉRIES", value: "\(parts.sets)",
+                            minus: { draft.scheme = parts.adjusted(sets: -1) },
+                            plus: { draft.scheme = parts.adjusted(sets: 1) })
+                StepperCell(title: "REPS MIN", value: "\(parts.repMin)",
+                            minus: { draft.scheme = parts.adjusted(repMin: -1) },
+                            plus: { draft.scheme = parts.adjusted(repMin: 1) })
+                StepperCell(title: "REPS MAX", value: "\(parts.repMax)",
+                            minus: { draft.scheme = parts.adjusted(repMax: -1) },
+                            plus: { draft.scheme = parts.adjusted(repMax: 1) })
+            }
+            StepperCell(title: "REPOS", value: draft.restSeconds.map(ProgramRow.clock) ?? "—",
+                        minus: { draft.stepRest(-1) }, plus: { draft.stepRest(1) })
+            StepperCell(title: "RIR CIBLE", value: ProgramRow.rirLabel(draft.rirMin, draft.rirMax) ?? "—",
+                        minus: { draft.stepRIR(-1) }, plus: { draft.stepRIR(1) })
+        }
+    }
+}
+
+private struct StepperCell: View {
+    let title: String
+    let value: String
+    let minus: () -> Void
+    let plus: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.appCaption.weight(.bold))
+                .tracking(1)
+                .foregroundColor(.appTextSecondary)
+            HStack(spacing: 0) {
+                Button(action: minus) {
+                    Image(systemName: "minus").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                Text(value)
+                    .font(.appHeadline.weight(.bold))
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity)
+                Button(action: plus) {
+                    Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            }
+            .foregroundColor(.appTextPrimary)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.appSurfaceInset))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title.capitalized)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: plus()
+            case .decrement: minus()
+            @unknown default: break
+            }
         }
     }
 }
@@ -2594,6 +2985,9 @@ struct AddExerciseSheet: View {
     let inventorySchemes: [String: String]
     let inventoryMuscleGroups: [String: String]
     var recentExercises: [String] = []
+    /// Remplacer (lot 6) : un seul exercice, titre propre.
+    var singleSelection = false
+    var title: String? = nil
     /// Callback multi : la sheet collecte la sélection, le VM boucle séquentiellement
     /// (une intention côté VM, cf. addExercises). Schemes = défauts inventaire,
     /// ajustables ensuite via EditSchemeSheet (tap row en carte).
@@ -2630,6 +3024,7 @@ struct AddExerciseSheet: View {
 
     /// Label CTA bas : pluriel géré, "Ajouter des exercices" en état vide (disabled).
     private var ctaLabel: String {
+        if singleSelection { return selected.first.map { "Remplacer par \($0)" } ?? "Choisis un exercice" }
         switch selected.count {
         case 0: return "Ajouter des exercices"
         case 1: return "Ajouter 1 exercice"
@@ -2638,6 +3033,7 @@ struct AddExerciseSheet: View {
     }
 
     private func toggle(_ ex: String) {
+        if singleSelection { selected = selected.contains(ex) ? [] : [ex]; return }
         if selected.contains(ex) { selected.remove(ex) } else { selected.insert(ex) }
     }
 
@@ -2818,7 +3214,7 @@ struct AddExerciseSheet: View {
                     inventoryList
                 }
             }
-            .navigationTitle("Ajouter à \(seance)")
+            .navigationTitle(title ?? "Ajouter à \(seance)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
