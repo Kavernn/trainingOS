@@ -149,7 +149,6 @@ from routes.stress_load          import stress_load_bp
 from routes.progressive_overload import progressive_overload_bp
 from routes.session_quality      import session_quality_bp
 from routes.training_heatmap     import training_heatmap_bp
-from routes.energy_performance   import energy_performance_bp
 from routes.pr_tracker           import pr_tracker_bp
 from routes.soreness_fatigue     import soreness_fatigue_bp
 from routes.sleep_quality        import sleep_quality_bp
@@ -216,7 +215,6 @@ app.register_blueprint(stress_load_bp)
 app.register_blueprint(progressive_overload_bp)
 app.register_blueprint(session_quality_bp)
 app.register_blueprint(training_heatmap_bp)
-app.register_blueprint(energy_performance_bp)
 app.register_blueprint(pr_tracker_bp)
 app.register_blueprint(soreness_fatigue_bp)
 app.register_blueprint(sleep_quality_bp)

@@ -214,9 +214,9 @@ class TestLogSession(BaseRouteTest):
     def test_evening_existing_session_persists_exact_patch(self):
         self.evening[TODAY] = {"id": "existing-pm", "completed": False}
         self.store["sessions"][TODAY] = {"rpe": 3, "comment": "Morning"}
-        values = {"rpe": 6, "comment": "", "duration_min": 42,
-                  "energy_pre": 4, "session_name": "Evening plan"}
-        response = self.post("/api/log_session", {"date": TODAY, "second_session": True, **values})
+        values = {"rpe": 6, "comment": "", "duration_min": 42, "session_name": "Evening plan"}
+        # energy_pre envoyé par un ancien build : jamais écrit (saisie retirée 2026-12-01).
+        response = self.post("/api/log_session", {"date": TODAY, "second_session": True, "energy_pre": 4, **values})
         self.assertEqual(200, response.status_code)
         self.assertEqual({"success": True}, self.json(response))
         self.assertEqual({"id": "existing-pm", "completed": True, **values}, self.evening[TODAY])

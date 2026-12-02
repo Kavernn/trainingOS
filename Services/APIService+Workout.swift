@@ -104,7 +104,7 @@ enum WorkoutPayloadBuilder {
         // RPE de séance : clé absente si non choisi (jamais de 7 par défaut, 5b).
         if let rpe, tracksPerformance ?? (!exos.isEmpty || !exerciseLogs.isEmpty) { body["rpe"] = rpe }
         if let durationMin { body["duration_min"] = durationMin }
-        if let energyPre { body["energy_pre"] = energyPre }
+        // energy_pre : énergie avant séance retirée (2026-12-01) — jamais envoyée ; colonne conservée (historique).
         if secondSession { body["second_session"] = true }
         if bonusSession { body["bonus_session"] = true }
         if let sessionName, !sessionName.isEmpty { body["session_name"] = sessionName }

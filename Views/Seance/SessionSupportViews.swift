@@ -163,16 +163,6 @@ struct WorkoutSummarySheet: View {
     }
 }
 
-// MARK: - Énergie avant séance envoyée à la fin (plus jamais 3 par défaut)
-enum FinishEnergy {
-    /// Saisie pendant la séance, seulement si elle date d'aujourd'hui (@AppStorage persiste d'un jour à l'autre).
-    static func sessionValue(stored: Int, storedDate: String, today: String) -> Int? {
-        !today.isEmpty && storedDate == today && (1...5).contains(stored) ? stored : nil
-    }
-    /// Choix dans la feuille de fin, sinon saisie du jour pendant la séance, sinon nil (rien n'est envoyé).
-    static func resolve(choice: Int?, session: Int?) -> Int? { choice ?? session }
-}
-
 // MARK: - Finish Sheet
 struct FinishSessionSheet: View {
     let exercises: [String]
@@ -182,15 +172,13 @@ struct FinishSessionSheet: View {
     /// confirmée par le bouton de fin, sinon aucun RPE n'est envoyé (5b).
     @Binding var rpe: Double?
     @Binding var comment: String
-    var preEnergy: Int? = nil
-    /// (énergie, RPE envoyé) — le RPE est exactement celui affiché sur le bouton.
-    var onSubmit: (Int?, Double?) -> Void
+    /// RPE envoyé — exactement celui affiché sur le bouton. (Énergie avant séance retirée :
+    /// l'énergie analysée est celle du check-in du matin, recovery_logs.energy_pre.)
+    var onSubmit: (Double?) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    @State private var energyChoice: Int? = nil   // aucune énergie inventée
     @State private var confirmDiscard = false
     @State private var showConfirmSubmit = false
-    @State private var pendingEnergy: Int? = nil
     @State private var pendingRPE: Double? = nil
 
     /// Proposition issue des RPE réels des exercices ; affichée seulement sans choix confirmé.
@@ -200,7 +188,7 @@ struct FinishSessionSheet: View {
     private var rpeSuffix: String { submitRPE.map { " · RPE \(RPEHelper.display($0))" } ?? "" }
     @State private var showExtras = false
 
-    private var hasUnsavedData: Bool { !comment.isEmpty || energyChoice != nil }
+    private var hasUnsavedData: Bool { !comment.isEmpty }
 
     var loggedCount: Int { logResults.count }
 
@@ -311,27 +299,8 @@ struct FinishSessionSheet: View {
                         .padding(16).background(Color.appCard).cornerRadius(14).padding(.horizontal, 20)
                         }
 
-                        // Énergie — affichage inline si déjà saisie pendant la séance
-                        if let pre = preEnergy {
-                            HStack(spacing: 10) {
-                                Text("ÉNERGIE AVANT").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
-                                Spacer()
-                                HStack(spacing: 3) {
-                                    ForEach(1...5, id: \.self) { i in
-                                        Image(systemName: i <= pre ? "bolt.fill" : "bolt")
-                                            .font(.appBody)
-                                            .foregroundColor(i <= pre ? energyColor(pre) : .gray.opacity(0.25))
-                                    }
-                                }
-                                Text(energyLabel(pre))
-                                    .font(.appLabel).fontWeight(.bold)
-                                    .foregroundColor(energyColor(pre))
-                            }
-                            .padding(16).background(Color.appCard).cornerRadius(14).padding(.horizontal, 20)
-                        }
-
-                        // Extras collapsible (notes, IA — ou énergie si pas encore saisie)
-                        let extrasLabel = exercises.isEmpty ? (preEnergy != nil ? "Notes" : "Énergie · Notes") : (preEnergy != nil ? "Notes · Analyse IA" : "Énergie · Notes · Analyse IA")
+                        // Extras collapsible (notes, IA)
+                        let extrasLabel = exercises.isEmpty ? "Notes" : "Notes · Analyse IA"
                         Button(action: { withAnimation(.easeInOut(duration: 0.2)) { showExtras.toggle() } }) {
                             HStack(spacing: 6) {
                                 Image(systemName: showExtras ? "chevron.up" : "chevron.down")
@@ -346,33 +315,6 @@ struct FinishSessionSheet: View {
                         .buttonStyle(.plain)
 
                         if showExtras {
-                            // Énergie — uniquement si pas encore saisie (séance bonus)
-                            if preEnergy == nil {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text("ÉNERGIE AVANT LA SÉANCE").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
-                                        Spacer()
-                                        Text(energyChoice.map(energyLabel) ?? "Non renseignée")
-                                            .font(.appLabel).fontWeight(.bold)
-                                            .foregroundColor(energyChoice.map(energyColor) ?? .gray)
-                                    }
-                                    HStack(spacing: 8) {
-                                        ForEach(1...5, id: \.self) { i in
-                                            Button(action: { energyChoice = i }) {
-                                                VStack(spacing: 4) {
-                                                    Image(systemName: i <= (energyChoice ?? 0) ? "bolt.fill" : "bolt")
-                                                        .font(.appTitle)
-                                                        .foregroundColor(i <= (energyChoice ?? 0) ? energyColor(energyChoice ?? 0) : .gray.opacity(0.3))
-                                                    Text("\(i)").font(.appMicro).foregroundColor(.gray)
-                                                }
-                                            }
-                                            .frame(maxWidth: .infinity)
-                                        }
-                                    }
-                                }
-                                .padding(16).background(Color.appCard).cornerRadius(14).padding(.horizontal, 20)
-                            }
-
                             // Notes
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("NOTES").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
@@ -390,7 +332,6 @@ struct FinishSessionSheet: View {
                         // Soumission partielle — visible si des exercices ne sont pas loggués
                         if loggedCount < exercises.count && loggedCount > 0 {
                             Button(action: {
-                                pendingEnergy = FinishEnergy.resolve(choice: energyChoice, session: preEnergy)
                                 pendingRPE = submitRPE
                                 showConfirmSubmit = true
                             }) {
@@ -409,7 +350,6 @@ struct FinishSessionSheet: View {
                         }
 
                         Button(action: {
-                            pendingEnergy = FinishEnergy.resolve(choice: energyChoice, session: preEnergy)
                             pendingRPE = submitRPE
                             showConfirmSubmit = true
                         }) {
@@ -441,101 +381,12 @@ struct FinishSessionSheet: View {
             }
             .confirmationDialog("Enregistrer la séance ?", isPresented: $showConfirmSubmit, titleVisibility: .visible) {
                 Button("Enregistrer") {
-                    onSubmit(pendingEnergy, pendingRPE)
+                    onSubmit(pendingRPE)
                     dismiss()
                 }
                 Button("Continuer l'entraînement", role: .cancel) {}
             }
             .interactiveDismissDisabled(hasUnsavedData)
-        }
-    }
-
-    private func energyLabel(_ v: Int) -> String {
-        switch v {
-        case 1: return "Épuisé 😴"
-        case 2: return "Fatigué 😕"
-        case 3: return "Normal 😐"
-        case 4: return "En forme 💪"
-        default: return "Excellent ⚡"
-        }
-    }
-    private func energyColor(_ v: Int) -> Color {
-        switch v {
-        case 1, 2: return .statusRed
-        case 3: return .statusYellow
-        default: return .statusGreen
-        }
-    }
-}
-
-// MARK: - Energy Pre-Workout Sheet
-struct EnergyPreWorkoutSheet: View {
-    @Binding var energy: Int
-    var onConfirm: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 6) {
-                Text("Avant de commencer")
-                    .font(.appTitle)
-                    .foregroundColor(.appTextPrimary)
-                Text("Comment te sens-tu aujourd'hui ?")
-                    .font(.appLabel)
-                    .foregroundColor(.gray)
-            }
-            .padding(.top, 16)
-
-            HStack(spacing: 0) {
-                ForEach(1...5, id: \.self) { i in
-                    Button(action: { energy = i; triggerImpact(style: .light) }) {
-                        VStack(spacing: 6) {
-                            Image(systemName: i <= energy ? "bolt.fill" : "bolt")
-                                .font(.system(size: 32))
-                                .foregroundColor(i <= energy ? energyColor(i) : .gray.opacity(0.25))
-                                .animation(.spring(response: 0.2), value: energy)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-
-            Text(energyLabel(energy))
-                .font(.appHeadline).fontWeight(.bold)
-                .foregroundColor(energyColor(energy))
-
-            Button("C'est parti ! 💪") {
-                onConfirm()
-                dismiss()
-            }
-            .font(.appBody).fontWeight(.bold)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Color.forge)
-            .foregroundColor(Color.onAccent)
-            .cornerRadius(14)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-        }
-        .padding(.horizontal, 16)
-        .background(Color.appBg)
-    }
-
-    private func energyColor(_ v: Int) -> Color {
-        switch v {
-        case 1, 2: return .statusRed
-        case 3: return .statusYellow
-        default: return .statusGreen
-        }
-    }
-
-    private func energyLabel(_ v: Int) -> String {
-        switch v {
-        case 1: return "Épuisé 😴"
-        case 2: return "Fatigué 😕"
-        case 3: return "Normal 😐"
-        case 4: return "En forme 💪"
-        default: return "Excellent ⚡"
         }
     }
 }

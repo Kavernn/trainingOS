@@ -254,7 +254,6 @@ struct BonusSeanceView: View {
     @State private var showDurationConfirm = false
     @State private var durationOriginalMin = 0
     @State private var durationOverrideText = ""
-    @State private var finishEnergy: Int?
     @State private var expandedExercises: Set<String> = []
     @State private var skippedExercises: Set<String> = []
     @State private var lastScrollY: CGFloat? = nil
@@ -550,9 +549,8 @@ struct BonusSeanceView: View {
             elapsedMin: vm.chrono.knownElapsedMinutes,
             rpe: $rpe,
             comment: commentBinding,
-            onSubmit: { energy, chosenRPE in
+            onSubmit: { chosenRPE in
                 rpe = chosenRPE   // valeur reprise par la confirmation de durée
-                finishEnergy = energy
                 // Chrono unique (Lot 0), comme WorkoutActiveView : pauses retirées, nil = heure de début inconnue.
                 let dur = vm.chrono.stop().map(Double.init)
                 // Garde-fou chrono oublié, même seuil que la séance normale (backend rejette > 300).
@@ -588,7 +586,7 @@ struct BonusSeanceView: View {
 
     private func submitFinish(durationMin: Double?, rpe: Double?) {
         Task {
-            await vm.finish(rpe: rpe, comment: comment, durationMin: durationMin, energyPre: finishEnergy)
+            await vm.finish(rpe: rpe, comment: comment, durationMin: durationMin)
         }
     }
 

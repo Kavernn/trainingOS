@@ -100,7 +100,6 @@ struct DailyHealthSummary: Codable, Identifiable {
 
     let trainingRpe: Double?
     let trainingDurationMin: Double?
-    let trainingEnergyPre: Int?
     let trainingExercises: [String]?
 
     let calories: Double?
@@ -127,7 +126,6 @@ struct DailyHealthSummary: Codable, Identifiable {
         case cardioCalories     = "cardio_calories"
         case trainingRpe        = "training_rpe"
         case trainingDurationMin = "training_duration_min"
-        case trainingEnergyPre  = "training_energy_pre"
         case trainingExercises  = "training_exercises"
         case dataSources        = "data_sources"
     }

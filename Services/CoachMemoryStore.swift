@@ -269,8 +269,9 @@ enum CoachMemoryAnalyzer {
             ))
         }
 
-        // 11. CORRÉLATION — énergie pré-séance vs RPE
-        if let energyFact = energyPreRpePattern(sessions: sessions) {
+        // 11. CORRÉLATION — énergie du matin (check-in) vs RPE de la séance du même jour
+        if let energyFact = morningEnergyRpePattern(rpeByDate: sessions.compactMapValues(\.rpe),
+                                                    recovery: recovery) {
             results.append(CoachMemoryEntry(
                 id: "correlation.energy.rpe",
                 type: .correlation,
@@ -448,11 +449,13 @@ enum CoachMemoryAnalyzer {
         return "Récupération compromise : " + flags.joined(separator: " + ")
     }
 
-    private static func energyPreRpePattern(sessions: [String: SessionEntry]) -> String? {
-        // Detect if low pre-workout energy reliably drives high RPE
-        let pairs = sessions.values.compactMap { s -> (energy: Double, rpe: Double)? in
-            guard let e = s.energyPre, let r = s.rpe else { return nil }
-            return (Double(e), r)
+    /// Énergie du MATIN (recovery_logs.energy_pre, 1-10) vs RPE de la séance du même jour.
+    /// (L'énergie avant séance — workout_sessions.energy_pre, 1-5, défaut 3 avant le 29 nov. —
+    /// n'est plus saisie ; ses seuils ≤ 4 / ≥ 7 ne correspondaient pas à son échelle.)
+    static func morningEnergyRpePattern(rpeByDate: [String: Double], recovery: [RecoveryEntry]) -> String? {
+        let pairs = recovery.compactMap { entry -> (energy: Double, rpe: Double)? in
+            guard let d = entry.date, let e = entry.energyPre, let r = rpeByDate[d] else { return nil }
+            return (e, r)
         }
         guard pairs.count >= 8 else { return nil }
 
@@ -465,9 +468,9 @@ enum CoachMemoryAnalyzer {
         let diff = avgLow - avgHigh
         guard diff > 0.8 else { return nil }  // meaningful gap only
 
-        return "Séances avec énergie pré ≤4 → RPE moy. \(String(format: "%.1f", avgLow)) " +
+        return "Énergie du matin ≤4 → RPE moy. \(String(format: "%.1f", avgLow)) " +
                "vs énergie ≥7 → RPE moy. \(String(format: "%.1f", avgHigh)) " +
-               "(delta +\(String(format: "%.1f", diff))) — l'énergie pré prédit l'effort perçu"
+               "(delta +\(String(format: "%.1f", diff))) — l'énergie du matin prédit l'effort perçu"
     }
 
     // Parse "8", "8-10", "8/10" → first integer found

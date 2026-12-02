@@ -146,8 +146,6 @@ struct WorkoutSeanceView: View {
     @State private var showRecap = false
     @State private var recapSnapshot: SessionRecapSnapshot? = nil
 
-    // Energy pre-session
-    @AppStorage("energy_pre_value") private var energyPre: Int = 3
     // Étape 4.3 — écran Focus (flag désactivé par défaut ; la liste reste le repli complet).
     @AppStorage(FocusModePreference.key) private var focusModeEnabled = FocusModePreference.defaultValue
     @State private var focusShowsList = false
@@ -161,14 +159,6 @@ struct WorkoutSeanceView: View {
     @State private var focusPairUndoTask: Task<Void, Never>?
     /// 4.4d : undo touché → retour sur ce membre, que sa carte applique au montage.
     @State private var focusPendingUndo: FocusPairUndo?
-    @State private var showEnergyPreSheet = false
-    @AppStorage("energy_pre_date") private var energyPreDate = ""
-    @State private var energyConfirmed = false
-    /// Énergie retenue à l'envoi (feuille de fin > saisie du jour > nil), gardée pour l'alerte de durée.
-    @State private var finishEnergy: Int? = nil
-    private var sessionEnergy: Int? {
-        FinishEnergy.sessionValue(stored: energyPre, storedDate: energyPreDate, today: data.todayDate)
-    }
 
     // Session override (calendrier)
     @State private var showSessionPicker = false
@@ -1521,8 +1511,7 @@ struct WorkoutSeanceView: View {
     }
 
     private var contextSummaryText: String {
-        // Énergie du jour seulement (jamais le 3 par défaut ni la valeur d'un autre jour).
-        var parts: [String] = sessionEnergy.map { ["⚡\($0)"] } ?? []
+        var parts: [String] = []
         if let score = readiness?.score {
             parts.append("readiness \(score)")
         }
@@ -1615,47 +1604,6 @@ struct WorkoutSeanceView: View {
                     Spacer()
                 }
             }
-
-            // Énergie inline — remplace la modal bloquante
-            HStack(spacing: 8) {
-                Text("ÉNERGIE")
-                    .font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
-                ForEach(1...5, id: \.self) { val in
-                    Button {
-                        withAnimation { energyPre = val }
-                        energyPreDate = data.todayDate
-                        // Fix #15 — transient confirmation checkmark
-                        energyConfirmed = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            withAnimation { energyConfirmed = false }
-                        }
-                    } label: {
-                        Image(systemName: val <= energyPre ? "bolt.fill" : "bolt")
-                            .font(.appBody)
-                            .foregroundColor(val <= energyPre ? Color.forge : Color.gray.opacity(0.25))
-                    }
-                    .buttonStyle(.plain)
-                }
-                // W-D8 — on resume, indicate that energy can be updated
-                if vm.isResuming && energyPreDate == data.todayDate && !energyConfirmed {
-                    Text("Mise à jour ?")
-                        .font(.appMicro).fontWeight(.medium)
-                        .foregroundColor(Color.gray.opacity(0.6))
-                }
-                Spacer()
-                if energyConfirmed {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.appLabel)
-                        .foregroundColor(Color.appSuccess)
-                        .transition(.scale.combined(with: .opacity))
-                } else if energyPreDate == data.todayDate {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.appMicro).foregroundColor(Color.appSuccess.opacity(0.6))
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Color.appSurfaceInset.opacity(0.55))
-            .cornerRadius(8)
         }
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
@@ -1712,10 +1660,8 @@ struct WorkoutSeanceView: View {
             elapsedMin: vm.chrono.knownElapsedMinutes,
             rpe: $rpe,
             comment: commentBinding,
-            preEnergy: sessionEnergy,
-            onSubmit: { energy, chosenRPE in
+            onSubmit: { chosenRPE in
                 rpe = chosenRPE   // exactement la valeur affichée sur le bouton de fin
-                finishEnergy = energy   // énergie résolue par la feuille, jamais la valeur stockée brute
                 let dur = vm.chrono.stop().map(Double.init)   // nil = heure de début inconnue
                 // Garde-fou chrono oublié : > 180 min → confirmation éditable
                 // avant d'envoyer. Backend rejette > 300 min (fail-loud), ici
@@ -1761,10 +1707,10 @@ struct WorkoutSeanceView: View {
             exercises: trackedExercises.map(\.0),
             rpe: trackedResults.isEmpty ? nil : rpe,
             comment: comment,
-            energyPre: finishEnergy,
+            energyPre: nil,
             previousVolume: ghostData?.volume
         )
-        Task { await vm.finish(rpe: rpe, comment: comment, durationMin: dur, energyPre: finishEnergy, sessionName: data.today, bonusSession: isBonusSession) }
+        Task { await vm.finish(rpe: rpe, comment: comment, durationMin: dur, sessionName: data.today, bonusSession: isBonusSession) }
     }
 
     private var progressionSheet: some View {

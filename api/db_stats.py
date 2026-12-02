@@ -1038,53 +1038,6 @@ def get_pain_journal(limit: int = 100) -> list[dict]:
         return []
 
 
-def get_sessions_with_energy_pre(days: int = 90) -> list[dict]:
-    """Return [{date, energy_pre, rpe, session_volume}] for correlation analysis."""
-    if db_core._client is None or db_core.MODE == "OFFLINE":
-        return []
-    from datetime import date as _date, timedelta
-    cutoff = (_date.fromisoformat(_today_mtl()) - timedelta(days=days)).isoformat()
-
-    def _do() -> list[dict]:
-        resp = (
-            db_core._client.table("workout_sessions")
-            .select("date, energy_pre, rpe")
-            .gte("date", cutoff)
-            .not_.is_("energy_pre", "null")
-            .execute()
-        )
-        rows = resp.data or []
-        # Get volume from v_session_volume
-        vol_resp = (
-            db_core._client.table("v_session_volume")
-            .select("date, total_volume")
-            .gte("date", cutoff)
-            .execute()
-        )
-        vol_by_date = {str(r["date"])[:10]: r.get("total_volume") for r in (vol_resp.data or [])}
-        result = []
-        for r in rows:
-            d = str(r.get("date", ""))[:10]
-            result.append({
-                "date":           d,
-                "energy_pre":     r.get("energy_pre"),
-                "rpe":            r.get("rpe"),
-                "session_volume": vol_by_date.get(d),
-            })
-        return result
-
-    try:
-        return _do()
-    except Exception as e:
-        if db_core._is_disconnect(e) and db_core._reconnect():
-            try:
-                return _do()
-            except Exception as e2:
-                db_core.logger.error("get_sessions_with_energy_pre retry error: %s", e2)
-                return []
-        db_core.logger.error("get_sessions_with_energy_pre error: %s", e)
-        return []
-
 
 def get_exercise_logs_with_category(days: int = 90) -> list[dict]:
     """Return exercise_logs with exercise metadata for push/pull + agonist/antagonist analysis."""

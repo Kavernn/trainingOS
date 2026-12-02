@@ -156,7 +156,6 @@ def merge_health_metrics(target_date: str) -> dict:
       # Entraînement muscu
       "training_rpe": float,
       "training_duration_min": float,
-      "training_energy_pre": int,    # 1-5
       "training_exercises": [str],
 
       # Nutrition
@@ -214,7 +213,6 @@ def merge_health_metrics(target_date: str) -> dict:
     if session:
         _set_if(result, "training_rpe",          session.get("rpe"))
         _set_if(result, "training_duration_min", session.get("duration_min"))
-        _set_if(result, "training_energy_pre",   session.get("energy_pre"))
         _set_if(result, "training_exercises",    session.get("exos"))
         _add_source(result, "manual")
 

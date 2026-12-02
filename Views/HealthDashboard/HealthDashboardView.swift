@@ -786,18 +786,6 @@ struct TrainingSummaryCard: View {
                         Text("Durée").font(.appCaption).foregroundColor(.gray)
                     }
                 }
-                if let e = summary.trainingEnergyPre {
-                    VStack(spacing: 2) {
-                        HStack(spacing: 2) {
-                            ForEach(1...5, id: \.self) { i in
-                                Image(systemName: i <= e ? "bolt.fill" : "bolt")
-                                    .font(.appCaption)
-                                    .foregroundColor(i <= e ? .statusYellow : .gray.opacity(0.3))
-                            }
-                        }
-                        Text("Énergie").font(.appCaption).foregroundColor(.gray)
-                    }
-                }
                 Spacer()
             }
             if let exos = summary.trainingExercises, !exos.isEmpty {

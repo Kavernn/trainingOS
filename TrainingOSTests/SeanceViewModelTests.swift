@@ -2677,24 +2677,29 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertEqual(card.setStateVersion, ExerciseViewModel.setStateVersion)
     }
 
-    // MARK: Énergie avant séance — plus jamais 3 par défaut
+    // MARK: Énergie avant séance retirée — jamais envoyée, l'analyse lit l'énergie du matin
 
-    func testFinishEnergySheetChoiceWins() {
-        XCTAssertEqual(FinishEnergy.resolve(choice: 4, session: nil), 4)
-        XCTAssertEqual(FinishEnergy.resolve(choice: 1, session: 5), 1, "choix de la feuille de fin prioritaire")
+    func testSessionPayloadNeverSendsEnergyPre() {
+        let body = WorkoutPayloadBuilder.session(exos: ["Squat 225lbs 5,5,5"], rpe: 8, comment: "", durationMin: 50,
+                                                 energyPre: 4, secondSession: false, bonusSession: false,
+                                                 sessionName: "A", exerciseLogs: [], date: "2026-12-01")
+        XCTAssertNil(body["energy_pre"])
+        XCTAssertEqual(body["duration_min"] as? Double, 50)
     }
 
-    func testFinishEnergyKeepsSameDaySessionValue() {
-        let session = FinishEnergy.sessionValue(stored: 2, storedDate: "2026-11-29", today: "2026-11-29")
-        XCTAssertEqual(session, 2)
-        XCTAssertEqual(FinishEnergy.resolve(choice: nil, session: session), 2)
-    }
-
-    func testFinishEnergyWithoutAnyInputIsNil() {
-        // @AppStorage vaut 3 par défaut, ou la valeur d'un autre jour : jamais envoyée.
-        XCTAssertNil(FinishEnergy.sessionValue(stored: 3, storedDate: "", today: "2026-11-29"))
-        XCTAssertNil(FinishEnergy.sessionValue(stored: 5, storedDate: "2026-11-28", today: "2026-11-29"))
-        XCTAssertNil(FinishEnergy.resolve(choice: nil, session: nil))
+    func testCoachEnergyPatternUsesMorningCheckIn() throws {
+        func rec(_ date: String, _ energy: Double) throws -> RecoveryEntry {
+            try JSONDecoder().decode(RecoveryEntry.self, from: Data(#"{"date":"\#(date)","energy_pre":\#(energy)}"#.utf8))
+        }
+        // Matins à faible énergie (≤ 4) → RPE 9 ; matins en forme (≥ 7) → RPE 7.
+        var recovery: [RecoveryEntry] = []
+        var rpe: [String: Double] = [:]
+        for d in 1...4 { let k = "2026-11-0\(d)"; recovery.append(try rec(k, 3)); rpe[k] = 9 }
+        for d in 5...8 { let k = "2026-11-0\(d)"; recovery.append(try rec(k, 8)); rpe[k] = 7 }
+        let fact = try XCTUnwrap(CoachMemoryAnalyzer.morningEnergyRpePattern(rpeByDate: rpe, recovery: recovery))
+        XCTAssertTrue(fact.contains("Énergie du matin"))
+        // Sans séance le même jour : aucune paire, aucun fait.
+        XCTAssertNil(CoachMemoryAnalyzer.morningEnergyRpePattern(rpeByDate: [:], recovery: recovery))
     }
 
     // MARK: Lot 1 bug 1 — jamais de feuille de récap vide

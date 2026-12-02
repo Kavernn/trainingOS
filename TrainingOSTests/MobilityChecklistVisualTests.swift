@@ -28,7 +28,7 @@ final class MobilityChecklistVisualTests: XCTestCase {
                             isChecked: false, onCheckToggle: {}, sessionDate: "mobility-visual-fixture")
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.appBg))),
                     ("finish", AnyView(FinishSessionSheet(exercises: tracked, logResults: logs, elapsedMin: 12,
-                        rpe: .constant(7), comment: .constant(""), onSubmit: { _, _ in }))),
+                        rpe: .constant(7), comment: .constant(""), onSubmit: { _ in }))),
                     ("recap", AnyView(SessionRecapSheet(recap: SessionRecapBuilder.build(SessionRecapInput(
                         sessionName: snapshot.sessionName, date: "2098-10-08", programExercises: tracked,
                         exercises: tracked.compactMap { name in snapshot.logResults[name].map {

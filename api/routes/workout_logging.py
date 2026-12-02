@@ -510,7 +510,7 @@ def api_log_session():
         second_session = data.get("second_session", False)
         bonus_session  = data.get("bonus_session", False)
         duration_min   = data.get("duration_min")
-        energy_pre     = data.get("energy_pre")
+        energy_pre     = None   # énergie avant séance retirée (2026-12-01) : jamais écrite, colonne gardée (historique)
         session_name   = data.get("session_name")
         part_started_at = data.get("part_started_at")   # heure de début du chrono de la partie (reprise)
 

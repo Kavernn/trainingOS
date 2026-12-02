@@ -230,7 +230,6 @@ from db_stats import (
     get_self_care_compliance,
     get_self_care_streaks_computed,
     get_pain_journal,
-    get_sessions_with_energy_pre,
     get_exercise_logs_with_category,
 )
 
