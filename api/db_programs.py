@@ -935,6 +935,14 @@ def set_superset_pair(first_id: str, second_id: str, group: str) -> None:
                          {"p_first": first_id, "p_second": second_id, "p_group": group}).execute()
 
 
+def duplicate_program(program_id: str, name: str) -> str:
+    """Copie complète (séances, blocs, lignes, planning hebdo) — fonction SQL atomique (116)."""
+    data = _strict_client().rpc("duplicate_program", {"p_program_id": program_id, "p_name": name}).execute().data
+    if not data:
+        raise RuntimeError("duplication sans résultat")
+    return data if isinstance(data, str) else data[0] if isinstance(data, list) else str(data)
+
+
 def duplicate_program_session(session_id: str, name: str) -> str:
     data = _strict_client().rpc("duplicate_program_session",
                                 {"p_session_id": session_id, "p_name": name}).execute().data

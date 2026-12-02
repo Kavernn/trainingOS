@@ -57,7 +57,7 @@ def _meta_fields_or_error(data):
 @workout_programs_bp.route("/api/programs", methods=["GET", "POST"])
 def api_programs():
     """GET  → [{id, name, created_at}, ...]
-    POST → {action: "create"|"rename"|"delete", ...}
+    POST → {action: "create"|"rename"|"delete"|"duplicate"|"set_active", ...}
     """
     import db as _db
     if request.method == "GET":
@@ -98,6 +98,30 @@ def api_programs():
             return jsonify({"error": "Impossible de supprimer le programme actif. Active un autre programme d'abord."}), 409
         ok = _db.delete_program(pid)
         return jsonify({"success": ok})
+
+    if action == "duplicate":
+        # Lot 6 : copie complète sous un nouveau nom (jamais active). Nom pris → 409.
+        pid = data.get("program_id", "")
+        if not pid:
+            return jsonify({"error": "program_id requis"}), 400
+        try:
+            programs = _db.get_all_programs()
+        except Exception:
+            programs = None
+        if not programs:
+            return jsonify({"error": "Programmes illisibles — rien n'a été dupliqué"}), 503
+        source = next((p for p in programs if p.get("id") == pid), None)
+        if source is None:
+            return jsonify({"error": "Programme introuvable"}), 404
+        name = (data.get("name") or f"{source['name']} (copie)").strip()
+        if any((p.get("name") or "").strip().casefold() == name.casefold() for p in programs):
+            return jsonify({"error": f"« {name} » existe déjà : choisis un autre nom."}), 409
+        try:
+            new_id = _db.duplicate_program(pid, name)
+        except Exception as e:
+            logger.warning("programs duplicate: %s", e)
+            return jsonify({"error": "Programme non dupliqué"}), 500
+        return jsonify({"success": True, "id": new_id, "name": name})
 
     if action == "set_active":
         pid = data.get("program_id", "")

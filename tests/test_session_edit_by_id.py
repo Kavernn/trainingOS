@@ -224,3 +224,45 @@ class ProgrammeDataExposesIds(BaseRouteTest):
         self.assertEqual("s-push", detail["session_id"])
         self.assertEqual(["r1", "r2"], [r["id"] for r in detail["rows"]])
         self.assertEqual(["strength", "isolation"], [r["block_type"] for r in detail["rows"]])
+
+
+class ProgramDuplicate(BaseRouteTest):
+    """Lot 6 : « Dupliquer » du menu programme — copie complète atomique (fonction SQL 116)."""
+
+    def setUp(self):
+        super().setUp()
+        self.programs = [{"id": "p1", "name": "Hiver 2027"}, {"id": "p2", "name": "Été"}]
+        self.calls = []
+        db = sys.modules["db"]
+
+        def duplicate(pid, name):
+            self.calls.append((pid, name))
+            return "p-new"
+        for name, fn in (("get_all_programs", lambda: copy.deepcopy(self.programs)),
+                         ("duplicate_program", duplicate)):
+            p = patch.object(db, name, fn, create=True); p.start(); self.addCleanup(p.stop)
+
+    def dup(self, **body):
+        return self.post("/api/programs", {"action": "duplicate", **body})
+
+    def test_default_name_is_copy_and_new_id_returned(self):
+        r = self.dup(program_id="p1")
+        self.assertEqual(200, r.status_code)
+        self.assertEqual({"success": True, "id": "p-new", "name": "Hiver 2027 (copie)"}, r.get_json())
+        self.assertEqual([("p1", "Hiver 2027 (copie)")], self.calls)
+
+    def test_refusals_write_nothing(self):
+        self.assertEqual(400, self.dup().status_code)
+        self.assertEqual(404, self.dup(program_id="nope").status_code)
+        self.assertEqual(409, self.dup(program_id="p1", name=" été ").status_code)
+        self.programs = []
+        self.assertEqual(503, self.dup(program_id="p1").status_code)
+        self.assertEqual([], self.calls)
+
+    def test_sql_failure_is_500_not_success(self):
+        def boom(pid, name):
+            raise RuntimeError("rpc down")
+        with patch.object(sys.modules["db"], "duplicate_program", boom):
+            r = self.dup(program_id="p1")
+        self.assertEqual(500, r.status_code)
+        self.assertEqual("Programme non dupliqué", r.get_json()["error"])
