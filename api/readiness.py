@@ -178,23 +178,24 @@ def _score_rhr(rec_logs: list | None = None) -> tuple[float | None, dict]:
     Score 100 = RHR ≤ baseline. Dégradation proportionnelle si RHR élevée :
     +5% vs baseline → ~90, +10% → ~80, +20% → ~60.
     Retourne None si baseline insuffisante (<3 jours).
+    Colonne recovery_logs : resting_hr (lisait « rhr », clé inexistante → module toujours absent).
     """
     try:
         today_s  = _today_mtl()
         rec_logs = rec_logs if rec_logs is not None else (db.get_recovery_logs() or [])
 
         today_rec = next((e for e in rec_logs if str(e.get("date", ""))[:10] == today_s), None)
-        if not today_rec or today_rec.get("rhr") is None:
+        if not today_rec or today_rec.get("resting_hr") is None:
             return None, {"data_insufficient": True}
 
-        today_rhr = float(today_rec["rhr"])
+        today_rhr = float(today_rec["resting_hr"])
         today_dt  = date_cls.fromisoformat(today_s)
         window_7d = [(today_dt - timedelta(days=i)).isoformat() for i in range(1, 8)]
 
         vals_7d = [
-            float(e["rhr"])
+            float(e["resting_hr"])
             for e in rec_logs
-            if str(e.get("date", ""))[:10] in window_7d and e.get("rhr") is not None
+            if str(e.get("date", ""))[:10] in window_7d and e.get("resting_hr") is not None
         ]
         if len(vals_7d) < 3:
             return None, {"data_insufficient": True, "reason": "baseline_insuffisante"}
