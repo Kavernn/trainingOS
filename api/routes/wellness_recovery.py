@@ -130,6 +130,21 @@ def api_health_daily_summary():
     return jsonify(get_daily_health_summary(target_date))
 
 
+@wellness_recovery_bp.route("/api/health/normals")
+def api_health_normals():
+    """« Ta normale » de chaque indicateur pour une date (personal_normals).
+    ?date=YYYY-MM-DD (défaut : aujourd'hui). Date invalide ou future → 400."""
+    from personal_normals import get_normals
+    raw = request.args.get("date") or _today_mtl()
+    try:
+        target = date.fromisoformat(raw)
+    except ValueError:
+        return jsonify({"error": "date invalide (YYYY-MM-DD)"}), 400
+    if target > date.fromisoformat(_today_mtl()):
+        return jsonify({"error": "date future"}), 400
+    return jsonify(get_normals(target.isoformat()))
+
+
 @wellness_recovery_bp.route("/api/health/weekly_summary")
 def api_health_weekly_summary():
     """
