@@ -92,6 +92,7 @@ struct TrainingOSApp: App {
     @StateObject private var appTheme = AppTheme.shared
     @State private var showSplash = true
     @State private var hkSetupDone = false
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("onboarding_completed") private var onboardingCompleted = false
 
     private static let swiftDataLog = Logger(subsystem: "TrainingOS", category: "SwiftData")
@@ -158,6 +159,12 @@ struct TrainingOSApp: App {
         .environmentObject(appState)
         .environmentObject(appTheme)
         .preferredColorScheme(appTheme.selectedTheme.preferredColorScheme)
+        // Retour au premier plan : synchro HealthKit (limitée à 30 min) — relit aussi J-1 et J-2.
+        // hkSetupDone : le lancement passe d'abord par l'autorisation (onAppear ci-dessous).
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, hkSetupDone else { return }
+            Task { await WatchSyncService.shared.syncIfNeeded() }
+        }
         .onAppear {
             CacheService.invalidateIfVersionChanged()
             ExerciseDraftPersistence.purgeOldExerciseDrafts(currentDate: DateFormatter.isoDate.string(from: Date()))

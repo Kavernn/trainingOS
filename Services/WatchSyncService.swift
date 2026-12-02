@@ -109,6 +109,10 @@ class WatchSyncService: ObservableObject {
             }
         }
 
+        // J-1 et J-2 relus à CHAQUE synchro : la dernière synchro d'un jour précède souvent
+        // minuit → pas / énergie active / FC soir / FC post-séance restaient partiels.
+        await resyncRecentDays()
+
         // Backfill recent days — throttled to 1h to avoid excessive egress
         if shouldBackfill {
             await backfillRecentDaysIfNeeded()
@@ -144,21 +148,54 @@ class WatchSyncService: ObservableObject {
 
         // sequential — withTaskGroup hangs on iOS 26 beta (same LIFO bug as async let)
         for date in datesToBackfill {
-            let t          = await hk.fetchSnapshotForDate(date)
-            let sleepHours = await hk.fetchSleep(for: date)
-            let hrv        = await hk.fetchHRV(for: date)
+            let t            = await hk.fetchSnapshotForDate(date)
+            let sleepHours   = await hk.fetchSleep(for: date)
+            let hrv          = await hk.fetchHRV(for: date)
+            let activeEnergy = await hk.fetchActiveEnergy(for: date)
+            let hrMorning    = await hk.fetchMorningHR(for: date)
+            let hrPost       = await hk.fetchPostWorkoutHR(for: date)
+            let hrEvening    = await hk.fetchEveningHR(for: date)
             let snap = WearableSnapshot(date: t.date, steps: t.steps, sleepHours: sleepHours,
-                                        restingHr: t.restingHr, hrv: hrv, activeEnergy: nil,
+                                        restingHr: t.restingHr, hrv: hrv, activeEnergy: activeEnergy,
                                         bodyWeightLbs: nil, bodyFatPct: nil,
-                                        hrMorning: nil, hrPostWorkout: nil, hrEvening: nil,
+                                        hrMorning: hrMorning, hrPostWorkout: hrPost, hrEvening: hrEvening,
                                         workouts: [], spo2: nil, wristTemp: nil,
                                         bedtime: nil, wakeTime: nil)
             guard snap.steps != nil || snap.sleepHours != nil
-               || snap.restingHr != nil || snap.hrv != nil else { continue }
+               || snap.restingHr != nil || snap.hrv != nil
+               || snap.activeEnergy != nil else { continue }
             do {
                 try await APIService.shared.syncWearableData(snap)
             } catch {
                 watchLogger.warning("WatchSync backfill failed for \(snap.date): \(error)")
+            }
+        }
+    }
+
+    /// Relit J-1 et J-2 sans condition (ni « valeur manquante », ni limite horaire) pour les
+    /// valeurs qui évoluent après la dernière synchro de la journée. Le serveur réécrit pas et
+    /// énergie active ; FC soir / post-séance restent protégées si saisies (manual_fields).
+    /// Jamais au-delà de J-2 : l'historique plus ancien n'est pas réécrit.
+    private func resyncRecentDays() async {
+        let cal = Calendar.current
+        for daysAgo in 1...2 {
+            guard let date = cal.date(byAdding: .day, value: -daysAgo, to: Date()) else { continue }
+            // sequential — async let LIFO crash on iOS 26 beta
+            let steps        = await hk.fetchSteps(for: date)
+            let activeEnergy = await hk.fetchActiveEnergy(for: date)
+            let hrPost       = await hk.fetchPostWorkoutHR(for: date)
+            let hrEvening    = await hk.fetchEveningHR(for: date)
+            guard steps != nil || activeEnergy != nil || hrPost != nil || hrEvening != nil else { continue }
+            let snap = WearableSnapshot(date: DateFormatter.isoDate.string(from: date), steps: steps,
+                                        sleepHours: nil, restingHr: nil, hrv: nil,
+                                        activeEnergy: activeEnergy, bodyWeightLbs: nil, bodyFatPct: nil,
+                                        hrMorning: nil, hrPostWorkout: hrPost, hrEvening: hrEvening,
+                                        workouts: [], spo2: nil, wristTemp: nil,
+                                        bedtime: nil, wakeTime: nil)
+            do {
+                try await APIService.shared.syncWearableData(snap)
+            } catch {
+                watchLogger.warning("WatchSync resync J-\(daysAgo) failed: \(error)")
             }
         }
     }
