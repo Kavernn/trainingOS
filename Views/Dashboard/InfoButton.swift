@@ -251,8 +251,8 @@ extension InfoEntry {
     )
 
     static let sleepStreakMetric = InfoEntry(
-        term: "Streak sommeil",
-        definition: "Nombre de jours consécutifs avec au moins 7h de sommeil enregistrées. La régularité du sommeil est aussi importante que la durée d'une seule nuit."
+        term: "Jours consécutifs avec sommeil enregistré",
+        definition: "Nombre de jours d'affilée, jusqu'à aujourd'hui, pour lesquels une durée de sommeil est enregistrée — quelle que soit cette durée. Compté sur les 90 derniers jours : « 90+ » au-delà."
     )
 
     static let activeEnergyMetric = InfoEntry(
@@ -267,7 +267,7 @@ extension InfoEntry {
 
     static let wristTempMetric = InfoEntry(
         term: "Température au poignet",
-        definition: "Écart de température par rapport à ta baseline personnelle (Apple Watch Series 8+). Une hausse peut signaler une maladie naissante, un stress ou une mauvaise récupération — avant même que tu ne le ressentes."
+        definition: "Température du poignet mesurée pendant le sommeil (Apple Watch Series 8+), en valeur absolue. Une hausse par rapport à tes nuits habituelles peut signaler une maladie naissante, un stress ou une mauvaise récupération — avant même que tu ne le ressentes."
     )
 
     // Volume landmarks (MEV / MAV / MRV)

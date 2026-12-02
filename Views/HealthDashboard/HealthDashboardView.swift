@@ -1,6 +1,28 @@
 import SwiftUI
 import Charts
 
+// MARK: - Dates (fr_CA)
+
+/// « 2026-11-30 » → « 30/11 » — étiquettes d'axe des graphes Santé.
+private func healthAxisDate(_ iso: String) -> String {
+    let p = iso.prefix(10).split(separator: "-")
+    return p.count == 3 ? "\(p[2])/\(p[1])" : iso
+}
+
+private let healthLongDateFmt: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "fr_CA")
+    f.timeZone = DateFormatter.isoDate.timeZone
+    f.dateFormat = "EEEE d MMMM"
+    return f
+}()
+
+/// « 2026-11-30 » → « lundi 30 novembre ».
+private func healthLongDate(_ iso: String) -> String {
+    guard let d = DateFormatter.isoDate.date(from: String(iso.prefix(10))) else { return iso }
+    return healthLongDateFmt.string(from: d)
+}
+
 // MARK: - Main View
 
 struct HealthDashboardView: View {
@@ -278,7 +300,7 @@ struct HealthDashboardView: View {
             }
 
             let entries30 = Array(recoveryLog.prefix(30))
-            let sleepPts  = Array(entries30.filter { $0.sleepHours != nil }.prefix(30))
+            let sleepPts  = Array(entries30.filter { $0.sleepHours != nil }.prefix(30).reversed())   // chronologique, gauche → droite
             if sleepPts.count >= 2 {
                 RecoverySleepBarChart(entries: sleepPts, goalHours: 8.0)
                     .padding(.horizontal, 16)
@@ -631,7 +653,8 @@ struct HealthKPIGrid: View {
                 StatCard(value: String(format: "%.0f%%", sp), label: "SpO₂ ◆ live", color: .statusCyan)
             }
             if let wt = hkWristTemp {
-                StatCard(value: String(format: "%+.1f°C", wt), label: "Temp. poignet ◆ live", color: .statusPurple)
+                StatCard(value: wt.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_CA"))) + " °C",
+                         label: "Temp. poignet ◆ live", color: .statusPurple)
             }
             if let ae = hkActiveEnergy {
                 StatCard(value: String(format: "%.0f kcal", ae), label: "Énergie active ◆ live", color: Color.forge)
@@ -829,7 +852,7 @@ struct WeeklySleepChart: View {
     private var data: [(String, Double, DailyHealthSummary)] {
         week.compactMap { d in
             guard let h = d.sleepDuration else { return nil }
-            return (String(d.date.suffix(5)), h, d)
+            return (healthAxisDate(d.date), h, d)
         }.reversed()
     }
 
@@ -883,7 +906,7 @@ struct WeeklyStepsChart: View {
     private var data: [(String, Int, DailyHealthSummary)] {
         week.compactMap { d in
             guard let s = d.steps else { return nil }
-            return (String(d.date.suffix(5)), s, d)
+            return (healthAxisDate(d.date), s, d)
         }.reversed()
     }
 
@@ -1078,7 +1101,7 @@ struct LifeStressTrendChart: View {
     let trend: [LifeStressScore]
 
     private var data: [(String, Double)] {
-        trend.reversed().map { (String($0.date.suffix(5)), $0.score) }
+        trend.reversed().map { (healthAxisDate($0.date), $0.score) }
     }
 
     var body: some View {
@@ -1275,7 +1298,7 @@ struct HealthDayDetailSheet: View {
                     }
                 }
             }
-            .navigationTitle(day.date)
+            .navigationTitle(healthLongDate(day.date))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1324,7 +1347,7 @@ private struct HKSyncHeader: View {
                         .tracking(2)
                         .foregroundColor(.gray)
                     if let last = watchSync.lastSyncDate {
-                        Text("Sync \(last.formatted(.relative(presentation: .numeric)))")
+                        Text("Synchro \(last.formatted(.relative(presentation: .numeric).locale(Locale(identifier: "fr_CA"))))")
                             .font(.appMicro)
                             .foregroundColor(.gray.opacity(0.7))
                     } else {
@@ -1492,7 +1515,9 @@ private struct SleepStatsRow: View {
                     Spacer()
                 }
                 if stats.streak > 0 {
-                    TappableSleepStat(label: "Streak", value: "\(stats.streak)j")
+                    // Série comptée sur 90 jours d'historique (sleep.py) : au-delà, « 90+ ».
+                    TappableSleepStat(label: "Jours consécutifs",
+                                      value: stats.streak >= 90 ? "90+ j" : "\(stats.streak) j")
                 }
             }
             .padding(.vertical, 4)
@@ -2013,7 +2038,7 @@ private struct EnergyChartSection: View {
 
     private func dayAnnotation(_ day: EnergyHistoryDay) -> some View {
         VStack(spacing: 2) {
-            Text(day.date)
+            Text(healthLongDate(day.date))
                 .font(.appMicro.weight(.semibold))
                 .foregroundColor(.appTextPrimary)
             Text("TDEE \(day.tdee) kcal")
@@ -2292,14 +2317,6 @@ private struct RecoverySleepBarChart: View {
     let entries: [RecoveryEntry]
     let goalHours: Double
 
-    private static let dateFmt: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f
-    }()
-    private static let dayFmt: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "fr_CA")
-        f.dateFormat = "EEE"; return f
-    }()
-
     private func barColor(_ h: Double) -> Color {
         if h < 5 { return Color.appDanger }
         if h < goalHours * 0.85 { return Color.statusOrange }
@@ -2307,10 +2324,6 @@ private struct RecoverySleepBarChart: View {
         return Color.statusBlue
     }
 
-    private func dayLabel(_ iso: String) -> String {
-        guard let d = Self.dateFmt.date(from: iso) else { return "" }
-        return Self.dayFmt.string(from: d).prefix(3).lowercased()
-    }
 
     var body: some View {
         let yMax = max((entries.compactMap(\.sleepHours).max() ?? 9) + 0.5, goalHours + 0.5)
@@ -2358,14 +2371,22 @@ private struct RecoverySleepBarChart: View {
             }
             .frame(height: 90)
 
-            HStack(spacing: 0) {
-                ForEach(entries, id: \.id) { entry in
-                    Text(dayLabel(entry.date ?? ""))
-                        .font(.appMicro)
-                        .foregroundColor(.gray)
-                        .frame(maxWidth: .infinity)
+            // Une étiquette sur 5 (la plus récente toujours), centrée sous sa barre.
+            GeometryReader { geo in
+                let slot = geo.size.width / CGFloat(max(entries.count, 1))
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(entries.enumerated()), id: \.1.id) { i, entry in
+                        if (entries.count - 1 - i) % 5 == 0 {
+                            Text(healthAxisDate(entry.date ?? ""))
+                                .font(.appMicro)
+                                .foregroundColor(.gray)
+                                .fixedSize()
+                                .position(x: slot * (CGFloat(i) + 0.5), y: 6)
+                        }
+                    }
                 }
             }
+            .frame(height: 12)
         }
         .padding(14)
         .glassCard()

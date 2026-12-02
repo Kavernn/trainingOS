@@ -438,7 +438,7 @@ class HealthKitService: ObservableObject {
         return v * 100.0
     }
 
-    // MARK: - Wrist Temperature (deviation from baseline in °C, available after sleep)
+    // MARK: - Wrist Temperature (valeur ABSOLUE en °C mesurée pendant le sommeil — pas un écart à la baseline)
     func fetchLatestWristTemperature() async -> Double? {
         return await fetchLatestQuantity(.appleSleepingWristTemperature, unit: .degreeCelsius())
     }

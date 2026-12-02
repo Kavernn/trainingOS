@@ -835,7 +835,7 @@ struct RecoveryView: View {
                                     infoEntry: .spo2Metric,
                                     onAction: { Task { await syncHealthKitNow() } })
                     RecoveryDayCell(icon: "thermometer.medium", label: "Temp.", color: .mint,
-                                    state: hk(hkWristTemp.map { String(format: "%@%.1f°", $0 >= 0 ? "+" : "", $0) }),
+                                    state: hk(hkWristTemp.map { $0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_CA"))) + " °C" }),
                                     infoEntry: .wristTempMetric,
                                     onAction: { Task { await syncHealthKitNow() } })
                 }

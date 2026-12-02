@@ -6,7 +6,7 @@ struct WatchSyncBannerView: View {
 
     private var statusText: String {
         if sync.isSyncing { return "Synchronisation en cours..." }
-        if let last = sync.lastSyncDate { return "Sync Watch · \(last.formatted(.relative(presentation: .numeric)))" }
+        if let last = sync.lastSyncDate { return "Synchro Watch · \(last.formatted(.relative(presentation: .numeric).locale(Locale(identifier: "fr_CA"))))" }
         if let err = sync.lastError { return err }
         return "Apple Watch · Appuyer pour synchroniser"
     }
