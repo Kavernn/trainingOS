@@ -44,7 +44,7 @@ SLEEP_RPE = c.Pair("sleep_hours_rpe", "sleep_hours", "rpe", 0, 6.5, 0.5)
 class CatalogueTests(unittest.TestCase):
     def test_fixed_catalogue_of_unique_pairs(self):
         ids = [p.id for p in c.CATALOGUE]
-        self.assertEqual(len(ids), 23)
+        self.assertEqual(len(ids), 27)
         self.assertEqual(len(set(ids)), len(ids))
 
     def test_no_predictor_enters_its_outcome(self):
@@ -59,7 +59,7 @@ class CatalogueTests(unittest.TestCase):
                 self.assertIn(p.y, c.VARIABLES)
                 self.assertIn(p.lag, (0, 1))
                 self.assertGreater(p.min_diff, 0)
-                self.assertTrue(set(p.domains) <= {"sommeil", "récupération", "entraînement", "nutrition", "activité"})
+                self.assertTrue(set(p.domains) <= {"sommeil", "récupération", "entraînement", "nutrition", "activité", "santé mentale"})
 
     def test_lags_and_thresholds(self):
         by = {p.id: p for p in c.CATALOGUE}
@@ -104,6 +104,17 @@ class DataTests(unittest.TestCase):
         nxt = c.Pair("t1", "sleep_hours", "rpe", 1, None, 0.5)
         self.assertEqual(c.paired(series, same), [("2026-11-10", 7.0, 8.0)])  # 11 sans RPE : ignoré
         self.assertEqual(c.paired(series, nxt), [("2026-11-11", 6.0, 9.0)])   # 10 → 11 sans RPE : ignoré
+
+    def test_mood_is_daily_mean(self):
+        mood = [{"date": "2026-11-10", "score": 4}, {"date": "2026-11-10", "score": 8},
+                {"date": "2026-11-11", "score": None}]
+        self.assertEqual(c.build_series([], [], [], DATES, mood)["mood"], {"2026-11-10": 6.0})
+
+    def test_reintegrated_pairs_and_sentence(self):
+        by = {p.id: p for p in c.CATALOGUE}
+        self.assertTrue({"mood_rpe", "mood_volume", "soreness_rpe", "soreness_volume"} <= set(by))
+        self.assertEqual(c.sentence(by["mood_rpe"], {"threshold": 6, "low_mean": 8.1, "high_mean": 7.6}),
+                         "Quand ton humeur est sous 6/10, ton RPE est plus élevé : 8,1 contre 7,6.")
 
     def test_load_is_strict(self):
         from unittest.mock import patch
@@ -259,7 +270,7 @@ class EndpointTests(unittest.TestCase):
 
     def test_payload_fields(self):
         body = self.client.get("/api/insights/correlations").get_json()
-        self.assertEqual(body["catalogue_size"], 23)
+        self.assertEqual(body["catalogue_size"], 27)
         self.assertGreaterEqual(body["evaluated_pairs"], 2)              # croisements du catalogue sur ces séries
         self.assertEqual(body["window_days"], 180)
         item = body["correlations"][0]

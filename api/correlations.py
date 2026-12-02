@@ -36,6 +36,7 @@ VARIABLES: dict[str, tuple[str, str, str, str, str, str]] = {
     "resting_hr":        ("FC repos",           "bpm",  "récupération",  "ta FC repos est sous {t}",               "ta FC repos",           "f"),
     "fatigue_perceived": ("Fatigue perçue",     "/10",  "récupération",  "ta fatigue perçue est sous {t}",         "ta fatigue perçue",     "f"),
     "energy_morning":    ("Énergie du matin",   "/10",  "récupération",  "ton énergie du matin est sous {t}",      "ton énergie du matin",  "f"),
+    "mood":              ("Humeur",             "/10",  "santé mentale", "ton humeur est sous {t}",                "ton humeur",            "f"),
     "soreness":          ("Courbatures",        "/10",  "récupération",  "tes courbatures sont sous {t}",          "tes courbatures",       "fp"),
     "rpe":               ("RPE de séance",      "/10",  "entraînement",  "ton RPE est sous {t}",                   "ton RPE",               "m"),
     "volume":            ("Volume de séance",   "lbs",  "entraînement",  "ton volume de séance est sous {t}",      "ton volume de séance",  "m"),
@@ -93,6 +94,12 @@ CATALOGUE: tuple[Pair, ...] = (
     Pair("calories_hrv",       "calories",      "hrv",               1, None,           _MIN_HRV),
     Pair("active_energy_hrv",  "active_energy", "hrv",               1, None,           _MIN_HRV),
     Pair("calories_soreness",  "calories",      "soreness",          1, None,           _MIN_SCALE10),
+    # Réintégrées (ancien moteur), mêmes règles. PSS (7 relevés / 180 j), méditation (1 jour) et
+    # respiration (2 jours) : sous 20 jours → non ajoutées (vérifié en lecture seule le 2 déc. 2026).
+    Pair("mood_rpe",           "mood",          "rpe",               0, None,           _MIN_RPE),
+    Pair("mood_volume",        "mood",          "volume",            0, None,           _MIN_VOLUME_PCT, True),
+    Pair("soreness_rpe",       "soreness",      "rpe",               0, None,           _MIN_RPE),
+    Pair("soreness_volume",    "soreness",      "volume",            0, None,           _MIN_VOLUME_PCT, True),
     Pair("proteines_soreness", "proteines",     "soreness",          1, None,           _MIN_SCALE10),
 )
 
@@ -139,7 +146,7 @@ def _num(v) -> float | None:
 
 
 def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dict],
-                 dates: set[str]) -> dict[str, dict[str, float]]:
+                 dates: set[str], mood: list[dict] = ()) -> dict[str, dict[str, float]]:
     """{variable: {date: valeur}} après exclusions. Pur (testable).
 
     sessions = lignes v_session_volume (une par séance) : RPE du jour = moyenne des RPE saisis,
@@ -177,6 +184,12 @@ def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dic
         for key in ("calories", "proteines"):
             if (v := _num(row.get(key))) is not None and v > 0:
                 out[key][d] = v
+    moods: dict[str, list[float]] = {}
+    for row in mood:                                   # humeur du jour = moyenne des saisies
+        d = str(row.get("date") or "")[:10]
+        if d in dates and (v := _num(row.get("score"))) is not None:
+            moods.setdefault(d, []).append(v)
+    out["mood"] = {d: sum(v) / len(v) for d, v in moods.items()}
     return out
 
 
@@ -189,7 +202,8 @@ def load_series(today: str | None = None) -> dict[str, dict[str, float]]:
     recovery  = db.get_recovery_logs(limit=WINDOW_DAYS_V2 + 30, strict=True)
     nutrition = db.get_nutrition_daily_full(days=WINDOW_DAYS_V2, strict=True)
     sessions  = _strict_rows("v_session_volume", "date, rpe, duration_min, total_volume", cutoff)
-    return build_series(recovery, sessions, nutrition, dates)
+    mood      = _strict_rows("mood_logs", "date, score", cutoff)
+    return build_series(recovery, sessions, nutrition, dates, mood)
 
 
 def paired(series: dict[str, dict[str, float]], pair: Pair) -> list[tuple[str, float, float]]:
