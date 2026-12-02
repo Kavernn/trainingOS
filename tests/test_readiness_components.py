@@ -25,18 +25,19 @@ def _rec(d, **kw):
     return row
 
 
-def _compute(rec_rows, history, scores):
+def _compute(rec_rows, history, scores, dets=None):
     hrv, rhr, sq, sd, sub = scores
+    dets = dets or {}
     with ExitStack() as s:
         s.enter_context(patch.object(r.db, "get_recovery_logs", return_value=rec_rows))
         s.enter_context(patch.object(r.db, "get_readiness_history", return_value=history))
         s.enter_context(patch.object(r, "_today_mtl", return_value=TODAY))
         s.enter_context(patch.object(personal_normals, "_today_mtl", return_value=TODAY))
-        s.enter_context(patch.object(r, "_score_hrv", return_value=(hrv, {"zone": "green"})))
+        s.enter_context(patch.object(r, "_score_hrv", return_value=(hrv, dets.get("hrv", {"zone": "green"}))))
         s.enter_context(patch.object(r, "_score_rhr", return_value=(rhr, {})))
         s.enter_context(patch.object(r, "_score_acwr", return_value=(80.0, {"acwr": 1.0})))
-        s.enter_context(patch.object(r, "_score_sleep_quality", return_value=(sq, {})))
-        s.enter_context(patch.object(r, "_score_sleep_duration", return_value=(sd, {})))
+        s.enter_context(patch.object(r, "_score_sleep_quality", return_value=(sq, dets.get("sleep_quality", {}))))
+        s.enter_context(patch.object(r, "_score_sleep_duration", return_value=(sd, dets.get("sleep_duration", {}))))
         s.enter_context(patch.object(r, "_score_subjective", return_value=(sub, {"signal": "fatigue_perceived"})))
         s.enter_context(patch.object(r, "_score_muscle_recovery", return_value=(80.0, {}, {})))
         s.enter_context(patch.object(r, "_score_nutrition", return_value=(50.0, {"target_missing": True})))
@@ -98,6 +99,38 @@ class ReadinessComponentsTests(unittest.TestCase):
         self.assertIsNone(data["components"])
         self.assertIsNone(data["normal"])
         self.assertIsNone(data["verdict_label"])
+
+
+class ReadinessFlagsAsComponentsTests(unittest.TestCase):
+    """Chute HRV et manque de sommeil : composants explicatifs du score, jamais à contre-sens."""
+
+    def setUp(self):
+        r.invalidate_cache()
+        self.rows = [_rec(TODAY)] + [_rec(_ago(i)) for i in range(1, 21)]
+
+    def tearDown(self):
+        r.invalidate_cache()
+
+    def test_hrv_drop_flags_hrv_component_even_when_it_holds(self):
+        # Module HRV 85 au-dessus du composite, mais zone rouge : rangé dans « ce qui pèse ».
+        data = _compute(self.rows, [], (85.0, 60.0, 60.0, 60.0, 60.0), dets={"hrv": {"zone": "red"}})
+        hrv = next(c for c in data["components"] if c["key"] == "hrv")
+        self.assertGreater(hrv["impact"], 0)
+        self.assertEqual(hrv["flag"], "hrv_drop")
+        self.assertEqual(hrv["side"], "weighs")
+
+    def test_sleep_deprivation_on_duration_and_quality(self):
+        data = _compute(self.rows, [], (90.0, 90.0, 40.0, 70.0, 90.0),
+                        dets={"sleep_duration": {"sleep_hours": 5.5}, "sleep_quality": {"sleep_quality": 4.0}})
+        comps = {c["key"]: c for c in data["components"]}
+        self.assertEqual(comps["sleep_duration"]["flag"], "sleep_deprivation")
+        self.assertEqual(comps["sleep_quality"]["flag"], "sleep_deprivation")
+        self.assertEqual(comps["sleep_duration"]["side"], "weighs")
+
+    def test_no_flag_without_signal(self):
+        data = _compute(self.rows, [], (90.0, 90.0, 90.0, 90.0, 90.0),
+                        dets={"sleep_duration": {"sleep_hours": 7.5}, "sleep_quality": {"sleep_quality": 8.0}})
+        self.assertTrue(all(c["flag"] is None for c in data["components"]))
 
 
 if __name__ == "__main__":

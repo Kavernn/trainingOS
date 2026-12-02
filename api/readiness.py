@@ -844,12 +844,27 @@ _MODULE_INDICATOR = {
 }
 
 
+def _component_flag(key: str, details: dict) -> str | None:
+    """Drapeaux d'Équilibre de vie rattachés au composant qu'ils expliquent (mêmes seuils que
+    life_stress_engine) : un drapeau n'est plus un signal à part qui contredit le score."""
+    from life_stress_engine import _SLEEP_DEPRIVATION_HOURS, _SLEEP_DEPRIVATION_QUALITY
+    d = details.get(key) or {}
+    if key == "hrv" and d.get("zone") == "red":
+        return "hrv_drop"
+    if key == "sleep_duration" and d.get("sleep_hours") is not None and d["sleep_hours"] < _SLEEP_DEPRIVATION_HOURS:
+        return "sleep_deprivation"
+    if key == "sleep_quality" and d.get("sleep_quality") is not None and d["sleep_quality"] < _SLEEP_DEPRIVATION_QUALITY:
+        return "sleep_deprivation"
+    return None
+
+
 def _components(raw: list, composite: float, details: dict, rec_logs: list) -> list[dict]:
-    """Composants du score : valeur (score du module), poids, impact, écart à la normale.
+    """Composants du score : valeur (score du module), poids, impact, écart à la normale, drapeau.
 
     impact = poids effectif × (score du module − composite) : la somme des impacts vaut 0 ;
     négatif = « ce qui pèse », positif ou nul = « ce qui tient ». Calculé sur le composite
-    pondéré, avant le modificateur d'énergie active.
+    pondéré, avant le modificateur d'énergie active. Un composant porteur d'un drapeau
+    (chute HRV, manque de sommeil) est toujours rangé dans « ce qui pèse ».
     """
     from personal_normals import compute_normals
     today   = _today_mtl()
@@ -874,13 +889,16 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list) -> l
                 "status":         ind["status"],
                 "reference_days": ind["reference_days"],
             }
+        flag = _component_flag(key, details) if s is not None else None
+        side = None if impact is None else ("weighs" if impact < 0 or flag else "holds")
         out.append({
             "key":              key,
             "score":            round(s) if s is not None else None,
             "weight":           w,
             "effective_weight": round(eff, 3) if eff is not None else None,
             "impact":           impact,
-            "side":             None if impact is None else ("weighs" if impact < 0 else "holds"),
+            "side":             side,
+            "flag":             flag,
             "indicator":        indicator,
         })
     return out
@@ -949,7 +967,8 @@ def compute() -> dict:
             verdict, is_relative, downgrade_reason = _verdict(
                 float(score), baseline, hrv_score=hrv_score, rhr_score=rhr_score
             )
-            components = _components(_raw, composite, {"subjective": sub_det}, rec_logs)
+            components = _components(_raw, composite, {"hrv": hrv_det, "sleep_quality": sq_det,
+                                                               "sleep_duration": sd_det, "subjective": sub_det}, rec_logs)
 
         def _mod_score(s: float | None) -> int | None:
             return round(s) if s is not None else None
