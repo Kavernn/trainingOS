@@ -37,7 +37,6 @@ VARIABLES: dict[str, tuple[str, str, str, str, str, str]] = {
     "fatigue_perceived": ("Fatigue perçue",     "/10",  "récupération",  "ta fatigue perçue est sous {t}",         "ta fatigue perçue",     "f"),
     "energy_morning":    ("Énergie du matin",   "/10",  "récupération",  "ton énergie du matin est sous {t}",      "ton énergie du matin",  "f"),
     "soreness":          ("Courbatures",        "/10",  "récupération",  "tes courbatures sont sous {t}",          "tes courbatures",       "fp"),
-    "readiness":         ("Readiness",          "/100", "récupération",  "ta readiness est sous {t}",              "ta readiness",          "f"),
     "rpe":               ("RPE de séance",      "/10",  "entraînement",  "ton RPE est sous {t}",                   "ton RPE",               "m"),
     "volume":            ("Volume de séance",   "lbs",  "entraînement",  "ton volume de séance est sous {t}",      "ton volume de séance",  "m"),
     "steps":             ("Pas",                "pas",  "activité",      "tu fais moins de {t}",                   "tes pas",               "mp"),
@@ -68,7 +67,11 @@ class Pair:
 
 
 # Écarts pratiques minimaux par résultat.
-_MIN_RPE, _MIN_VOLUME_PCT, _MIN_HRV, _MIN_SLEEP_H, _MIN_SCALE10, _MIN_READINESS = 0.5, 10.0, 3.0, 0.33, 1.0, 5.0
+_MIN_RPE, _MIN_VOLUME_PCT, _MIN_HRV, _MIN_SLEEP_H, _MIN_SCALE10 = 0.5, 10.0, 3.0, 0.33, 1.0
+
+# Aucun résultat n'est un score calculé à partir d'un prédicteur (hrv → readiness retirée : la HRV
+# pèse 20 % du score, paire mécanique). Résultats restants tous mesurés ou saisis : RPE, volume
+# (Σ charge × reps), HRV, sommeil, fatigue, courbatures.
 _SLEEP_SHORT_H = 6.5
 
 CATALOGUE: tuple[Pair, ...] = (
@@ -81,7 +84,6 @@ CATALOGUE: tuple[Pair, ...] = (
     Pair("sleep_hrv",          "sleep_hours",   "hrv",               0, _SLEEP_SHORT_H, _MIN_HRV),
     Pair("rhr_hrv",            "resting_hr",    "hrv",               0, None,           _MIN_HRV),
     Pair("sleep_fatigue",      "sleep_hours",   "fatigue_perceived", 0, _SLEEP_SHORT_H, _MIN_SCALE10),
-    Pair("hrv_readiness",      "hrv",           "readiness",         0, None,           _MIN_READINESS),
     # Journée J → nuit suivante (sommeil daté J+1)
     Pair("steps_sleep",        "steps",         "sleep_hours",       1, None,           _MIN_SLEEP_H),
     Pair("calories_sleep",     "calories",      "sleep_hours",       1, None,           _MIN_SLEEP_H),
@@ -137,7 +139,7 @@ def _num(v) -> float | None:
 
 
 def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dict],
-                 readiness: list[dict], dates: set[str]) -> dict[str, dict[str, float]]:
+                 dates: set[str]) -> dict[str, dict[str, float]]:
     """{variable: {date: valeur}} après exclusions. Pur (testable).
 
     sessions = lignes v_session_volume (une par séance) : RPE du jour = moyenne des RPE saisis,
@@ -175,10 +177,6 @@ def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dic
         for key in ("calories", "proteines"):
             if (v := _num(row.get(key))) is not None and v > 0:
                 out[key][d] = v
-    for row in readiness:
-        d = str(row.get("date") or "")[:10]
-        if d in dates and (v := _num(row.get("score"))) is not None:
-            out["readiness"][d] = v
     return out
 
 
@@ -191,8 +189,7 @@ def load_series(today: str | None = None) -> dict[str, dict[str, float]]:
     recovery  = db.get_recovery_logs(limit=WINDOW_DAYS_V2 + 30, strict=True)
     nutrition = db.get_nutrition_daily_full(days=WINDOW_DAYS_V2, strict=True)
     sessions  = _strict_rows("v_session_volume", "date, rpe, duration_min, total_volume", cutoff)
-    readiness = _strict_rows("readiness_daily", "date, score", cutoff)
-    return build_series(recovery, sessions, nutrition, readiness, dates)
+    return build_series(recovery, sessions, nutrition, dates)
 
 
 def paired(series: dict[str, dict[str, float]], pair: Pair) -> list[tuple[str, float, float]]:

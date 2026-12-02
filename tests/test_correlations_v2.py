@@ -42,10 +42,15 @@ SLEEP_RPE = c.Pair("sleep_hours_rpe", "sleep_hours", "rpe", 0, 6.5, 0.5)
 
 
 class CatalogueTests(unittest.TestCase):
-    def test_fixed_catalogue_of_24_unique_pairs(self):
+    def test_fixed_catalogue_of_unique_pairs(self):
         ids = [p.id for p in c.CATALOGUE]
-        self.assertEqual(len(ids), 24)
-        self.assertEqual(len(set(ids)), 24)
+        self.assertEqual(len(ids), 23)
+        self.assertEqual(len(set(ids)), len(ids))
+
+    def test_no_predictor_enters_its_outcome(self):
+        self.assertNotIn("hrv_readiness", {p.id for p in c.CATALOGUE})
+        self.assertNotIn("readiness", c.VARIABLES)                 # score calculé : jamais un résultat
+        self.assertTrue({p.y for p in c.CATALOGUE} <= {"rpe", "volume", "hrv", "sleep_hours", "fatigue_perceived", "soreness"})
 
     def test_every_pair_is_fully_described(self):
         for p in c.CATALOGUE:
@@ -74,7 +79,7 @@ class DataTests(unittest.TestCase):
                     {"date": "2026-11-02", "sleep_hours": 11.5}, {"date": "2026-11-03", "sleep_hours": 7.2}]
         sessions = [{"date": "2026-11-27", "rpe": 8, "duration_min": 20, "total_volume": 5000, "energy_pre": 3},
                     {"date": "2026-11-29", "rpe": 7, "duration_min": 50, "total_volume": 0}]
-        s = c.build_series(recovery, sessions, [], [], DATES)
+        s = c.build_series(recovery, sessions, [], DATES)
         self.assertEqual(s["sleep_hours"], {"2026-11-03": 7.2})            # < 3 h et > 11 h exclues
         self.assertEqual(s["energy_morning"], {"2026-11-01": 7.0})          # recovery_logs seulement
         self.assertNotIn("energy_pre", s)                                   # énergie de séance jamais lue
@@ -86,12 +91,11 @@ class DataTests(unittest.TestCase):
                     {"date": "2026-11-10", "rpe": 6, "total_volume": 1000},
                     {"date": "2026-11-10", "rpe": None, "total_volume": None}]
         nutrition = [{"date": "2026-11-10", "calories": 2500, "proteines": 0}]
-        s = c.build_series([], sessions, nutrition, [{"date": "2026-11-10", "score": 70}], DATES)
+        s = c.build_series([], sessions, nutrition, DATES)
         self.assertEqual(s["rpe"]["2026-11-10"], 7.0)
         self.assertEqual(s["volume"]["2026-11-10"], 5000.0)
         self.assertEqual(s["calories"], {"2026-11-10": 2500.0})
         self.assertEqual(s["proteines"], {})
-        self.assertEqual(s["readiness"], {"2026-11-10": 70.0})
 
     def test_lag_zero_and_one(self):
         series = {"sleep_hours": {"2026-11-10": 7.0, "2026-11-11": 6.0},
@@ -255,7 +259,7 @@ class EndpointTests(unittest.TestCase):
 
     def test_payload_fields(self):
         body = self.client.get("/api/insights/correlations").get_json()
-        self.assertEqual(body["catalogue_size"], 24)
+        self.assertEqual(body["catalogue_size"], 23)
         self.assertGreaterEqual(body["evaluated_pairs"], 2)              # croisements du catalogue sur ces séries
         self.assertEqual(body["window_days"], 180)
         item = body["correlations"][0]
