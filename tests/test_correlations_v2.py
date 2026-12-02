@@ -5,7 +5,40 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
+import random
+from datetime import date, timedelta
+
 import correlations as c
+
+
+def _days(n, start="2026-06-01"):
+    d0 = date.fromisoformat(start)
+    return [(d0 + timedelta(days=i)).isoformat() for i in range(n)]
+
+
+def _series(pairs_xy, x="sleep_hours", y="rpe", lag=0):
+    """{x: {...}, y: {...}} à partir de valeurs (x_j, y_j) placées à J et J+lag."""
+    days = _days(len(pairs_xy) + lag)
+    sx = {days[i]: xv for i, (xv, _) in enumerate(pairs_xy)}
+    sy = {days[i + lag]: yv for i, (_, yv) in enumerate(pairs_xy)}
+    return {x: sx, y: sy}
+
+
+def _linked(n, seed=1, slope=-0.8, noise=0.3):
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n):
+        x = rnd.uniform(5.0, 8.5)
+        out.append((round(x, 2), round(8.0 + slope * (x - 6.5) + rnd.gauss(0, noise), 2)))
+    return out
+
+
+def _noise(n, seed=2):
+    rnd = random.Random(seed)
+    return [(round(rnd.uniform(5.0, 8.5), 2), round(rnd.uniform(6.0, 9.0), 2)) for _ in range(n)]
+
+
+SLEEP_RPE = c.Pair("sleep_hours_rpe", "sleep_hours", "rpe", 0, 6.5, 0.5)
 
 
 class CatalogueTests(unittest.TestCase):
@@ -109,6 +142,68 @@ class StatsTests(unittest.TestCase):
         self.assertAlmostEqual(g["diff_pct"], -11.11, places=2)
         self.assertEqual(c.compare_groups(pts, None)["threshold_source"], "median")
         self.assertIsNone(c.compare_groups(pts, 9.0))                      # groupe haut vide
+
+
+class ClassificationTests(unittest.TestCase):
+    def _one(self, pts, pair=SLEEP_RPE, lag=0):
+        rows = c.evaluate(_series(pts, pair.x, pair.y, lag), (pair,))
+        return rows[0] if rows else None
+
+    def test_known_correlation_is_confirmed(self):
+        row = self._one(_linked(60))
+        self.assertEqual(row["class"], "confirmed")
+        self.assertLess(row["rho"], -0.5)
+        self.assertEqual(row["magnitude"], "forte")
+        self.assertTrue(row["stable"] and row["practical"])
+
+    def test_pure_noise_is_not_shown(self):
+        row = self._one(_noise(60))
+        self.assertIsNone(row["class"])
+
+    def test_effect_reversing_between_halves_is_not_confirmed(self):
+        pts = _linked(40, seed=3, slope=-0.8) + _linked(40, seed=4, slope=+0.8)
+        row = self._one(pts)
+        self.assertFalse(row["stable"])
+        self.assertNotEqual(row["class"], "confirmed")
+
+    def test_under_twenty_days_not_evaluated(self):
+        self.assertIsNone(self._one(_linked(19)))
+        self.assertIsNotNone(self._one(_linked(20)))
+
+    def test_twenty_to_thirty_days_is_at_most_a_piste(self):
+        row = self._one(_linked(25, seed=5))
+        self.assertLessEqual(row["p"], 0.05)
+        self.assertEqual(row["class"], "piste")
+
+    def test_practical_gap_required(self):
+        # Corrélation nette mais écart de RPE minuscule (pente faible) → pas confirmée.
+        row = self._one(_linked(80, seed=6, slope=-0.1, noise=0.02))
+        self.assertLess(abs(row["groups"]["diff"]), 0.5)
+        self.assertNotEqual(row["class"], "confirmed")
+
+    def test_bh_over_many_noisy_pairs(self):
+        catalogue, series = [], {}
+        for i in range(40):
+            pts = _noise(60, seed=100 + i)
+            x, y = f"x{i}", f"y{i}"
+            series.update(_series(pts, x, y))
+            catalogue.append(c.Pair(f"noise{i}", x, y, 0, None, 0.01))
+        rows = c.evaluate(series, tuple(catalogue))
+        self.assertEqual(len(rows), 40)
+        self.assertLessEqual(sum(r["class"] == "confirmed" for r in rows), 1)
+        self.assertTrue(all(r["q"] >= r["p"] for r in rows))
+
+    def test_lag_one_detected_only_with_lag_one(self):
+        pts = _linked(60, seed=7)
+        nxt = c.Pair("n", "sleep_hours", "rpe", 1, 6.5, 0.5)
+        same = c.Pair("s", "sleep_hours", "rpe", 0, 6.5, 0.5)
+        series = _series(pts, lag=1)
+        self.assertEqual(c.evaluate(series, (nxt,))[0]["class"], "confirmed")
+        self.assertNotEqual(c.evaluate(series, (same,))[0]["class"], "confirmed")
+
+    def test_magnitude_labels(self):
+        self.assertEqual([c.magnitude(r) for r in (0.05, -0.2, 0.4, -0.7)],
+                         ["négligeable", "faible", "modérée", "forte"])
 
 
 if __name__ == "__main__":

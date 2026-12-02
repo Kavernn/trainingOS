@@ -753,3 +753,55 @@ def compare_groups(points: list[tuple[str, float, float]], threshold: float | No
     return {"threshold": cut, "threshold_source": source,
             "low_mean": lm, "low_n": len(low), "high_mean": hm, "high_n": len(high),
             "diff": diff, "diff_pct": (diff / lm * 100.0) if lm else None}
+
+
+# ── V2 · Classement (étape 4) ─────────────────────────────────────────────────
+MIN_N_V2        = 20     # jours communs minimum, sinon la paire n'est pas évaluée
+CONFIRM_MIN_N   = 31     # n de 20 à 30 : au mieux une piste
+Q_MAX           = 0.10
+P_PISTE         = 0.05
+
+
+def magnitude(rho: float) -> str:
+    a = abs(rho)
+    if a < 0.1:
+        return "négligeable"
+    if a < 0.3:
+        return "faible"
+    if a <= 0.5:
+        return "modérée"
+    return "forte"
+
+
+def _practical(pair: Pair, groups: dict | None) -> bool:
+    if groups is None:
+        return False
+    if pair.min_diff_pct:
+        return groups["diff_pct"] is not None and abs(groups["diff_pct"]) >= pair.min_diff
+    return abs(groups["diff"]) >= pair.min_diff
+
+
+def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = CATALOGUE) -> list[dict]:
+    """Toutes les paires évaluées (n ≥ 20), avec q de Benjamini-Hochberg sur l'ensemble et classe.
+
+    confirmée : q ≤ 0,10 ET stable ET écart ≥ écart pratique minimal ET n ≥ 31 ;
+    piste     : p ≤ 0,05 (non corrigé) sans remplir toutes ces conditions (dont n de 20 à 30) ;
+    sinon     : non affichée (classe None).
+    """
+    rows = []
+    for pair in catalogue:
+        pts = paired(series, pair)
+        if len(pts) < MIN_N_V2:
+            continue
+        rho = spearman([p[1] for p in pts], [p[2] for p in pts])
+        if rho is None:
+            continue
+        groups = compare_groups(pts, pair.threshold)
+        rows.append({"pair": pair, "points": pts, "n": len(pts), "rho": rho, "p": spearman_p(rho, len(pts)),
+                     **stability(pts), "groups": groups, "practical": _practical(pair, groups)})
+    for row, q in zip(rows, benjamini_hochberg([r["p"] for r in rows])):
+        row["q"] = q
+        confirmed = (q <= Q_MAX and row["stable"] and row["practical"] and row["n"] >= CONFIRM_MIN_N)
+        row["class"] = "confirmed" if confirmed else ("piste" if row["p"] <= P_PISTE else None)
+        row["magnitude"] = magnitude(rho)
+    return rows
