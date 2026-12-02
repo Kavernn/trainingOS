@@ -805,3 +805,51 @@ def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = 
         row["class"] = "confirmed" if confirmed else ("piste" if row["p"] <= P_PISTE else None)
         row["magnitude"] = magnitude(rho)
     return rows
+
+
+# ── V2 · Phrases (étape 5) — constat, jamais de causalité affirmée ─────────────
+_ADJ = {"m": ("plus élevé", "plus bas"), "f": ("plus élevée", "plus basse"),
+        "mp": ("plus élevés", "plus bas"), "fp": ("plus élevées", "plus basses")}
+
+
+def _fr_number(v: float) -> str:
+    if abs(v) >= 100:
+        return f"{round(v):,}".replace(",", " ")
+    return f"{v:.1f}".replace(".", ",")
+
+
+def fmt_value(v: float, unit: str) -> str:
+    """6.83 h → « 6 h 50 » ; 8.6 /10 → « 8,6 » ; 52.3 ms → « 52,3 ms » ; 8000 pas → « 8 000 pas »."""
+    if unit == "h":
+        h, m = divmod(round(v * 60), 60)
+        return f"{h} h {m:02d}"
+    if unit in ("/10", "/100"):
+        return _fr_number(v)
+    return f"{_fr_number(v)} {unit}"
+
+
+def fmt_threshold(v: float, unit: str) -> str:
+    if unit in ("/10", "/100"):
+        n = _fr_number(v)
+        return f"{n[:-2] if n.endswith(',0') else n}{unit}"   # seuil entier : « 6/10 »
+    return fmt_value(v, unit)
+
+
+def group_labels(pair: Pair, threshold: float) -> tuple[str, str]:
+    t = fmt_threshold(threshold, VARIABLES[pair.x][1])
+    return f"moins de {t}", f"{t} et plus"
+
+
+def sentence(pair: Pair, groups: dict) -> str:
+    """« Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 8,0. »"""
+    _, xunit, _, low_phrase, _, _ = VARIABLES[pair.x]
+    _, yunit, _, _, noun, agree = VARIABLES[pair.y]
+    low, high = groups["low_mean"], groups["high_mean"]
+    timing = "" if pair.lag == 0 else (" la nuit suivante" if pair.y == "sleep_hours" else " le lendemain")
+    verb = "sont" if agree.endswith("p") else "est"
+    if fmt_value(low, yunit) == fmt_value(high, yunit):
+        comp = "comparable" + ("s" if agree.endswith("p") else "")
+    else:
+        comp = _ADJ[agree][0] if low > high else _ADJ[agree][1]
+    cond = low_phrase.format(t=fmt_threshold(groups["threshold"], xunit))
+    return f"Quand {cond}, {noun}{timing} {verb} {comp} : {fmt_value(low, yunit)} contre {fmt_value(high, yunit)}."

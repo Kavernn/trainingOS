@@ -206,5 +206,33 @@ class ClassificationTests(unittest.TestCase):
                          ["négligeable", "faible", "modérée", "forte"])
 
 
+class SentenceTests(unittest.TestCase):
+    def _g(self, t, low, high):
+        return {"threshold": t, "low_mean": low, "high_mean": high}
+
+    def test_reference_sentence(self):
+        self.assertEqual(c.sentence(SLEEP_RPE, self._g(6.5, 8.6, 8.0)),
+                         "Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 8,0.")
+
+    def test_lag_wording_units_and_agreement(self):
+        by = {p.id: p for p in c.CATALOGUE}
+        self.assertEqual(c.sentence(by["volume_hrv"], self._g(12000, 48.24, 52.0)),
+                         "Quand ton volume de séance est sous 12 000 lbs, ta HRV le lendemain est plus basse : 48,2 ms contre 52,0 ms.")
+        self.assertEqual(c.sentence(by["steps_sleep"], self._g(8000, 7.5, 7.0)),
+                         "Quand tu fais moins de 8 000 pas, ta durée de sommeil la nuit suivante est plus élevée : 7 h 30 contre 7 h 00.")
+        self.assertEqual(c.sentence(by["proteines_soreness"], self._g(150, 4.2, 3.1)),
+                         "Quand tu manges moins de 150 g de protéines, tes courbatures le lendemain sont plus élevées : 4,2 contre 3,1.")
+        self.assertEqual(c.sentence(by["sleep_quality_rpe"], self._g(6, 8.0, 8.02)),
+                         "Quand ta qualité de sommeil est sous 6/10, ton RPE est comparable : 8,0 contre 8,0.")
+
+    def test_no_causal_wording(self):
+        txt = c.sentence(SLEEP_RPE, self._g(6.5, 8.6, 8.0)).lower()
+        for word in ("cause", "provoque", "entraîne", "à cause", "parce que", "→"):
+            self.assertNotIn(word, txt)
+
+    def test_group_labels(self):
+        self.assertEqual(c.group_labels(SLEEP_RPE, 6.5), ("moins de 6 h 30", "6 h 30 et plus"))
+
+
 if __name__ == "__main__":
     unittest.main()
