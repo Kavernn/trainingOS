@@ -32,5 +32,48 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(by["energy_morning_rpe"].x, "energy_morning")    # énergie du matin, jamais de séance
 
 
+DATES = {f"2026-11-{d:02d}" for d in range(1, 31)}
+
+
+class DataTests(unittest.TestCase):
+    def test_exclusions_applied(self):
+        recovery = [{"date": "2026-11-01", "sleep_hours": 2.5, "energy_pre": 7},
+                    {"date": "2026-11-02", "sleep_hours": 11.5}, {"date": "2026-11-03", "sleep_hours": 7.2}]
+        sessions = [{"date": "2026-11-27", "rpe": 8, "duration_min": 20, "total_volume": 5000, "energy_pre": 3},
+                    {"date": "2026-11-29", "rpe": 7, "duration_min": 50, "total_volume": 0}]
+        s = c.build_series(recovery, sessions, [], [], DATES)
+        self.assertEqual(s["sleep_hours"], {"2026-11-03": 7.2})            # < 3 h et > 11 h exclues
+        self.assertEqual(s["energy_morning"], {"2026-11-01": 7.0})          # recovery_logs seulement
+        self.assertNotIn("energy_pre", s)                                   # énergie de séance jamais lue
+        self.assertEqual(s["duration_min"], {"2026-11-29": 50.0})           # durées avant le 29 nov. exclues
+        self.assertEqual(s["volume"], {"2026-11-27": 5000.0})               # volume nul = pas d'observation
+
+    def test_daily_aggregation_of_sessions_and_nutrition(self):
+        sessions = [{"date": "2026-11-10", "rpe": 8, "total_volume": 4000},
+                    {"date": "2026-11-10", "rpe": 6, "total_volume": 1000},
+                    {"date": "2026-11-10", "rpe": None, "total_volume": None}]
+        nutrition = [{"date": "2026-11-10", "calories": 2500, "proteines": 0}]
+        s = c.build_series([], sessions, nutrition, [{"date": "2026-11-10", "score": 70}], DATES)
+        self.assertEqual(s["rpe"]["2026-11-10"], 7.0)
+        self.assertEqual(s["volume"]["2026-11-10"], 5000.0)
+        self.assertEqual(s["calories"], {"2026-11-10": 2500.0})
+        self.assertEqual(s["proteines"], {})
+        self.assertEqual(s["readiness"], {"2026-11-10": 70.0})
+
+    def test_lag_zero_and_one(self):
+        series = {"sleep_hours": {"2026-11-10": 7.0, "2026-11-11": 6.0},
+                  "rpe": {"2026-11-10": 8.0, "2026-11-12": 9.0}}
+        same = c.Pair("t0", "sleep_hours", "rpe", 0, None, 0.5)
+        nxt = c.Pair("t1", "sleep_hours", "rpe", 1, None, 0.5)
+        self.assertEqual(c.paired(series, same), [("2026-11-10", 7.0, 8.0)])  # 11 sans RPE : ignoré
+        self.assertEqual(c.paired(series, nxt), [("2026-11-11", 6.0, 9.0)])   # 10 → 11 sans RPE : ignoré
+
+    def test_load_is_strict(self):
+        from unittest.mock import patch
+        with patch.object(c.db, "get_recovery_logs", side_effect=RuntimeError("down")):
+            with self.assertRaises(RuntimeError):
+                c.load_series("2026-12-01")
+
+
 if __name__ == "__main__":
     unittest.main()

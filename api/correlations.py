@@ -520,3 +520,114 @@ CATALOGUE: tuple[Pair, ...] = (
     Pair("calories_soreness",  "calories",      "soreness",          1, None,           _MIN_SCALE10),
     Pair("proteines_soreness", "proteines",     "soreness",          1, None,           _MIN_SCALE10),
 )
+
+
+# ── V2 · Données (étape 2) ────────────────────────────────────────────────────
+WINDOW_DAYS_V2       = 180
+SLEEP_PLAUSIBLE_H    = (3.0, 11.0)          # nuits < 3 h ou > 11 h : données douteuses
+DURATION_RELIABLE_FROM = "2026-11-29"       # durées de séance antérieures sous-estimées (chrono)
+# workout_sessions.energy_pre (énergie avant séance, défaut 3 avant le 29 nov.) n'est jamais lu :
+# l'énergie est celle du check-in du matin (recovery_logs.energy_pre → energy_morning).
+
+_RECOVERY_KEYS = {"sleep_hours": "sleep_hours", "sleep_quality": "sleep_quality", "hrv": "hrv",
+                  "resting_hr": "resting_hr", "fatigue_perceived": "fatigue_perceived",
+                  "energy_pre": "energy_morning", "soreness": "soreness", "steps": "steps",
+                  "active_energy": "active_energy"}
+
+
+def _strict_rows(table: str, cols: str, cutoff: str) -> list[dict]:
+    """Lecture stricte : base indisponible ou erreur → exception (jamais [] silencieux)."""
+    import db_core
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError(f"{table} unavailable")
+
+    def _do():
+        return db_core._client.table(table).select(cols).gte("date", cutoff).execute().data
+
+    try:
+        rows = _do()
+    except Exception as e:
+        if db_core._is_disconnect(e) and db_core._reconnect():
+            rows = _do()
+        else:
+            raise
+    if rows is None:
+        raise RuntimeError(f"{table} unreadable")
+    return rows
+
+
+def _num(v) -> float | None:
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dict],
+                 readiness: list[dict], dates: set[str]) -> dict[str, dict[str, float]]:
+    """{variable: {date: valeur}} après exclusions. Pur (testable).
+
+    sessions = lignes v_session_volume (une par séance) : RPE du jour = moyenne des RPE saisis,
+    volume du jour = somme (> 0 seulement), durée = somme, seulement à partir du 29 nov.
+    """
+    out: dict[str, dict[str, float]] = {k: {} for k in VARIABLES}
+    out["duration_min"] = {}
+    for row in recovery:
+        d = str(row.get("date") or "")[:10]
+        if d not in dates:
+            continue
+        for col, key in _RECOVERY_KEYS.items():
+            v = _num(row.get(col))
+            if v is None:
+                continue
+            if key == "sleep_hours" and not (SLEEP_PLAUSIBLE_H[0] <= v <= SLEEP_PLAUSIBLE_H[1]):
+                continue
+            out[key][d] = v
+    rpes: dict[str, list[float]] = {}
+    for row in sessions:
+        d = str(row.get("date") or "")[:10]
+        if d not in dates:
+            continue
+        if (r := _num(row.get("rpe"))) is not None:
+            rpes.setdefault(d, []).append(r)
+        if (vol := _num(row.get("total_volume"))) is not None and vol > 0:
+            out["volume"][d] = out["volume"].get(d, 0.0) + vol
+        if (dur := _num(row.get("duration_min"))) is not None and d >= DURATION_RELIABLE_FROM:
+            out["duration_min"][d] = out["duration_min"].get(d, 0.0) + dur
+    out["rpe"] = {d: sum(v) / len(v) for d, v in rpes.items()}
+    for row in nutrition:
+        d = str(row.get("date") or "")[:10]
+        if d not in dates:
+            continue
+        for key in ("calories", "proteines"):
+            if (v := _num(row.get(key))) is not None and v > 0:
+                out[key][d] = v
+    for row in readiness:
+        d = str(row.get("date") or "")[:10]
+        if d in dates and (v := _num(row.get("score"))) is not None:
+            out["readiness"][d] = v
+    return out
+
+
+def load_series(today: str | None = None) -> dict[str, dict[str, float]]:
+    """180 derniers jours (+1 pour les résultats du lendemain), lectures strictes."""
+    today = today or _today_mtl()
+    t = date_cls.fromisoformat(today)
+    dates = {(t - timedelta(days=i)).isoformat() for i in range(WINDOW_DAYS_V2)}
+    cutoff = min(dates)
+    recovery  = db.get_recovery_logs(limit=WINDOW_DAYS_V2 + 30, strict=True)
+    nutrition = db.get_nutrition_daily_full(days=WINDOW_DAYS_V2, strict=True)
+    sessions  = _strict_rows("v_session_volume", "date, rpe, duration_min, total_volume", cutoff)
+    readiness = _strict_rows("readiness_daily", "date, score", cutoff)
+    return build_series(recovery, sessions, nutrition, readiness, dates)
+
+
+def paired(series: dict[str, dict[str, float]], pair: Pair) -> list[tuple[str, float, float]]:
+    """(date du prédicteur, x, y) triés chronologiquement ; un jour sans les deux valeurs est ignoré."""
+    xs, ys = series.get(pair.x, {}), series.get(pair.y, {})
+    out = []
+    for d in sorted(xs):
+        yd = (date_cls.fromisoformat(d) + timedelta(days=pair.lag)).isoformat()
+        if yd in ys:
+            out.append((d, xs[d], ys[yd]))
+    return out
