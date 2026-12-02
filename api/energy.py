@@ -289,11 +289,13 @@ def compute_energy_daily(date: Optional[str] = None) -> dict:
 
     # ── Intake ────────────────────────────────────────────────────────────────
     nutrition = db.get_nutrition_entries(today) or []
-    intake    = round(sum(float(e.get("calories") or 0) for e in nutrition))
+    # Aucun repas saisi = apport INCONNU (None), jamais 0 : sinon bilan = −TDEE et
+    # « déficit sévère » inventé. Même règle que compute_energy_history.
+    intake    = round(sum(float(e.get("calories") or 0) for e in nutrition)) or None
 
     # ── Bilan ─────────────────────────────────────────────────────────────────
-    balance        = intake - tdee
-    balance_status = _balance_status(balance, goal)
+    balance        = (intake - tdee) if intake is not None else None
+    balance_status = _balance_status(balance, goal) if balance is not None else None
     objective      = _OBJECTIVE_LABELS.get(goal, goal)
     target_balance = _TARGET_BALANCE.get(goal, "±100 kcal")
 
