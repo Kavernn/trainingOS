@@ -1358,3 +1358,103 @@ extension ProgrammeViewModel {
         return true
     }
 }
+
+
+// MARK: - Lot 7 : écran Cycle — calculs purs (testables). Données serveur seules.
+
+/// Frise des phases (bornes de utils.get_mesocycle_info). Décharge = aucune étape accentuée.
+enum CycleTimeline {
+    struct Step: Equatable {
+        let key: String
+        let title: String
+        let weeks: String
+    }
+    static let steps = [Step(key: "accumulation", title: "Accumulation", weeks: "S1–2"),
+                        Step(key: "intensification", title: "Intensification", weeks: "S3–4"),
+                        Step(key: "force", title: "Force", weeks: "S5–8"),
+                        Step(key: "peak", title: "Pic", weeks: "S9+")]
+
+    static func currentIndex(_ phase: String) -> Int? { steps.firstIndex { $0.key == phase.lowercased() } }
+
+    static func title(_ phase: String) -> String {
+        if phase.lowercased() == "deload" { return "Décharge" }
+        return steps.first { $0.key == phase.lowercased() }?.title ?? phase
+    }
+
+    /// Ce que la phase change réellement : le seuil de réussite de la progression des charges
+    /// (utils._PHASE_PARAMS, lu par smart_progression). Pas de schéma générique imposé.
+    static let note = "La phase règle le seuil de progression des charges : la part des répétitions visées à réussir avant de monter. Le cycle dure jusqu'à ta décharge."
+}
+
+/// Carte Décharge : quoi afficher et quelle action proposer.
+enum CycleDeloadAction: Equatable {
+    case start                                  // pas de mésocycle : « Démarrer un mésocycle »
+    case take                                   // « Je prends ma décharge »
+    case planned(start: String, end: String)    // + « Annuler la décharge »
+    case inProgress(end: String)
+
+    static func resolve(_ state: MesocycleState) -> CycleDeloadAction {
+        if let window = state.deload.active { return .inProgress(end: window.end) }
+        if let window = state.deload.planned { return .planned(start: window.start, end: window.end) }
+        return state.cycle == nil ? .start : .take
+    }
+
+    static func title(_ state: MesocycleState) -> String {
+        switch resolve(state) {
+        case .inProgress(let end): return "Décharge en cours jusqu'au \(MesocycleState.shortDate(end))"
+        case .planned(let start, let end):
+            return "Décharge planifiée du \(MesocycleState.shortDate(start)) au \(MesocycleState.shortDate(end))"
+        case .start, .take: return "Décharge suggérée : \(state.suggestion.suggested ? "oui" : "non")"
+        }
+    }
+
+    /// « 7 · seuil ≥ 2 » (valeur et seuil serveur, rien d'inventé).
+    static func signalValue(_ signal: MesocycleState.Signal) -> String {
+        let value = signal.value.map { WeeklyVolume.format($0) } ?? "—"
+        return signal.threshold.map { "\(value) · seuil \($0)" } ?? value
+    }
+
+    /// Trois noms au plus, « … » s'il y en a d'autres ; nil sans détail.
+    static func signalNames(_ signal: MesocycleState.Signal) -> String? {
+        guard let detail = signal.detail, !detail.isEmpty else { return nil }
+        return detail.prefix(3).joined(separator: ", ") + (detail.count > 3 ? ", …" : "")
+    }
+}
+
+/// Ligne de volume : fractions de la barre (échelle propre à la ligne), zone utile MEV → MAV,
+/// statut serveur en texte. Muscle non suivi : ni zone ni statut.
+struct VolumeBarLayout: Equatable {
+    enum Tone: Equatable { case below, within, above, untracked, unknown }
+    /// Légende en clair (même pondération et mêmes seuils que les Stats, weekly_volume serveur).
+    static let legendItems = ["Zone utile (MEV → MAV)", "Prévu", "Fait"]
+    static let legendNote = "1 série pour le muscle principal, ½ pour les secondaires, mêmes seuils que Stats."
+    let zone: ClosedRange<Double>?
+    let planned: Double
+    let done: Double
+    let tone: Tone
+    let text: String
+
+    init(_ v: WeeklyMuscleVolume) {
+        let scale = max(Double(v.mrv ?? v.mav ?? 0), v.planned, v.done, 1)
+        if v.tracked, let mev = v.mev, let mav = v.mav, mev <= mav {
+            zone = (Double(mev) / scale)...(Double(mav) / scale)
+        } else {
+            zone = nil
+        }
+        planned = v.planned / scale
+        done = v.done / scale
+        let status: String?
+        if !v.tracked {
+            tone = .untracked; status = "non suivi"
+        } else {
+            switch v.status {
+            case .below?:  tone = .below;  status = "en dessous"
+            case .within?: tone = .within; status = "dans la zone"
+            case .above?:  tone = .above;  status = "au-dessus"
+            case nil:      tone = .unknown; status = nil
+            }
+        }
+        let count = "\(WeeklyVolume.format(v.planned)) prévue\(v.planned >= 2 ? "s" : "")"
+        text = status.map { "\(count) · \($0)" } ?? count
+    }
+}

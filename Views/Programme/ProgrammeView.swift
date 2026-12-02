@@ -28,85 +28,6 @@ private enum SessionType {
     }
 }
 
-// MARK: - Périodisation (source unique 5 phases)
-// Une seule définition : cases, verbe, spec chiffrée, repos, pourquoi, rôle badge.
-// La phase vient du serveur (horloge unique, lot 4) ; « Appliquer le schéma de la
-// phase » retiré (lot 4 — l'action serveur générique « scheme » reste).
-// Tout consommateur (mesocycleCard, mesocycleRow, mesocycleActions) dérive d'ici.
-fileprivate enum Phase: String, CaseIterable {
-    case accumulation    = "Accumulation"
-    case intensification = "Intensification"
-    case force           = "Force"
-    case peak            = "Peak"
-    case deload          = "Deload"
-    // .completed retiré (2026-11) : la décharge volontaire clôt le cycle —
-    // plus d'auto-wrap calendaire. S11+ sans décharge = Peak prolongé.
-
-    var verb: String {
-        switch self {
-        case .accumulation:    return "Empile le volume"
-        case .intensification: return "Monte la charge"
-        case .force:           return "Pousse tes charges"
-        case .peak:            return "Vise le PR"
-        case .deload:          return "Récupère"
-        }
-    }
-
-    var scheme: String {
-        switch self {
-        case .accumulation:    return "4 × 10-12, 65-70% 1RM"
-        case .intensification: return "4 × 6-8, 75-82% 1RM"
-        case .force:           return "4-5 × 4-6, 82-90% 1RM"
-        case .peak:            return "5 × 1-3, 90-95% 1RM"
-        case .deload:          return "3 × 8-10, 55-65% 1RM"
-        }
-    }
-
-    var rest: String {
-        switch self {
-        case .accumulation:    return "90s"
-        case .intensification: return "2min"
-        case .force:           return "3min"
-        case .peak:            return "4min"
-        case .deload:          return "90s"
-        }
-    }
-
-    var why: String {
-        switch self {
-        case .accumulation:    return "Poser la base — préparer les tissus."
-        case .intensification: return "Adapter le système nerveux."
-        case .force:           return "Recruter les fibres, gagner du kilo."
-        case .peak:            return "Test max, expression de la force."
-        case .deload:          return "Vider la fatigue, préparer le prochain cycle."
-        }
-    }
-
-    var badgeRole: BadgeRole {
-        switch self {
-        case .accumulation:    return .info
-        case .intensification: return .warning
-        case .force:           return .alert
-        case .peak:            return .evening
-        case .deload:          return .success
-        }
-    }
-
-    var color: Color { badgeRole.color }
-
-    var next: Phase {
-        let all = Phase.allCases
-        let i = all.firstIndex(of: self) ?? 0
-        return all[(i + 1) % all.count]
-    }
-
-    /// Phase reçue du serveur (« accumulation », « deload »…) ; nil si inconnue.
-    init?(serverKey: String) {
-        guard let phase = Phase.allCases.first(where: { $0.rawValue.lowercased() == serverKey.lowercased() }) else { return nil }
-        self = phase
-    }
-}
-
 /// Onglets du Programme (lot 7) : l'onglet « Aujourd'hui » est retiré — la séance du jour
 /// vit dans Aujourd'hui (app) et Séance.
 enum ProgrammeTab: String, CaseIterable, Identifiable {
@@ -558,8 +479,7 @@ struct ProgrammeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: .appSectionSpacing) {
                 mesocycleSection
-                VStack(alignment: .leading, spacing: 12) { mesocycleActions }
-                    .padding(.horizontal, -CGFloat.appPagePadding)   // mesocycleActions porte sa marge
+                deloadSection
                 volumeSection
             }
             .padding(.vertical, 16)
@@ -612,7 +532,7 @@ struct ProgrammeView: View {
     private var weekMesocycleText: String {
         guard let state = vm.mesocycle else { return vm.mesocycleError ?? "Mésocycle en cours de chargement…" }
         guard let cycle = state.cycle else { return "Mésocycle non démarré" }
-        let phase = Phase(serverKey: cycle.phase)?.rawValue ?? cycle.phase
+        let phase = CycleTimeline.title(cycle.phase)
         return "Semaine \(cycle.week) · \(phase) · Décharge suggérée : \(state.suggestion.suggested ? "oui" : "non")"
     }
 
@@ -700,236 +620,262 @@ struct ProgrammeView: View {
         .glassCard()
     }
 
-    // Volume — source unique serveur (/api/weekly_volume, même calcul que les Stats) :
-    // séries PRÉVUES de la semaine effective vs seuils serveur, statut serveur,
-    // « faites cette semaine » en texte. Aucun seuil ni calcul côté app.
+    // Cycle (lot 7) — état serveur seul : /api/mesocycle (horloge unique) et
+    // /api/weekly_volume (même calcul et mêmes seuils que les Stats). Aucun seuil côté app.
 
-    private var volumeSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            AppSectionHeader("VOLUME HEBDOMADAIRE")
-            volumeCardView
-        }
+    private func cycleCaption(_ text: String) -> some View {
+        Text(text)
+            .font(.appCaption.weight(.bold))
+            .tracking(1.2)
+            .foregroundColor(.appTextSecondary)
+    }
+
+    private func cycleMessage(_ text: String) -> some View {
+        Text(text)
+            .font(.appLabel)
+            .foregroundColor(.appTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, .appCardInsetH)
+            .padding(.vertical, .appCardInsetV)
+            .glassCard()
     }
 
     @ViewBuilder
-    private var volumeCardView: some View {
-        if let volume = vm.weeklyVolume {
-            volumeCard(volume)
-        } else {
-            Text(vm.weeklyVolumeError ?? "Volume de la semaine en cours de chargement…")
-                .font(.appLabel)
-                .foregroundColor(.appTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private var mesocycleSection: some View {
+        if let state = vm.mesocycle {
+            if let cycle = state.cycle {
+                mesocycleCard(cycle)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    cycleCaption("MÉSOCYCLE")
+                    Text("Aucun mésocycle en cours.")
+                        .font(.appBody.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                    PrimaryButton(title: "Démarrer un mésocycle", icon: "play.fill") {
+                        Task { await vm.startMesocycle() }
+                    }
+                }
                 .padding(.horizontal, .appCardInsetH)
                 .padding(.vertical, .appCardInsetV)
                 .glassCard()
+            }
+        } else {
+            cycleMessage(vm.mesocycleError ?? "Mésocycle en cours de chargement…")
         }
     }
 
-    private func volumeAlertLines(_ volume: WeeklyVolume) -> [(text: String, color: Color)] {
-        let under = vm.volumeAlerts.map { (text: $0, color: Color.statusOrange) }
-        let over = volume.aboveMAV.map { v in
-            (text: "\(v.muscle) — \(WeeklyVolume.format(v.planned))/\(v.mav ?? 0) séries max.", color: Color.appDanger)
+    private func mesocycleCard(_ cycle: MesocycleState.Cycle) -> some View {
+        let current = CycleTimeline.currentIndex(cycle.phase)
+        let phaseTitle = CycleTimeline.title(cycle.phase)
+        let since = MesocycleState.shortDate(cycle.start).uppercased()
+        return VStack(alignment: .leading, spacing: 12) {
+            cycleCaption("MÉSOCYCLE · DEPUIS LE \(since)")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Semaine \(cycle.week)")
+                    .font(.appHero)
+                    .foregroundColor(.appTextPrimary)
+                Spacer(minLength: 8)
+                Text(phaseTitle)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.forge)
+            }
+            .accessibilityElement(children: .combine)
+            phaseTimeline(current: current)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Phases : Accumulation S1 à 2, Intensification S3 à 4, Force S5 à 8, Pic S9 et plus. Phase actuelle : \(phaseTitle).")
+            Text(CycleTimeline.note)
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        let unreadable = volume.unreadable.isEmpty ? [] : [(
-            text: "Non compté (schéma illisible) : " + volume.unreadable.map { "\(SessionNameFormat.display($0.session)) · \($0.exercise)" }.joined(separator: ", ") + ".",
-            color: Color.statusOrange)]
-        return under + over + unreadable
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, .appCardInsetV)
+        .glassCard()
+    }
+
+    private func phaseTimeline(current: Int?) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(Array(CycleTimeline.steps.enumerated()), id: \.offset) { index, step in
+                phaseStep(step, isCurrent: index == current)
+            }
+        }
+    }
+
+    private func phaseStep(_ step: CycleTimeline.Step, isCurrent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Capsule()
+                .fill(isCurrent ? Color.forge : Color.appTextSecondary.opacity(0.20))
+                .frame(height: 6)
+            Text(step.title)
+                .font(.appCaption.weight(isCurrent ? .semibold : .regular))
+                .foregroundColor(isCurrent ? .forge : .appTextSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(step.weeks)
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Décharge : suggestion serveur, signaux actifs (valeur + seuil + 3 noms max), action.
+    /// Sans mésocycle : rien ici (« Démarrer » vit dans la carte mésocycle).
+    @ViewBuilder
+    private var deloadSection: some View {
+        if let state = vm.mesocycle, CycleDeloadAction.resolve(state) != .start {
+            deloadCard(state)
+        }
+    }
+
+    private func deloadCard(_ state: MesocycleState) -> some View {
+        let action = CycleDeloadAction.resolve(state)
+        let signals = action == .take ? state.suggestion.signals.filter(\.active) : []
+        return VStack(alignment: .leading, spacing: 12) {
+            cycleCaption("DÉCHARGE")
+            Text(CycleDeloadAction.title(state))
+                .font(.appBody.weight(.semibold))
+                .foregroundColor(state.suggestion.suggested && action == .take ? .statusOrange : .appTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(signals) { signal in
+                signalRow(signal)
+            }
+            deloadActionView(action)
+        }
+        .padding(.horizontal, .appCardInsetH)
+        .padding(.vertical, .appCardInsetV)
+        .glassCard()
+    }
+
+    private func signalRow(_ signal: MesocycleState.Signal) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(signal.label)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(CycleDeloadAction.signalValue(signal))
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                    .monospacedDigit()
+            }
+            if let names = CycleDeloadAction.signalNames(signal) {
+                Text(names)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func deloadActionView(_ action: CycleDeloadAction) -> some View {
+        switch action {
+        case .take:
+            PrimaryButton(title: "Je prends ma décharge", icon: "bed.double.fill", style: .outlined, size: .medium) {
+                Task { await vm.planDeload() }
+            }
+            Text("C'est toi qui décides. La semaine prochaine devient une semaine de décharge, puis un nouveau mésocycle démarre.")
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .planned:
+            PrimaryButton(title: "Annuler la décharge", style: .ghost, size: .medium) {
+                Task { await vm.cancelDeload() }
+            }
+        case .inProgress, .start:
+            EmptyView()
+        }
+    }
+
+    private var volumeSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AppSectionHeader(title: "VOLUME DE LA SEMAINE") {
+                Text("séries").font(.appCaption).foregroundColor(.appTextSecondary)
+            }
+            if let volume = vm.weeklyVolume {
+                volumeCard(volume)
+            } else {
+                cycleMessage(vm.weeklyVolumeError ?? "Volume de la semaine en cours de chargement…")
+            }
+        }
     }
 
     private func volumeCard(_ volume: WeeklyVolume) -> some View {
-        // Muscles suivis avec seuils, plus ceux travaillés cette semaine ; non suivi sans volume masqué.
-        let rows = volume.displayedMuscles
-        let alerts = volumeAlertLines(volume)
-        return VStack(alignment: .leading, spacing: 12) {
-            ForEach(rows) { muscleVolume in
-                volumeBar(muscleVolume)
+        // Muscles suivis (avec seuils) + travaillés cette semaine ; non suivi sans volume masqué.
+        let unreadable = volume.unreadable.map { "\(SessionNameFormat.display($0.session)) · \($0.exercise)" }
+        return VStack(alignment: .leading, spacing: 14) {
+            ForEach(volume.displayedMuscles) { muscle in
+                volumeRow(muscle)
             }
-            if !alerts.isEmpty {
-                Rectangle()
-                    .fill(Color.appTextSecondary.opacity(0.10))
-                    .frame(height: .appHairline)
-                    .padding(.top, 4)
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(alerts.enumerated()), id: \.offset) { _, alert in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.appCaption)
-                                .foregroundColor(alert.color)
-                            Text(alert.text).font(.appLabel).foregroundColor(alert.color)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, .appCardInsetH)
-        .padding(.vertical, .appCardInsetV)
-        .glassCard()
-    }
-
-    private func volumeBar(_ v: WeeklyMuscleVolume) -> some View {
-        // Statut SERVEUR : sous MEV = orange, zone = vert, au-dessus MAV = rouge ;
-        // sans seuil = gris. Remplissage = prévu / MAV ; texte = « prévu/MAV · faites X ».
-        let ratio = min(1.0, v.planned / Double(max((v.tracked ? v.mav : nil) ?? Int(v.planned.rounded(.up)), 1)))
-        let color: Color = {
-            switch v.status {
-            case .below?:  return .statusOrange
-            case .above?:  return .appDanger
-            case .within?: return .appSuccess
-            case nil:      return .appTextSecondary
-            }
-        }()
-        // Muscle non suivi : ligne grisée, sans seuil affiché.
-        let target = v.tracked ? (v.mav.map { "/\($0)" } ?? "") : ""
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 12) {
-                Text(v.muscle)
-                    .frame(width: 110, alignment: .leading)
-                    .font(.appLabel)
-                    .foregroundColor(v.tracked ? .appTextPrimary : .appTextSecondary)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.appTextSecondary.opacity(0.15))
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(color)
-                            .frame(width: max(0, geo.size.width * ratio))
-                    }
-                }
-                .frame(height: 8)
-                Text("\(WeeklyVolume.format(v.planned))\(target)")
-                    .frame(width: 56, alignment: .trailing)
-                    .font(.appLabel.weight(.medium))
-                    .foregroundColor(.appTextSecondary)
-                    .monospacedDigit()
-            }
-            Text("faites cette semaine : \(WeeklyVolume.format(v.done))")
-                .font(.appCaption)
-                .foregroundColor(.appTextSecondary)
-                .monospacedDigit()
-                .padding(.leading, 122)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(v.muscle)\(v.tracked ? "" : ", non suivi") : \(WeeklyVolume.format(v.planned)) séries prévues\(v.tracked ? (v.mav.map { " sur \($0) maximum" } ?? "") : ""), \(WeeklyVolume.format(v.done)) faites cette semaine.")
-    }
-
-    // Mésocycle — lecture pure (état serveur /api/mesocycle). Les actions (démarrer,
-    // prendre / annuler une décharge) vivent dans le tab Structure (mesocycleActions).
-
-    private var mesocycleSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            AppSectionHeader("MÉSOCYCLE")
-            mesocycleCard
-        }
-    }
-
-    private func mesocycleMessage(_ text: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "waveform.path.ecg").foregroundColor(.appTextSecondary)
-            Text(text).font(.appLabel).foregroundColor(.appTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-        }
-        .padding(.horizontal, .appCardInsetH)
-        .padding(.vertical, .appCardInsetV)
-        .glassCard()
-    }
-
-    @ViewBuilder
-    private var mesocycleCard: some View {
-        if let state = vm.mesocycle {
-            if let cycle = state.cycle {
-                mesocycleCycleCard(state: state, cycle: cycle)
-            } else {
-                mesocycleMessage("Aucun mésocycle en cours.")
-            }
-        } else {
-            mesocycleMessage(vm.mesocycleError ?? "Mésocycle en cours de chargement…")
-        }
-    }
-
-    private func mesocycleCycleCard(state: MesocycleState, cycle: MesocycleState.Cycle) -> some View {
-        let phase = Phase(serverKey: cycle.phase)
-        let active = state.suggestion.signals.filter(\.active)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Semaine \(cycle.week)")
-                    .font(.appBody.weight(.semibold))
-                    .foregroundColor(.appTextPrimary)
-                Spacer()
-                AppBadge(cycle.phaseLabel.uppercased(), role: phase?.badgeRole ?? .info)
-            }
-            if let phase {
-                Text(phase.verb).font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
-                Text(phase.scheme).font(.appLabel).foregroundColor(.appTextSecondary)
-                Text("Repos \(phase.rest)").font(.appLabel).foregroundColor(.appTextSecondary)
+            if !unreadable.isEmpty {
+                Text("Non compté (schéma illisible) : \(unreadable.joined(separator: ", ")).")
+                    .font(.appCaption)
+                    .foregroundColor(.statusOrange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Rectangle().fill(Color.appTextSecondary.opacity(0.10)).frame(height: .appHairline)
-            if let window = state.deload.active {
-                Text("Décharge en cours jusqu'au \(MesocycleState.shortDate(window.end)).")
-                    .font(.appLabel.weight(.semibold)).foregroundColor(.forge)
-            } else if let window = state.deload.planned {
-                Text("Décharge planifiée du \(MesocycleState.shortDate(window.start)) au \(MesocycleState.shortDate(window.end)).")
-                    .font(.appLabel.weight(.semibold)).foregroundColor(.forge)
-            } else {
-                Text(state.suggestion.suggested ? "Décharge suggérée : oui" : "Décharge suggérée : non")
-                    .font(.appLabel.weight(.semibold))
-                    .foregroundColor(state.suggestion.suggested ? .statusOrange : .appTextSecondary)
-                ForEach(active) { signal in
-                    Text("• \(Self.signalText(signal))")
-                        .font(.appCaption).foregroundColor(.appTextSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            volumeLegend
         }
         .padding(.horizontal, .appCardInsetH)
         .padding(.vertical, .appCardInsetV)
         .glassCard()
     }
 
-    /// « Semaines depuis le début du mésocycle : 7 (seuil ≥ 6) » ; détail des exercices si présent.
-    static func signalText(_ signal: MesocycleState.Signal) -> String {
-        var text = signal.label
-        if let value = signal.value { text += " : \(WeeklyVolume.format(value))" }
-        if let threshold = signal.threshold { text += " (seuil \(threshold))" }
-        // Nombre (value) + 3 noms au plus, « … » s'il y en a d'autres.
-        if let detail = signal.detail, !detail.isEmpty {
-            text += " — \(detail.prefix(3).joined(separator: ", "))" + (detail.count > 3 ? ", …" : "")
+    private static func volumeColor(_ tone: VolumeBarLayout.Tone) -> Color {
+        switch tone {
+        case .below:               return .statusOrange
+        case .within:              return .forge
+        case .above:               return .appDanger
+        case .untracked, .unknown: return .appTextSecondary
         }
-        return text
     }
 
-    // MARK: - Tab Structure (édition pure — clôture Direction B)
-
-    // Actions mésocycle (état serveur, aucune horloge locale). « Réinitialiser » et
-    // « Appliquer le schéma de la phase » retirés (lot 4) ; décision au lot 7.
-    @ViewBuilder
-    private var mesocycleActions: some View {
-        if let state = vm.mesocycle {
-            if state.cycle == nil {
-                PrimaryButton(title: "Démarrer un mésocycle", icon: "play.fill") {
-                    Task { await vm.startMesocycle() }
-                }
-                .padding(.horizontal, .appPagePadding)
-            } else if let planned = state.deload.planned {
-                Text("Décharge planifiée du \(MesocycleState.shortDate(planned.start)) au \(MesocycleState.shortDate(planned.end)).")
-                    .font(.appLabel).foregroundColor(.appTextSecondary)
-                    .padding(.horizontal, .appPagePadding)
-                PrimaryButton(title: "Annuler la décharge", style: .ghost, size: .medium) {
-                    Task { await vm.cancelDeload() }
-                }
-                .padding(.horizontal, .appPagePadding)
-            } else if state.deload.active == nil {
-                PrimaryButton(title: "Je prends ma décharge", icon: "bed.double.fill", style: .outlined, size: .medium) {
-                    Task { await vm.planDeload() }
-                }
-                .padding(.horizontal, .appPagePadding)
+    private func volumeRow(_ v: WeeklyMuscleVolume) -> some View {
+        let layout = VolumeBarLayout(v)
+        let color = Self.volumeColor(layout.tone)
+        let textColor: Color = (layout.tone == .below || layout.tone == .above) ? color : .appTextSecondary
+        let zoneText = v.tracked ? (v.mev.flatMap { mev in v.mav.map { ", zone utile \(mev) à \($0)" } } ?? "") : ", non suivi"
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(v.muscle)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(v.tracked ? .appTextPrimary : .appTextSecondary)
+                Spacer(minLength: 8)
+                Text(layout.text)
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(textColor)
+                    .monospacedDigit()
             }
-        } else if let error = vm.mesocycleError {
-            Text(error).font(.appLabel).foregroundColor(.appTextSecondary)
-                .padding(.horizontal, .appPagePadding)
+            VolumeBar(layout: layout, color: color)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(v.muscle) : \(WeeklyVolume.format(v.planned)) séries prévues, \(WeeklyVolume.format(v.done)) faites\(zoneText). \(layout.text).")
+    }
+
+    private var volumeLegend: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                legendItem(VolumeBarLayout.legendItems[0]) {
+                    Capsule().fill(Color.appTextSecondary.opacity(0.35)).frame(width: 18, height: 6)
+                }
+                legendItem(VolumeBarLayout.legendItems[1]) { Capsule().fill(Color.forge).frame(width: 18, height: 6) }
+                legendItem(VolumeBarLayout.legendItems[2]) { Rectangle().fill(Color.appTextPrimary).frame(width: 2, height: 12) }
+            }
+            Text(VolumeBarLayout.legendNote)
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legendItem<Swatch: View>(_ text: String, @ViewBuilder swatch: () -> Swatch) -> some View {
+        HStack(spacing: 5) {
+            swatch()
+            Text(text).font(.appCaption).foregroundColor(.appTextSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
@@ -3036,5 +2982,32 @@ struct CreateSeanceSheet: View {
                 Text("Les valeurs saisies seront perdues.")
             }
         }
+    }
+}
+
+/// Barre de volume (lot 7) : fond, zone utile MEV → MAV, séries prévues, repère des faites.
+private struct VolumeBar: View {
+    let layout: VolumeBarLayout
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            let zoneStart = width * (layout.zone?.lowerBound ?? 0)
+            let zoneWidth = width * ((layout.zone?.upperBound ?? 0) - (layout.zone?.lowerBound ?? 0))
+            let tick = min(max(width * layout.done - 1, 0), max(width - 2, 0))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.appTextSecondary.opacity(0.12)).frame(height: 6)
+                if layout.zone != nil {
+                    Capsule().fill(Color.appTextSecondary.opacity(0.35))
+                        .frame(width: zoneWidth, height: 6)
+                        .offset(x: zoneStart)
+                }
+                Capsule().fill(color).frame(width: width * layout.planned, height: 6)
+                Rectangle().fill(Color.appTextPrimary).frame(width: 2, height: 12).offset(x: tick)
+            }
+            .frame(height: 12)
+        }
+        .frame(height: 12)
     }
 }

@@ -890,18 +890,22 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(state.cycle?.phase, "peak")
         XCTAssertTrue(state.suggestion.suggested)
         let stagnation = try XCTUnwrap(state.suggestion.signals.first { $0.key == "stagnation" })
-        XCTAssertEqual(ProgrammeView.signalText(stagnation), "Exercices en stagnation : 2 (seuil ≥ 2) — Bench, Row")
+        XCTAssertEqual(CycleDeloadAction.signalValue(stagnation), "2 · seuil ≥ 2")
+        XCTAssertEqual(CycleDeloadAction.signalNames(stagnation), "Bench, Row")
     }
 
-    func test_signalText_countPlusThreeNamesMax() {
+    func test_signal_countPlusThreeNamesMax() {
         let many = MesocycleState.Signal(key: "stagnation", label: "Exercices en stagnation", value: 5,
                                          threshold: "≥ 2", active: true,
                                          detail: ["Bench Press", "Barbell Curl", "Reverse curls", "Leg Press", "Dips"])
-        XCTAssertEqual(ProgrammeView.signalText(many),
-                       "Exercices en stagnation : 5 (seuil ≥ 2) — Bench Press, Barbell Curl, Reverse curls, …")
+        XCTAssertEqual(CycleDeloadAction.signalValue(many), "5 · seuil ≥ 2")
+        XCTAssertEqual(CycleDeloadAction.signalNames(many), "Bench Press, Barbell Curl, Reverse curls, …")
         let three = MesocycleState.Signal(key: "stagnation", label: "Exercices en stagnation", value: 3,
                                           threshold: "≥ 2", active: true, detail: ["A", "B", "C"])
-        XCTAssertEqual(ProgrammeView.signalText(three), "Exercices en stagnation : 3 (seuil ≥ 2) — A, B, C")
+        XCTAssertEqual(CycleDeloadAction.signalNames(three), "A, B, C")
+        let bare = MesocycleState.Signal(key: "rpe", label: "RPE", value: 8.5, threshold: nil, active: true, detail: nil)
+        XCTAssertEqual(CycleDeloadAction.signalValue(bare), "8,5")
+        XCTAssertNil(CycleDeloadAction.signalNames(bare))
     }
 
     func test_mesocycle_withoutDate_hasNoCycle() async {
@@ -1183,5 +1187,78 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     func test_programmeTabs_weekSessionsCycle_noToday() {
         XCTAssertEqual(ProgrammeTab.allCases.map(\.rawValue), ["Semaine", "Séances", "Cycle"])
+    }
+
+    // MARK: - Lot 7 : écran Cycle
+
+    private func mesocycle(_ json: String) throws -> MesocycleState {
+        try JSONDecoder().decode(MesocycleState.self, from: Data(json.utf8))
+    }
+
+    func test_cycleTimeline_phasesAndCurrent_noGenericScheme() {
+        XCTAssertEqual(CycleTimeline.steps.map(\.title), ["Accumulation", "Intensification", "Force", "Pic"])
+        XCTAssertEqual(CycleTimeline.steps.map(\.weeks), ["S1–2", "S3–4", "S5–8", "S9+"])
+        XCTAssertEqual(CycleTimeline.currentIndex("intensification"), 1)
+        XCTAssertEqual(CycleTimeline.currentIndex("peak"), 3)
+        XCTAssertNil(CycleTimeline.currentIndex("deload"), "décharge : aucune étape accentuée")
+        XCTAssertEqual(CycleTimeline.title("peak"), "Pic")
+        XCTAssertEqual(CycleTimeline.title("deload"), "Décharge")
+        XCTAssertTrue(CycleTimeline.note.contains("seuil de progression"))
+        XCTAssertFalse(CycleTimeline.note.contains("1RM"), "plus de prescription générique de phase")
+    }
+
+    /// Actions de cycle : uniquement sur l'onglet Cycle, choisies par l'état serveur.
+    func test_cycleDeloadAction_followsServerState() throws {
+        let take = try mesocycle(Self.mesocycleJSON())
+        XCTAssertEqual(CycleDeloadAction.resolve(take), .take)
+        XCTAssertEqual(CycleDeloadAction.title(take), "Décharge suggérée : oui")
+        let planned = try mesocycle(Self.mesocycleJSON(planned: true))
+        XCTAssertEqual(CycleDeloadAction.resolve(planned), .planned(start: "2026-12-07", end: "2026-12-13"))
+        XCTAssertTrue(CycleDeloadAction.title(planned).hasPrefix("Décharge planifiée du 7"))
+        let none = try mesocycle(Self.mesocycleJSON(cycle: false))
+        XCTAssertEqual(CycleDeloadAction.resolve(none), .start)
+        let active = try mesocycle(Self.mesocycleJSON().replacingOccurrences(
+            of: #""active": null"#, with: #""active": {"start": "2026-11-30", "end": "2026-12-06"}"#))
+        XCTAssertEqual(CycleDeloadAction.resolve(active), .inProgress(end: "2026-12-06"))
+        XCTAssertTrue(CycleDeloadAction.title(active).hasPrefix("Décharge en cours jusqu'au 6"))
+    }
+
+    func test_volumeBar_statusTextAndZone() {
+        func v(_ planned: Double, _ done: Double, _ status: WeeklyMuscleVolume.Status?, tracked: Bool = true,
+               mev: Int? = 8, mav: Int? = 16, mrv: Int? = 20) -> WeeklyMuscleVolume {
+            WeeklyMuscleVolume(muscle: "Pectoraux", planned: planned, done: done, mev: mev, mav: mav, mrv: mrv,
+                               tracked: tracked, status: status)
+        }
+        let within = VolumeBarLayout(v(15, 6, .within))
+        XCTAssertEqual(within.text, "15 prévues · dans la zone")
+        XCTAssertEqual(within.tone, .within)
+        XCTAssertEqual(within.zone, 0.4...0.8, "MEV 8 → MAV 16 sur l'échelle MRV 20")
+        XCTAssertEqual(within.planned, 0.75)
+        XCTAssertEqual(within.done, 0.3)
+        XCTAssertEqual(VolumeBarLayout(v(4, 0, .below)).text, "4 prévues · en dessous")
+        XCTAssertEqual(VolumeBarLayout(v(1.5, 0, .below)).text, "1,5 prévue · en dessous")
+        let above = VolumeBarLayout(v(24, 0, .above))
+        XCTAssertEqual(above.text, "24 prévues · au-dessus")
+        XCTAssertEqual(above.planned, 1, "échelle étendue au prévu : jamais de débordement")
+        XCTAssertEqual(above.zone, (8.0 / 24)...(16.0 / 24))
+    }
+
+    func test_volumeBar_untrackedGreyedWithoutZone_hiddenWhenEmpty() {
+        let neck = WeeklyMuscleVolume(muscle: "Cou", planned: 2, done: 1, mev: 4, mav: 10, mrv: 14, tracked: false, status: nil)
+        let layout = VolumeBarLayout(neck)
+        XCTAssertNil(layout.zone)
+        XCTAssertEqual(layout.tone, .untracked)
+        XCTAssertEqual(layout.text, "2 prévues · non suivi")
+        let empty = WeeklyMuscleVolume(muscle: "Avant-bras", planned: 0, done: 0, mev: nil, mav: nil, mrv: nil,
+                                       tracked: false, status: nil)
+        let volume = WeeklyVolume(weekStart: "2026-11-30", weekEnd: "2026-12-06", muscles: [neck, empty],
+                                  unreadable: [], unmapped: [])
+        XCTAssertEqual(volume.displayedMuscles.map(\.muscle), ["Cou"], "non suivi masqué si 0/0")
+    }
+
+    func test_volumeLegend_plainLanguage() {
+        XCTAssertEqual(VolumeBarLayout.legendItems, ["Zone utile (MEV → MAV)", "Prévu", "Fait"])
+        XCTAssertEqual(VolumeBarLayout.legendNote,
+                       "1 série pour le muscle principal, ½ pour les secondaires, mêmes seuils que Stats.")
     }
 }
