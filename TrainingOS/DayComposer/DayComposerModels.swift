@@ -307,28 +307,56 @@ struct DayComposerState: Codable {
     }
 }
 
-/// Durée estimée d'une journée (préparation). Forfait indicatif, pas une mesure.
-/// Limite connue V1 : aucun temps de transition entre exercices.
+/// Durée estimée d'une séance. Forfait indicatif, pas une mesure.
+/// SEULE formule de l'app (Programme et Séance / Ma journée, lot 7) :
+/// chaque tour = effort + repos ; le repos suit CHAQUE série (transition vers l'exercice suivant
+/// comprise), sauf la toute dernière série de la séance.
 enum DayComposerDuration {
     /// Forfait d'effort par série, en secondes (×2 pour un exercice unilatéral).
     static let effortSecondsPerSet = 40
 
-    /// Exercice seul : séries × effort + (séries − 1) × repos (inventaire, sinon SupersetRest.defaultSeconds).
-    /// Superset : n = max des séries ; n × (effortA + effortB) + (n − 1) × repos du superset.
-    static func seconds(_ unit: DayComposerUnit, in snapshot: DayComposerSnapshot) -> Int {
+    /// Un exercice seul ou un superset. Un tour = une série de chaque membre.
+    struct Block: Equatable {
+        let rounds: Int
+        let effortPerRound: Int
+        let rest: Int
+    }
+
+    static func effort(unilateral: Bool) -> Int { effortSecondsPerSet * (unilateral ? 2 : 1) }
+
+    /// Exercice seul : séries (prescription du jour > schéma ; mobilité = 1), repos propre sinon 120 s.
+    /// Superset : tours = max des séries des membres, effort = somme des membres, repos du superset.
+    static func block(sets: [Int], unilateral: [Bool], rest: Int?, superset: Bool) -> Block {
+        let effortPerRound = unilateral.map { effort(unilateral: $0) }.reduce(0, +)
+        let pause = superset ? SupersetRest.secondMemberRest(rest) : (rest ?? SupersetRest.defaultSeconds)
+        return Block(rounds: sets.max() ?? 0, effortPerRound: effortPerRound, rest: pause)
+    }
+
+    /// Bloc avec son repos après chaque tour (le dernier compris : transition).
+    static func seconds(_ block: Block) -> Int { block.rounds * (block.effortPerRound + block.rest) }
+
+    /// Séance : somme des blocs, sans le repos après la dernière série de la séance.
+    static func sessionSeconds(_ blocks: [Block]) -> Int {
+        let active = blocks.filter { $0.rounds > 0 }
+        return active.map(seconds).reduce(0, +) - (active.last?.rest ?? 0)
+    }
+
+    static func blocks(_ unit: DayComposerUnit, in snapshot: DayComposerSnapshot) -> [Block] {
         func sets(_ item: DayComposerItem) -> Int {
             ExerciseCalculator.effectiveSetsCount(scheme: item.scheme, prescription: snapshot.prescriptions[item.id],
                                                   tracking: item.tracking)
         }
-        func effort(_ item: DayComposerItem) -> Int { effortSecondsPerSet * (item.unilateral ? 2 : 1) }
         if unit.group != nil {
-            let n = unit.items.map(sets).max() ?? 0
-            return n * unit.items.map(effort).reduce(0, +) + max(n - 1, 0) * SupersetRest.secondMemberRest(unit.rest)
+            return [block(sets: unit.items.map(sets), unilateral: unit.items.map(\.unilateral), rest: unit.rest, superset: true)]
         }
-        return unit.items.map { item in
-            let n = sets(item)
-            return n * effort(item) + max(n - 1, 0) * (snapshot.restSeconds[item.id] ?? SupersetRest.defaultSeconds)
-        }.reduce(0, +)
+        return unit.items.map {
+            block(sets: [sets($0)], unilateral: [$0.unilateral], rest: snapshot.restSeconds[$0.id], superset: false)
+        }
+    }
+
+    /// Unité (libellé par unité, estimé fait) : ses blocs, transitions comprises.
+    static func seconds(_ unit: DayComposerUnit, in snapshot: DayComposerSnapshot) -> Int {
+        blocks(unit, in: snapshot).map(seconds).reduce(0, +)
     }
 
     /// Unité bonus : tous ses exercices sont des bonus du programme.
@@ -339,15 +367,16 @@ enum DayComposerDuration {
     /// Somme des unités NON mises de côté, bonus exclus.
     static func totalSeconds(_ units: [DayComposerUnit], setAside: Set<DayComposerItemID>,
                              in snapshot: DayComposerSnapshot) -> Int {
-        units.filter { !setAside.contains($0.id) && !isBonus($0, in: snapshot) }
-            .map { seconds($0, in: snapshot) }.reduce(0, +)
+        sessionSeconds(units.filter { !setAside.contains($0.id) && !isBonus($0, in: snapshot) }
+            .flatMap { blocks($0, in: snapshot) })
     }
 
     /// Durée des bonus non mis de côté (0 si aucun).
     static func bonusSeconds(_ units: [DayComposerUnit], setAside: Set<DayComposerItemID>,
                              in snapshot: DayComposerSnapshot) -> Int {
-        units.filter { !setAside.contains($0.id) && isBonus($0, in: snapshot) }
-            .map { seconds($0, in: snapshot) }.reduce(0, +)
+        let kept = units.filter { !setAside.contains($0.id) }
+        guard kept.contains(where: { isBonus($0, in: snapshot) }) else { return 0 }
+        return sessionSeconds(kept.flatMap { blocks($0, in: snapshot) }) - totalSeconds(units, setAside: setAside, in: snapshot)
     }
 
     /// « +~X min avec bonus », nil sans bonus.

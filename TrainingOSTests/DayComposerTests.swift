@@ -1539,8 +1539,8 @@ final class DayComposerTests: XCTestCase {
         var s = try durationSnapshot(morning: ["A": "3x10"])
         let a = s.morning.units[0], e = s.evening.units[0]
         s.restSeconds[a.id] = 90
-        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 3 * 40 + 2 * 90)
-        XCTAssertEqual(DayComposerDuration.seconds(e, in: s), 2 * 40 + 1 * SupersetRest.defaultSeconds, "Repos absent → 120 s")
+        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 3 * (40 + 90), "repos après chaque série, transition comprise")
+        XCTAssertEqual(DayComposerDuration.seconds(e, in: s), 2 * (40 + SupersetRest.defaultSeconds), "Repos absent → 120 s")
         XCTAssertEqual(SupersetRest.defaultSeconds, 120)
     }
 
@@ -1548,16 +1548,16 @@ final class DayComposerTests: XCTestCase {
         var s = try durationSnapshot(morning: ["A": "3x10"], unilateral: ["A": true])
         let a = s.morning.units[0]
         s.restSeconds[a.id] = 90
-        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 3 * 80 + 2 * 90)
+        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 3 * (80 + 90))
     }
 
     func testDurationSetsFollowExecutionRule() throws {
         var s = try durationSnapshot(morning: ["A": "3x10", "M": "3x30s"], tracking: ["M": "mobility"])
         let a = s.morning.units[0], m = s.morning.units[1]
         s.restSeconds[a.id] = 60; s.restSeconds[m.id] = 60
-        XCTAssertEqual(DayComposerDuration.seconds(m, in: s), 40, "Mobilité = 1 série, comme l'exécution")
+        XCTAssertEqual(DayComposerDuration.seconds(m, in: s), 40 + 60, "Mobilité = 1 série, comme l'exécution")
         s.prescriptions[a.id] = ExercisePrescription(sets: 5, repMin: 6, repMax: 8, note: nil)
-        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 5 * 40 + 4 * 60, "Prescription du jour prioritaire")
+        XCTAssertEqual(DayComposerDuration.seconds(a, in: s), 5 * (40 + 60), "Prescription du jour prioritaire")
         XCTAssertEqual(ExerciseCalculator.effectiveSetsCount(scheme: "3x30s", prescription: nil, tracking: "mobility"), 1)
         XCTAssertEqual(ExerciseCalculator.effectiveSetsCount(scheme: "4x8", prescription: nil, tracking: "reps"), 4)
     }
@@ -1565,20 +1565,20 @@ final class DayComposerTests: XCTestCase {
     func testDurationSupersetAndSetAsideTotal() throws {
         let s = try setAsideSnapshot()   // SS A/B 3x8 repos 90 ; C 3x5 ; soir E 3x8 (repos absents)
         let superset = s.morning.units[0]
-        XCTAssertEqual(DayComposerDuration.seconds(superset, in: s), 3 * (40 + 40) + 2 * 90)
+        XCTAssertEqual(DayComposerDuration.seconds(superset, in: s), 3 * (40 + 40 + 90))
         let all = DayComposerDuration.totalSeconds(s.initialUnits, setAside: [], in: s)
-        XCTAssertEqual(all, 420 + 360 + 360)
+        XCTAssertEqual(all, 510 + 480 + 480 - 120, "sans le repos après la dernière série de la séance")
         let aside = DayComposerDuration.totalSeconds(s.initialUnits, setAside: [superset.id], in: s)
-        XCTAssertEqual(aside, 720, "Une unité mise de côté sort du total")
-        XCTAssertEqual(DayComposerDuration.totalLabel(all), "≈ 20 min")
-        XCTAssertEqual(DayComposerDuration.totalLabel(aside), "≈ 10 min")
+        XCTAssertEqual(aside, 480 + 480 - 120, "Une unité mise de côté sort du total")
+        XCTAssertEqual(DayComposerDuration.totalLabel(all), "≈ 25 min")
+        XCTAssertEqual(DayComposerDuration.totalLabel(aside), "≈ 15 min")
     }
 
     func testWhollySetAsideDayHasNoTotalLabel() throws {
         let s = try setAsideSnapshot()
         let all = Set(s.initialUnits.map(\.id))
         XCTAssertNil(DayComposerDuration.totalLabel(s.initialUnits, setAside: all, in: s), "Jamais « ≈ 0 min »")
-        XCTAssertEqual(DayComposerDuration.totalLabel(s.initialUnits, setAside: [s.morning.units[0].id], in: s), "≈ 10 min")
+        XCTAssertEqual(DayComposerDuration.totalLabel(s.initialUnits, setAside: [s.morning.units[0].id], in: s), "≈ 15 min")
     }
 
     // MARK: Durée réelle
@@ -1642,8 +1642,9 @@ final class DayComposerTests: XCTestCase {
         let assigned = try s.assigning(moved)
         XCTAssertEqual(assigned.restSeconds, s.restSeconds)
         XCTAssertEqual(assigned.prescriptions[c]?.sets, 4)
-        XCTAssertEqual(DayComposerDuration.totalSeconds(moved, setAside: [], in: assigned),
-                       DayComposerDuration.totalSeconds(s.initialUnits, setAside: [], in: s),
+        // Durées par unité inchangées (le total peut différer du seul repos final : l'ordre change).
+        XCTAssertEqual(moved.map { DayComposerDuration.seconds($0, in: assigned) }.reduce(0, +),
+                       s.initialUnits.map { DayComposerDuration.seconds($0, in: s) }.reduce(0, +),
                        "Déplacement Matin/Soir : durées inchangées")
     }
 
@@ -1670,9 +1671,9 @@ final class DayComposerTests: XCTestCase {
         XCTAssertTrue(DayComposerDuration.isBonus(bonusUnit, in: s))
         let total = DayComposerDuration.totalSeconds(units, setAside: [], in: s)
         let bonus = DayComposerDuration.bonusSeconds(units, setAside: [], in: s)
-        XCTAssertEqual(total, 3 * 40 + 2 * 60, "A seul : 3 séries × 40 s + 2 repos × 60 s")
-        XCTAssertEqual(bonus, 2 * 40 + 1 * 60)
-        XCTAssertEqual(DayComposerDuration.bonusLabel(bonus), "+~2 min avec bonus")
+        XCTAssertEqual(total, 3 * (40 + 60) - 60, "A seul : sans repos après la dernière série")
+        XCTAssertEqual(bonus, 60 + 2 * (40 + 60) - 60, "transition A → bonus + bonus sans repos final")
+        XCTAssertEqual(DayComposerDuration.bonusLabel(bonus), "+~3 min avec bonus")
         XCTAssertNil(DayComposerDuration.bonusLabel(0))
     }
 

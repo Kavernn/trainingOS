@@ -1119,7 +1119,7 @@ final class ProgrammeViewModelTests: XCTestCase {
         vm.applyJSON(json)
         let unit = try XCTUnwrap(vm.sections("Push A").essentials.first)
         XCTAssertEqual(unit.supersetRest, 90)
-        XCTAssertEqual(ProgrammeViewModel.estimatedSeconds(unit), 2 * 40 * 2 + 1 * 90, "durée avec le repos réglé")
+        XCTAssertEqual(DayComposerDuration.seconds(vm.durationBlock(unit)), 2 * (40 * 2 + 90), "durée avec le repos réglé")
         await vm.setSupersetRest("Push A", unit, seconds: 105)
         await vm.setSupersetRest("Push A", unit, seconds: nil)
         XCTAssertEqual(calls.bodies.map { $0["action"] as? String }, ["session_superset_rest", "session_superset_rest"])
@@ -1152,5 +1152,30 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.durationLabel("Legs A"), "~1 h 05 en moyenne (2 séances)")
         vm.applyJSON(Self.lot6JSON())
         XCTAssertTrue(vm.durationLabel("Push A")?.hasSuffix(" estimé") == true, "clé absente → estimation")
+    }
+
+    /// Push B (prod 2026-12-01) : 14 séries, repos après chaque série sauf la dernière de la séance
+    /// → 1 835 s ≈ 30 min (avant : 1 340 s, « ≈ 20 min », transitions non comptées).
+    func test_estimate_pushB_countsTransitions_unilateralDoubles() {
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) },
+                                    writer: ProgrammeWriter(programme: { _ in }, morning: { _, _ in }, evening: { _, _ in }))
+        func row(_ id: String, _ ex: String, _ scheme: String, _ rest: Int?, bonus: Bool = false) -> [String: Any] {
+            ["id": id, "exercise": ex, "scheme": scheme, "rest_seconds": rest ?? NSNull(), "is_optional": bonus]
+        }
+        let rows = [row("a", "Incline", "3x6-10", 120), row("b", "Chest press", "3x8-12", 90),
+                    row("c", "OHP", "2x6-10", 120), row("d", "Fly", "2x12-15", 75),
+                    row("e", "Dips", "2x8-12", 90), row("f", "OH Ext", "2x10-15", 75),
+                    row("g", "Lateral", "2x15-20", nil, bonus: true)]
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1",
+                      "full_program": ["Push B": Dictionary(uniqueKeysWithValues: rows.map { ($0["exercise"] as! String, $0["scheme"] as! String) })],
+                      "session_rows": ["Push B": ["session_id": "s2", "rows": rows]]])
+        let blocks = vm.sections("Push B").essentials.map(vm.durationBlock)
+        XCTAssertEqual(DayComposerDuration.sessionSeconds(blocks), 1835)
+        XCTAssertEqual(vm.durationLabel("Push B"), "≈ 30 min estimé")
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1",
+                      "inventory_unilateral": ["Incline": true],
+                      "session_rows": ["Push B": ["session_id": "s2", "rows": rows]]])
+        XCTAssertEqual(DayComposerDuration.sessionSeconds(vm.sections("Push B").essentials.map(vm.durationBlock)),
+                       1835 + 3 * 40, "unilatéral : effort ×2, repos inchangé")
     }
 }

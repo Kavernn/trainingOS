@@ -150,6 +150,9 @@ final class ProgrammeViewModel: ObservableObject {
     @Published var inventoryMuscleGroups: [String: String] = [:]
     @Published var inventoryPatterns: [String: String] = [:]
     @Published var inventoryOneRM: [String: Double] = [:]
+    /// Lot 7 : estimation partagée avec la Séance (effort ×2 unilatéral, mobilité = 1 série).
+    @Published private(set) var inventoryUnilateral: [String: Bool] = [:]
+    @Published private(set) var inventoryTracking: [String: String] = [:]
     @Published var exerciseSupersets: [String: [String: SupersetEntry]] = [:]
     /// Lot 6 : séance → id + lignes identifiées (édition par id, jamais par nom).
     @Published private(set) var sessionRows: [String: SessionRows] = [:]
@@ -362,6 +365,8 @@ final class ProgrammeViewModel: ObservableObject {
         // Absent = aucune séance éditable par id (jamais d'ids périmés d'un autre programme).
         sessionRows = ((json["session_rows"] as? [String: [String: Any]]) ?? [:])
             .compactMapValues(SessionRows.init(json:))
+        inventoryUnilateral = json["inventory_unilateral"] as? [String: Bool] ?? [:]
+        inventoryTracking = json["inventory_tracking"] as? [String: String] ?? [:]
         sessionDurations = ((json["session_durations"] as? [String: [String: Any]]) ?? [:])
             .compactMapValues { d in
                 guard let avg = d["avg_min"] as? Int, let n = d["n"] as? Int, avg > 0, n > 0 else { return nil }
@@ -1197,19 +1202,20 @@ extension ProgrammeViewModel {
             let count = real.n < 3 ? " (\(real.n) séance\(real.n > 1 ? "s" : ""))" : ""
             return "~\(time) en moyenne\(count)"
         }
-        let seconds = sections(seance).essentials.reduce(0) { $0 + Self.estimatedSeconds($1) }
+        let seconds = DayComposerDuration.sessionSeconds(sections(seance).essentials.map(durationBlock))
         return seconds > 0 ? DayComposerDuration.totalLabel(seconds) + " estimé" : nil
     }
 
-    static func estimatedSeconds(_ unit: RowUnit) -> Int {
-        let effort = DayComposerDuration.effortSecondsPerSet
-        func sets(_ row: ProgramRow) -> Int { TrainingDoctrine.setCount(in: row.scheme) ?? 0 }
-        if unit.isSuperset {
-            let n = unit.rows.map(sets).max() ?? 0
-            return n * effort * unit.rows.count + max(n - 1, 0) * SupersetRest.secondMemberRest(unit.supersetRest)
+    /// Même formule que la Séance (DayComposerDuration). Pas de prescription du jour ici :
+    /// le Programme montre le plan, les séries viennent du schéma.
+    func durationBlock(_ unit: RowUnit) -> DayComposerDuration.Block {
+        let sets = unit.rows.map {
+            ExerciseCalculator.effectiveSetsCount(scheme: $0.scheme, prescription: nil,
+                                                  tracking: inventoryTracking[$0.exercise] ?? "reps")
         }
-        let row = unit.rows[0], n = sets(row)
-        return n * effort + max(n - 1, 0) * (row.restSeconds ?? SupersetRest.defaultSeconds)
+        return DayComposerDuration.block(sets: sets, unilateral: unit.rows.map { inventoryUnilateral[$0.exercise] ?? false },
+                                         rest: unit.isSuperset ? unit.supersetRest : unit.rows[0].restSeconds,
+                                         superset: unit.isSuperset)
     }
 
     /// « Lier au suivant » : la ligne suivante (ordre serveur, que le serveur lie) est dans la
