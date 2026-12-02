@@ -1229,23 +1229,36 @@ final class ProgrammeViewModelTests: XCTestCase {
             WeeklyMuscleVolume(muscle: "Pectoraux", planned: planned, done: done, mev: mev, mav: mav, mrv: mrv,
                                tracked: tracked, status: status)
         }
-        let within = VolumeBarLayout(v(15, 6, .within))
+        let within = VolumeBarLayout(v(15, 6, .within), scale: 20)
         XCTAssertEqual(within.text, "15 prévues · dans la zone")
         XCTAssertEqual(within.tone, .within)
-        XCTAssertEqual(within.zone, 0.4...0.8, "MEV 8 → MAV 16 sur l'échelle MRV 20")
+        XCTAssertEqual(within.zone, 0.4...0.8, "MEV 8 → MAV 16 sur l'échelle 20")
         XCTAssertEqual(within.planned, 0.75)
         XCTAssertEqual(within.done, 0.3)
-        XCTAssertEqual(VolumeBarLayout(v(4, 0, .below)).text, "4 prévues · en dessous")
-        XCTAssertEqual(VolumeBarLayout(v(1.5, 0, .below)).text, "1,5 prévue · en dessous")
-        let above = VolumeBarLayout(v(24, 0, .above))
-        XCTAssertEqual(above.text, "24 prévues · au-dessus")
-        XCTAssertEqual(above.planned, 1, "échelle étendue au prévu : jamais de débordement")
-        XCTAssertEqual(above.zone, (8.0 / 24)...(16.0 / 24))
+        XCTAssertEqual(VolumeBarLayout(v(4, 0, .below), scale: 20).text, "4 prévues · en dessous")
+        XCTAssertEqual(VolumeBarLayout(v(1.5, 0, .below), scale: 20).text, "1,5 prévue · en dessous")
+        XCTAssertEqual(VolumeBarLayout(v(24, 0, .above), scale: 24).text, "24 prévues · au-dessus")
+        XCTAssertEqual(VolumeBarLayout(v(4, 30, .below), scale: 20).done, 1, "fait au-delà : repère en bout de barre")
+    }
+
+    /// Une seule échelle pour toutes les barres : les longueurs se comparent d'un muscle à l'autre.
+    func test_volumeBar_commonScale_maxOfLargestMRVAndLargestPlanned() {
+        let chest = WeeklyMuscleVolume(muscle: "Pectoraux", planned: 15, done: 6, mev: 8, mav: 16, mrv: 22, tracked: true, status: .within)
+        let traps = WeeklyMuscleVolume(muscle: "Trapèzes", planned: 5, done: 2, mev: 4, mav: 12, mrv: 16, tracked: true, status: .within)
+        let neck = WeeklyMuscleVolume(muscle: "Cou", planned: 2, done: 0, mev: 4, mav: 10, mrv: 40, tracked: false, status: nil)
+        XCTAssertEqual(VolumeBarLayout.scale([chest, traps, neck]), 22, "plus grand MRV des muscles suivis")
+        let shoulders = WeeklyMuscleVolume(muscle: "Épaules", planned: 26, done: 0, mev: 8, mav: 18, mrv: 24, tracked: true, status: .above)
+        let scale = VolumeBarLayout.scale([chest, traps, shoulders])
+        XCTAssertEqual(scale, 26, "plus grand prévu s'il dépasse le MRV")
+        XCTAssertEqual(VolumeBarLayout(chest, scale: scale).planned, 15.0 / 26)
+        XCTAssertEqual(VolumeBarLayout(traps, scale: scale).planned, 5.0 / 26, "même échelle : 5 séries = 1/3 de 15")
+        XCTAssertEqual(VolumeBarLayout(shoulders, scale: scale).planned, 1)
+        XCTAssertEqual(VolumeBarLayout.scale([]), 1)
     }
 
     func test_volumeBar_untrackedGreyedWithoutZone_hiddenWhenEmpty() {
         let neck = WeeklyMuscleVolume(muscle: "Cou", planned: 2, done: 1, mev: 4, mav: 10, mrv: 14, tracked: false, status: nil)
-        let layout = VolumeBarLayout(neck)
+        let layout = VolumeBarLayout(neck, scale: 14)
         XCTAssertNil(layout.zone)
         XCTAssertEqual(layout.tone, .untracked)
         XCTAssertEqual(layout.text, "2 prévues · non suivi")

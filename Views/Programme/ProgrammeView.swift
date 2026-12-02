@@ -806,9 +806,11 @@ struct ProgrammeView: View {
     private func volumeCard(_ volume: WeeklyVolume) -> some View {
         // Muscles suivis (avec seuils) + travaillés cette semaine ; non suivi sans volume masqué.
         let unreadable = volume.unreadable.map { "\(SessionNameFormat.display($0.session)) · \($0.exercise)" }
+        let muscles = volume.displayedMuscles
+        let scale = VolumeBarLayout.scale(muscles)
         return VStack(alignment: .leading, spacing: 14) {
-            ForEach(volume.displayedMuscles) { muscle in
-                volumeRow(muscle)
+            ForEach(muscles) { muscle in
+                volumeRow(muscle, scale: scale)
             }
             if !unreadable.isEmpty {
                 Text("Non compté (schéma illisible) : \(unreadable.joined(separator: ", ")).")
@@ -833,8 +835,8 @@ struct ProgrammeView: View {
         }
     }
 
-    private func volumeRow(_ v: WeeklyMuscleVolume) -> some View {
-        let layout = VolumeBarLayout(v)
+    private func volumeRow(_ v: WeeklyMuscleVolume, scale: Double) -> some View {
+        let layout = VolumeBarLayout(v, scale: scale)
         let color = Self.volumeColor(layout.tone)
         let textColor: Color = (layout.tone == .below || layout.tone == .above) ? color : .appTextSecondary
         let zoneText = v.tracked ? (v.mev.flatMap { mev in v.mav.map { ", zone utile \(mev) à \($0)" } } ?? "") : ", non suivi"

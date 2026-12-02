@@ -1421,7 +1421,7 @@ enum CycleDeloadAction: Equatable {
     }
 }
 
-/// Ligne de volume : fractions de la barre (échelle propre à la ligne), zone utile MEV → MAV,
+/// Ligne de volume : fractions de la barre (échelle COMMUNE à toutes les lignes), zone utile MEV → MAV,
 /// statut serveur en texte. Muscle non suivi : ni zone ni statut.
 struct VolumeBarLayout: Equatable {
     enum Tone: Equatable { case below, within, above, untracked, unknown }
@@ -1434,15 +1434,21 @@ struct VolumeBarLayout: Equatable {
     let tone: Tone
     let text: String
 
-    init(_ v: WeeklyMuscleVolume) {
-        let scale = max(Double(v.mrv ?? v.mav ?? 0), v.planned, v.done, 1)
+    /// Échelle commune : le plus grand MRV affiché (muscles suivis) ou le plus grand prévu,
+    /// pour que les longueurs se comparent d'un muscle à l'autre.
+    static func scale(_ muscles: [WeeklyMuscleVolume]) -> Double {
+        let ceiling = muscles.filter(\.tracked).compactMap { $0.mrv ?? $0.mav }.max() ?? 0
+        return max(Double(ceiling), muscles.map(\.planned).max() ?? 0, 1)
+    }
+
+    init(_ v: WeeklyMuscleVolume, scale: Double) {
         if v.tracked, let mev = v.mev, let mav = v.mav, mev <= mav {
             zone = (Double(mev) / scale)...(Double(mav) / scale)
         } else {
             zone = nil
         }
-        planned = v.planned / scale
-        done = v.done / scale
+        planned = min(v.planned / scale, 1)
+        done = min(v.done / scale, 1)   // fait au-delà de l'échelle : repère en bout de barre
         let status: String?
         if !v.tracked {
             tone = .untracked; status = "non suivi"
