@@ -3,20 +3,23 @@ Cross-Correlation Insights — api/correlations.py
 
 Charge les données en une seule passe par source, construit un index
 par date, calcule Pearson r pour 11 paires de métriques, et retourne
-uniquement les corrélations significatives (|r| >= 0.35, n >= 5).
+uniquement les corrélations significatives (|r| >= 0.35, n >= 20).
 
 Paires analysées :
-  sleep_hours    → rpe (J+1)
-  sleep_quality  → rpe (J+1)
-  hrv            → rpe (J+1)
-  hrv            → session_volume (J+1)
+  sleep_hours    → rpe (même jour)
+  sleep_quality  → rpe (même jour)
+  hrv            → rpe (même jour)
+  hrv            → session_volume (même jour)
   mood_score     → rpe (même jour)
   soreness       → rpe (même jour)
   protein        → soreness (J+1)
-  resting_hr     → rpe (J+1)         [fatigue → perf]
+  resting_hr     → rpe (même jour)   [fatigue → perf]
   sleep_hours    → hrv (même jour)   [récup nocturne → HRV]
   resting_hr     → hrv (même jour)   [signal surmenage]
   active_energy  → soreness (J+1)    [dépense → courbatures]
+
+Datation : sommeil, HRV et FC repos datés J décrivent la nuit qui finit le matin de J
+(et la mesure de ce matin) → décalage 0 vers la séance de J.
 """
 
 from __future__ import annotations
@@ -31,24 +34,23 @@ from utils import _today_mtl
 # ── Catalogue des paires ──────────────────────────────────────────────────────
 # (id, label, x_key, y_key, lag_days, sf_icon, color)
 _PAIRS = [
-    ("sleep_rpe",    "Sommeil → Performance",       "sleep_hours",   "rpe",            1, "moon.zzz.fill",          "blue"),
-    ("sleep_q_rpe",  "Qualité Sommeil → RPE",       "sleep_quality", "rpe",            1, "bed.double.fill",        "indigo"),
-    ("hrv_rpe",      "HRV → Performance",           "hrv",           "rpe",            1, "waveform.path.ecg",      "green"),
-    ("hrv_volume",   "HRV → Volume",                "hrv",           "session_volume", 1, "waveform.path.ecg",      "teal"),
+    ("sleep_rpe",    "Sommeil → Performance",       "sleep_hours",   "rpe",            0, "moon.zzz.fill",          "blue"),
+    ("sleep_q_rpe",  "Qualité Sommeil → RPE",       "sleep_quality", "rpe",            0, "bed.double.fill",        "indigo"),
+    ("hrv_rpe",      "HRV → Performance",           "hrv",           "rpe",            0, "waveform.path.ecg",      "green"),
+    ("hrv_volume",   "HRV → Volume",                "hrv",           "session_volume", 0, "waveform.path.ecg",      "teal"),
     ("mood_rpe",     "Humeur → Performance",        "mood_score",    "rpe",            0, "face.smiling",           "yellow"),
     ("soreness_rpe", "Courbatures → RPE",           "soreness",      "rpe",            0, "bolt.heart.fill",        "orange"),
     ("protein_sore", "Protéines → Récupération",    "protein",       "soreness",       1, "fork.knife",             "purple"),
-    ("rhr_rpe",      "FC Repos → Performance",      "resting_hr",    "rpe",            1, "heart.fill",             "red"),
+    ("rhr_rpe",      "FC Repos → Performance",      "resting_hr",    "rpe",            0, "heart.fill",             "red"),
     ("sleep_hrv",      "Sommeil → HRV",                "sleep_hours",   "hrv",            0, "waveform.path.ecg",      "cyan"),
     ("rhr_hrv",        "FC Repos ↔ HRV",               "resting_hr",    "hrv",            0, "heart.text.square.fill", "pink"),
     ("energy_sore",    "Énergie Active → Courbatures", "active_energy", "soreness",       1, "flame.fill",             "orange"),
     # Nouvelles corrélations — données déjà collectées
-    ("energy_pre_rpe", "Énergie pré-séance → RPE",     "energy_pre",    "rpe",            0, "bolt.fill",              "yellow"),
-    ("energy_pre_vol", "Énergie pré-séance → Volume",  "energy_pre",    "session_volume", 0, "bolt.fill",              "orange"),
+    # (paires workout_sessions.energy_pre retirées : défaut 3 avant le 29 nov., jamais chargé ici)
     ("pss_rpe",        "Stress PSS → Performance",     "pss_score",     "rpe",            3, "brain.head.profile",     "purple"),
     ("mood_volume",    "Humeur → Volume séance",        "mood_score",    "session_volume", 0, "face.smiling.fill",      "teal"),
     ("soreness_vol",   "Courbatures → Volume (seuil)", "soreness",      "session_volume", 0, "bolt.heart.fill",        "red"),
-    ("sleep_volume",   "Sommeil → Volume séance",      "sleep_hours",   "session_volume", 1, "moon.fill",              "indigo"),
+    ("sleep_volume",   "Sommeil → Volume séance",      "sleep_hours",   "session_volume", 0, "moon.fill",              "indigo"),
     # Spirit pillar
     ("meditate_rpe",          "Méditation → Performance",        "meditation_done", "rpe",            0, "brain.head.profile", "teal"),
     ("breathwork_volume",     "Breathwork → Volume séance",      "breathwork_done", "session_volume", 0, "wind",               "cyan"),
@@ -60,7 +62,7 @@ _PAIRS = [
 ]
 
 MIN_R = 0.35   # seuil de signification
-MIN_N = 5      # points minimum par paire
+MIN_N = 20     # jours communs minimum par paire
 
 
 # ── Chargement des données (4 lectures relationnelles) ─────────────────────────
@@ -252,7 +254,7 @@ def _describe(pair_id: str, r: float, xs: list[float], ys: list[float]) -> str:
         sign = "+" if delta > 0 else ""
         return (
             f"Quand tu dors < {threshold}h, ton RPE monte de "
-            f"{sign}{delta} pts le lendemain (r={r:+.2f}, n={n})"
+            f"{sign}{delta} pts en séance le jour même (r={r:+.2f}, n={n})"
         )
     if pair_id == "sleep_q_rpe":
         threshold = round(median_x, 1)
@@ -260,20 +262,20 @@ def _describe(pair_id: str, r: float, xs: list[float], ys: list[float]) -> str:
         sign = "+" if delta > 0 else ""
         return (
             f"Qualité sommeil < {threshold}/10 → RPE {sign}{delta} pts "
-            f"le lendemain (r={r:+.2f}, n={n})"
+            f"en séance le jour même (r={r:+.2f}, n={n})"
         )
     if pair_id == "hrv_rpe":
         delta = round(avg_high - avg_low, 1)
         sign = "+" if delta > 0 else ""
         return (
-            f"HRV élevé → RPE {sign}{delta} pts le lendemain "
+            f"HRV élevé → RPE {sign}{delta} pts en séance le jour même "
             f"(r={r:+.2f}, n={n})"
         )
     if pair_id == "hrv_volume":
         delta = round(avg_high - avg_low, 0)
         sign = "+" if delta > 0 else ""
         return (
-            f"HRV élevé → volume {sign}{int(delta)} lbs de plus le lendemain "
+            f"HRV élevé → volume {sign}{int(delta)} lbs de plus le jour même "
             f"(r={r:+.2f}, n={n})"
         )
     if pair_id == "mood_rpe":
@@ -304,7 +306,7 @@ def _describe(pair_id: str, r: float, xs: list[float], ys: list[float]) -> str:
         sign = "+" if delta > 0 else ""
         return (
             f"FC repos > {threshold} bpm → RPE {sign}{delta} pts "
-            f"le lendemain (r={r:+.2f}, n={n})"
+            f"en séance le jour même (r={r:+.2f}, n={n})"
         )
     if pair_id == "sleep_hrv":
         threshold = round(median_x, 1)
@@ -328,22 +330,6 @@ def _describe(pair_id: str, r: float, xs: list[float], ys: list[float]) -> str:
         return (
             f"> {threshold} kcal actives → courbatures {sign}{delta} pts "
             f"le lendemain (r={r:+.2f}, n={n})"
-        )
-    if pair_id == "energy_pre_rpe":
-        delta = round(avg_high - avg_low, 1)
-        sign = "+" if delta > 0 else ""
-        threshold = round(median_x, 1)
-        return (
-            f"Énergie pré-séance ≥ {threshold}/5 → RPE {sign}{delta} pts "
-            f"en séance (r={r:+.2f}, n={n})"
-        )
-    if pair_id == "energy_pre_vol":
-        delta = round(avg_high - avg_low, 0)
-        sign = "+" if delta > 0 else ""
-        threshold = round(median_x, 1)
-        return (
-            f"Énergie pré-séance ≥ {threshold}/5 → volume {sign}{int(delta)} lbs "
-            f"en séance (r={r:+.2f}, n={n})"
         )
     if pair_id == "pss_rpe":
         threshold = int(round(median_x, 0))
@@ -375,7 +361,7 @@ def _describe(pair_id: str, r: float, xs: list[float], ys: list[float]) -> str:
         sign = "+" if delta > 0 else ""
         return (
             f"Dormir ≥ {threshold}h → volume {sign}{int(delta)} lbs "
-            f"de plus le lendemain (r={r:+.2f}, n={n})"
+            f"de plus le jour même (r={r:+.2f}, n={n})"
         )
     if pair_id == "meditate_rpe":
         delta = round(avg_high - avg_low, 1)
