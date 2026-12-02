@@ -75,5 +75,41 @@ class DataTests(unittest.TestCase):
                 c.load_series("2026-12-01")
 
 
+class StatsTests(unittest.TestCase):
+    def test_spearman_ranks_and_ties(self):
+        self.assertAlmostEqual(c.spearman([1, 2, 3, 4, 5], [10, 20, 30, 40, 50]), 1.0)
+        self.assertAlmostEqual(c.spearman([1, 2, 3, 4, 5], [1, 4, 9, 16, 25]), 1.0)   # monotone non linéaire
+        self.assertAlmostEqual(c.spearman([1, 2, 3, 4, 5], [5, 4, 3, 2, 1]), -1.0)
+        self.assertEqual(c._ranks([3, 1, 3, 2]), [3.5, 1.0, 3.5, 2.0])
+        self.assertIsNone(c.spearman([1, 1, 1, 1], [1, 2, 3, 4]))
+
+    def test_p_value_matches_student_t(self):
+        # rho 0,5, n 20 → t = 2,449, 18 ddl → p ≈ 0,0248 (référence scipy.stats.t)
+        self.assertAlmostEqual(c.spearman_p(0.5, 20), 0.0248, places=3)
+        self.assertAlmostEqual(c.spearman_p(0.0, 30), 1.0, places=6)
+        self.assertAlmostEqual(c.spearman_p(0.3, 50), 0.0343, places=3)
+
+    def test_benjamini_hochberg(self):
+        qs = c.benjamini_hochberg([0.01, 0.04, 0.03, 0.20])
+        self.assertEqual([round(q, 4) for q in qs], [0.04, 0.0533, 0.0533, 0.2])
+
+    def test_stability_requires_same_sign_in_both_halves(self):
+        up = [(f"d{i:03d}", float(i), float(i)) for i in range(20)]
+        down = [(f"d{i:03d}", float(i), float(-i)) for i in range(20, 40)]
+        self.assertTrue(c.stability(up + up)["stable"])
+        flip = c.stability(up + down)
+        self.assertFalse(flip["stable"])
+        self.assertGreater(flip["rho_first_half"], 0)
+        self.assertLess(flip["rho_second_half"], 0)
+
+    def test_compare_groups_threshold_or_median(self):
+        pts = [(str(i), x, y) for i, (x, y) in enumerate([(5.5, 9)] * 6 + [(7.5, 8)] * 6)]
+        g = c.compare_groups(pts, 6.5)
+        self.assertEqual((g["threshold_source"], g["low_mean"], g["high_mean"], g["diff"]), ("pair", 9.0, 8.0, -1.0))
+        self.assertAlmostEqual(g["diff_pct"], -11.11, places=2)
+        self.assertEqual(c.compare_groups(pts, None)["threshold_source"], "median")
+        self.assertIsNone(c.compare_groups(pts, 9.0))                      # groupe haut vide
+
+
 if __name__ == "__main__":
     unittest.main()

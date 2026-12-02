@@ -25,6 +25,7 @@ Datation : sommeil, HRV et FC repos datés J décrivent la nuit qui finit le mat
 from __future__ import annotations
 
 import math
+import statistics
 from datetime import date as date_cls, timedelta
 from typing import Optional
 
@@ -631,3 +632,124 @@ def paired(series: dict[str, dict[str, float]], pair: Pair) -> list[tuple[str, f
         if yd in ys:
             out.append((d, xs[d], ys[yd]))
     return out
+
+
+# ── V2 · Statistiques (étape 3) ───────────────────────────────────────────────
+# Sans scipy (absent des dépendances Vercel) : rangs moyens, t de Student via la bêta incomplète.
+
+def _ranks(values: list[float]) -> list[float]:
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = (i + j) / 2 + 1      # ex æquo : rang moyen
+        i = j + 1
+    return ranks
+
+
+def spearman(xs: list[float], ys: list[float]) -> float | None:
+    """rho de Spearman (Pearson sur les rangs) ; None si une série est constante."""
+    if len(xs) < 3:
+        return None
+    rx, ry = _ranks(xs), _ranks(ys)
+    n = len(rx)
+    mx, my = sum(rx) / n, sum(ry) / n
+    sxy = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    sxx = sum((a - mx) ** 2 for a in rx)
+    syy = sum((b - my) ** 2 for b in ry)
+    if sxx == 0 or syy == 0:
+        return None
+    return sxy / math.sqrt(sxx * syy)
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    """Fraction continue de la bêta incomplète (Numerical Recipes)."""
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c, d = 1.0, 1.0 - qab * x / qap
+    d = 1.0 / (d if abs(d) > 1e-300 else 1e-300)
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d; d = 1.0 / (d if abs(d) > 1e-300 else 1e-300)
+        c = 1.0 + aa / c; c = c if abs(c) > 1e-300 else 1e-300
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d; d = 1.0 / (d if abs(d) > 1e-300 else 1e-300)
+        c = 1.0 + aa / c; c = c if abs(c) > 1e-300 else 1e-300
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 1e-12:
+            break
+    return h
+
+
+def _betai(a: float, b: float, x: float) -> float:
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    bt = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1.0 - x))
+    if x < (a + 1.0) / (a + b + 2.0):
+        return bt * _betacf(a, b, x) / a
+    return 1.0 - bt * _betacf(b, a, 1.0 - x) / b
+
+
+def spearman_p(rho: float, n: int) -> float:
+    """p bilatéral : t = rho·√((n−2)/(1−rho²)), loi de Student à n−2 ddl."""
+    if abs(rho) >= 1.0:
+        return 0.0
+    df = n - 2
+    t2 = rho * rho * df / (1.0 - rho * rho)
+    return _betai(df / 2.0, 0.5, df / (df + t2))
+
+
+def benjamini_hochberg(ps: list[float]) -> list[float]:
+    """q-values de Benjamini-Hochberg, dans l'ordre des p reçus."""
+    m = len(ps)
+    order = sorted(range(m), key=lambda i: ps[i])
+    qs = [0.0] * m
+    running = 1.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]
+        running = min(running, ps[i] * m / rank)
+        qs[i] = running
+    return qs
+
+
+STABILITY_MIN_RHO = 0.1
+
+
+def stability(points: list[tuple[str, float, float]]) -> dict:
+    """Même signe sur la 1re et la 2e moitié chronologique, |rho| ≥ 0,1 dans chacune."""
+    half = len(points) // 2
+    first, second = points[:half], points[half:]
+    r1 = spearman([p[1] for p in first], [p[2] for p in first])
+    r2 = spearman([p[1] for p in second], [p[2] for p in second])
+    stable = (r1 is not None and r2 is not None and abs(r1) >= STABILITY_MIN_RHO
+              and abs(r2) >= STABILITY_MIN_RHO and (r1 > 0) == (r2 > 0))
+    return {"stable": stable,
+            "rho_first_half": round(r1, 3) if r1 is not None else None,
+            "rho_second_half": round(r2, 3) if r2 is not None else None}
+
+
+GROUP_MIN_N = 5
+
+
+def compare_groups(points: list[tuple[str, float, float]], threshold: float | None) -> dict | None:
+    """Résultat moyen sous / au-dessus du seuil de la paire (ou de la médiane personnelle)."""
+    xs = [p[1] for p in points]
+    cut, source = (threshold, "pair") if threshold is not None else (statistics.median(xs), "median")
+    low = [p[2] for p in points if p[1] < cut]
+    high = [p[2] for p in points if p[1] >= cut]
+    if len(low) < GROUP_MIN_N or len(high) < GROUP_MIN_N:
+        return None
+    lm, hm = statistics.fmean(low), statistics.fmean(high)
+    diff = hm - lm
+    return {"threshold": cut, "threshold_source": source,
+            "low_mean": lm, "low_n": len(low), "high_mean": hm, "high_n": len(high),
+            "diff": diff, "diff_pct": (diff / lm * 100.0) if lm else None}
