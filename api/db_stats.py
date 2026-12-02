@@ -384,7 +384,7 @@ def get_one_rm_trend(days: int = 84, weights: dict | None = None,
 
 
 
-def get_nutrition_daily_full(days: int = 60) -> list[dict]:
+def get_nutrition_daily_full(days: int = 60, *, strict: bool = False) -> list[dict]:
     """Return daily aggregates for the last N days.
 
     Chaque jour expose : date, calories, proteines, source + traçabilité pct.
@@ -392,8 +392,11 @@ def get_nutrition_daily_full(days: int = 60) -> list[dict]:
     coupé). source = "estimated" si une entrée source="estimated_percent"
     existe pour la date (replace_day_with_estimate garantit atomicité : 1
     entrée par jour estimé), "detailed" sinon.
+    strict=True : base indisponible ou erreur → exception (jamais [] confondu avec « aucun repas »).
     """
     if db_core._client is None or db_core.MODE == "OFFLINE":
+        if strict:
+            raise RuntimeError("nutrition_entries unavailable")
         return []
 
     def _do() -> list[dict]:
@@ -443,8 +446,12 @@ def get_nutrition_daily_full(days: int = 60) -> list[dict]:
                 return _do()
             except Exception as e2:
                 db_core.logger.error("get_nutrition_daily_full retry: %s", e2)
+                if strict:
+                    raise
                 return []
         db_core.logger.error("get_nutrition_daily_full error: %s", e)
+        if strict:
+            raise
         return []
 
 

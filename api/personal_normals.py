@@ -134,6 +134,7 @@ def get_normals(target_date: str | None = None) -> dict:
     target_date = target_date or today
     span = (date_cls.fromisoformat(today) - date_cls.fromisoformat(target_date)).days + WINDOW_DAYS + 1
     # ponytail: lecture des N dernières lignes puis filtre en mémoire ; requête datée si l'historique explose.
-    recovery  = db.get_recovery_logs(limit=max(span, WINDOW_DAYS + 1)) or []
-    nutrition = db.get_nutrition_daily_full(days=max(span, WINDOW_DAYS + 1)) or []
+    # Lectures strictes : une erreur base remonte (route → 503), jamais « pas encore de normale ».
+    recovery  = db.get_recovery_logs(limit=max(span, WINDOW_DAYS + 1), strict=True)
+    nutrition = db.get_nutrition_daily_full(days=max(span, WINDOW_DAYS + 1), strict=True)
     return compute_normals(target_date, recovery, nutrition, today=today)

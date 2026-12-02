@@ -142,7 +142,13 @@ def api_health_normals():
         return jsonify({"error": "date invalide (YYYY-MM-DD)"}), 400
     if target > date.fromisoformat(_today_mtl()):
         return jsonify({"error": "date future"}), 400
-    return jsonify(get_normals(target.isoformat()))
+    try:
+        return jsonify(get_normals(target.isoformat()))
+    except Exception as e:
+        import logging
+        logging.getLogger("trainingos.normals").error("health/normals %s : lecture impossible : %s", target, e)
+        return jsonify({"error": "normals_unavailable",
+                        "message": "Données santé illisibles — réessaie."}), 503
 
 
 @wellness_recovery_bp.route("/api/health/weekly_summary")

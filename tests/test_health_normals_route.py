@@ -3,7 +3,7 @@ import os
 import sys
 import unittest
 from datetime import date, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from flask import Flask
 
@@ -52,6 +52,36 @@ class HealthNormalsRouteTests(unittest.TestCase):
     def test_invalid_or_future_date_rejected(self):
         self.assertEqual(self.client.get("/api/health/normals?date=nope").status_code, 400)
         self.assertEqual(self.client.get("/api/health/normals?date=2026-12-02").status_code, 400)
+
+    def test_db_error_is_503_never_insufficient_history(self):
+        for target in ("get_recovery_logs", "get_nutrition_daily_full"):
+            with self.subTest(source=target), patch.object(db, target, side_effect=RuntimeError("down")):
+                r = self.client.get("/api/health/normals?date=2026-11-30")
+                self.assertEqual(r.status_code, 503)
+                self.assertEqual(r.get_json()["error"], "normals_unavailable")
+
+    def test_reads_are_strict(self):
+        self.client.get("/api/health/normals")
+        db.get_recovery_logs.assert_called_once()
+        self.assertTrue(db.get_recovery_logs.call_args.kwargs["strict"])
+        self.assertTrue(db.get_nutrition_daily_full.call_args.kwargs["strict"])
+
+
+class StrictReadsTests(unittest.TestCase):
+    """strict=True : erreur base → exception ; strict=False garde l'ancien [] (autres lecteurs)."""
+
+    def test_strict_raises_default_swallows(self):
+        import db_body, db_core, db_stats
+        boom = MagicMock()
+        boom.table.side_effect = RuntimeError("down")
+        with patch.object(db_core, "_client", boom), patch.object(db_core, "MODE", "ONLINE"), \
+             patch.object(db_core, "_is_disconnect", return_value=False):
+            self.assertEqual(db_body.get_recovery_logs(), [])
+            self.assertEqual(db_stats.get_nutrition_daily_full(), [])
+            with self.assertRaises(RuntimeError):
+                db_body.get_recovery_logs(strict=True)
+            with self.assertRaises(RuntimeError):
+                db_stats.get_nutrition_daily_full(strict=True)
 
 
 if __name__ == "__main__":

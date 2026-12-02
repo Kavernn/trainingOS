@@ -220,9 +220,12 @@ def delete_hiit_log_by_id(hiit_id: str) -> bool:
 # Recovery logs
 # ---------------------------------------------------------------------------
 
-def get_recovery_logs(limit: int = 100) -> List[dict]:
-    """Return recovery log entries, newest first."""
+def get_recovery_logs(limit: int = 100, *, strict: bool = False) -> List[dict]:
+    """Return recovery log entries, newest first.
+    strict=True : base indisponible ou erreur → exception (jamais [] confondu avec « aucune donnée »)."""
     if db_core._client is None or db_core.MODE == "OFFLINE":
+        if strict:
+            raise RuntimeError("recovery_logs unavailable")
         return []
     def _fetch():
         return (
@@ -240,8 +243,12 @@ def get_recovery_logs(limit: int = 100) -> List[dict]:
                 return _fetch().data or []
             except Exception as e2:
                 db_core.logger.error("get_recovery_logs retry error: %s", e2)
+                if strict:
+                    raise
                 return []
         db_core.logger.error("get_recovery_logs error: %s", e)
+        if strict:
+            raise
         return []
 
 
