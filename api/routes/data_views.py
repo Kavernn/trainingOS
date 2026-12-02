@@ -419,6 +419,7 @@ def api_programme_data():
     from planner import load_program, get_week_schedule
     from inventory import load_inventory, add_exercise
     from blocks import get_strength_exercises, get_strength_exercise_meta
+    from session_names import session_durations
 
     active_program_id = _db.get_active_program_id()
     program_id = request.args.get("program_id") or active_program_id
@@ -519,6 +520,10 @@ def api_programme_data():
         # Miroir du champ dashboard — ProgrammeVM charge programme_data et lit ici,
         # évite un fetch dashboard séparé pour la card Mésocycle.
         "cycle_start_date":    _db.get_cycle_start_date(program_id),
+        # Lot 7 : durée réelle moyenne (3 dernières dates) par nom canonique ; séance
+        # sans historique mesuré absente → l'app affiche l'estimation, libellée comme telle.
+        # ponytail: 200 dernières séances (~3 mois) ; une séance plus ancienne retombe sur l'estimation.
+        "session_durations":   session_durations(_db.get_workout_sessions(limit=200)),
     })
 
 
