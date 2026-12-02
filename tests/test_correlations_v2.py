@@ -150,6 +150,22 @@ class StatsTests(unittest.TestCase):
         self.assertGreater(flip["rho_first_half"], 0)
         self.assertLess(flip["rho_second_half"], 0)
 
+    def test_median_threshold_is_readable(self):
+        cases = [(80.4, "bpm", 80), (6.61, "h", 6.5), (2437.0, "kcal", 2400), (11523, "pas", 11500),
+                 (19970, "lbs", 20000), (173.0, "g", 175), (6.3, "/10", 6.5), (45.4, "ms", 45)]
+        for v, unit, want in cases:
+            with self.subTest(unit):
+                self.assertEqual(c.readable_threshold(v, unit), want)
+        self.assertEqual(c.fmt_threshold(80.0, "bpm"), "80 bpm")
+        self.assertEqual(c.fmt_threshold(6.5, "h"), "6 h 30")
+        self.assertEqual(c.fmt_threshold(2400.0, "kcal"), "2\u202f400 kcal")
+        self.assertEqual(c.fmt_threshold(6.5, "/10"), "6,5/10")
+        # Les groupes sont faits avec le seuil arrondi (celui qu'on affiche).
+        pts = [(f"d{i}", 78.0 + i * 0.3, float(i)) for i in range(20)]   # médiane 80,85 → 81
+        g = c.compare_groups(pts, None, "bpm")
+        self.assertEqual(g["threshold"], 81)
+        self.assertEqual(g["low_n"], sum(1 for p in pts if p[1] < 81))
+
     def test_compare_groups_threshold_or_median(self):
         pts = [(str(i), x, y) for i, (x, y) in enumerate([(5.5, 9)] * 6 + [(7.5, 8)] * 6)]
         g = c.compare_groups(pts, 6.5)

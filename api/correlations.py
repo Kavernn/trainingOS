@@ -323,10 +323,24 @@ def stability(points: list[tuple[str, float, float]]) -> dict:
 GROUP_MIN_N = 5
 
 
-def compare_groups(points: list[tuple[str, float, float]], threshold: float | None) -> dict | None:
-    """Résultat moyen sous / au-dessus du seuil de la paire (ou de la médiane personnelle)."""
+# Pas d'arrondi du seuil médian par unité : un seuil lisible (« sous 80 bpm », « sous 2 400 kcal »).
+THRESHOLD_STEP = {"h": 0.25, "bpm": 1, "ms": 1, "kcal": 100, "pas": 500, "lbs": 1000, "g": 5, "/10": 0.5}
+
+
+def readable_threshold(v: float, unit: str | None) -> float:
+    step = THRESHOLD_STEP.get(unit or "", 1)
+    return round(round(v / step) * step, 2)
+
+
+def compare_groups(points: list[tuple[str, float, float]], threshold: float | None,
+                   unit: str | None = None) -> dict | None:
+    """Résultat moyen sous / au-dessus du seuil de la paire (ou de la médiane personnelle, arrondie
+    à une valeur lisible pour l'unité du prédicteur ; les groupes sont faits avec ce seuil arrondi)."""
     xs = [p[1] for p in points]
-    cut, source = (threshold, "pair") if threshold is not None else (statistics.median(xs), "median")
+    if threshold is not None:
+        cut, source = threshold, "pair"
+    else:
+        cut, source = readable_threshold(statistics.median(xs), unit), "median"
     low = [p[2] for p in points if p[1] < cut]
     high = [p[2] for p in points if p[1] >= cut]
     if len(low) < GROUP_MIN_N or len(high) < GROUP_MIN_N:
@@ -379,7 +393,7 @@ def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = 
         rho = spearman([p[1] for p in pts], [p[2] for p in pts])
         if rho is None:
             continue
-        groups = compare_groups(pts, pair.threshold)
+        groups = compare_groups(pts, pair.threshold, VARIABLES.get(pair.x, ("", ""))[1])
         rows.append({"pair": pair, "points": pts, "n": len(pts), "rho": rho, "p": spearman_p(rho, len(pts)),
                      **stability(pts), "groups": groups, "practical": _practical(pair, groups)})
     for row, q in zip(rows, benjamini_hochberg([r["p"] for r in rows])):
@@ -413,10 +427,11 @@ def fmt_value(v: float, unit: str) -> str:
 
 
 def fmt_threshold(v: float, unit: str) -> str:
-    if unit in ("/10", "/100"):
-        n = _fr_number(v)
-        return f"{n[:-2] if n.endswith(',0') else n}{unit}"   # seuil entier : « 6/10 »
-    return fmt_value(v, unit)
+    if unit == "h":
+        return fmt_value(v, unit)
+    n = _fr_number(v)
+    n = n[:-2] if n.endswith(",0") else n                     # seuil entier : « 6/10 », « 80 bpm »
+    return f"{n}{unit}" if unit in ("/10", "/100") else f"{n} {unit}"
 
 
 def group_labels(pair: Pair, threshold: float) -> tuple[str, str]:
