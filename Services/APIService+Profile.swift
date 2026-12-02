@@ -132,6 +132,8 @@ extension APIService {
         if let v = snapshot.hrEvening     { body["hr_evening"]      = Int(v) }
         if let v = snapshot.bedtime       { body["bedtime"]         = v }
         if let v = snapshot.wakeTime      { body["wake_time"]       = v }
+        if let v = snapshot.spo2          { body["spo2"]            = v }   // %, migration 118
+        if let v = snapshot.wristTemp     { body["wrist_temp"]      = v }   // °C absolu
         let workouts: [[String: Any]] = snapshot.workouts.map { w in
             var entry: [String: Any] = ["type": w.type, "duration_min": w.durationMin]
             if let v = w.distanceKm { entry["distance_km"] = v }

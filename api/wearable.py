@@ -44,7 +44,7 @@ def register_routes(app):
         wearable_recovery: dict = {}
         for key in ("steps", "sleep_hours", "resting_hr", "hrv", "active_energy",
                     "hr_morning", "hr_post_workout", "hr_evening",
-                    "bedtime", "wake_time"):
+                    "bedtime", "wake_time", "spo2", "wrist_temp"):
             if data.get(key) is not None:
                 wearable_recovery[key] = data[key]
 

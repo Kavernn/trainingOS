@@ -227,7 +227,7 @@ def get_recovery_logs(limit: int = 100) -> List[dict]:
     def _fetch():
         return (
             db_core._client.table("recovery_logs")
-            .select("date, sleep_hours, sleep_quality, resting_hr, hrv, steps, soreness, fatigue_perceived, active_energy, hr_morning, hr_post_workout, hr_evening, energy_pre, bedtime, wake_time, source, notes")
+            .select("date, sleep_hours, sleep_quality, resting_hr, hrv, steps, soreness, fatigue_perceived, active_energy, hr_morning, hr_post_workout, hr_evening, energy_pre, bedtime, wake_time, spo2, wrist_temp, source, notes")
             .order("date", desc=True)
             .limit(limit)
             .execute()
@@ -286,7 +286,8 @@ def _upsert_recovery_log_raw(data: dict) -> bool:
 # notes) ne sont jamais écrits par HealthKit.
 HK_RECOVERY_FIELDS = ("steps", "sleep_hours", "resting_hr", "hrv", "active_energy",
                       "hr_morning", "hr_post_workout", "hr_evening",
-                      "bedtime", "wake_time")
+                      "bedtime", "wake_time",
+                      "spo2", "wrist_temp")   # migration 118 : % et °C absolus
 # Cumulatifs : croissent toute la journée → toujours réécrits par la synchro, même s'ils
 # figurent par erreur dans manual_fields.
 HK_CUMULATIVE_FIELDS = frozenset({"steps", "active_energy"})

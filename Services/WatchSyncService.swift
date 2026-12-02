@@ -155,11 +155,13 @@ class WatchSyncService: ObservableObject {
             let hrMorning    = await hk.fetchMorningHR(for: date)
             let hrPost       = await hk.fetchPostWorkoutHR(for: date)
             let hrEvening    = await hk.fetchEveningHR(for: date)
+            let spo2         = await hk.fetchSpO2(for: date)
+            let wristTemp    = await hk.fetchWristTemp(for: date)
             let snap = WearableSnapshot(date: t.date, steps: t.steps, sleepHours: sleepHours,
                                         restingHr: t.restingHr, hrv: hrv, activeEnergy: activeEnergy,
                                         bodyWeightLbs: nil, bodyFatPct: nil,
                                         hrMorning: hrMorning, hrPostWorkout: hrPost, hrEvening: hrEvening,
-                                        workouts: [], spo2: nil, wristTemp: nil,
+                                        workouts: [], spo2: spo2, wristTemp: wristTemp,
                                         bedtime: nil, wakeTime: nil)
             guard snap.steps != nil || snap.sleepHours != nil
                || snap.restingHr != nil || snap.hrv != nil
@@ -185,12 +187,15 @@ class WatchSyncService: ObservableObject {
             let activeEnergy = await hk.fetchActiveEnergy(for: date)
             let hrPost       = await hk.fetchPostWorkoutHR(for: date)
             let hrEvening    = await hk.fetchEveningHR(for: date)
-            guard steps != nil || activeEnergy != nil || hrPost != nil || hrEvening != nil else { continue }
+            let spo2         = await hk.fetchSpO2(for: date)
+            let wristTemp    = await hk.fetchWristTemp(for: date)
+            guard steps != nil || activeEnergy != nil || hrPost != nil || hrEvening != nil
+               || spo2 != nil || wristTemp != nil else { continue }
             let snap = WearableSnapshot(date: DateFormatter.isoDate.string(from: date), steps: steps,
                                         sleepHours: nil, restingHr: nil, hrv: nil,
                                         activeEnergy: activeEnergy, bodyWeightLbs: nil, bodyFatPct: nil,
                                         hrMorning: nil, hrPostWorkout: hrPost, hrEvening: hrEvening,
-                                        workouts: [], spo2: nil, wristTemp: nil,
+                                        workouts: [], spo2: spo2, wristTemp: wristTemp,
                                         bedtime: nil, wakeTime: nil)
             do {
                 try await APIService.shared.syncWearableData(snap)
