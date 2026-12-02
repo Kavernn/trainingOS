@@ -549,29 +549,26 @@ def _score_muscle_recovery(rec_logs: list | None = None) -> tuple[float, dict, d
 # ── Baseline personnelle + Verdict ────────────────────────────────────────────
 
 def _get_personal_baseline() -> dict:
-    """Calcule la baseline personnelle sur 28 jours glissants.
+    """Normale personnelle du score = « ta normale » (personal_normals) : moyenne ± 1 écart-type
+    sur les 30 jours précédant aujourd'hui (jour exclu), minimum 14 jours. Une seule normale :
+    celle qu'affiche Santé est celle qui fixe le verdict relatif.
 
-    Cold start (<14 jours de données) : retourne mean=None → seuils absolus.
+    Cold start (<14 jours de données) : mean=None → seuils absolus.
     """
-    today  = date_cls.fromisoformat(_today_mtl())
-    window = {(today - timedelta(days=i)).isoformat() for i in range(1, 29)}
-
+    from personal_normals import WINDOW_DAYS, band, window_dates
+    today = _today_mtl()
     try:
-        history = db.get_readiness_history(days=28) or []
-        scores  = [
-            float(r["score"]) for r in history
-            if r.get("score") is not None and str(r.get("date", ""))[:10] in window
-        ]
+        history = db.get_readiness_history(days=WINDOW_DAYS + 1) or []
     except Exception as e:
-        logger.exception("_get_baseline_stats failed: %s", e)
+        logger.exception("_get_personal_baseline failed: %s", e)
         return {"mean": None, "sd": None, "n": 0}
-
-    if len(scores) < 14:
+    window = set(window_dates(today))
+    scores = [float(r["score"]) for r in history
+              if r.get("score") is not None and str(r.get("date", ""))[:10] in window]
+    b = band(scores)
+    if b is None:
         return {"mean": None, "sd": None, "n": len(scores)}
-
-    mean = sum(scores) / len(scores)
-    sd   = (sum((x - mean) ** 2 for x in scores) / len(scores)) ** 0.5
-    return {"mean": round(mean, 1), "sd": round(sd, 1), "n": len(scores)}
+    return {**b, "n": len(scores)}
 
 
 def _verdict(
@@ -834,6 +831,61 @@ def _active_energy_modifier(rec_logs: list | None = None) -> tuple[float, bool]:
 _CACHE: dict = {}
 READINESS_CACHE_TTL_SECONDS = 5 * 60
 
+_VERDICT_LABEL = {"go": "Prêt", "moderate": "Modéré", "rest": "Repos"}
+
+# Module → indicateur brut de « ta normale » (personal_normals). Charge, récup musculaire,
+# nutrition et pattern n'ont pas de mesure du jour comparable : pas d'écart à la normale.
+_MODULE_INDICATOR = {
+    "hrv":            "hrv",
+    "rhr":            "resting_hr",
+    "sleep_quality":  "sleep_quality",
+    "sleep_duration": "sleep_hours",
+    "subjective":     "fatigue_perceived",
+}
+
+
+def _components(raw: list, composite: float, details: dict, rec_logs: list) -> list[dict]:
+    """Composants du score : valeur (score du module), poids, impact, écart à la normale.
+
+    impact = poids effectif × (score du module − composite) : la somme des impacts vaut 0 ;
+    négatif = « ce qui pèse », positif ou nul = « ce qui tient ». Calculé sur le composite
+    pondéré, avant le modificateur d'énergie active.
+    """
+    from personal_normals import compute_normals
+    today   = _today_mtl()
+    normals = {i["key"]: i for i in compute_normals(today, rec_logs, [], today=today)["indicators"]}
+    total_w = sum(w for _, s, w in raw if s is not None)
+    out = []
+    for key, s, w in raw:
+        eff    = (w / total_w) if (s is not None and total_w) else None
+        impact = round(eff * (s - composite), 1) if eff is not None else None
+        ind_key = _MODULE_INDICATOR.get(key)
+        if key == "subjective" and details.get("subjective", {}).get("signal") != "fatigue_perceived":
+            ind_key = None   # repli courbatures : pas un indicateur de « ta normale »
+        ind = normals.get(ind_key) if ind_key else None
+        indicator = None
+        if ind is not None:
+            mean = (ind["normal"] or {}).get("mean")
+            indicator = {
+                "key":            ind_key,
+                "value":          ind["value"],
+                "normal_mean":    mean,
+                "deviation":      round(ind["value"] - mean, 2) if (ind["value"] is not None and mean is not None) else None,
+                "status":         ind["status"],
+                "reference_days": ind["reference_days"],
+            }
+        out.append({
+            "key":              key,
+            "score":            round(s) if s is not None else None,
+            "weight":           w,
+            "effective_weight": round(eff, 3) if eff is not None else None,
+            "impact":           impact,
+            "side":             None if impact is None else ("weighs" if impact < 0 else "holds"),
+            "indicator":        indicator,
+        })
+    return out
+
+
 _INSUFFICIENT_WHY = "Pas de HRV, FC repos, sommeil ni ressenti aujourd'hui — fais ton check-in."
 
 
@@ -884,6 +936,7 @@ def compute() -> dict:
         _avail   = [(s, w) for _, s, w in _raw if s is not None]
         _total_w = sum(w for _, w in _avail)
 
+        components = None
         if insufficient:
             score = verdict = baseline = downgrade_reason = None
             is_relative, ae_applied = False, False
@@ -896,6 +949,7 @@ def compute() -> dict:
             verdict, is_relative, downgrade_reason = _verdict(
                 float(score), baseline, hrv_score=hrv_score, rhr_score=rhr_score
             )
+            components = _components(_raw, composite, {"subjective": sub_det}, rec_logs)
 
         def _mod_score(s: float | None) -> int | None:
             return round(s) if s is not None else None
@@ -950,6 +1004,16 @@ def compute() -> dict:
         data = {
             "score":                 score,
             "verdict":               verdict,
+            # Libellé en clair du verdict : le seuil vit ici (plus de « Bon » calculé dans iOS).
+            "verdict_label":         _VERDICT_LABEL.get(verdict) if verdict else None,
+            # Normale du score (moyenne ± 1 écart-type, 30 j, jour exclu) — la même que le verdict relatif.
+            "normal":                (None if insufficient or not baseline or baseline.get("mean") is None
+                                      else {k: baseline[k] for k in ("mean", "sd", "low", "high")}
+                                           | {"reference_days": baseline["n"]}),
+            "normal_reason":         (None if insufficient
+                                      else "insufficient_history" if not baseline or baseline.get("mean") is None
+                                      else None),
+            "components":            components,
             "verdict_method":        None if insufficient else ("relative" if is_relative else "absolute_cold_start"),
             "baseline":              baseline if is_relative else None,
             "downgrade_reason":      downgrade_reason,
