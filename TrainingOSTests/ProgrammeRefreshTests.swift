@@ -239,8 +239,8 @@ final class ProgrammeRefreshTests: XCTestCase {
         XCTAssertFalse(vm.isLoading, "Planning publié avant les poids")
         gate?.resume()
         await load.value
-        XCTAssertEqual(f.requests.filter { $0.url?.path == "/api/seance_data" }.count, 2,
-                       "One named AM and one named PM read for Today cards")
+        XCTAssertEqual(f.requests.filter { $0.url?.path == "/api/seance_data" }.count, 1,
+                       "Une seule lecture (poids des récents) : plus de lecture du soir depuis le retrait de l'onglet Aujourd'hui (lot 7)")
         XCTAssertEqual(f.requests.filter { $0.url?.path == "/api/evening_schedule" }.count, 1)
         XCTAssertEqual(f.requests.filter { $0.url?.path == "/api/programme_data" }.count, 1,
                        "Une seule lecture : la carte Ma journée vit dans l'onglet Aujourd'hui (makeCandidate)")
