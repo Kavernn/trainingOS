@@ -205,56 +205,6 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.mutationError)
     }
 
-    func test_deleteSeance_failure_keepsSeanceAndSchedule() async {
-        let vm = vmWithWriter(fail: true)
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        vm.schedule = ["Lun": "Push A"]
-        await vm.deleteSeance(name: "Push A")
-        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "4x8"])
-        XCTAssertEqual(vm.schedule["Lun"], "Push A")
-        XCTAssertNotNil(vm.mutationError)
-    }
-
-    func test_deleteExercise_failure_restoresAtOriginalPosition() async {
-        let vm = vmWithWriter(fail: true)
-        // État après le retrait optimiste de la vue (Row retiré de la position 1).
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
-        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
-        await vm.deleteExercise(seance: "Push A", exercise: "Row", scheme: "3x10", orderIndex: 1)
-        XCTAssertEqual(vm.fullProgram["Push A"]?["Row"], "3x10")
-        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Row", "Fly"])
-        XCTAssertNotNil(vm.mutationError)
-    }
-
-    func test_deleteExercise_success_staysRemoved() async {
-        let vm = vmWithWriter(fail: false)
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        vm.exerciseOrder = ["Push A": ["Bench"]]
-        await vm.deleteExercise(seance: "Push A", exercise: "Row", scheme: "3x10", orderIndex: 1)
-        XCTAssertNil(vm.fullProgram["Push A"]?["Row"])
-        XCTAssertNil(vm.mutationError)
-    }
-
-    func test_reorder_failure_restoresPreviousOrder() async {
-        let vm = vmWithWriter(fail: true)
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
-        vm.exerciseOrder = ["Push A": ["Fly", "Bench"]]  // déjà appliqué par la carte
-        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
-        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly"])
-        XCTAssertNotNil(vm.mutationError)
-    }
-
-    func test_reorder_incompleteOrder_restoresAndExplainsWithoutPosting() async {
-        let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12", "Dips": "3x10"]]
-        vm.exerciseOrder = ["Push A": ["Fly", "Bench"]]
-        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
-        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly"])
-        XCTAssertEqual(calls.programme, 0)
-        XCTAssertNotNil(vm.mutationError)
-    }
-
     // MARK: - Incident 2026-12-01 : un créneau modifie TOUTES les semaines → confirmation d'abord
 
     func test_slotAssignment_writesNothingBeforeConfirmation() async {
@@ -312,43 +262,7 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     // MARK: - Lot 0 point 2 : renommage = une seule requête rename + new_scheme
 
-    func test_editExercise_rename_sendsSingleAtomicRequest() async {
-        let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        vm.fullProgram = ["Push A": ["Bench": "4x8"], "Push B": ["Bench": "3x10"]]
-        vm.exerciseOrder = ["Push A": ["Bench"], "Push B": ["Bench"]]
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench Press", scheme: "5x5")
-        XCTAssertEqual(calls.programme, 1)
-        XCTAssertEqual(calls.bodies.first?["action"] as? String, "rename")
-        XCTAssertEqual(calls.bodies.first?["new_scheme"] as? String, "5x5")
-        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench Press": "5x5"])
-        XCTAssertEqual(vm.fullProgram["Push B"], ["Bench Press": "3x10"])
-        XCTAssertEqual(vm.exerciseOrder["Push B"], ["Bench Press"])
-    }
-
-    func test_editExercise_renameFailure_keepsOldName() async {
-        let vm = vmWithWriter(fail: true)
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench Press", scheme: "5x5")
-        XCTAssertEqual(vm.fullProgram["Push A"], ["Bench": "4x8"])
-        XCTAssertNotNil(vm.mutationError)
-    }
-
-
     // MARK: - Lot 0 point 4 : supprimer une séance vide aussi le soir
-
-    func test_deleteSeance_clearsMorningAndEveningSlots() async {
-        let vm = vmWithWriter(fail: false)
-        vm.fullProgram = ["Core": ["Plank": "3x30s"], "Push A": ["Bench": "4x8"]]
-        vm.schedule = ["Lun": "Push A", "Mar": "Core"]
-        vm.eveningSchedule = ["Mer": "Core", "Jeu": "Push A"]
-        await vm.deleteSeance(name: "Core")
-        XCTAssertNil(vm.fullProgram["Core"])
-        XCTAssertNil(vm.schedule["Mar"])
-        XCTAssertNil(vm.eveningSchedule["Mer"])
-        XCTAssertEqual(vm.schedule["Lun"], "Push A")
-        XCTAssertEqual(vm.eveningSchedule["Jeu"], "Push A")
-    }
 
     // MARK: - Lot 1 : tous les écrans voient la même séance pour une date modifiée
 
@@ -459,53 +373,49 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     // MARK: - Lot 2 : renommer une séance
 
-    func test_renameSeance_sendsRenameAndWarnsOtherScreens() async {
+    func test_renameSession_byId_andWarnsOtherScreens() async {
         let calls = Counter()
         var warned = 0
         let writer = ProgrammeWriter(
             programme: { body in calls.programme += 1; calls.bodies.append(body) },
             morning: { _, _ in }, evening: { _, _ in },
             planningChanged: { warned += 1 })
-        let vm = ProgrammeViewModel(writer: writer)
-        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
-        vm.fullProgram = ["Lundi Push A": ["Bench": "4x8"]]
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        vm.applyJSON(Self.lot6JSON())
 
-        let ok = await vm.renameSeance(old: "Lundi Push A", new: "  Push A ")
+        let ok = await vm.renameSession("Push A", to: "  Push C ")
 
         XCTAssertTrue(ok)
         XCTAssertEqual(calls.programme, 1)
-        XCTAssertEqual(calls.bodies.first?["action"] as? String, "rename_seance")
-        XCTAssertEqual(calls.bodies.first?["jour"] as? String, "Lundi Push A")
-        XCTAssertEqual(calls.bodies.first?["new_name"] as? String, "Push A")
+        XCTAssertEqual(calls.bodies.first?["action"] as? String, "session_rename")
+        XCTAssertEqual(calls.bodies.first?["session_id"] as? String, "s1")
+        XCTAssertNil(calls.bodies.first?["jour"], "jamais identifiée par son nom")
+        XCTAssertEqual(calls.bodies.first?["new_name"] as? String, "Push C")
         XCTAssertEqual(warned, 1)
         XCTAssertNil(vm.mutationError)
     }
-
-    func test_renameSeance_refusedByServer_changesNothingAndExplains() async {
+    func test_renameSession_refusedByServer_explains() async {
         let writer = ProgrammeWriter(
-            programme: { _ in throw APIError.serverError(409, "« Jeudi Push B » existe déjà dans ce programme : choisis un autre nom.") },
+            programme: { _ in throw APIError.serverError(409, "« Push B » existe déjà dans ce programme : choisis un autre nom.") },
             morning: { _, _ in }, evening: { _, _ in })
-        let vm = ProgrammeViewModel(writer: writer)
-        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
-        vm.fullProgram = ["Lundi Push A": ["Bench": "4x8"]]
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        vm.applyJSON(Self.lot6JSON())
 
-        let ok = await vm.renameSeance(old: "Lundi Push A", new: "Push B")
+        let ok = await vm.renameSession("Push A", to: "Push B")
 
         XCTAssertFalse(ok)
-        XCTAssertEqual(vm.fullProgram["Lundi Push A"], ["Bench": "4x8"])
+        XCTAssertNotNil(vm.sessionRows["Push A"])
         XCTAssertTrue(vm.mutationError?.contains("existe déjà") == true)
     }
-
-    func test_renameSeance_emptyOrSameName_sendsNothing() async {
+    func test_renameSession_emptyOrSameName_sendsNothing() async {
         let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        let empty = await vm.renameSeance(old: "Core", new: "   ")
-        let same = await vm.renameSeance(old: "Core", new: "Core")
+        let vm = lot6VM(calls: calls)
+        let empty = await vm.renameSession("Push A", to: "   ")
+        let same = await vm.renameSession("Push A", to: "Push A")
         XCTAssertFalse(empty)
         XCTAssertFalse(same)
         XCTAssertEqual(calls.programme, 0)
     }
-
     // MARK: - Lot 3 : volume hebdomadaire = source unique serveur (/api/weekly_volume)
 
     nonisolated static let weeklyVolumeJSON = """
@@ -576,11 +486,19 @@ final class ProgrammeViewModelTests: XCTestCase {
     final class VolumeServer {
         var reads = 0
         var fail = false
+        var currentProgram = "p1"
         func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {
             // Seules les lectures du volume comptent (la relecture du programme après
             // chaque édition passe aussi par ce transport).
             if request.url?.path == "/api/weekly_volume" { reads += 1 }
             let status = fail ? 503 : 200
+            if !fail, request.url?.path == "/api/programme_data" {
+                let body = try JSONSerialization.data(withJSONObject: [
+                    "current_program_id": currentProgram, "active_program_id": "p1",
+                    "full_program": ["Push A": ["Bench": "4x8"]],
+                    "session_rows": ["Push A": ["session_id": "s1", "rows": [["id": "r1", "exercise": "Bench", "scheme": "4x8"]]]]])
+                return (body, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
             let body = fail ? Data(#"{"error": "volume_unavailable"}"#.utf8) : Data(ProgrammeViewModelTests.weeklyVolumeJSON.utf8)
             return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
         }
@@ -591,32 +509,41 @@ final class ProgrammeViewModelTests: XCTestCase {
             programme: { _ in if writeFails { throw APIError.serverError(500, "boom") } },
             morning: { _, _ in if writeFails { throw APIError.serverError(500, "boom") } },
             evening: { _, _ in })
-        let vm = ProgrammeViewModel(transport: server.transport, writer: writer)
-        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        vm.exerciseOrder = ["Push A": ["Bench"]]
+        let cache = CacheService(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let vm = ProgrammeViewModel(transport: server.transport, cache: cache, writer: writer)
+        vm.applyJSON(["current_program_id": server.currentProgram, "active_program_id": "p1",
+                      "full_program": ["Push A": ["Bench": "4x8"]],
+                      "session_rows": ["Push A": ["session_id": "s1", "rows": [["id": "r1", "exercise": "Bench", "scheme": "4x8"]]]]])
         return vm
     }
 
-    func test_successfulStructureEdits_reloadWeeklyVolume() async {
+    /// Une modification de séries sur la ligne « Bench » (par id).
+    private func editBench(_ vm: ProgrammeViewModel) async {
+        guard let row = vm.sessionRows["Push A"]?.rows.first else { return XCTFail("ligne r1 absente") }
+        var draft = RowDraft(row)
+        draft.scheme = draft.scheme?.adjusted(sets: 1)
+        await vm.updateRow("Push A", row, draft: draft)
+    }
+
+    func test_successfulStructureEdits_reloadWeeklyVolume() async throws {
         let server = VolumeServer()
         let vm = vmWithVolume(server)
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        await editBench(vm)
         XCTAssertEqual(server.reads, 1)
         XCTAssertNotNil(vm.weeklyVolume)
-        await vm.addExercises(seance: "Push A", exercises: [("Fly", "3x12")])
-        await vm.reorderExercises(seance: "Push A", order: ["Fly", "Bench"], previous: ["Bench", "Fly"])
-        await vm.deleteExercise(seance: "Push A", exercise: "Fly", scheme: "3x12", orderIndex: 0)
+        let row = try XCTUnwrap(vm.sessionRows["Push A"]?.rows.first)
+        await vm.setBonus("Push A", row, true)
+        await vm.addRows("Push A", [("Fly", "3x12")])
+        await vm.removeRow("Push A", row)
         await vm.createSeance(name: "Core")
-        await vm.deleteSeance(name: "Core")
+        await vm.duplicateSession("Push A")
         await vm.assignMorning(day: "Lun", seance: "Push A")
         XCTAssertEqual(server.reads, 7, "une relecture par édition réussie")
     }
-
     func test_failedEdit_doesNotReloadVolume() async {
         let server = VolumeServer()
         let vm = vmWithVolume(server, writeFails: true)
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        await editBench(vm)
         await vm.assignMorning(day: "Lun", seance: "Push A")
         XCTAssertEqual(server.reads, 0)
     }
@@ -627,7 +554,7 @@ final class ProgrammeViewModelTests: XCTestCase {
         await vm.loadWeeklyVolume()
         XCTAssertNotNil(vm.weeklyVolume)
         server.fail = true
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        await editBench(vm)
         XCTAssertNil(vm.weeklyVolume, "jamais l'ancien chiffre après un rechargement raté")
         XCTAssertNotNil(vm.weeklyVolumeError)
         XCTAssertTrue(vm.volumeAlerts.isEmpty)
@@ -635,10 +562,9 @@ final class ProgrammeViewModelTests: XCTestCase {
 
     func test_nonActiveProgramme_editDoesNotReadVolume() async {
         let server = VolumeServer()
+        server.currentProgram = "p2"
         let vm = vmWithVolume(server)
-        vm.applyJSON(["current_program_id": "p2", "active_program_id": "p1"])
-        vm.fullProgram = ["Push A": ["Bench": "4x8"]]
-        await vm.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        await editBench(vm)
         XCTAssertEqual(server.reads, 0)
     }
 
@@ -657,10 +583,14 @@ final class ProgrammeViewModelTests: XCTestCase {
             case "/api/programme_data":
                 programmeReads += 1
                 if failProgramme { status = 503; break }
+                let sessionRows = program.mapValues { exercises -> [String: Any] in
+                    ["session_id": "s1", "rows": exercises.keys.sorted().map { ["id": "row-\($0)", "exercise": $0, "scheme": exercises[$0]!] }]
+                }
                 body = try JSONSerialization.data(withJSONObject: [
                     "active_program_id": "p1", "current_program_id": "p1",
                     "full_program": program, "schedule": [String: String](),
-                    "exercise_order": program.mapValues { $0.keys.sorted() }])
+                    "exercise_order": program.mapValues { $0.keys.sorted() },
+                    "session_rows": sessionRows])
             case "/api/evening_schedule": break
             default: status = 503
             }
@@ -678,38 +608,37 @@ final class ProgrammeViewModelTests: XCTestCase {
     }
 
     /// Séquence prod : l'écran montre « Cable Lateral Raise » que le serveur n'a plus.
-    /// Retrait → 404 → message « affichage périmé — rechargé » et l'écran = serveur (plus de fantôme).
+    /// Retrait par id → 404 → message « affichage périmé — rechargé » et l'écran = serveur.
     func test_removeStaleExercise_404_reloadsServerTruth_noGhost() async {
         let server = StructureServer(["Push A": ["Bench Press": "3x5-8", "Dumbbell Lateral Raise": "3x8-12"]])
         let vm = vmOnStructureServer(server) { _ in
             throw APIError.serverError(404, "Exercice introuvable dans la séance")
         }
-        vm.fullProgram = ["Push A": ["Bench Press": "3x5-8", "Dumbbell Lateral Raise": "3x8-12"]]
-        vm.exerciseOrder = ["Push A": ["Bench Press", "Dumbbell Lateral Raise"]]  // retrait optimiste déjà fait
-        await vm.deleteExercise(seance: "Push A", exercise: "Cable Lateral Raise", scheme: "3x12-15", orderIndex: 1)
+        vm.applyJSON(["current_program_id": "p1", "active_program_id": "p1",
+                      "session_rows": ["Push A": ["session_id": "s1", "rows": [
+                          ["id": "row-stale", "exercise": "Cable Lateral Raise", "scheme": "3x12-15"]]]]])
+        let stale = ProgramRow(id: "row-stale", exercise: "Cable Lateral Raise", scheme: "3x12-15")
+        await vm.removeRow("Push A", stale)
         XCTAssertEqual(server.programmeReads, 1, "relecture serveur après l'échec")
-        XCTAssertEqual(vm.fullProgram["Push A"], server.program["Push A"])
-        XCTAssertNil(vm.fullProgram["Push A"]?["Cable Lateral Raise"], "jamais de fantôme réinséré")
+        XCTAssertEqual(vm.sessionRows["Push A"]?.rows.map(\.exercise), ["Bench Press", "Dumbbell Lateral Raise"])
         XCTAssertEqual(vm.mutationError, "« Cable Lateral Raise » n'a pas pu être retiré : affichage périmé — rechargé.")
     }
-
     /// Succès : l'écran prend l'état serveur, pas un rattrapage local.
     func test_successfulAdd_reloadsServerTruth() async {
         let server = StructureServer(["Push A": ["Bench Press": "3x5-8"]])
         let vm = vmOnStructureServer(server) { body in
-            // Le serveur contient déjà un exercice ajouté ailleurs (écran Séance).
+            XCTAssertEqual(body["session_id"] as? String, "s1")
             server.program["Push A"]?[body["exercise"] as! String] = body["scheme"] as? String
+            // Le serveur contient déjà un exercice ajouté ailleurs (écran Séance).
             server.program["Push A"]?["Weighted Crunch"] = "2x10-15"
         }
-        vm.fullProgram = ["Push A": ["Bench Press": "3x5-8"]]
-        vm.exerciseOrder = ["Push A": ["Bench Press"]]
-        await vm.addExercises(seance: "Push A", exercises: [("Dumbbell Lateral Raise", "3x8-12")])
-        XCTAssertEqual(server.programmeReads, 1)
-        XCTAssertEqual(vm.fullProgram["Push A"], server.program["Push A"])
+        await vm.loadData()
+        await vm.addRows("Push A", [("Dumbbell Lateral Raise", "3x8-12")])
+        XCTAssertEqual(server.programmeReads, 2)
+        XCTAssertEqual(vm.sessionRows["Push A"]?.rows.map(\.exercise),
+                       ["Bench Press", "Dumbbell Lateral Raise", "Weighted Crunch"])
         XCTAssertNil(vm.mutationError)
     }
-
-    /// Rechargement raté : signalé, jamais avalé ; l'écran garde le dernier état connu.
     func test_failedProgrammeReload_isSignalled_notSwallowed() async {
         let server = StructureServer(["Push A": ["Bench": "3x5"]])
         let vm = vmOnStructureServer(server) { _ in }
@@ -725,71 +654,26 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNil(vm.loadError, "effacé au chargement réussi suivant")
     }
 
-    /// Chip toolbar : « Erreur réseau » seulement pour une coupure ; un refus serveur = « Non enregistré ».
-    func test_saveErrorLabel_networkOnlyForRealConnectionLoss() async {
-        let refused = vmWithWriter(fail: true)   // APIError.serverError(500)
-        await refused.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+    /// Chip : « Erreur réseau » seulement pour une coupure ; un refus serveur = « Non enregistré ».
+    func test_saveErrorLabel_networkOnlyForRealConnectionLoss() async throws {
+        let refused = lot6VM(calls: Counter(), fail: true)   // APIError.serverError(500)
+        let row = try XCTUnwrap(refused.sessionRows["Push A"]?.rows.first)
+        await refused.removeRow("Push A", row)
         XCTAssertTrue(refused.lastSaveError)
         XCTAssertEqual(refused.saveErrorLabel, "Non enregistré")
 
         let writer = ProgrammeWriter(programme: { _ in throw URLError(.notConnectedToInternet) },
                                      morning: { _, _ in }, evening: { _, _ in })
         let offline = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
-        offline.applyJSON(["current_program_id": "p1", "active_program_id": "p1"])
-        await offline.editExercise(seance: "Push A", oldName: "Bench", newName: "Bench", scheme: "5x5")
+        offline.applyJSON(Self.lot6JSON())
+        await offline.removeRow("Push A", row)
         XCTAssertEqual(offline.saveErrorLabel, "Erreur réseau")
-        await offline.addExercises(seance: "Push A", exercises: [("Fly", "3x12")])
+        await offline.addRows("Push A", [("Curl", "3x12")])
         XCTAssertEqual(offline.saveErrorLabel, "Erreur réseau")
         offline.lastSaveError = false
         XCTAssertFalse(offline.lastSaveErrorIsNetwork, "remis à zéro avec le témoin")
     }
-
     // MARK: - Bug prod 2026-12-01 : « Annuler » impossible une fois l'envoi parti
-
-    func test_undoBeforeSend_restoresInPlace_withoutRequest() async {
-        let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12", "Dips": "3x10"]]
-        vm.exerciseOrder = ["Push A": ["Bench", "Fly", "Dips"]]
-        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
-        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Dips"])
-        XCTAssertEqual(vm.pendingDelete?.name, "Fly")
-        vm.undoPendingDelete()
-        XCTAssertNil(vm.pendingDelete)
-        XCTAssertEqual(vm.exerciseOrder["Push A"], ["Bench", "Fly", "Dips"])
-        XCTAssertEqual(vm.fullProgram["Push A"]?["Fly"], "3x12")
-        XCTAssertNil(vm.commitPendingDelete(), "plus rien en attente")
-        XCTAssertEqual(calls.programme, 0, "aucune requête")
-    }
-
-    func test_onceSent_bannerGone_andUndoHasNoEffect() async {
-        let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
-        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
-        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
-        let send = vm.commitPendingDelete()
-        XCTAssertNotNil(send)
-        XCTAssertNil(vm.pendingDelete, "bannière retirée AVANT l'envoi")
-        vm.undoPendingDelete()  // trop tard : sans effet
-        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
-        await send?.value
-        XCTAssertEqual(calls.bodies.map { $0["action"] as? String }, ["remove"])
-        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
-    }
-
-    func test_newDelete_sendsPreviousPendingOne() async {
-        let calls = Counter()
-        let vm = vmWithWriter(fail: false, calls: calls)
-        vm.fullProgram = ["Push A": ["Bench": "4x8", "Fly": "3x12"]]
-        vm.exerciseOrder = ["Push A": ["Bench", "Fly"]]
-        vm.deleteWithUndo(seance: "Push A", exercise: "Fly")
-        vm.deleteWithUndo(seance: "Push A", exercise: "Bench")
-        XCTAssertEqual(vm.pendingDelete?.name, "Bench")
-        vm.undoPendingDelete()
-        XCTAssertEqual(vm.fullProgram["Push A"]?["Bench"], "4x8", "seul le dernier est annulable")
-        XCTAssertNil(vm.fullProgram["Push A"]?["Fly"])
-    }
 
     // MARK: - Lot 5 : écran Semaine (lecture = semaine effective, écritures = planning_change)
 

@@ -119,12 +119,10 @@ enum EveningHero: Equatable {
 struct ProgrammeView: View {
     // Toute donnée serveur + runtime mutation vit dans le VM (@Published). La vue
     // lit vm.xxx et écrit via bindings/setters directs. Seuls les états UI-LOCAL
-    // (sheets, alerts, drag transitoire, clipboard @AppStorage, undo, périodisation)
-    // restent ici.
+    // (sheets, alerts, navigation) restent ici. Édition de séance : SessionEditView (lot 6).
     @StateObject private var vm = ProgrammeViewModel()
     @ObservedObject private var appTheme = AppTheme.shared
-    // Sert au flush du retrait en attente si l'app quitte < 4 s
-    // (vm.commitPendingDelete + .onChange(of: scenePhase)).
+    // Retour au premier plan : relecture du programme actif.
     @Environment(\.scenePhase) private var scenePhase
 
     private enum ProgrammeTab: String, CaseIterable, Identifiable {
@@ -137,15 +135,7 @@ struct ProgrammeView: View {
     @State private var expandedTodayCard: String? = nil
     @State private var showSeanceSoirSheet = false
     @State private var seance2ExosToday: Set<String> = []
-    @State private var addTarget: SeanceName?
-    @State private var editTarget: ExerciseTarget?
     @State private var showCreateSeance = false
-    @State private var deleteSeanceTarget: String? = nil
-    @State private var confirmDeleteSeance = false
-    @State private var renameSeanceTarget: String? = nil
-    @State private var renameSeanceName = ""
-    @AppStorage("programme_clipboard")      private var clipboardData: String = "{}"
-    @AppStorage("programme_clipboard_name") private var clipboardName: String = ""
     // Écran Semaine (lot 5)
     @State private var showMesocycleSheet = false
     @State private var showVolumeSheet = false
@@ -157,34 +147,9 @@ struct ProgrammeView: View {
     @State private var showPlanningSheet = false
     @State private var confirmActivateProgram: ProgramInfo?
 
-    private var clipboard: [String: String] {
-        (try? JSONDecoder().decode([String: String].self, from: Data(clipboardData.utf8))) ?? [:]
-    }
-    private func copySeance(name: String, exercises: [String: String]) {
-        if let d = try? JSONEncoder().encode(exercises), let s = String(data: d, encoding: .utf8) {
-            clipboardData = s
-            clipboardName = name
-            triggerNotificationFeedback(.success)
-        }
-    }
-    private func pasteSeance(into seance: String) {
-        let pasted = clipboard
-        guard !pasted.isEmpty else { return }
-        clipboardData = "{}"
-        clipboardName = ""
-        // Affichage conditionné au succès serveur, exercice par exercice (addExercises).
-        Task { await vm.addExercises(seance: seance, exercises: pasted.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }) }
-    }
-
     // MARK: - Périodisation : semaine et phase viennent du serveur (vm.mesocycle,
     // horloge unique) ; l'enum Phase ne sert plus qu'aux textes affichés.
     private var serverPhase: Phase? { vm.mesocycle?.cycle.flatMap { Phase(serverKey: $0.phase) } }
-
-    // Accordion Structure : une seule séance dépliée à la fois. nil = tout replié
-    // (défaut). Rempli par tap header, ou auto après createSeance pour amener
-    // Vince direct sur la nouvelle carte + AddExerciseSheet.
-    @State private var expandedSeance: String? = nil
-
 
     // Structure tab : jour sélectionné dans la barre 7-pills. Init au jour courant
     // MTL. Aucun guard — un jour vide (Sam en repos, par ex.) est sélectionnable
@@ -210,11 +175,6 @@ struct ProgrammeView: View {
     // Volume : source unique serveur (vm.weeklyVolume, /api/weekly_volume). Doctrine
     // d'ordre (orderedSeances) testable dans le VM ; dayNames / canonicalSeanceOrder
     // dans TrainingDoctrine.swift.
-
-    private func isScheduledThisWeek(_ s: String) -> Bool {
-        guard vm.selectedProgramId == vm.activeProgramId else { return false }
-        return vm.schedule.values.contains(s) || vm.eveningSchedule.values.contains(s)
-    }
 
     private var isSelectedProgramActive: Bool {
         !vm.selectedProgramId.isEmpty && vm.selectedProgramId == vm.activeProgramId
@@ -315,39 +275,6 @@ struct ProgrammeView: View {
                     }
                 }
 
-                // Undo toast
-                if let item = vm.pendingDelete {
-                    VStack {
-                        Spacer()
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\"\(item.name)\" retiré du programme")
-                                    .font(.appLabel)
-                                    .foregroundColor(.appTextPrimary)
-                                Text("L'inventaire n'est pas affecté")
-                                    .font(.appCaption)
-                                    .foregroundColor(.gray)
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(item.name) retiré du programme. Annuler disponible.")
-                            Spacer()
-                            Button("Annuler") { withAnimation { vm.undoPendingDelete() } }
-                                .font(.appLabel.weight(.bold))
-                                .foregroundColor(Color.forge)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .accessibilityLabel("Annuler la suppression de \(item.name)")
-                        }
-                        .padding(.horizontal, .appCardInsetH).padding(.vertical, .appCardInsetV)
-                        .glassCard()
-                        .padding(.horizontal, .appPagePadding)
-                        .padding(.bottom, fabBottomPadding)
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: vm.pendingDelete != nil)
-                    .zIndex(10)
-                }
-
                 if let msg = vm.saveSuccessMsg {
                     VStack {
                         Spacer()
@@ -416,26 +343,6 @@ struct ProgrammeView: View {
             .fullScreenCover(isPresented: $showSeanceSoirSheet) {
                 SeanceSoirView(sessionName: manualEveningSessionName)
             }
-            .sheet(item: $addTarget) { sn in
-                AddExerciseSheet(seance: sn.id, inventory: vm.inventory, inventorySchemes: vm.inventorySchemes, inventoryMuscleGroups: vm.inventoryMuscleGroups) { list in
-                    Task { await vm.addExercises(seance: sn.id, exercises: list) }
-                }
-            }
-            .sheet(item: $editTarget) { target in
-                EditSchemeSheet(target: target) { newName, newScheme in
-                    Task { await vm.editExercise(seance: target.seance, oldName: target.exercise, newName: newName, scheme: newScheme) }
-                }
-            }
-            .alert(deleteSeanceTitle, isPresented: $confirmDeleteSeance) {
-                Button("Supprimer", role: .destructive) {
-                    if let target = deleteSeanceTarget {
-                        Task { await vm.deleteSeance(name: target) }
-                    }
-                }
-                Button("Annuler", role: .cancel) {}
-            } message: {
-                Text("Tous les exercices de cette séance seront supprimés. Cette action est irréversible.")
-            }
             // ── Écran Séances : séance ouverte, planning permanent, programme actif ──
             .navigationDestination(item: $editingSessionId) { id in
                 SessionEditView(vm: vm, sessionId: id)
@@ -462,20 +369,6 @@ struct ProgrammeView: View {
                     newProgramName = ""
                 }
                 Button("Annuler", role: .cancel) { newProgramName = "" }
-            }
-            // ── Renommer séance (pas d'affichage optimiste : relecture serveur) ──
-            .alert("Renommer la séance", isPresented: renameSeanceBinding) {
-                TextField("Nom de la séance", text: $renameSeanceName)
-                Button("Renommer") {
-                    if let old = renameSeanceTarget {
-                        let name = renameSeanceName
-                        Task { await vm.renameSeance(old: old, new: name) }
-                    }
-                    renameSeanceTarget = nil
-                }
-                Button("Annuler", role: .cancel) { renameSeanceTarget = nil }
-            } message: {
-                Text("Le planning suit la séance renommée. L'historique garde l'ancien nom.")
             }
             // ── Renommer programme ───────────────────────────────
             .alert("Renommer", isPresented: renameAlertBinding) {
@@ -524,10 +417,8 @@ struct ProgrammeView: View {
                 await vm.loadSuggestions()
             }
         }
-        .onDisappear { _ = vm.commitPendingDelete() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { vm.commitPendingDelete() }
-            else if selectedTab != .structure { Task { await vm.refreshActiveProgramme() } }
+            if phase == .active, selectedTab != .structure { Task { await vm.refreshActiveProgramme() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeProgrammePlanningDidChange)) { _ in
             guard selectedTab != .structure else { return }
@@ -551,16 +442,6 @@ struct ProgrammeView: View {
             Task {
                 await vm.loadData(programId: targetId)
                 await vm.loadSuggestions()
-            }
-        }
-        // Rafraîchit inventory/inventorySchemes à l'ouverture d'AddExerciseSheet.
-        // Résout le cas "exo fraîchement créé au catalogue absent du mapping local"
-        // (racine du prefill scheme=nil et du muscle affiché par déduction).
-        // Pattern budget : refresh au call site du bouton, pas d'infra de publisher.
-        .onChange(of: addTarget?.id) { _, newId in
-            guard newId != nil else { return }
-            Task {
-                await vm.loadData(programId: vm.selectedProgramId.isEmpty ? nil : vm.selectedProgramId)
             }
         }
     }
@@ -594,13 +475,6 @@ struct ProgrammeView: View {
         )
     }
 
-    private var renameSeanceBinding: Binding<Bool> {
-        Binding(
-            get: { renameSeanceTarget != nil },
-            set: { if !$0 { renameSeanceTarget = nil } }
-        )
-    }
-
     private var renameAlertBinding: Binding<Bool> {
         Binding(
             get: { renameProgramTarget != nil },
@@ -608,80 +482,11 @@ struct ProgrammeView: View {
         )
     }
 
-    private var deleteSeanceTitle: String  { "Supprimer \(deleteSeanceTarget ?? "") ?" }
     private var deleteProgramTitle: String { "Supprimer \(deleteProgramTarget?.name ?? "") ?" }
     private var deleteProgramNameMatches: Bool {
         guard let name = deleteProgramTarget?.name else { return false }
         return deleteProgramTypedName.trimmingCharacters(in: .whitespaces) == name
     }
-
-    @ViewBuilder
-    private func sessionCard(for seance: String) -> some View {
-        // Binding proxy vers vm.fullProgram[seance] : la sous-vue reçoit un slice
-        // du dict racine, écrit via setter. Publish sur mutation logique (add/delete/
-        // edit) uniquement — pas de perte de focus car les sous-vues (Add/EditSheet)
-        // ont leur propre @State pour la frappe.
-        let exercisesBinding = Binding<[String: String]>(
-            get: { self.vm.fullProgram[seance] ?? [:] },
-            set: { self.vm.fullProgram[seance] = $0 }
-        )
-        let orderedNamesBinding = Binding<[String]>(
-            get: {
-                if let names = self.vm.exerciseOrder[seance] { return names }
-                return self.vm.fullProgram[seance]?.keys.sorted() ?? []
-            },
-            set: { self.vm.exerciseOrder[seance] = $0 }
-        )
-        let pasteAction: Optional<() -> Void> = clipboard.isEmpty
-            ? Optional<() -> Void>.none
-            : Optional<() -> Void>.some({ self.pasteSeance(into: seance) })
-        // Accordion single-open : ce binding traduit le tap header en toggle
-        // dans expandedSeance (nil ↔ seance). Une seule carte dépliée à la fois.
-        let expandedBinding = Binding<Bool>(
-            get: { self.expandedSeance == seance },
-            set: { open in
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                    self.expandedSeance = open ? seance : nil
-                }
-            }
-        )
-        EditableSeanceProgramCard(
-            seance:       seance,
-            exercises:    exercisesBinding,
-            orderedNames: orderedNamesBinding,
-            isExpanded:   expandedBinding,
-            onAdd:        { addTarget = SeanceName(id: seance) },
-            onEdit:       { ex, scheme in
-                let w = vm.exerciseWeights[ex]
-                editTarget = ExerciseTarget(seance: seance, exercise: ex, scheme: scheme, lastWeight: w?.weight, lastReps: w?.reps, lastDate: w?.date)
-            },
-            onDelete:     { ex in withAnimation { vm.deleteWithUndo(seance: seance, exercise: ex) } },
-            onReorder:    { order, previous in Task { await vm.reorderExercises(seance: seance, order: order, previous: previous) } },
-            onDeleteSeance: {
-                deleteSeanceTarget = seance
-                confirmDeleteSeance = true
-            },
-            onRenameSeance: {
-                renameSeanceName = SessionNameFormat.display(seance)
-                renameSeanceTarget = seance
-            },
-            onCopy:  { copySeance(name: seance, exercises: vm.fullProgram[seance] ?? [:]) },
-            onPaste: pasteAction,
-            isScheduled: isScheduledThisWeek(seance),
-            isToday: seance == todaySessionName,
-            seance2ExosToday: seance == todaySessionName ? seance2ExosToday : [],
-            supersets:        vm.exerciseSupersets[seance] ?? [:],
-            exerciseWeights:  vm.exerciseWeights,
-            suggestions:      vm.programSuggestions[seance] ?? [:],
-            inventoryPatterns: vm.inventoryPatterns,
-            inventoryMuscleGroups: vm.inventoryMuscleGroups,
-            inventoryOneRM:    vm.inventoryOneRM
-        )
-        .padding(.horizontal, .appPagePadding)
-    }
-
-    // Retrait différé + « Annuler » : vm.deleteWithUndo / commitPendingDelete /
-    // undoPendingDelete (ProgrammeViewModel). La bannière disparaît dès l'envoi.
 
     // MARK: - Direction B — tab helpers
 
@@ -1897,6 +1702,11 @@ struct SessionEditView: View {
                 }
             }
         }
+        // Catalogue relu à l'ouverture du sélecteur : un exercice créé ailleurs y figure.
+        .onChange(of: showAdd || replaceTarget != nil) { _, open in
+            guard open else { return }
+            Task { await vm.loadData(programId: vm.loadedProgramId.isEmpty ? nil : vm.loadedProgramId, mode: .refresh) }
+        }
         .sheet(item: $replaceTarget) { row in
             if let seance {
                 AddExerciseSheet(seance: SessionNameFormat.display(seance), inventory: available(seance),
@@ -2352,629 +2162,6 @@ struct ExerciseTarget: Identifiable {
     var lastWeight: Double? = nil
     var lastReps: String? = nil
     var lastDate: String? = nil
-}
-
-// MARK: - Editable Seance Card
-
-private struct ProgramRowHeightKey: PreferenceKey {
-    static var defaultValue: [String: CGFloat] = [:]
-    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-struct EditableSeanceProgramCard: View {
-    let seance: String
-    @Binding var exercises: [String: String]
-    @Binding var orderedNames: [String]
-    @Binding var isExpanded: Bool
-    let onAdd:          () -> Void
-    let onEdit:         (String, String) -> Void
-    let onDelete:       (String) -> Void
-    /// (nouvel ordre, ordre d'avant) — l'ordre d'avant sert au retour arrière.
-    let onReorder:      ([String], [String]) -> Void
-    var onDeleteSeance:       (() -> Void)? = nil
-    var onRenameSeance:       (() -> Void)? = nil
-    var onCopy:               (() -> Void)? = nil
-    var onPaste:              (() -> Void)? = nil
-    var isScheduled:          Bool = true
-    var isToday:              Bool = false
-    var seance2ExosToday:     Set<String> = []
-    var supersets: [String: SupersetEntry] = [:]
-    var exerciseWeights: [String: (weight: Double?, reps: String?, date: String?)] = [:]
-    var suggestions: [String: ProgressionSuggestion] = [:]
-    var inventoryPatterns: [String: String] = [:]
-    var inventoryMuscleGroups: [String: String] = [:]
-    var inventoryOneRM: [String: Double] = [:]
-
-    @State private var dragging:   String? = nil
-    @State private var dragY:      CGFloat = 0
-    @State private var rowHeights: [String: CGFloat] = [:]
-
-    /// Résumé muscles pour le header replié : 3 groupes doctrinaux max,
-    /// « +N » si plus. Dérivé de inventoryMuscleGroups filtré sur les exos
-    /// de la séance, ordonnancement d'apparition dans orderedPairs.
-    private var muscleSummary: String {
-        var seen: [String] = []
-        for (name, _) in orderedPairs {
-            guard let db = inventoryMuscleGroups[name],
-                  let doctrinal = TrainingDoctrine.doctrinalMuscleGroup(for: db) else { continue }
-            if !seen.contains(doctrinal) { seen.append(doctrinal) }
-        }
-        if seen.isEmpty { return "" }
-        if seen.count <= 3 { return seen.joined(separator: " · ") }
-        return seen.prefix(2).joined(separator: " · ") + " +\(seen.count - 2)"
-    }
-
-    /// Affichage sans jour (règle unique SessionNameFormat) ; nom stocké inchangé.
-    private var displayedSessionName: String {
-        SessionNameFormat.display(seance)
-    }
-
-    private var exerciseCountLabel: String {
-        exercises.count == 1 ? "1 exercice" : "\(exercises.count) exercices"
-    }
-
-    private var secondarySummary: String {
-        var parts: [String] = []
-        if !isScheduled { parts.append("Non planifiée") }
-        if !muscleSummary.isEmpty { parts.append(muscleSummary) }
-        return parts.joined(separator: " · ")
-    }
-
-    private var disclosureAccessibilityLabel: String {
-        var parts = [displayedSessionName]
-        if !isScheduled { parts.append("Non planifiée") }
-        if !muscleSummary.isEmpty {
-            parts.append(muscleSummary.replacingOccurrences(of: " · ", with: ", "))
-        }
-        parts.append(exerciseCountLabel)
-        return parts.joined(separator: ". ") + "."
-    }
-
-    var color: Color { SessionType(seance).color }
-
-    /// CTA pied de carte dépliée + empty state (même expression, deux emplois).
-    /// Plein largeur, ghost avec accent séance. Cible tap 48pt garantie.
-    @ViewBuilder
-    private var addExerciseFooter: some View {
-        Button(action: onAdd) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .font(.appLabel.weight(.semibold))
-                Text("Ajouter un exercice")
-                    .font(.appLabel.weight(.semibold))
-            }
-            .foregroundColor(color)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(color.opacity(0.10))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func trendFor(_ name: String) -> String? {
-        guard let entry = exerciseWeights[name], entry.weight != nil else { return nil }
-        guard let dateStr = entry.date, !dateStr.isEmpty else { return "→" }
-        let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
-        guard let date = fmt.date(from: dateStr) else { return "→" }
-        let days = Calendar.current.dateComponents([.day], from: date, to: Date()).day ?? 999
-        return days <= 7 ? "↑" : "→"
-    }
-
-    /// Exercises in user-defined order; unordered extras appended alphabetically.
-    var orderedPairs: [(String, String)] {
-        let named = orderedNames.compactMap { n -> (String, String)? in
-            guard let s = exercises[n] else { return nil }
-            return (n, s)
-        }
-        let extra = exercises.keys.filter { !orderedNames.contains($0) }.sorted()
-        return named + extra.map { ($0, exercises[$0]!) }
-    }
-
-    private static let compoundPatterns: Set<String> = [
-        "squat", "hinge", "horizontal_push", "vertical_push", "horizontal_pull", "vertical_pull"
-    ]
-    private var firstCompoundName: String? {
-        orderedPairs.first { Self.compoundPatterns.contains(inventoryPatterns[$0.0] ?? "") }?.0
-    }
-
-    private var proposedDrop: Int {
-        guard let name = dragging,
-              let from = orderedNames.firstIndex(of: name) else { return 0 }
-        let h = (rowHeights[name] ?? 46)
-        let steps = Int((dragY / h).rounded())
-        return max(0, min(orderedNames.count - 1, from + steps))
-    }
-
-    private func shiftFor(_ cardName: String) -> CGFloat {
-        guard let dr = dragging, dr != cardName,
-              let from = orderedNames.firstIndex(of: dr),
-              let idx  = orderedNames.firstIndex(of: cardName) else { return 0 }
-        let to = proposedDrop
-        let h  = rowHeights[dr] ?? 46
-        if from < to, idx > from, idx <= to { return -h }
-        if from > to, idx >= to,  idx < from { return  h }
-        return 0
-    }
-
-    private func dragGesture(for name: String) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { val in
-                if dragging == nil {
-                    dragging = name
-                    triggerImpact(style: .light)
-                }
-                dragY = val.translation.height
-            }
-            .onEnded { _ in
-                if let dr = dragging {
-                    let to = proposedDrop
-                    if let from = orderedNames.firstIndex(of: dr), from != to {
-                        let previous = orderedNames
-                        withAnimation(.spring(response: 0.25)) {
-                            orderedNames.move(fromOffsets: IndexSet(integer: from),
-                                              toOffset: to > from ? to + 1 : to)
-                        }
-                        onReorder(orderedNames, previous)
-                    }
-                }
-                withAnimation(.spring(response: 0.25)) { dragging = nil; dragY = 0 }
-            }
-    }
-
-    /// Déplacement accessible d'un cran. Utilise le même ordre local complet et
-    /// la même callback persistante que le drag, sans introduire de mutation parallèle.
-    private func moveExercise(_ name: String, by offset: Int) {
-        var order = orderedPairs.map { $0.0 }
-        guard let from = order.firstIndex(of: name) else { return }
-        let to = from + offset
-        guard order.indices.contains(to) else { return }
-        let previous = orderedNames
-        order.swapAt(from, to)
-        orderedNames = order
-        onReorder(order, previous)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header
-            HStack(spacing: 4) {
-                Button {
-                    isExpanded.toggle()
-                } label: {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(displayedSessionName)
-                                .font(.appBody.weight(.bold))
-                                .foregroundColor(color)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                            if !secondarySummary.isEmpty {
-                                Text(secondarySummary)
-                                    .font(.appCaption)
-                                    .foregroundColor(.appTextSecondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                        }
-                        .layoutPriority(1)
-                        Spacer(minLength: 4)
-                        Text(exerciseCountLabel)
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(.appTextSecondary)
-                            .fixedSize(horizontal: true, vertical: false)
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.appCaption)
-                            .foregroundColor(.appTextSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(disclosureAccessibilityLabel)
-                .accessibilityValue(isExpanded ? "Déplié" : "Replié")
-                .accessibilityHint(
-                    isExpanded
-                        ? "Ferme l’éditeur de cette séance."
-                        : "Ouvre l’éditeur de cette séance."
-                )
-
-                if onCopy != nil || onPaste != nil || onDeleteSeance != nil {
-                    Menu {
-                        if let copy = onCopy {
-                            Button { copy() } label: {
-                                Label("Copier", systemImage: "doc.on.doc")
-                            }
-                        }
-                        if let paste = onPaste {
-                            Button { paste() } label: {
-                                Label("Coller", systemImage: "doc.on.clipboard")
-                            }
-                        }
-                        if let rename = onRenameSeance {
-                            Button { rename() } label: {
-                                Label("Renommer", systemImage: "pencil")
-                            }
-                        }
-                        if let del = onDeleteSeance {
-                            Button(role: .destructive) { del() } label: {
-                                Label("Supprimer", systemImage: "trash")
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.appLabel.weight(.regular))
-                            .foregroundColor(Color.forge.opacity(0.7))
-                            .padding(7)
-                            .background(Color.forge.opacity(0.08))
-                            .cornerRadius(8)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Options de la séance \(displayedSessionName)")
-                }
-            }
-            .padding(.leading, .appPagePadding)
-            .padding(.trailing, 4)
-            .padding(.vertical, 8)
-
-            if isExpanded {
-                Divider().background(Color.appSeparator)
-
-                if orderedPairs.isEmpty {
-                    addExerciseFooter
-                } else {
-                    ForEach(Array(orderedPairs.enumerated()), id: \.element.0) { entry in
-                        let index = entry.offset
-                        let name = entry.element.0
-                        let scheme = entry.element.1
-                        let total = orderedPairs.count
-                        let isDragging = dragging == name
-                        SwipeToDeleteRow(onDelete: { onDelete(name) }) {
-                            HStack(spacing: 0) {
-                                // ≡ Drag handle (reorder vertical — zone dédiée 44pt)
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.appLabel.weight(.regular))
-                                    .foregroundColor(.gray.opacity(0.5))
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                                    .gesture(dragGesture(for: name))
-                                    .accessibilityHidden(true)
-
-                                ExerciseRow(
-                                    name:          name,
-                                    scheme:        scheme,
-                                    color:         color,
-                                    onTap:         { onEdit(name, scheme) },
-                                    isSupersetted: supersets[name] != nil,
-                                    trend:         trendFor(name),
-                                    suggestion:    suggestions[name],
-                                    isCompound:    name == firstCompoundName,
-                                    e1rm:          inventoryOneRM[name],
-                                    isSeance2:     seance2ExosToday.contains(name),
-                                    position:      index + 1,
-                                    totalCount:    total,
-                                    onMoveUp:      index > 0 ? { moveExercise(name, by: -1) } : nil,
-                                    onMoveDown:    index < total - 1 ? { moveExercise(name, by: 1) } : nil,
-                                    onDelete:      { onDelete(name) }
-                                )
-                            }
-                        }
-                        .background(
-                            GeometryReader { geo in
-                                Color.clear.preference(
-                                    key: ProgramRowHeightKey.self,
-                                    value: [name: geo.size.height]
-                                )
-                            }
-                        )
-                        .scaleEffect(isDragging ? 1.02 : 1.0, anchor: .center)
-                        .background(isDragging ? color.opacity(0.06) : Color.clear)
-                        .offset(y: isDragging ? dragY : shiftFor(name))
-                        .zIndex(isDragging ? 1 : 0)
-                        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: shiftFor(name))
-                        .animation(.spring(response: 0.2,  dampingFraction: 0.9),  value: isDragging)
-
-                        if name != orderedPairs.last?.0 {
-                            Divider().background(Color.appSeparatorSubtle)
-                        }
-                    }
-                    .onPreferenceChange(ProgramRowHeightKey.self) { rowHeights.merge($0) { $1 } }
-
-                    Divider().background(Color.appSeparator)
-                    addExerciseFooter
-                }
-            }
-        }
-        .background(Color.appCard)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(isToday ? Color.forge.opacity(0.7) : color.opacity(0.2), lineWidth: isToday ? 1.5 : 1))
-        .cornerRadius(.appCardRadius)
-        .shadow(color: isToday ? Color.forge.opacity(0.18) : .clear, radius: 14, y: 4)
-    }
-}
-
-/// Wrap une row d'exercice avec swipe-to-delete horizontal. La zone du swipe
-/// est le CONTENU (donc le corps de la row + son handle ≡), pas les zones
-/// filles avec gestures déjà attachées : la dragGesture(for:) du handle vit
-/// sur l'Image intérieure et reste prioritaire sur ses 44pt (résolution
-/// SwiftUI : geste enfant gagne le touch qui démarre sur lui). Résultat :
-///  - Touch sur ≡ → reorder vertical (dragGesture handle)
-///  - Touch ailleurs sur la row → swipe horizontal (ce composant)
-/// Départage par zone, pas par direction — jamais ambigu.
-///
-/// Seuil 90pt : au-delà, delete + undo 4s via onDelete (call site =
-/// deleteWithUndo). Sous le seuil, spring-back. Pas d'état intermédiaire
-/// « open » — un seul geste, deleteWithUndo est le safety net.
-struct SwipeToDeleteRow<Content: View>: View {
-    let onDelete: () -> Void
-    let content: Content
-    @State private var offset: CGFloat = 0
-    // Position reposée : 0 fermé, openOffset ouvert (corbeille révélée tap-actionnable).
-    // Visuel = offset (drag en cours) + restingOffset (position stable).
-    @State private var restingOffset: CGFloat = 0
-
-    private let deleteThreshold: CGFloat = 60
-    private let openOffset: CGFloat = -80
-
-    init(onDelete: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.onDelete = onDelete
-        self.content = content()
-    }
-
-    private var visualOffset: CGFloat { offset + restingOffset }
-
-    private func close() {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-            offset = 0
-            restingOffset = 0
-        }
-    }
-
-    private func triggerDelete() {
-        triggerImpact(style: .medium)
-        withAnimation(.easeOut(duration: 0.22)) {
-            offset = -600
-            restingOffset = 0
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { onDelete() }
-    }
-
-    var body: some View {
-        ZStack(alignment: .trailing) {
-            // Fond rouge révélé au swipe. En état open (restingOffset != 0), tap = delete.
-            // allowsHitTesting gate : fermé = pas de bouton tapable (couvert par content).
-            Button(action: triggerDelete) {
-                HStack {
-                    Spacer()
-                    Image(systemName: "trash.fill")
-                        .foregroundColor(.white)
-                        .font(.appBody.weight(.semibold))
-                        .padding(.trailing, 24)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .background(Color.appDanger)
-            .opacity(visualOffset < -10 ? min(1, -visualOffset / 40) : 0)
-            .allowsHitTesting(restingOffset != 0)
-            .accessibilityLabel("Supprimer")
-            .accessibilityHidden(restingOffset == 0)
-
-            content
-                .background(Color.appCard)
-                .offset(x: visualOffset)
-                .overlay(
-                    // Tap-close en état open UNIQUEMENT. Overlay conditionnel :
-                    // absent quand fermé → taps passent au Button interne (ExerciseRow
-                    // → EditSchemeSheet). Zéro vol de tap en état fermé.
-                    Group {
-                        if restingOffset != 0 {
-                            Color.clear
-                                .contentShape(Rectangle())
-                                .onTapGesture { close() }
-                        }
-                    }
-                )
-                .gesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { val in
-                            let dx = val.translation.width
-                            let dy = val.translation.height
-                            // Tolérance 1.0 (45°) : accepte les diagonales au pouce.
-                            // Scroll vertical parent capture avant nous les gestes clairement verticaux.
-                            guard abs(dx) > abs(dy) else { return }
-                            offset = min(0, dx)
-                        }
-                        .onEnded { val in
-                            let dx = val.translation.width
-                            let dy = val.translation.height
-                            let horiz = abs(dx) > abs(dy)
-                            if horiz && dx < -deleteThreshold {
-                                triggerDelete()
-                            } else if horiz && dx < -30 {
-                                // Swipe partiel : snap open, corbeille tap-actionnable.
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                                    offset = 0
-                                    restingOffset = openOffset
-                                }
-                            } else {
-                                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                                    offset = 0
-                                    restingOffset = 0
-                                }
-                            }
-                        }
-                )
-        }
-        .clipped()
-    }
-}
-
-struct ExerciseRow: View {
-    let name: String
-    let scheme: String
-    let color: Color
-    let onTap: () -> Void
-    var isSupersetted: Bool = false
-    var trend: String? = nil
-    var suggestion: ProgressionSuggestion? = nil
-    var isCompound: Bool = false
-    var e1rm: Double? = nil
-    var isSeance2: Bool = false
-    var position: Int = 1
-    var totalCount: Int = 1
-    var onMoveUp: (() -> Void)? = nil
-    var onMoveDown: (() -> Void)? = nil
-    var onDelete: (() -> Void)? = nil
-
-    @ObservedObject private var units = UnitSettings.shared
-
-    /// "↑ 4×5-7" si trend positif, "4×5-7" sinon. → (neutre) n'est pas préfixé
-    /// pour ne pas confondre avec la flèche de suggestion (→ 185).
-    private var displayScheme: String {
-        trend == "↑" ? "↑ \(scheme)" : scheme
-    }
-
-    /// Sous-titre méta ligne 2 (SS · e1rm), un seul point-median.
-    /// Vide → ligne 2 non rendue, row à 46pt. Peuplée → ~60pt (hauteur assumée).
-    /// Séance 2 sortie de metaLine — rendue en badge capsule inline (voir body)
-    /// pour restaurer la saillance perdue en D6 (sous-titre gris peu visible).
-    private var metaLine: String {
-        var parts: [String] = []
-        if isSupersetted { parts.append("SS") }
-        if let e = e1rm  { parts.append("~\(units.format(e, decimals: 0)) max") }
-        return parts.joined(separator: " · ")
-    }
-
-    private var accessibleScheme: String {
-        let normalized = scheme
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "×", with: "x")
-        let components = normalized.split(separator: "x", maxSplits: 1, omittingEmptySubsequences: false)
-        guard components.count == 2,
-              let sets = Int(components[0].trimmingCharacters(in: .whitespaces)) else {
-            return scheme
-        }
-
-        let repsText = String(components[1]).trimmingCharacters(in: .whitespaces)
-        let range = repsText.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let minimum = range.first.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) else {
-            return scheme
-        }
-
-        let seriesLabel = sets == 1 ? "1 série" : "\(sets) séries"
-        if range.count == 1 {
-            let repetitions = minimum == 1 ? "1 répétition" : "\(minimum) répétitions"
-            return "\(seriesLabel) de \(repetitions)"
-        }
-        guard let maximum = Int(range[1].trimmingCharacters(in: .whitespaces)) else {
-            return scheme
-        }
-        return "\(seriesLabel) de \(minimum) à \(maximum) répétitions"
-    }
-
-    private func accessibleWeight(_ storedWeight: Double) -> String {
-        units.format(storedWeight, decimals: 0)
-            .replacingOccurrences(of: " kg", with: " kilogrammes")
-            .replacingOccurrences(of: " lbs", with: " livres")
-    }
-
-    private var accessibleSummary: String {
-        var parts = [name]
-        if isSeance2 { parts.append("Séance 2") }
-        parts.append(accessibleScheme)
-        if isSupersetted { parts.append("Superset") }
-        if let e1rm { parts.append("Maximum estimé \(accessibleWeight(e1rm))") }
-        if let suggestion,
-           suggestion.suggestionType == "increase_weight",
-           let suggestedWeight = suggestion.suggestedWeight {
-            parts.append("Charge suggérée \(accessibleWeight(suggestedWeight))")
-        }
-        parts.append("Exercice \(position) sur \(totalCount)")
-        return parts.joined(separator: ". ") + "."
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(name)
-                            .font(isCompound ? .appBody.weight(.semibold) : .appLabel.weight(.medium))
-                            .foregroundColor(.appTextPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        if isSeance2 {
-                            Text("Séance 2")
-                                .font(.appMicro.weight(.semibold))
-                                .foregroundColor(.onAccent)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.forge)
-                                .cornerRadius(4)
-                        }
-                    }
-                    if !metaLine.isEmpty {
-                        Text(metaLine)
-                            .font(.appMicro)
-                            .foregroundColor(.gray)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                // Colonne scheme 86pt — anchor trailing, alignement vertical stable.
-                Text(displayScheme)
-                    .font(.appCaption.weight(.bold))
-                    .foregroundColor(color)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(color.opacity(0.15))
-                    .cornerRadius(6)
-                    .lineLimit(1)
-                    .frame(width: 86, alignment: .trailing)
-
-                // Colonne suggestion 64pt — frame réservée même vide pour que
-                // le trailing edge du scheme reste aligné entre toutes les rows.
-                Group {
-                    if let sug = suggestion,
-                       sug.suggestionType == "increase_weight",
-                       let sw = sug.suggestedWeight {
-                        Text("→ \(units.format(sw, decimals: 0))")
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(Color.appSuccess)
-                            .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(Color.appSuccess.opacity(0.12))
-                            .cornerRadius(5)
-                            .lineLimit(1)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(width: 64, alignment: .trailing)
-            }
-            .padding(.horizontal, .appPagePadding).padding(.vertical, 12)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibleSummary)
-        .accessibilityHint("Modifie cet exercice.")
-        .accessibilityActions {
-            if let onMoveUp {
-                Button("Monter", action: onMoveUp)
-            }
-            if let onMoveDown {
-                Button("Descendre", action: onMoveDown)
-            }
-            if let onDelete {
-                Button("Supprimer", role: .destructive, action: onDelete)
-            }
-        }
-    }
 }
 
 // MARK: - Add Exercise Sheet
