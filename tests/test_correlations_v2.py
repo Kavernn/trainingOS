@@ -210,7 +210,8 @@ class ClassificationTests(unittest.TestCase):
         # Corrélation nette mais écart de RPE minuscule (pente faible) → pas confirmée.
         row = self._one(_linked(80, seed=6, slope=-0.1, noise=0.02))
         self.assertLess(abs(row["groups"]["diff"]), 0.5)
-        self.assertNotEqual(row["class"], "confirmed")
+        self.assertLessEqual(row["p"], 0.05)            # significative…
+        self.assertIsNone(row["class"])                 # …mais ni confirmée ni piste
 
     def test_bh_over_many_noisy_pairs(self):
         catalogue, series = [], {}

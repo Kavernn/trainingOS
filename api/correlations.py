@@ -382,7 +382,8 @@ def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = 
     """Toutes les paires évaluées (n ≥ 20), avec q de Benjamini-Hochberg sur l'ensemble et classe.
 
     confirmée : q ≤ 0,10 ET stable ET écart ≥ écart pratique minimal ET n ≥ 31 ;
-    piste     : p ≤ 0,05 (non corrigé) sans remplir toutes ces conditions (dont n de 20 à 30) ;
+    piste     : p ≤ 0,05 (non corrigé) ET écart pratique atteint, sans remplir toutes les conditions
+                de confirmée (q, stabilité ou n de 20 à 30) ;
     sinon     : non affichée (classe None).
     """
     rows = []
@@ -399,7 +400,7 @@ def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = 
     for row, q in zip(rows, benjamini_hochberg([r["p"] for r in rows])):
         row["q"] = q
         confirmed = (q <= Q_MAX and row["stable"] and row["practical"] and row["n"] >= CONFIRM_MIN_N)
-        piste = row["p"] <= P_PISTE and row["groups"] is not None   # pas de groupes = pas de phrase
+        piste = row["p"] <= P_PISTE and row["practical"]   # écart pratique requis (implique des groupes)
         row["class"] = "confirmed" if confirmed else ("piste" if piste else None)
         row["magnitude"] = magnitude(row["rho"])   # jamais une variable de la 1re boucle
     return rows
