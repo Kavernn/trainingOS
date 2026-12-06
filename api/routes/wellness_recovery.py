@@ -151,6 +151,20 @@ def api_health_normals():
                         "message": "Données santé illisibles — réessaie."}), 503
 
 
+@wellness_recovery_bp.route("/api/health/advice")
+def api_health_advice():
+    """Conseils du jour (au plus 3) + missing_data. Erreur base / normales illisibles → 503,
+    jamais de conseil inventé."""
+    from health_advice import get_advice
+    try:
+        return jsonify(get_advice())
+    except Exception as e:
+        import logging
+        logging.getLogger("trainingos.health_advice").error("health/advice : lecture impossible : %s", e)
+        return jsonify({"error": "advice_unavailable",
+                        "message": "Données santé illisibles — aucun conseil calculé, réessaie."}), 503
+
+
 @wellness_recovery_bp.route("/api/health/weekly_summary")
 def api_health_weekly_summary():
     """
