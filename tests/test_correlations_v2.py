@@ -321,6 +321,18 @@ class EndpointTests(unittest.TestCase):
         classes = {i["id"]: i["class"] for i in body["correlations"]}
         self.assertNotEqual(classes.get("calories_hrv"), "confirmed")   # bruit : jamais confirmé
 
+    def test_zero_confirmed_is_a_valid_state(self):
+        # Une piste (n = 25 : jamais confirmée) + du bruit : aucune confirmée, le moteur répond quand même.
+        series = {**_series(_linked(25, seed=5), "sleep_hours", "rpe"),
+                  **_series(_noise(60, seed=9), "calories", "hrv", lag=1)}
+        self.mock_load.return_value = series
+        r = self.client.get("/api/insights/correlations?refresh=1")
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertEqual(body["confirmed_count"], 0)
+        self.assertNotIn("confirmed", [i["class"] for i in body["correlations"]])
+        self.assertEqual([i["class"] for i in body["correlations"] if i["id"] == "sleep_hours_rpe"], ["piste"])
+
     def test_cached_per_day_and_explicit_refresh(self):
         self.client.get("/api/insights/correlations")
         self.client.get("/api/insights/correlations")

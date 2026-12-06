@@ -11,6 +11,11 @@ Une seule façon de faire :
     chronologiques, comparaison de groupes ;
   - classe confirmée / piste / non affichée, ampleur, phrase française par gabarit.
 
+Usage (règle) : seule une corrélation de classe « confirmed » peut alimenter un conseil
+(« chez toi »). Une « piste » sert uniquement à l'affichage, jamais à un conseil, même proche
+du seuil. Zéro confirmée est un état normal : les conseils reposent alors uniquement sur les
+écarts aux normales (personal_normals).
+
 Limite : les séries quotidiennes sont autocorrélées → p-values optimistes. La stabilité par
 moitiés et la correction BH servent de garde-fous ; une « confirmée » reste un constat, pas
 une cause.
