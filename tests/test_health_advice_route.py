@@ -67,6 +67,19 @@ class HealthAdviceRouteTests(unittest.TestCase):
         with patch.object(planner, "load_program", return_value={}):
             self.assertEqual(self.client.get("/api/health/advice").status_code, 503)
 
+    def test_no_cache_meals_caught_up_next_call(self):
+        # Repas d'hier rattrapés le lendemain : l'appel suivant ne renvoie plus le conseil.
+        nut = self.mocks[1]
+        nut.return_value = nutrition(yesterday=(1200, 80))
+        first = self.client.get("/api/health/advice").get_json()
+        self.assertIn("protein_low_yesterday", [a["rule_id"] for a in first["advice"]])
+        nut.return_value = nutrition(yesterday=(2600, 180))
+        second = self.client.get("/api/health/advice").get_json()
+        self.assertNotIn("protein_low_yesterday", [a["rule_id"] for a in second["advice"]])
+        self.assertNotIn("calories_low_yesterday", [a["rule_id"] for a in second["advice"]])
+        nut.return_value = nutrition(yesterday=None)
+        self.assertIn("meals_yesterday", self.client.get("/api/health/advice").get_json()["missing_data"])
+
     def test_correlations_error_degrades_explicitly(self):
         with patch.object(correlations, "get_correlations", side_effect=RuntimeError("down")):
             r = self.client.get("/api/health/advice")

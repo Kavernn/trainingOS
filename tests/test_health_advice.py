@@ -129,7 +129,7 @@ class NutritionTests(unittest.TestCase):
         out = run(nut=nutrition(yesterday=(2200, 150)))                                   # 2200 < 85 % de 2600 (2210)
         self.assertEqual(ids(out), ["protein_low_yesterday", "calories_low_yesterday"])
         self.assertEqual(out["advice"][0]["why"], "Hier : 150 g de protéines, soit 83 % de ta cible (180 g).")
-        self.assertEqual(out["advice"][1]["why"], "Hier : 2 200 kcal, soit 85 % de ta cible (2 600 kcal).")
+        self.assertEqual(out["advice"][1]["why"], "Hier : 2 200 kcal, soit 84 % de ta cible (2 600 kcal).")
         self.assertEqual(out["advice"][0]["sources"], ["cible"])
 
     def test_day_without_meals_is_missing_data_not_zero(self):
@@ -155,6 +155,50 @@ class NutritionTests(unittest.TestCase):
         with patch.object(db_core, "_client", client), patch.object(db_core, "MODE", "ONLINE"):
             days = db_stats.get_nutrition_daily_full(days=5, strict=True)
         self.assertEqual([d["date"] for d in days], ["2026-12-03"])
+
+
+class DisplayRoundingTests(unittest.TestCase):
+    @staticmethod
+    def _parse(txt, unit):
+        """Texte affiché → nombre (minutes pour les heures)."""
+        if unit == "h":
+            h, m = txt.replace(" ", "").split("h")
+            return int(h) * 60 + int(m)
+        return float(txt.replace(unit, "").replace("\u202f", "").strip().replace(",", "."))
+
+    def _band(self, band, unit):
+        lo, hi = band.split(" – " if unit == "h" else "–")
+        return self._parse(lo, unit), self._parse(hi, unit)
+
+    def test_reference_cases(self):
+        self.assertEqual(ha.value_and_band(5.97, {"low": 1.5, "high": 5.9}, "/10", "above"), ("6/10", "2–5/10"))
+        self.assertEqual(ha.value_and_band(32.9, {"low": 33.2, "high": 70.7}, "ms", "below"), ("32 ms", "34–70 ms"))
+        self.assertEqual(ha.value_and_band(5.1, {"low": 5.55, "high": 8.19}, "h", "below"), ("5 h 06", "5 h 33 – 8 h 11"))
+        self.assertEqual(ha.value_and_band(87.2, {"low": 72.9, "high": 86.4}, "bpm", "above"), ("88 bpm", "73–86 bpm"))
+
+    def test_triggering_value_never_looks_inside_displayed_band(self):
+        import random
+        rnd = random.Random(42)
+        for unit, lo_range, width in (("ms", (20, 60), (2, 40)), ("bpm", (55, 80), (2, 15)), ("/10", (1, 6), (0.3, 4)),
+                                      ("h", (4.5, 7.5), (0.1, 3)), ("", (50, 80), (3, 30))):
+            with self.subTest(unit=unit):
+                for _ in range(400):
+                    low = rnd.uniform(*lo_range)
+                    high = low + rnd.uniform(*width)
+                    v, band = ha.value_and_band(low - rnd.uniform(0.001, 2), {"low": low, "high": high}, unit, "below")
+                    dlo, dhi = self._band(band, unit)
+                    self.assertLessEqual(dlo, dhi, band)
+                    self.assertLess(self._parse(v, unit), dlo, (v, band))
+                    v, band = ha.value_and_band(high + rnd.uniform(0.001, 2), {"low": low, "high": high}, unit, "above")
+                    self.assertGreater(self._parse(v, unit), self._band(band, unit)[1], (v, band))
+
+    def test_percent_truncated_at_threshold(self):
+        self.assertEqual(ha.pct_truncated(2231, 2625), 84)          # 84,99 %
+        self.assertEqual(ha.pct_truncated(2210, 2600), 85)          # exactement 85 %
+        out = run(nut=nutrition(yesterday=(2231, 180)), target={"calories": 2625.0, "proteines": 180.0})
+        self.assertEqual(ids(out), ["calories_low_yesterday"])
+        self.assertIn("soit 84 % de ta cible", out["advice"][0]["why"])
+        self.assertEqual(ids(run(nut=nutrition(yesterday=(2210, 180)), target={"calories": 2600.0, "proteines": 180.0})), [])
 
 
 class MissingDataTests(unittest.TestCase):

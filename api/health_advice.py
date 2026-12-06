@@ -16,6 +16,7 @@ HRV/readiness forment une famille (la plus longue série l'emporte), sommeil dur
 from __future__ import annotations
 
 import logging
+import math
 from datetime import date as date_cls, timedelta
 
 import db
@@ -47,10 +48,39 @@ def _fmt(v: float, unit: str) -> str:
     return f"{_num(v)}{unit}" if unit.startswith("/") else f"{_num(v)} {unit}".rstrip()
 
 
-def _band(normal: dict, unit: str) -> str:
+def _p(v: float, unit: str, step: float) -> str:
+    """v déjà sur la grille `step` : entier (ou 1 décimale si step < 1) ; heures à la minute."""
     if unit == "h":
-        return f"{_fmt(normal['low'], unit)} – {_fmt(normal['high'], unit)}"
-    return f"{_num(normal['low'])}–{_fmt(normal['high'], unit)}"
+        return _fmt(v, unit)
+    n = f"{v:.0f}" if step >= 1 else f"{v:.1f}".replace(".", ",")
+    n = f"{int(n):,}".replace(",", "\u202f") if step >= 1 and abs(v) >= 1000 else n
+    return f"{n}{unit}" if unit.startswith("/") else f"{n} {unit}".rstrip()
+
+
+def value_and_band(value: float, normal: dict, unit: str, direction: str) -> tuple[str, str]:
+    """Bande arrondie VERS L'INTÉRIEUR (basse ↑, haute ↓) à la précision de l'indicateur (entier ;
+    sommeil à la minute) ; valeur arrondie VERS L'EXTÉRIEUR (sous → ↓, au-dessus → ↑). Une valeur
+    hors bande ne paraît donc jamais dedans (« 33 » contre « 33,2 », « 6 » contre « 5,9 »).
+    Bande trop étroite pour la précision (basse > haute) → une décimale de plus."""
+    step = 1 / 60 if unit == "h" else 1.0
+    for _ in range(2):
+        lo = math.ceil(normal["low"] / step - 1e-9) * step
+        hi = math.floor(normal["high"] / step + 1e-9) * step
+        if lo <= hi:
+            break
+        step /= 10
+    rnd = math.floor if direction == "below" else math.ceil
+    v = rnd(value / step + (1e-9 if direction == "below" else -1e-9)) * step
+    if unit == "h":
+        band = f"{_p(lo, unit, step)} – {_p(hi, unit, step)}"          # « 5 h 34 – 8 h 10 »
+    else:
+        band = f"{_p(lo, '', step)}–{_p(hi, unit, step)}"              # « 34–70 ms », « 2–5/10 »
+    return _p(v, unit, step), band
+
+
+def pct_truncated(value: float, target: float) -> int:
+    """Pourcentage TRONQUÉ (84,99 → 84) : jamais affiché au seuil quand il est sous le seuil."""
+    return math.floor(value * 100 / target + 1e-9)
 
 
 def _prev(d: str, n: int = 1) -> str:
@@ -127,8 +157,8 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
             unit = "ms" if key == "hrv" else ""
             normal = pn.indicator(key, today, series[key], today)["normal"]
             value = series[key][today]
-            base = (f"{_LABEL[key]} est sous ta normale depuis {n} jours "
-                    f"({_fmt(value, unit)} aujourd'hui ; normale {_band(normal, unit)}).")
+            vtxt, btxt = value_and_band(value, normal, unit, "below")
+            base = f"{_LABEL[key]} est sous ta normale depuis {n} jours ({vtxt} aujourd'hui ; normale {btxt})."
             if n >= 3:
                 candidates.append(_advice("recovery_streak_3", 1, key, "Allège ton volume de 20 % aujourd'hui",
                                           base + " Une décharge reste ta décision.", ["normale"],
@@ -143,9 +173,8 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
         ind = normals[key]
         if ind["status"] == "below":
             gap = (ind["normal"]["mean"] - ind["value"]) / ind["normal"]["mean"]
-            unit = ind["unit"]
-            why = (f"Tu as dormi {_fmt(ind['value'], unit)}" if label is None
-                   else f"{label} {_fmt(ind['value'], unit)}") + f", sous ta normale ({_band(ind['normal'], unit)})."
+            vtxt, btxt = value_and_band(ind["value"], ind["normal"], ind["unit"], "below")
+            why = (f"Tu as dormi {vtxt}" if label is None else f"{label} {vtxt}") + f", sous ta normale ({btxt})."
             sleep.append((gap, _advice("sleep_short" if label is None else "sleep_quality_low", 3, key,
                                        "Vise 30 min de plus au lit ce soir", why, ["normale"],
                                        ind["value"], ind["normal"])))
@@ -166,7 +195,8 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
             if ind["status"] != direction:
                 continue
             side = "au-dessus de" if direction == "above" else "sous"
-            why = f"{label} {_fmt(ind['value'], ind['unit'])}, {side} ta normale ({_band(ind['normal'], ind['unit'])})."
+            vtxt, btxt = value_and_band(ind["value"], ind["normal"], ind["unit"], direction)
+            why = f"{label} {vtxt}, {side} ta normale ({btxt})."
             candidates.append(_with_chez_toi(_advice(rule_id, prio, key, title, why, ["normale"],
                                                      ind["value"], ind["normal"]), direction, corr))
 
@@ -185,7 +215,7 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
         ):
             target, value = float(nutrition_target[key]), float(day.get(key) or 0)
             if value < ratio * target:
-                why = (f"Hier : {_fmt(value, unit)}{noun}, soit {round(value / target * 100)} % "
+                why = (f"Hier : {_fmt(value, unit)}{noun}, soit {pct_truncated(value, target)} % "
                        f"de ta cible ({_fmt(target, unit)}).")
                 candidates.append(_advice(rule_id, prio, key, title, why, ["cible"], value, None,
                                           target=round(target, 1)))
