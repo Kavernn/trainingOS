@@ -1,0 +1,189 @@
+"""health_today.py — GET /api/health/today : l'écran Santé « Aujourd'hui » en un appel (lot 5a).
+
+Une date de référence. Quatre sections, chacune {"data": …} ou {"error": …, "reason": …} :
+une panne n'efface jamais les autres, et rien n'est inventé.
+  - recovery : score, verdict_label, normale, hier, weighs[] / holds[] (phrases prêtes) ;
+  - advice   : même moteur que /api/health/advice (health_advice.get_advice) ;
+  - normals  : par indicateur, textes prêts + nombres pour dessiner la bande ;
+  - energy   : state ok | no_meals | error, titre et détail en texte, aucun score sans repas.
+Tous les textes passent par le formateur des conseils (health_advice.value_and_band).
+"""
+from __future__ import annotations
+
+import logging
+
+import db
+import personal_normals as pn
+from health_advice import _prev, _p, value_and_band
+from utils import _today_mtl
+
+logger = logging.getLogger("trainingos.health_today")
+
+_STATUS_TEXT = {"below": "Sous ta normale", "within": "Dans ta normale", "above": "Au-dessus de ta normale"}
+_SIDE_WORD = {"below": "sous", "within": "dans", "above": "au-dessus de"}
+# Cumulatifs : jugés sur la veille (la journée en cours n'a pas de statut).
+_ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
+
+_MODULE_LABEL = {"hrv": "HRV", "rhr": "FC repos", "acwr": "Charge d'entraînement", "sleep_quality": "Qualité de sommeil",
+                 "sleep_duration": "Durée de sommeil", "subjective": "Ressenti", "muscle_rec": "Récupération musculaire",
+                 "nutrition": "Nutrition", "pattern": "Régularité", "active_energy": "Énergie active (jour de repos)"}
+
+_ENERGY_TITLE = {"balanced": "Équilibré", "surplus_optimal": "Surplus optimal", "deficit_optimal": "Déficit optimal",
+                 "surplus_low": "Surplus léger", "surplus_high": "Surplus élevé", "surplus": "En surplus",
+                 "deficit_light": "Déficit léger", "deficit": "En déficit", "deficit_aggressive": "Déficit agressif",
+                 "deficit_severe": "Déficit sévère"}
+
+
+def _section(name: str, fn):
+    try:
+        return {"data": fn()}
+    except Exception as e:
+        logger.warning("health/today : section %s indisponible : %s", name, e)
+        return {"error": f"{name}_unavailable", "reason": str(e)[:200] or type(e).__name__}
+
+
+def _pts(x: float) -> str:
+    s = f"{x:+.1f}".replace(".", ",").replace("-", "−")
+    return f"{s} pt" if abs(x) < 2 else f"{s} pts"
+
+
+# ── Normales ──────────────────────────────────────────────────────────────────
+def normal_item(ind: dict, on_yesterday: bool) -> dict:
+    """Un indicateur prêt à afficher. ind = sortie de personal_normals.indicator."""
+    name = ind["label"] + (" (hier)" if on_yesterday else "")
+    value, normal, unit, status = ind["value"], ind["normal"], ind["unit"], ind["status"]
+    item = {"key": ind["key"], "name": name, "unit": unit, "status": status,
+            "value": value, "low": None, "high": None, "scale_min": None, "scale_max": None,
+            "value_text": None, "normal_text": None}
+    if normal is not None and value is not None and status is not None:
+        direction = None if status == "within" else status
+        item["value_text"], item["normal_text"] = value_and_band(value, normal, unit, direction)
+        item["status_text"] = _STATUS_TEXT[status]
+    elif normal is None:
+        item["status_text"] = f"Pas encore de normale ({ind['reference_days']}/{pn.MIN_DAYS} jours)"
+        step = 0.1 if unit == "°C" else 1.0
+        item["value_text"] = None if value is None else _p(
+            value if unit == "h" else round(value / step) * step, unit, step)
+    else:
+        item["status_text"] = "Pas de mesure"
+        item["normal_text"] = value_and_band(normal["mean"], normal, unit, None)[1]
+    if normal is not None:
+        lo, hi = normal["low"], normal["high"]
+        pad = (hi - lo) * 0.5 or 1.0
+        smin = min(lo, value if value is not None else lo) - pad
+        smax = max(hi, value if value is not None else hi) + pad
+        item.update(low=lo, high=hi, scale_min=round(max(0.0, smin), 2), scale_max=round(smax, 2))
+    return item
+
+
+def build_normals(today: str, recovery: list[dict], nutrition: list[dict]) -> list[dict]:
+    yesterday = _prev(today)
+    now = {i["key"]: i for i in pn.compute_normals(today, recovery, nutrition, today=today)["indicators"]}
+    yday = {i["key"]: i for i in pn.compute_normals(yesterday, recovery, nutrition, today=today)["indicators"]}
+    return [normal_item(yday[k] if k in _ON_YESTERDAY else now[k], k in _ON_YESTERDAY)
+            for k, *_ in pn.INDICATORS]
+
+
+# ── Récupération ──────────────────────────────────────────────────────────────
+def component_phrase(c: dict, normals: dict[str, dict]) -> str:
+    """« HRV 38 ms, sous ta normale (42–58 ms) : −6,2 pts » ; sans mesure comparable : « Charge : +1,4 pt »."""
+    label = _MODULE_LABEL.get(c["key"], c["key"])
+    ind_key = (c.get("indicator") or {}).get("key")
+    ind = normals.get(ind_key) if ind_key else None
+    if ind and ind["value"] is not None and ind["normal"] is not None and ind["status"]:
+        direction = None if ind["status"] == "within" else ind["status"]
+        v, band = value_and_band(ind["value"], ind["normal"], ind["unit"], direction)
+        return f"{label} {v}, {_SIDE_WORD[ind['status']]} ta normale ({band}) : {_pts(c['impact'])}"
+    return f"{label} : {_pts(c['impact'])}"
+
+
+def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: float | None) -> dict:
+    if readiness.get("score") is None:
+        return {"score": None, "verdict_label": None, "reason": readiness.get("reason") or "no_signal_today",
+                "text": readiness.get("why"), "normal_text": None, "yesterday": yesterday_score,
+                "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
+                "weighs": [], "holds": []}
+    comps = [c for c in readiness.get("components") or []
+             if c.get("impact") is not None and not (c["key"] == "active_energy" and not c.get("flag") and c["impact"] == 0)]
+    weighs = sorted((c for c in comps if c["side"] == "weighs"), key=lambda c: c["impact"])
+    holds = sorted((c for c in comps if c["side"] == "holds"), key=lambda c: -c["impact"])
+    normal = readiness.get("normal")
+    normal_text = None
+    if normal is not None:
+        s = readiness["score"]
+        direction = "below" if s < normal["low"] else "above" if s > normal["high"] else None
+        normal_text = "Ta normale : " + value_and_band(s, normal, "", direction)[1]
+    return {
+        "score":          readiness["score"],
+        "verdict_label":  readiness.get("verdict_label"),
+        "normal_text":    normal_text,
+        "yesterday":      yesterday_score,
+        "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
+        "weighs":         [component_phrase(c, normals) for c in weighs],
+        "holds":          [component_phrase(c, normals) for c in holds],
+    }
+
+
+def _kcal(v: float) -> str:
+    return _p(float(round(v)), "kcal", 1.0)
+
+
+# ── Énergie ───────────────────────────────────────────────────────────────────
+def build_energy(e: dict) -> dict:
+    if e.get("error"):
+        return {"state": "error", "title": "Bilan indisponible", "detail": e.get("message"),
+                "reason": e["error"], "balance": None}
+    spent = _kcal(e["tdee"])
+    if e.get("intake") is None:
+        return {"state": "no_meals", "title": "Aucun repas saisi aujourd'hui",
+                "detail": f"Dépense estimée jusqu'ici : {spent}. Le bilan s'affiche dès ta première saisie.",
+                "reason": "no_meals", "balance": None}
+    bal = e["balance"]
+    sign = "+" if bal >= 0 else "−"
+    detail = f"Apports {_kcal(e['intake'])} · Dépense {spent} · Bilan {sign}{_kcal(abs(bal))}"
+    if (e.get("tdee_progress") or 1) < 0.99:
+        detail += f" (dépense comptée sur {int(e['tdee_progress'] * 100)} % de la journée)"
+    return {"state": "ok", "title": _ENERGY_TITLE.get(e.get("balance_status"), "Bilan du jour"),
+            "detail": detail, "reason": None, "balance": bal}
+
+
+# ── Agrégat ───────────────────────────────────────────────────────────────────
+def get_today() -> dict:
+    today = _today_mtl()
+    shared: dict = {}
+
+    def _normal_inputs():
+        if "rows" not in shared:
+            shared["rows"] = (db.get_recovery_logs(limit=pn.WINDOW_DAYS + 5, strict=True),
+                              db.get_nutrition_daily_full(days=pn.WINDOW_DAYS + 3, strict=True))
+        return shared["rows"]
+
+    def normals_section():
+        rec, nut = _normal_inputs()
+        return {"items": build_normals(today, rec, nut)}
+
+    def recovery_section():
+        import readiness
+        from correlations import _strict_rows
+        rec, nut = _normal_inputs()
+        normals = {i["key"]: i for i in pn.compute_normals(today, rec, nut, today=today)["indicators"]}
+        yday = next((r for r in _strict_rows("readiness_daily", "date, score", _prev(today))
+                     if str(r.get("date"))[:10] == _prev(today)), None)
+        return build_recovery(readiness.compute(), normals, float(yday["score"]) if yday and yday.get("score") is not None else None)
+
+    def advice_section():
+        from health_advice import get_advice
+        a = get_advice()
+        return {k: a[k] for k in ("advice", "missing_data", "training_today", "correlations_available")}
+
+    def energy_section():
+        import energy
+        return build_energy(energy.compute_energy_daily(today, strict=True))
+
+    return {
+        "date":     today,
+        "recovery": _section("recovery", recovery_section),
+        "advice":   _section("advice", advice_section),
+        "normals":  _section("normals", normals_section),
+        "energy":   _section("energy", energy_section),
+    }

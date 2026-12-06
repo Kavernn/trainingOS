@@ -144,9 +144,12 @@ def update_nutrition_settings(patch: dict) -> bool:
 # Nutrition entries
 # ---------------------------------------------------------------------------
 
-def get_nutrition_entries(date: str) -> List[dict]:
-    """Return nutrition entries for a specific date, ordered by insertion time."""
+def get_nutrition_entries(date: str, *, strict: bool = False) -> List[dict]:
+    """Return nutrition entries for a specific date, ordered by insertion time.
+    strict=True : base indisponible ou erreur → exception (jamais [] confondu avec « aucun repas »)."""
     if db_core._client is None or db_core.MODE == "OFFLINE":
+        if strict:
+            raise RuntimeError("nutrition_entries unavailable")
         return []
 
     def _do() -> List[dict]:
@@ -167,8 +170,12 @@ def get_nutrition_entries(date: str) -> List[dict]:
                 return _do()
             except Exception as e2:
                 db_core.logger.error("get_nutrition_entries retry error: %s", e2)
+                if strict:
+                    raise
                 return []
         db_core.logger.error("get_nutrition_entries error: %s", e)
+        if strict:
+            raise
         return []
 
 

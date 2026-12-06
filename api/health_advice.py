@@ -57,20 +57,27 @@ def _p(v: float, unit: str, step: float) -> str:
     return f"{n}{unit}" if unit.startswith("/") else f"{n} {unit}".rstrip()
 
 
-def value_and_band(value: float, normal: dict, unit: str, direction: str) -> tuple[str, str]:
+def value_and_band(value: float, normal: dict, unit: str, direction: str | None) -> tuple[str, str]:
     """Bande arrondie VERS L'INTÉRIEUR (basse ↑, haute ↓) à la précision de l'indicateur (entier ;
     sommeil à la minute) ; valeur arrondie VERS L'EXTÉRIEUR (sous → ↓, au-dessus → ↑). Une valeur
     hors bande ne paraît donc jamais dedans (« 33 » contre « 33,2 », « 6 » contre « 5,9 »).
     Bande trop étroite pour la précision (basse > haute) → une décimale de plus."""
-    step = 1 / 60 if unit == "h" else 1.0
-    for _ in range(2):
-        lo = math.ceil(normal["low"] / step - 1e-9) * step
-        hi = math.floor(normal["high"] / step + 1e-9) * step
-        if lo <= hi:
-            break
-        step /= 10
-    rnd = math.floor if direction == "below" else math.ceil
-    v = rnd(value / step + (1e-9 if direction == "below" else -1e-9)) * step
+    step = {"h": 1 / 60, "°C": 0.1}.get(unit, 1.0)
+    if direction is None:
+        # Valeur DANS la normale : bande vers l'extérieur, valeur au plus proche → jamais
+        # affichée hors de la bande (miroir de la règle hors normale).
+        lo = math.floor(normal["low"] / step + 1e-9) * step
+        hi = math.ceil(normal["high"] / step - 1e-9) * step
+        v = round(value / step) * step
+    else:
+        for _ in range(2):
+            lo = math.ceil(normal["low"] / step - 1e-9) * step
+            hi = math.floor(normal["high"] / step + 1e-9) * step
+            if lo <= hi:
+                break
+            step /= 10
+        rnd = math.floor if direction == "below" else math.ceil
+        v = rnd(value / step + (1e-9 if direction == "below" else -1e-9)) * step
     if unit == "h":
         band = f"{_p(lo, unit, step)} – {_p(hi, unit, step)}"          # « 5 h 34 – 8 h 10 »
     else:

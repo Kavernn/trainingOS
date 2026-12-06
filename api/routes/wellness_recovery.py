@@ -165,6 +165,14 @@ def api_health_advice():
                         "message": "Données santé illisibles — aucun conseil calculé, réessaie."}), 503
 
 
+@wellness_recovery_bp.route("/api/health/today")
+def api_health_today():
+    """Écran Santé « Aujourd'hui » : recovery, advice, normals, energy, chacune {data} ou
+    {error, reason}. Une section en panne n'efface pas les autres ; aucun cache."""
+    from health_today import get_today
+    return jsonify(get_today())
+
+
 @wellness_recovery_bp.route("/api/health/weekly_summary")
 def api_health_weekly_summary():
     """

@@ -230,7 +230,7 @@ def _balance_status(balance: int, goal: str) -> str:
 
 # ── Entrée principale ─────────────────────────────────────────────────────────
 
-def compute_energy_daily(date: Optional[str] = None) -> dict:
+def compute_energy_daily(date: Optional[str] = None, *, strict: bool = False) -> dict:
     """
     Calcule le bilan énergétique complet pour une date (défaut = aujourd'hui MTL).
     Retourne le payload JSON pour /api/energy/daily.
@@ -242,6 +242,9 @@ def compute_energy_daily(date: Optional[str] = None) -> dict:
 
     # ── Profil ────────────────────────────────────────────────────────────────
     profile    = db.get_profile() or {}
+    if strict and not profile:
+        # Base illisible ≠ « profil incomplet » : échouer fort plutôt qu'inventer une cause.
+        raise RuntimeError("user_profile unavailable")
     latest_bw  = db.get_body_weight_logs(limit=1)
     if latest_bw:
         profile["weight"] = latest_bw[0].get("weight") or profile.get("weight")
@@ -276,7 +279,7 @@ def compute_energy_daily(date: Optional[str] = None) -> dict:
     eat_cardio       = sum(s["calories"] for s in cardio_sessions)
 
     # ── NEAT ──────────────────────────────────────────────────────────────────
-    recovery_logs  = db.get_recovery_logs(limit=7) or []
+    recovery_logs  = db.get_recovery_logs(limit=7, strict=strict) or []
     today_recovery = next(
         (r for r in recovery_logs if (r.get("date") or "")[:10] == today), {}
     )
@@ -288,7 +291,7 @@ def compute_energy_daily(date: Optional[str] = None) -> dict:
     tdee = bmr_elapsed + eat_workouts + eat_cardio + (neat or 0)
 
     # ── Intake ────────────────────────────────────────────────────────────────
-    nutrition = db.get_nutrition_entries(today) or []
+    nutrition = db.get_nutrition_entries(today, strict=strict) or []
     # Aucun repas saisi = apport INCONNU (None), jamais 0 : sinon bilan = −TDEE et
     # « déficit sévère » inventé. Même règle que compute_energy_history.
     intake    = round(sum(float(e.get("calories") or 0) for e in nutrition)) or None
