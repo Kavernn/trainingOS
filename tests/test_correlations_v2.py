@@ -232,6 +232,25 @@ class ClassificationTests(unittest.TestCase):
         self.assertEqual(c.evaluate(series, (nxt,))[0]["class"], "confirmed")
         self.assertNotEqual(c.evaluate(series, (same,))[0]["class"], "confirmed")
 
+    def test_each_row_keeps_its_own_values(self):
+        # Deux paires aux valeurs différentes : chaque champ doit être celui de SA paire
+        # (régression : l'ampleur héritait du rho de la dernière paire évaluée).
+        strong = c.Pair("a", "xa", "ya", 0, None, 0.5)
+        weak = c.Pair("b", "xb", "yb", 0, None, 0.5)
+        series = {**_series(_linked(60, seed=1), "xa", "ya"),
+                  **_series(_linked(40, seed=11, slope=-0.15, noise=0.4), "xb", "yb")}
+        both = {r["pair"].id: r for r in c.evaluate(series, (strong, weak))}
+        for pair in (strong, weak):
+            alone = c.evaluate(series, (pair,))[0]
+            with self.subTest(pair.id):
+                for key in ("n", "rho", "p", "stable", "rho_first_half", "rho_second_half",
+                            "groups", "practical"):
+                    self.assertEqual(both[pair.id][key], alone[key], key)
+                self.assertEqual(both[pair.id]["magnitude"], c.magnitude(both[pair.id]["rho"]))
+        self.assertNotEqual(both["a"]["n"], both["b"]["n"])
+        self.assertEqual(both["a"]["magnitude"], "forte")
+        self.assertNotEqual(both["b"]["magnitude"], "forte")
+
     def test_magnitude_labels(self):
         self.assertEqual([c.magnitude(r) for r in (0.05, -0.2, 0.4, -0.7)],
                          ["négligeable", "faible", "modérée", "forte"])

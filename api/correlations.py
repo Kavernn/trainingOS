@@ -401,7 +401,7 @@ def evaluate(series: dict[str, dict[str, float]], catalogue: tuple[Pair, ...] = 
         confirmed = (q <= Q_MAX and row["stable"] and row["practical"] and row["n"] >= CONFIRM_MIN_N)
         piste = row["p"] <= P_PISTE and row["groups"] is not None   # pas de groupes = pas de phrase
         row["class"] = "confirmed" if confirmed else ("piste" if piste else None)
-        row["magnitude"] = magnitude(rho)
+        row["magnitude"] = magnitude(row["rho"])   # jamais une variable de la 1re boucle
     return rows
 
 
