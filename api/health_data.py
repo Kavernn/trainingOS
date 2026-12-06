@@ -21,7 +21,6 @@ from typing import Optional
 
 import db
 from body_weight import load_body_weight
-from hrv_engine  import compute_hrv_analysis
 from sessions    import load_sessions
 from utils       import _today_mtl
 
@@ -33,72 +32,14 @@ def _load_cardio_log() -> list:
     return db.get_cardio_logs() or []
 
 
-# ── Score de récupération (0 – 100) ─────────────────────────────────────────
+# ── Score de récupération (0 – 100) : SOURCE UNIQUE readiness_daily ─────────
+# Lot 5c : compute_recovery_score (deuxième score, propres poids) supprimé. Le score
+# affiché pour un jour est celui de la readiness persistée ce jour-là ; jour sans
+# readiness calculée → clé absente (jamais un score recalculé ailleurs).
 
-def compute_recovery_score(
-    entry: dict,
-    hrv_analysis: dict | None = None,
-) -> Optional[float]:
-    """
-    Score composite basé sur les métriques de récupération disponibles.
-
-    Pondération cible (HRV4Training-level) :
-      - HRV normalisé        : 40%  (score personnel vs baseline 7j)
-      - Qualité du sommeil   : 15%
-      - Durée du sommeil     : 15%  (objectif 8 h)
-      - Douleurs musculaires : 20%  (inversé)
-      - Énergie perçue       : 10%
-
-    hrv_analysis : dict retourné par hrv_engine.compute_hrv_analysis().
-      Si fourni, utilise hrv_score (0-100) normalisé sur baseline personnelle.
-      Si absent, fallback sur valeur brute / 60 ms (référence générale).
-
-    Retourne None si aucune donnée.
-    """
-    score, weight = 0.0, 0.0
-
-    # HRV — 40% — baseline personnelle si disponible, sinon référence absolue
-    hrv_contributed = False
-    if hrv_analysis and hrv_analysis.get("baseline_available") and hrv_analysis.get("hrv_score") is not None:
-        hrv_norm = min(float(hrv_analysis["hrv_score"]) / 100.0 * 10, 10)
-        score   += hrv_norm * 4.0;  weight += 4.0
-        hrv_contributed = True
-    elif not hrv_contributed and entry.get("hrv") is not None:
-        hrv_norm = min(float(entry["hrv"]) / 60.0 * 10, 10)
-        score   += hrv_norm * 4.0;  weight += 4.0
-
-    # Sommeil qualité — 15%
-    if (sq := entry.get("sleep_quality")) is not None:
-        score += float(sq) * 1.5;  weight += 1.5
-
-    # Sommeil durée — 15%
-    if (sh := entry.get("sleep_hours")) is not None:
-        score += min(float(sh) / 8.0 * 10, 10) * 1.5;  weight += 1.5
-
-    # Douleurs — 20%
-    if (s := entry.get("soreness")) is not None:
-        score += (10.0 - float(s)) * 2.0;  weight += 2.0
-
-    # Énergie perçue — 10%
-    if (ep := entry.get("energy_pre")) is not None:
-        score += min(float(ep), 10) * 1.0;  weight += 1.0
-
-    if weight == 0:
-        return None
-
-    base = score / weight
-
-    # Delta FC cardiaque — modificateur ±5% (non pondéré — données rarement renseignées)
-    hr_m = entry.get("hr_morning")
-    hr_p = entry.get("hr_post_workout")
-    if hr_m is not None and hr_p is not None:
-        delta = float(hr_p) - float(hr_m)
-        if delta <= 10:
-            base = min(10.0, base * 1.05)
-        elif delta > 20:
-            base = max(0.0,  base * 0.95)
-
-    return round(base * 10, 1)  # 0-100
+def _readiness_scores(days: int) -> dict[str, float]:
+    return {str(r["date"])[:10]: float(r["score"])
+            for r in db.get_readiness_history(days=days) if r.get("score") is not None}
 
 
 # ── Totaux nutritionnels pour une date ───────────────────────────────────────
@@ -119,7 +60,7 @@ def _nutrition_totals(target_date: str) -> dict:
 
 # ── Agrégation principale ─────────────────────────────────────────────────────
 
-def merge_health_metrics(target_date: str) -> dict:
+def merge_health_metrics(target_date: str, readiness_scores: dict[str, float] | None = None) -> dict:
     """
     Fusionne toutes les sources de données santé pour une date donnée.
 
@@ -138,7 +79,7 @@ def merge_health_metrics(target_date: str) -> dict:
       "resting_heart_rate": float,   # bpm
       "hrv": float,                  # ms SDNN
       "soreness": float,             # 0-10
-      "recovery_score": float,       # 0-100 composite
+      "recovery_score": float,       # 0-100 readiness du jour (readiness_daily)
       "heart_rate_avg": float,       # bpm pendant cardio
 
       # Composition corporelle
@@ -178,11 +119,11 @@ def merge_health_metrics(target_date: str) -> dict:
         _set_if(result, "resting_heart_rate", rec.get("resting_hr"))
         _set_if(result, "hrv",                rec.get("hrv"))
         _set_if(result, "soreness",           rec.get("soreness"))
-        hrv_analysis = compute_hrv_analysis(rec_log, target_date)
-        score = compute_recovery_score(rec, hrv_analysis)
-        if score is not None:
-            result["recovery_score"] = score
         _add_source(result, "manual")
+    if readiness_scores is None:
+        days = (date_cls.fromisoformat(_today_mtl()) - date_cls.fromisoformat(target_date)).days + 1
+        readiness_scores = _readiness_scores(max(days, 1))
+    _set_if(result, "recovery_score", readiness_scores.get(target_date))
 
     # ── Composition corporelle ────────────────────────────────────────────────
     bw_log = load_body_weight()
@@ -253,8 +194,9 @@ def get_daily_health_summary(target_date: str | None = None) -> dict:
 def get_weekly_health_summary(days: int = 7) -> list[dict]:
     """Résumés des `days` derniers jours, du plus récent au plus ancien."""
     today = date_cls.fromisoformat(_today_mtl())
+    scores = _readiness_scores(days)
     return [
-        merge_health_metrics((today - timedelta(days=i)).isoformat())
+        merge_health_metrics((today - timedelta(days=i)).isoformat(), scores)
         for i in range(days)
     ]
 

@@ -246,13 +246,12 @@ def api_overtraining_risk():
         elif avg_mood < 6.5:
             risk += 1
 
-    # 4. Recovery score (today)
-    rec_log = _db.get_recovery_logs(limit=5)
-    today_rec = next((e for e in rec_log if str(e.get("date",""))[:10] == today), None)
-    if today_rec:
+    # 4. Recovery score (today) — readiness du jour persistée (readiness_daily), source unique
+    today_row = next((r for r in _db.get_readiness_history(days=1)
+                      if str(r.get("date", ""))[:10] == today and r.get("score") is not None), None)
+    if today_row:
         contributed += 1
-        from health_data import compute_recovery_score
-        rec_score = compute_recovery_score(today_rec)
+        rec_score = today_row["score"]
         detail["recovery_score"] = rec_score
         if rec_score is not None:
             if rec_score < 40:

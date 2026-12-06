@@ -276,6 +276,28 @@ class TestOvertrainingRiskPartialCoverage(_MtlBaseTest):
         self.assertFalse(payload["insufficient_data"])
 
 
+
+class TestOvertrainingRiskRecoveryFromReadiness(_MtlBaseTest):
+    """Lot 5c : le critère « récupération » lit la readiness persistée du jour (readiness_daily)."""
+
+    def setUp(self):
+        super().setUp()
+        sys.modules["db"].get_mood_logs = MagicMock(return_value=[])
+
+    def test_low_readiness_today_raises_risk(self):
+        with patch.object(sys.modules["db"], "get_readiness_history",
+                          return_value=[{"date": "2026-01-01", "score": 90}, {"date": TODAY, "score": 35}]):
+            payload = self.json(self.get("/api/overtraining_risk"))
+        self.assertEqual(35, payload["detail"]["recovery_score"])
+        self.assertIn("Récupération faible (35/100)", payload["flags"])
+
+    def test_no_readiness_today_is_not_evaluated(self):
+        with patch.object(sys.modules["db"], "get_readiness_history",
+                          return_value=[{"date": "2026-01-01", "score": 20}]):
+            payload = self.json(self.get("/api/overtraining_risk"))
+        self.assertNotIn("recovery_score", payload["detail"])
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main(verbosity=2)
