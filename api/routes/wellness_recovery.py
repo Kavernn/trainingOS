@@ -162,6 +162,28 @@ def api_health_today():
     return jsonify(get_today())
 
 
+@wellness_recovery_bp.route("/api/health/indicator/<key>")
+def api_health_indicator(key):
+    """Écran Indicateur (lot 6e) : ?days=7|30|90 (défaut 30). Indicateur inconnu → 404 ;
+    days invalide → 400 ; lecture des séries impossible → 503 (jamais de courbe inventée)."""
+    import logging
+    from health_indicator import get_indicator, UnknownIndicator
+    try:
+        days = int(request.args.get("days", 30))
+    except ValueError:
+        return jsonify({"error": "days doit valoir 7, 30 ou 90"}), 400
+    try:
+        return jsonify(get_indicator(key, days))
+    except UnknownIndicator:
+        return jsonify({"error": "indicateur inconnu"}), 404
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        logging.getLogger("trainingos.health_indicator").error("health/indicator %s : %s", key, e)
+        return jsonify({"error": "indicator_unavailable",
+                        "message": "Données santé illisibles — réessaie."}), 503
+
+
 @wellness_recovery_bp.route("/api/health/weekly_summary")
 def api_health_weekly_summary():
     """

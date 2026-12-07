@@ -62,6 +62,17 @@ def value_and_band(value: float, normal: dict, unit: str, direction: str | None)
     sommeil à la minute) ; valeur arrondie VERS L'EXTÉRIEUR (sous → ↓, au-dessus → ↑). Une valeur
     hors bande ne paraît donc jamais dedans (« 33 » contre « 33,2 », « 6 » contre « 5,9 »).
     Bande trop étroite pour la précision (basse > haute) → une décimale de plus."""
+    v, lo, hi, step = displayed_numbers(value, normal, unit, direction)
+    if unit == "h":
+        band = f"{_p(lo, unit, step)} – {_p(hi, unit, step)}"          # « 5 h 34 – 8 h 10 »
+    else:
+        band = f"{_p(lo, '', step)}–{_p(hi, unit, step)}"              # « 34–70 ms », « 2–5/10 »
+    return _p(v, unit, step), band
+
+
+def displayed_numbers(value: float, normal: dict, unit: str, direction: str | None) -> tuple[float, float, float, float]:
+    """(valeur, basse, haute, pas) tels qu'affichés par value_and_band (lot 6e : un écart calculé
+    sur ces nombres colle toujours au texte)."""
     step = {"h": 1 / 60, "°C": 0.1}.get(unit, 1.0)
     if direction is None:
         # Valeur DANS la normale : bande vers l'extérieur, valeur au plus proche → jamais
@@ -78,11 +89,7 @@ def value_and_band(value: float, normal: dict, unit: str, direction: str | None)
             step /= 10
         rnd = math.floor if direction == "below" else math.ceil
         v = rnd(value / step + (1e-9 if direction == "below" else -1e-9)) * step
-    if unit == "h":
-        band = f"{_p(lo, unit, step)} – {_p(hi, unit, step)}"          # « 5 h 34 – 8 h 10 »
-    else:
-        band = f"{_p(lo, '', step)}–{_p(hi, unit, step)}"              # « 34–70 ms », « 2–5/10 »
-    return _p(v, unit, step), band
+    return v, lo, hi, step
 
 
 def pct_truncated(value: float, target: float) -> int:
