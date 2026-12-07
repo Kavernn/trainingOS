@@ -42,6 +42,10 @@ struct HealthDashboardView: View {
     @State private var isVisible = false     // onglet Santé à l'écran (onAppear/onDisappear du TabView)
     @Environment(\.scenePhase) private var scenePhase
     @State private var showMealSheet: Bool = false
+    // Onglet Corrélations (lot 6f) : /api/insights/correlations V3, chargé à sa première ouverture.
+    @State private var correlationsState = Loadable<CorrelationsData>()
+    @State private var correlationsRequested = false
+    @State private var correlationFilter: String? = nil     // nil = Toutes
     // Onglets Énergie / Historique (inchangés jusqu'à 5f) : chargés à leur première ouverture.
     // Seed synchrone depuis APIService.cachedSeed, puis réseau (forceRefresh: true).
     @State private var othersRequested: Bool = false
@@ -88,21 +92,30 @@ struct HealthDashboardView: View {
     }
 
     private var topFailureAggregator: LoadableAggregator {
-        activeTab == 0
-            ? LoadableAggregator(groups: [
+        switch activeTab {
+        case 0:
+            return LoadableAggregator(groups: [
                 LoadableRetryGroup(states: [todayState], retry: { await loadToday() }),
                 LoadableRetryGroup(states: [recoveryLogState], retry: { await loadRecoveryLog() }),
-              ])
-            : LoadableAggregator(groups: [
+            ])
+        case 1:
+            return LoadableAggregator(groups: [
+                LoadableRetryGroup(states: [correlationsState], retry: { await loadCorrelations() })
+            ])
+        default:
+            return LoadableAggregator(groups: [
                 LoadableRetryGroup(states: otherLoadableStates, retry: { await loadOthers() })
-              ])
+            ])
+        }
     }
 
     /// AppLoadingView UNIQUEMENT en cold pur (aucun cache, chargement en cours).
     private var isInitialColdLoad: Bool {
-        activeTab == 0
-            ? todayState.isInitialLoad
-            : otherLoadableStates.allSatisfy { !$0.hasValue } && otherLoadableStates.contains { $0.isLoading }
+        switch activeTab {
+        case 0:  return todayState.isInitialLoad
+        case 1:  return correlationsState.isInitialLoad
+        default: return otherLoadableStates.allSatisfy { !$0.hasValue } && otherLoadableStates.contains { $0.isLoading }
+        }
     }
 
     var body: some View {
@@ -128,7 +141,7 @@ struct HealthDashboardView: View {
                             VStack(spacing: 16) {
                                 switch activeTab {
                                 case 0: todayTab
-                                case 1: energyTab
+                                case 1: correlationsTab
                                 default: historyTab
                                 }
                                 Spacer(minLength: 40)
@@ -138,7 +151,11 @@ struct HealthDashboardView: View {
                             .animation(.easeInOut(duration: 0.2), value: activeTab)
                         }
                         .refreshable {
-                            if activeTab == 0 { await loadToday() } else { await loadOthers() }
+                            switch activeTab {
+                            case 0:  await loadToday()
+                            case 1:  await loadCorrelations()
+                            default: await loadOthers()
+                            }
                         }
                     }
                 }
@@ -160,7 +177,13 @@ struct HealthDashboardView: View {
             if HealthTodayFreshness.reloads(on: phase, visible: isVisible) { Task { await openToday() } }
         }
         .task(id: activeTab) {
-            guard activeTab != 0, !othersRequested else { return }
+            if activeTab == 1 {
+                guard !correlationsRequested else { return }
+                correlationsRequested = true
+                await loadCorrelations()
+                return
+            }
+            guard activeTab == 2, !othersRequested else { return }
             othersRequested = true
             await loadOthers()
         }
@@ -231,7 +254,26 @@ struct HealthDashboardView: View {
         .appearAnimation(delay: 0.12)
     }
 
-    // MARK: - Tab 1 — Énergie
+    // MARK: - Tab 1 — Corrélations (lot 6f)
+
+    @ViewBuilder
+    private var correlationsTab: some View {
+        if let d = correlationsState.value {
+            CorrelationFilterBar(filters: d.filters, selected: $correlationFilter)
+                .appearAnimation(delay: 0.02)
+            ForEach(d.sections, id: \.classification) { section in
+                CorrelationSectionCard(section: section,
+                                       items: d.items(section: section.classification, filter: correlationFilter))
+                    .padding(.horizontal, 16)
+                    .appearAnimation(delay: 0.04)
+            }
+            CorrelationHowToReadCard(info: d.howToRead)
+                .padding(.horizontal, 16)
+                .appearAnimation(delay: 0.06)
+        }
+    }
+
+    // MARK: - Énergie (plus affiché depuis le lot 6f ; retiré au lot 6h)
 
     @ViewBuilder
     private var energyTab: some View {
@@ -335,6 +377,14 @@ struct HealthDashboardView: View {
         if todayState.value == nil, todayState.error != nil, let old = cached.fallback.0 {
             todayState.value = old
             todayState.lastUpdated = cached.fallback.1
+        }
+    }
+
+    private func loadCorrelations() async {
+        let api = APIService.shared
+        let seed = api.cachedSeed(for: APIService.correlationsCacheKey, as: CorrelationsData.self)
+        await correlationsState.load(seed: seed.0, savedAt: seed.1) {
+            try await api.fetchCorrelations(forceRefresh: true)
         }
     }
 
@@ -784,11 +834,144 @@ private struct HealthEnergyCard: View {
     }
 }
 
+// MARK: - Corrélations (lot 6f) — textes du serveur affichés tels quels
+
+/// Filtres par domaine (« Toutes » = clé nil). Libellés et comptes : serveur.
+private struct CorrelationFilterBar: View {
+    let filters: [CorrelationFilter]
+    @Binding var selected: String?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(filters, id: \.label) { f in
+                    let isOn = selected == f.key
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { selected = f.key }
+                    } label: {
+                        Text("\(f.label) \(f.count)")
+                            .font(.appLabel.weight(isOn ? .bold : .medium))
+                            .foregroundColor(isOn ? Color.selectedControlForeground : .appTextSecondary)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(isOn ? Color.selectedControlBackground : Color.appCard)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+}
+
+/// Une section (Confirmées / Pistes à surveiller) ; liste vide → texte du serveur.
+private struct CorrelationSectionCard: View {
+    let section: CorrelationSection
+    let items: [CorrelationInsight]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AppSectionHeader(section.title)
+            if items.isEmpty {
+                Text(section.emptyText)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextSecondary)
+            } else {
+                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                    CorrelationRow(item: item)
+                        .padding(.vertical, 10)
+                    if idx < items.count - 1 { Divider() }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .glassCard()
+    }
+}
+
+/// Phrase, barres des deux groupes, méta. Piste : barres en gris (jamais la couleur d'une confirmée).
+private struct CorrelationRow: View {
+    let item: CorrelationInsight
+
+    var body: some View {
+        let accent: Color = item.isConfirmed ? .forge : .appTextMuted
+        VStack(alignment: .leading, spacing: 10) {
+            Text(item.sentence)
+                .font(.appBody)
+                .foregroundColor(.appTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            CorrelationBars(groups: item.groups, accent: accent)
+            Text(item.metaText)
+                .font(.appCaption)
+                .foregroundColor(.appTextMuted)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.sentence,
+                             "\(item.groups.low.label) : \(item.groups.low.valueText)",
+                             "\(item.groups.high.label) : \(item.groups.high.valueText)",
+                             item.metaText].joined(separator: ", "))
+    }
+}
+
+/// Moyenne du résultat dans chaque groupe ; longueur relative à la plus grande des deux.
+private struct CorrelationBars: View {
+    let groups: CorrelationGroups
+    let accent: Color
+
+    var body: some View {
+        let top = max(groups.low.mean, groups.high.mean)
+        VStack(spacing: 6) {
+            ForEach([groups.low, groups.high], id: \.label) { g in
+                HStack(spacing: 8) {
+                    Text(g.label)
+                        .font(.appCaption)
+                        .foregroundColor(.appTextSecondary)
+                        .frame(width: 112, alignment: .leading)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.appSurfaceInset)
+                            Capsule().fill(accent)
+                                .frame(width: top > 0 ? geo.size.width * max(0, g.mean) / top : 0)
+                        }
+                    }
+                    .frame(height: 8)
+                    Text(g.valueText)
+                        .font(.appCaption.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                        .frame(minWidth: 64, alignment: .trailing)
+                }
+            }
+        }
+    }
+}
+
+private struct CorrelationHowToReadCard: View {
+    let info: CorrelationHowToRead
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AppSectionHeader(info.title)
+            ForEach(info.lines, id: \.self) { line in
+                Text(line)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .glassCard()
+    }
+}
+
 // MARK: - Tab Picker
 
 private struct HealthTabPicker: View {
     @Binding var activeTab: Int
-    private let titles = ["Aujourd'hui", "Énergie", "Historique"]
+    private let titles = ["Aujourd'hui", "Corrélations", "Historique"]
 
     var body: some View {
         HStack(spacing: 0) {

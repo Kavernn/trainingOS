@@ -265,9 +265,15 @@ struct CorrelationVariable: Codable {
 }
 
 struct CorrelationGroup: Codable {
-    let label: String
-    let mean:  Double
-    let n:     Int
+    let label:     String
+    let mean:      Double
+    let n:         Int
+    let valueText: String    // V3 : valeur rédigée par le serveur (« 46,4 ms »)
+
+    enum CodingKeys: String, CodingKey {
+        case label, mean, n
+        case valueText = "value_text"
+    }
 }
 
 struct CorrelationGroups: Codable {
@@ -302,13 +308,41 @@ struct CorrelationInsight: Codable, Identifiable {
     let stable:         Bool
     let classification: String    // "confirmed" | "piste"
     let magnitude:      String     // "faible" | "modérée" | "forte"
+    let filterDomains:  [String]   // V3 : filtres de l'écran où la paire apparaît (vide = « Toutes » seulement)
+    let metaText:       String     // V3 : « 165 jours · corrélation faible »
 
     var isConfirmed: Bool { classification == "confirmed" }
 
     enum CodingKeys: String, CodingKey {
         case id, domains, indicators, predictor, outcome, lag, sentence, groups, n, rho, p, q, stable, magnitude
         case classification = "class"
+        case filterDomains  = "filter_domains"
+        case metaText       = "meta_text"
     }
+}
+
+/// V3 : filtres, sections et encart rédigés par le serveur (lot 6d).
+struct CorrelationFilter: Codable, Equatable {
+    let key:   String?     // nil = « Toutes »
+    let label: String
+    let count: Int
+}
+
+struct CorrelationSection: Codable {
+    let classification: String
+    let title:          String
+    let emptyText:      String
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case classification = "class"
+        case emptyText      = "empty_text"
+    }
+}
+
+struct CorrelationHowToRead: Codable {
+    let title: String
+    let lines: [String]
 }
 
 struct CorrelationsData: Codable {
@@ -318,9 +352,18 @@ struct CorrelationsData: Codable {
     let catalogueSize:  Int
     let evaluatedPairs: Int
     let correlations:   [CorrelationInsight]
+    let filters:        [CorrelationFilter]
+    let sections:       [CorrelationSection]
+    let howToRead:      CorrelationHowToRead
+
+    /// Liste d'une section pour un filtre (nil = Toutes), dans l'ordre du serveur.
+    func items(section: String, filter: String?) -> [CorrelationInsight] {
+        correlations.filter { $0.classification == section && (filter == nil || $0.filterDomains.contains(filter!)) }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case date, correlations
+        case date, correlations, filters, sections
+        case howToRead      = "how_to_read"
         case computedAt     = "computed_at"
         case windowDays     = "window_days"
         case catalogueSize  = "catalogue_size"

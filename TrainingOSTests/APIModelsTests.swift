@@ -433,17 +433,29 @@ final class APIModelsTests: XCTestCase {
     }
 
     @MainActor
-    /// Payload réel de /api/insights/correlations (V2, généré par le moteur serveur).
-    func testCorrelationsV2PayloadDecodes() throws {
-        let data = try JSONDecoder().decode(CorrelationsData.self, from: Data(correlationsV2JSON.utf8))
-        XCTAssertEqual(data.catalogueSize, 24)
-        XCTAssertEqual(data.evaluatedPairs, 1)
+    /// Payload réel de /api/insights/correlations (V3, prod 2026-12-07, tronqué à 2 corrélations).
+    func testCorrelationsV3PayloadDecodes() throws {
+        let data = try JSONDecoder().decode(CorrelationsData.self, from: Data(correlationsV3JSON.utf8))
+        XCTAssertEqual(data.catalogueSize, 27)
         let c = try XCTUnwrap(data.correlations.first)
-        XCTAssertTrue(c.isConfirmed)
-        XCTAssertEqual(c.indicators, ["sleep_hours", "rpe"])
-        XCTAssertEqual(c.groups.low.label, "moins de 6 h 30")
-        XCTAssertEqual(c.sentence, "Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 7,2.")
-        XCTAssertEqual(c.magnitude, "forte")
+        XCTAssertFalse(c.isConfirmed)
+        XCTAssertEqual(c.sentence, "Piste : quand ton énergie du matin est sous 6/10, ton volume de séance semble plus bas : 18 308 lbs contre 23 445 lbs. À confirmer.")
+        XCTAssertEqual(c.groups.low.valueText, "18 308 lbs")
+        XCTAssertEqual(c.metaText, "113 jours · corrélation faible")
+        XCTAssertEqual(c.filterDomains, ["récupération", "entraînement"])
+        XCTAssertEqual(data.filters.map(\.label), ["Toutes", "Sommeil", "Récupération", "Entraînement", "Nutrition"])
+        XCTAssertNil(data.filters.first?.key)
+        XCTAssertEqual(data.sections.map(\.title), ["Confirmées", "Pistes à surveiller"])
+        XCTAssertEqual(data.howToRead.title, "Comment lire ces résultats")
+        // Filtre : seulement les paires qui portent ce domaine ; nil = toutes.
+        XCTAssertEqual(data.items(section: "piste", filter: nil).count, 2)
+        XCTAssertEqual(data.items(section: "piste", filter: "nutrition").count, 0)
+        XCTAssertEqual(data.items(section: "confirmed", filter: nil).count, 0)
+    }
+
+    /// Cache V2 (sans textes serveur) : ne se décode plus → jamais affiché comme V3.
+    func testCorrelationsV2CacheRejected() {
+        XCTAssertThrowsError(try JSONDecoder().decode(CorrelationsData.self, from: Data(correlationsV2JSON.utf8)))
     }
 
     func testRecoverySheetSendsHealthKitFilledFieldsWithoutDeclaringThem() {
@@ -1351,6 +1363,10 @@ private let nutritionHistorySyntheticJSON = #"""
 
 private let dnaProd90dJSON = #"""
 {"archetype":{"available":true,"key":"grinder","label":"The Grinder","tagline":"Never misses. Never quits."},"computed_at":"2026-10-20T13:28:15.956360+00:00","consistency":{"active_weeks_pct":100,"archetype":"Warrior","cv":0.36,"score":88,"sessions_per_week":4.6,"weekly_counts":[5,7,4,5,5,4,6,4,2,7,5,5,1],"weekly_streak_best":13,"weekly_streak_current":3},"dna_seed":"f0ffdfb7","intensity":{"compound_pct":46,"endurance_pct":23,"excluded_no_load_profile":23,"force_pct":21,"hypertrophy_pct":56,"insufficient_data":false,"invalid_dates":0,"isolation_pct":54,"label":"Power Builder","n_sessions":56,"score":57},"intensity_timeline":[{"endurance_pct":12,"hypertrophy_pct":66,"month":"2026-05","strength_pct":22,"total_sets":213},{"endurance_pct":11,"hypertrophy_pct":62,"month":"2026-06","strength_pct":28,"total_sets":349},{"endurance_pct":18,"hypertrophy_pct":56,"month":"2026-07","strength_pct":26,"total_sets":416},{"endurance_pct":28,"hypertrophy_pct":50,"month":"2026-08","strength_pct":22,"total_sets":491},{"endurance_pct":29,"hypertrophy_pct":58,"month":"2026-09","strength_pct":13,"total_sets":249},{"endurance_pct":14,"hypertrophy_pct":66,"month":"2026-10","strength_pct":20,"total_sets":253}],"movement_patterns":{"diversity_score":118,"excluded_no_pattern":0,"has_data":true,"insufficient_data":false,"invalid_dates":0,"n_sessions":56,"patterns":[{"pattern":"Horizontal Push","pct":13,"sets":137},{"pattern":"Horizontal Pull","pct":12,"sets":126},{"pattern":"Elbow Flexion","pct":11,"sets":122},{"pattern":"Gainage","pct":9,"sets":102},{"pattern":"pull_vertical","pct":9,"sets":95},{"pattern":"Elbow Extension","pct":8,"sets":90},{"pattern":"Vertical Pull","pct":8,"sets":85},{"pattern":"Isolation","pct":8,"sets":81},{"pattern":"Vertical Push","pct":7,"sets":75},{"pattern":"pull_horizontal","pct":3,"sets":34},{"pattern":"Rotation","pct":3,"sets":33},{"pattern":"Hip Hinge","pct":2,"sets":21},{"pattern":"Squat","pct":2,"sets":21},{"pattern":"Plyometric","pct":2,"sets":18},{"pattern":"push_vertical","pct":1,"sets":12},{"pattern":"hinge","pct":1,"sets":9},{"pattern":"push_horizontal","pct":1,"sets":6},{"pattern":"rotation","pct":0,"sets":4},{"pattern":"Cardio","pct":0,"sets":2},{"pattern":"Carry","pct":0,"sets":1}],"ratios":{"push_horiz_vert":0.5},"total_sets":1074},"muscle_dominants":[{"effective_sets":15.8,"muscle":"Dos","pct":17,"sets":16},{"effective_sets":11.0,"muscle":"Pectoraux","pct":12,"sets":11},{"effective_sets":9.4,"muscle":"Triceps brachial","pct":10,"sets":9},{"effective_sets":7.6,"muscle":"Biceps brachial","pct":8,"sets":8},{"effective_sets":6.2,"muscle":"Épaules","pct":7,"sets":6},{"effective_sets":5.4,"muscle":"Arrière d'épaule","pct":6,"sets":5}],"muscle_dominants_meta":{"excluded_full_deload":0,"insufficient_data":false,"n_sessions":105},"period":{"from":"2026-07-22","to":"2026-10-20"},"ppl":{"balance_score":67,"core_pct":3,"insufficient_data":false,"invalid_dates":0,"legs_pct":9,"n_sessions":56,"other_pct":6,"pull_pct":52,"push_pct":39,"verdict":"Push-déficit"},"recovery":{"avg_rest_days":null,"optimal_rest_days":null,"ratio":null,"score":null,"verdict":null},"session_spacing":{"excluded_deload_sessions":5,"insufficient_data":false,"invalid_dates":0,"median_days":1.0,"n_gaps":56,"n_sessions":57,"p25_days":1.0,"p75_days":1.0},"signature_lifts":[{"first_date":"2026-07-31","last_date":"2026-10-19","name":"Triceps Pushdown","pr_date":"2026-08-17","pr_e1rm_lbs":203.5,"pr_lbs":130.0,"pr_reps":11,"progression_pct":-0.9,"session_count":17},{"first_date":"2026-07-27","last_date":"2026-10-19","name":"Bench Press","pr_date":"2026-08-06","pr_e1rm_lbs":234.3,"pr_lbs":185.0,"pr_reps":5,"progression_pct":0.0,"session_count":11},{"first_date":"2026-07-30","last_date":"2026-10-19","name":"Overhead Triceps Extension","pr_date":"2026-10-05","pr_e1rm_lbs":147.3,"pr_lbs":90.0,"pr_reps":15,"progression_pct":9.1,"session_count":11},{"first_date":"2026-07-24","last_date":"2026-10-18","name":"T-Bar Row","pr_date":"2026-07-17","pr_e1rm_lbs":120.0,"pr_lbs":90.0,"pr_reps":9,"progression_pct":-10.0,"session_count":11},{"first_date":"2026-07-24","last_date":"2026-10-13","name":"Face Pull","pr_date":"2026-08-05","pr_e1rm_lbs":229.1,"pr_lbs":140.0,"pr_reps":13,"progression_pct":8.3,"session_count":11}]}
+"""#
+
+private let correlationsV3JSON = #"""
+{"catalogue_size":27,"computed_at":"2026-12-07T22:42:01.320708+00:00","confirmed_count":0,"correlations":[{"class":"piste","domains":["récupération","entraînement"],"filter_domains":["récupération","entraînement"],"groups":{"diff":5137.09,"diff_pct":28.1,"high":{"label":"6/10 et plus","mean":23444.76,"n":69,"value_text":"23 445 lbs"},"low":{"label":"moins de 6/10","mean":18307.66,"n":44,"value_text":"18 308 lbs"},"threshold":6.0,"threshold_source":"median","unit":"lbs"},"id":"energy_morning_volume","indicators":["energy_morning","volume"],"lag":0,"magnitude":"faible","meta_text":"113 jours · corrélation faible","n":113,"outcome":{"key":"volume","label":"Volume de séance","unit":"lbs"},"p":0.0054,"predictor":{"key":"energy_morning","label":"Énergie du matin","unit":"/10"},"q":0.1316,"rho":0.26,"rho_first_half":0.276,"rho_second_half":0.122,"sentence":"Piste : quand ton énergie du matin est sous 6/10, ton volume de séance semble plus bas : 18 308 lbs contre 23 445 lbs. À confirmer.","stable":true},{"class":"piste","domains":["récupération","entraînement"],"filter_domains":["récupération","entraînement"],"groups":{"diff":-2950.06,"diff_pct":-12.9,"high":{"label":"80 bpm et plus","mean":19983.57,"n":66,"value_text":"19 984 lbs"},"low":{"label":"moins de 80 bpm","mean":22933.63,"n":50,"value_text":"22 934 lbs"},"threshold":80,"threshold_source":"median","unit":"lbs"},"id":"resting_hr_volume","indicators":["resting_hr","volume"],"lag":0,"magnitude":"faible","meta_text":"116 jours · corrélation faible","n":116,"outcome":{"key":"volume","label":"Volume de séance","unit":"lbs"},"p":0.0319,"predictor":{"key":"resting_hr","label":"FC repos","unit":"bpm"},"q":0.1543,"rho":-0.199,"rho_first_half":-0.394,"rho_second_half":0.023,"sentence":"Piste : quand ta FC repos est sous 80 bpm, ton volume de séance semble plus élevé : 22 934 lbs contre 19 984 lbs. À confirmer.","stable":false}],"date":"2026-12-07","evaluated_pairs":25,"filters":[{"count":3,"key":null,"label":"Toutes"},{"count":1,"key":"sommeil","label":"Sommeil"},{"count":3,"key":"récupération","label":"Récupération"},{"count":2,"key":"entraînement","label":"Entraînement"},{"count":0,"key":"nutrition","label":"Nutrition"}],"how_to_read":{"lines":["Confirmée : au moins 31 jours, un résultat stable sur les deux moitiés de la période et un écart assez grand pour compter.","Piste : un écart apparaît, mais tous les tests ne sont pas encore passés. Une piste ne sert jamais à un conseil.","Les barres comparent la moyenne du résultat dans les deux groupes de jours.","C'est un constat sur tes 180 derniers jours, pas une cause.","Les jours de nutrition estimés ne comptent pas."],"title":"Comment lire ces résultats"},"piste_count":3,"schema":3,"sections":[{"class":"confirmed","empty_text":"Aucune corrélation confirmée pour l'instant.","title":"Confirmées"},{"class":"piste","empty_text":"Aucune piste pour l'instant.","title":"Pistes à surveiller"}],"window_days":180}
 """#
 
 private let correlationsV2JSON = #"""

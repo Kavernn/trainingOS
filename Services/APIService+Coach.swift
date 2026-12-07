@@ -9,9 +9,11 @@ extension APIService {
         return try APIService.decoder.decode(InsightsResponse.self, from: data).insights
     }
 
-    func fetchCorrelations() async throws -> CorrelationsData {
+    static let correlationsCacheKey = "insights_correlations"
+
+    func fetchCorrelations(forceRefresh: Bool = false) async throws -> CorrelationsData {
         let url  = try buildURL(path: "/api/insights/correlations")
-        let data = try await fetchWithCache(url: url, key: "insights_correlations")
+        let data = try await fetchWithCache(url: url, key: Self.correlationsCacheKey, forceRefresh: forceRefresh)
         return try APIService.decoder.decode(CorrelationsData.self, from: data)
     }
 
