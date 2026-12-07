@@ -27,7 +27,7 @@ class HealthAdviceRouteTests(unittest.TestCase):
             patch.object(correlations, "_strict_rows", return_value=readiness()),
             patch.object(correlations, "get_correlations", return_value={"correlations": []}),
             patch.object(planner, "load_program", return_value={"Push A": {}}),
-            patch.object(planner, "sessions_for_date", return_value=("Push A", None)),
+            patch.object(planner, "day_kind", return_value={"planned_morning": 'Push A', "planned_evening": None, "logged": [], "is_training_day": True}),
             patch("nutrition.resolve_daily_target", return_value={"calories": 2600.0, "proteines": 180.0}),
             patch.object(health_advice, "_today_mtl", return_value=TODAY),
             patch.object(personal_normals, "_today_mtl", return_value=TODAY),
@@ -49,13 +49,17 @@ class HealthAdviceRouteTests(unittest.TestCase):
         self.assertTrue(body["training_today"])
         self.assertEqual(body["missing_data"], [])
 
-    def test_rest_day_from_planning(self):
-        with patch.object(planner, "sessions_for_date", return_value=("Repos", None)):
+    def test_rest_day_from_day_kind(self):
+        with patch.object(planner, "day_kind", return_value={"planned_morning": None, "planned_evening": None, "logged": [], "is_training_day": False}):
             body = self.client.get("/api/health/advice").get_json()
         self.assertFalse(body["training_today"])
         self.assertEqual(body["advice"], [])
-        with patch.object(planner, "sessions_for_date", return_value=("Repos", "Core")):
+        with patch.object(planner, "day_kind", return_value={"planned_morning": None, "planned_evening": 'Core', "logged": [], "is_training_day": True}):
             self.assertTrue(self.client.get("/api/health/advice").get_json()["training_today"])   # séance du soir
+
+    def test_day_kind_failure_is_503(self):
+        with patch.object(planner, "day_kind", side_effect=RuntimeError("down")):
+            self.assertEqual(self.client.get("/api/health/advice").status_code, 503)
 
     def test_db_errors_are_503(self):
         for target, name in ((db, "get_recovery_logs"), (db, "get_nutrition_daily_full"),

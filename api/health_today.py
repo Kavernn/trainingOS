@@ -51,7 +51,7 @@ MIN_IMPACT, MAX_PER_SIDE = 1.0, 3
 
 _MODULE_LABEL = {"hrv": "HRV", "rhr": "FC repos", "acwr": "Charge d'entraînement", "sleep_quality": "Qualité de sommeil",
                  "sleep_duration": "Durée de sommeil", "subjective": "Ressenti", "muscle_rec": "Récupération musculaire",
-                 "nutrition": "Nutrition", "pattern": "Régularité", "active_energy": "Énergie active (jour de repos)"}
+                 "nutrition": "Nutrition", "pattern": "Régularité", "active_energy": "Énergie active d'hier (jour de repos)"}
 
 _ENERGY_TITLE = {"balanced": "Équilibré", "surplus_optimal": "Surplus optimal", "deficit_optimal": "Déficit optimal",
                  "surplus_low": "Surplus léger", "surplus_high": "Surplus élevé", "surplus": "En surplus",

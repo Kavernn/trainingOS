@@ -1,7 +1,7 @@
 import logging
 import time as _time
 
-from planner import get_today, get_today_date
+from planner import day_kind, get_today_date
 
 logger = logging.getLogger("trainingos.morning_brief")
 
@@ -34,7 +34,7 @@ def get_morning_brief():
     if cached and (now - cached["ts"]) < _CACHE_TTL:
         return cached["data"]
 
-    today     = get_today()
+    today     = day_kind(get_today_date())["planned_morning"] or "Repos"
     intensity = _intensity(today)
     # Lot 5b : source = readiness (verdict + composants), mêmes textes que /api/health/today.
     # L'Équilibre de vie n'entre plus dans le brief (réservé à Santé mentale).

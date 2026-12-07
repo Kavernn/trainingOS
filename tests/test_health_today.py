@@ -103,7 +103,8 @@ class HealthTodayRouteTests(unittest.TestCase):
     def test_morning_brief_without_life_balance_and_same_texts(self):
         import morning_brief
         morning_brief.invalidate_cache()
-        with patch.object(morning_brief, "get_today", return_value="Push A"), \
+        with patch.object(morning_brief, "day_kind", return_value={"planned_morning": "Push A", "planned_evening": None,
+                                                                   "logged": [], "is_training_day": True}), \
              patch.object(morning_brief, "get_today_date", return_value=TODAY), \
              patch.object(db, "get_spirit_metadata", return_value={}, create=True), \
              patch("routes.ritual._engagement_streak", return_value=0):

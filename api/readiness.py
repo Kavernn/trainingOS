@@ -14,7 +14,7 @@ readiness.py — Pre-session Readiness Score (0-100).
 
 Modificateurs multiplicatifs post-scoring :
   Delta FC cardiaque   ±5%  (hr_morning / hr_post_workout)
-  Active energy        −5%  (>800 kcal jour de repos)
+  Active energy        −5%  (veille : jour de repos et >800 kcal)
 
 Verdict : go | moderate | rest
   — Relatif à baseline 28j si ≥14 jours de données (Plews et al. 2013)
@@ -800,27 +800,32 @@ def _session_done_today() -> bool:
 
 # ── Active energy modifier (repos uniquement) ─────────────────────────────────
 
-def _active_energy_modifier(rec_logs: list | None = None) -> tuple[float, bool]:
-    """Retourne (multiplicateur, appliqué).
+ACTIVE_ENERGY_REST_LIMIT = 800.0
 
-    Si jour de repos ET active_energy > 800 kcal → récupération moins efficace → −5%.
-    Ignoré les jours d'entraînement (dépense attendue).
+
+def _active_energy_modifier() -> tuple[float, bool | None]:
+    """Retourne (multiplicateur, appliqué) — jugé sur la VEILLE (journée complète).
+
+    Hier jour de repos (planner.day_kind) ET énergie active d'hier > 800 kcal →
+    récupération moins efficace → −5 %. L'énergie du jour en cours n'entre pas dans le score.
+    Lecture en échec → (1.0, None) : pénalité indisponible (loggée, non appliquée, visible
+    dans les composants), jamais « pas de pénalité » silencieux.
     """
+    from correlations import _strict_rows
+    from planner import day_kind
+    yesterday = (date_cls.fromisoformat(_today_mtl()) - timedelta(days=1)).isoformat()
     try:
-        today_s   = _today_mtl()
-        sessions  = db.get_workout_sessions(limit=5) or []
-        has_today = any(str(s.get("date", ""))[:10] == today_s for s in sessions)
-        if has_today:
+        row = next((r for r in _strict_rows("recovery_logs", "date, active_energy", yesterday)
+                    if str(r.get("date"))[:10] == yesterday), None)
+        ae = row.get("active_energy") if row else None
+        if ae is None or float(ae) <= ACTIVE_ENERGY_REST_LIMIT:
             return 1.0, False
-
-        _rl       = rec_logs if rec_logs is not None else (db.get_recovery_logs() or [])
-        today_rec = next((e for e in _rl if str(e.get("date", ""))[:10] == today_s), None)
-        if today_rec and today_rec.get("active_energy") is not None:
-            if float(today_rec["active_energy"]) > 800:
-                return 0.95, True
-    except Exception:
-        pass
-    return 1.0, False
+        if day_kind(yesterday)["is_training_day"]:
+            return 1.0, False
+        return 0.95, True
+    except Exception as e:
+        logger.warning("readiness: pénalité énergie active indisponible pour %s : %s", yesterday, e)
+        return 1.0, None
 
 
 # ── Cache 5 min (build 3b) ────────────────────────────────────────────────────
@@ -859,7 +864,7 @@ def _component_flag(key: str, details: dict) -> str | None:
 
 
 def _components(raw: list, composite: float, details: dict, rec_logs: list,
-                reference: float, ae_mult: float = 1.0, ae_applied: bool = False) -> list[dict]:
+                reference: float, ae_mult: float = 1.0, ae_applied: bool | None = False) -> list[dict]:
     """Composants du score : valeur (score du module), poids, impact, écart à la normale, drapeau.
 
     impact = poids effectif × (score du module − référence), la référence étant ta normale du
@@ -904,15 +909,17 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list,
             "flag":             flag,
             "indicator":        indicator,
         })
-    ae_impact = round(composite * (ae_mult - 1.0), 1)
+    # Veille jour de repos et > 800 kcal d'énergie active → −5 %. ae_applied None = lecture en échec.
+    ae_impact = None if ae_applied is None else round(composite * (ae_mult - 1.0), 1)
     out.append({
-        "key":              "active_energy",   # jour de repos et > 800 kcal d'énergie active → −5 %
+        "key":              "active_energy",
         "score":            None,
         "weight":           None,
         "effective_weight": None,
         "impact":           ae_impact,
-        "side":             "weighs" if ae_impact < 0 else "holds",
-        "flag":             "active_energy_penalty" if ae_applied else None,
+        "side":             None if ae_impact is None else ("weighs" if ae_impact < 0 else "holds"),
+        "flag":             ("active_energy_unavailable" if ae_applied is None
+                             else "active_energy_penalty" if ae_applied else None),
         "indicator":        None,
         "multiplier":       ae_mult,
     })
@@ -976,7 +983,7 @@ def compute() -> dict:
         else:
             # Au moins un signal du jour → _total_w > 0 (plus de repli 65).
             composite = sum(s * w for s, w in _avail) / _total_w
-            ae_mult, ae_applied = _active_energy_modifier(rec_logs)
+            ae_mult, ae_applied = _active_energy_modifier()
             score    = round(max(0.0, min(100.0, composite * ae_mult)))
             baseline = _get_personal_baseline()
             verdict, is_relative, downgrade_reason = _verdict(

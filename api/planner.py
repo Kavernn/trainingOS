@@ -168,6 +168,26 @@ def sessions_for_date(date: str, program: dict | None = None) -> tuple[str, str 
     return day["morning"]["session"] or "Repos", day["evening"]["session"]
 
 
+def day_kind(date: str, program: dict | None = None) -> dict:
+    """SEULE décision « jour d'entraînement ou de repos ».
+
+    Entraînement = séance prévue au planning effectif (matin ≠ Repos ou soir présent)
+    OU séance loggée ce jour-là (séance bonus un jour de repos comprise).
+    Lecture en échec (programme, planning, séances) → exception, rien d'inventé.
+    """
+    from correlations import _strict_rows
+    if program is None:
+        program = load_program()
+    if not program:
+        raise RuntimeError("Programme actif indisponible")
+    morning, evening = sessions_for_date(date, program)
+    logged = [r.get("session_name") for r in _strict_rows("workout_sessions", "date, session_name", date)
+              if str(r.get("date"))[:10] == date]
+    planned_morning = None if morning == "Repos" else morning
+    return {"planned_morning": planned_morning, "planned_evening": evening, "logged": logged,
+            "is_training_day": bool(planned_morning or evening or logged)}
+
+
 def get_today() -> str:
     return sessions_for_date(get_today_date())[0]
 

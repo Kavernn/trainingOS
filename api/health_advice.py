@@ -246,7 +246,7 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
 def get_advice() -> dict:
     """Lectures strictes : une erreur base remonte (route → 503), jamais de conseil inventé."""
     from correlations import _strict_rows
-    from planner import load_program, sessions_for_date
+    from planner import load_program, day_kind
     today = _today_mtl()
     yesterday = _prev(today)
     recovery = db.get_recovery_logs(limit=pn.WINDOW_DAYS + STREAK_LOOKBACK + 5, strict=True)
@@ -255,8 +255,7 @@ def get_advice() -> dict:
     program = load_program()
     if not program:
         raise RuntimeError("Programme actif indisponible")
-    morning, evening = sessions_for_date(today, program)
-    training_today = morning != "Repos" or bool(evening)
+    training_today = day_kind(today, program)["is_training_day"]
 
     nutrition_target = None
     if any(str(d.get("date"))[:10] == yesterday for d in nutrition):
