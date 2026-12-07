@@ -446,23 +446,60 @@ def group_labels(pair: Pair, threshold: float) -> tuple[str, str]:
     return f"moins de {t}", f"{t} et plus"
 
 
-def sentence(pair: Pair, groups: dict) -> str:
-    """« Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 8,0. »"""
+def sentence(pair: Pair, groups: dict, piste: bool = False) -> str:
+    """« Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 8,0. »
+    Piste (lot 6d) : jamais affirmée — « Piste : quand …, ton RPE semble plus élevé : … À confirmer. »"""
     _, xunit, _, low_phrase, _, _ = VARIABLES[pair.x]
     _, yunit, _, _, noun, agree = VARIABLES[pair.y]
     low, high = groups["low_mean"], groups["high_mean"]
     timing = "" if pair.lag == 0 else (" la nuit suivante" if pair.y == "sleep_hours" else " le lendemain")
-    verb = "sont" if agree.endswith("p") else "est"
+    plural = agree.endswith("p")
+    verb = ("semblent" if plural else "semble") if piste else ("sont" if plural else "est")
     if fmt_value(low, yunit) == fmt_value(high, yunit):
         comp = "comparable" + ("s" if agree.endswith("p") else "")
     else:
         comp = _ADJ[agree][0] if low > high else _ADJ[agree][1]
     cond = low_phrase.format(t=fmt_threshold(groups["threshold"], xunit))
-    return f"Quand {cond}, {noun}{timing} {verb} {comp} : {fmt_value(low, yunit)} contre {fmt_value(high, yunit)}."
+    body = f"{noun}{timing} {verb} {comp} : {fmt_value(low, yunit)} contre {fmt_value(high, yunit)}."
+    return f"Piste : quand {cond}, {body} À confirmer." if piste else f"Quand {cond}, {body}"
 
 
 # ── V2 · Endpoint (étape 6) ───────────────────────────────────────────────────
 _CACHE: dict = {}
+
+# V3 (lot 6d) : textes de l'écran Corrélations, tous rédigés ici (l'app n'ajoute aucun mot).
+SCHEMA = 3
+# Filtres de l'écran. « activité » et « santé mentale » n'ont pas de filtre : la paire apparaît
+# sous son autre domaine, sinon seulement sous « Toutes ».
+FILTERS = (("sommeil", "Sommeil"), ("récupération", "Récupération"),
+           ("entraînement", "Entraînement"), ("nutrition", "Nutrition"))
+SECTIONS = (
+    {"class": "confirmed", "title": "Confirmées",
+     "empty_text": "Aucune corrélation confirmée pour l'instant."},
+    {"class": "piste", "title": "Pistes à surveiller",
+     "empty_text": "Aucune piste pour l'instant."},
+)
+HOW_TO_READ = {
+    "title": "Comment lire ces résultats",
+    "lines": [
+        "Confirmée : au moins 31 jours, un résultat stable sur les deux moitiés de la période et "
+        "un écart assez grand pour compter.",
+        "Piste : un écart apparaît, mais tous les tests ne sont pas encore passés. "
+        "Une piste ne sert jamais à un conseil.",
+        "Les barres comparent la moyenne du résultat dans les deux groupes de jours.",
+        f"C'est un constat sur tes {WINDOW_DAYS_V2} derniers jours, pas une cause.",
+        "Les jours de nutrition estimés ne comptent pas.",
+    ],
+}
+
+
+def filter_domains(domains) -> list[str]:
+    keys = {k for k, _ in FILTERS}
+    return [d for d in domains if d in keys]
+
+
+def meta_text(n: int, mag: str) -> str:
+    return f"{n} jours · corrélation {mag}"
 
 
 def _public(row: dict) -> dict:
@@ -473,17 +510,21 @@ def _public(row: dict) -> dict:
     return {
         "id":          pair.id,
         "domains":     list(pair.domains),
+        "filter_domains": filter_domains(pair.domains),
+        "meta_text":   meta_text(row["n"], row["magnitude"]),
         "indicators":  [pair.x, pair.y],
         "predictor":   {"key": pair.x, "label": xl, "unit": xu},
         "outcome":     {"key": pair.y, "label": yl, "unit": yu},
         "lag":         pair.lag,
-        "sentence":    sentence(pair, g),
+        "sentence":    sentence(pair, g, piste=row["class"] == "piste"),
         "groups": {
             "threshold":        round(g["threshold"], 2),
             "threshold_source": g["threshold_source"],
             "unit":             yu,
-            "low":  {"label": low_label,  "mean": round(g["low_mean"], 2),  "n": g["low_n"]},
-            "high": {"label": high_label, "mean": round(g["high_mean"], 2), "n": g["high_n"]},
+            "low":  {"label": low_label,  "mean": round(g["low_mean"], 2),  "n": g["low_n"],
+                     "value_text": fmt_value(g["low_mean"], yu)},
+            "high": {"label": high_label, "mean": round(g["high_mean"], 2), "n": g["high_n"],
+                     "value_text": fmt_value(g["high_mean"], yu)},
             "diff":     round(g["diff"], 2),
             "diff_pct": round(g["diff_pct"], 1) if g["diff_pct"] is not None else None,
         },
@@ -508,7 +549,9 @@ def get_correlations(refresh: bool = False) -> dict:
     rows = evaluate(load_series(today))
     shown = sorted((r for r in rows if r["class"]),
                    key=lambda r: (r["class"] != "confirmed", -abs(r["rho"])))
+    public = [_public(r) for r in shown]
     data = {
+        "schema":          SCHEMA,
         "date":            today,
         "computed_at":     datetime.now(timezone.utc).isoformat(),
         "window_days":     WINDOW_DAYS_V2,
@@ -516,7 +559,12 @@ def get_correlations(refresh: bool = False) -> dict:
         "evaluated_pairs": len(rows),
         "confirmed_count": sum(r["class"] == "confirmed" for r in rows),
         "piste_count":     sum(r["class"] == "piste" for r in rows),
-        "correlations":    [_public(r) for r in shown],
+        "correlations":    public,
+        "filters":         [{"key": None, "label": "Toutes", "count": len(public)}]
+                           + [{"key": k, "label": label, "count": sum(k in c["filter_domains"] for c in public)}
+                              for k, label in FILTERS],
+        "sections":        [dict(sec) for sec in SECTIONS],
+        "how_to_read":     {"title": HOW_TO_READ["title"], "lines": list(HOW_TO_READ["lines"])},
     }
     _CACHE.update(date=today, data=data)
     return data

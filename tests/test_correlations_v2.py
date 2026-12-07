@@ -287,6 +287,30 @@ class SentenceTests(unittest.TestCase):
         for word in ("cause", "provoque", "entraîne", "à cause", "parce que", "→"):
             self.assertNotIn(word, txt)
 
+    def test_piste_never_affirmed(self):
+        by = {p.id: p for p in c.CATALOGUE}
+        self.assertEqual(c.sentence(SLEEP_RPE, self._g(6.5, 8.6, 8.0), piste=True),
+                         "Piste : quand tu dors moins de 6 h 30, ton RPE semble plus élevé : 8,6 contre 8,0. À confirmer.")
+        self.assertEqual(c.sentence(by["proteines_soreness"], self._g(150, 4.2, 3.1), piste=True),
+                         "Piste : quand tu manges moins de 150 g de protéines, tes courbatures le lendemain "
+                         "semblent plus élevées : 4,2 contre 3,1. À confirmer.")
+        for pair in c.CATALOGUE:
+            txt = c.sentence(pair, self._g(pair.threshold or 5, 4.0, 3.0), piste=True)
+            main = txt.split(", ", 1)[1]                                    # après la condition
+            self.assertNotRegex(main, r"\b(est|sont)\b", pair.id)
+            self.assertRegex(main, r"\bsemble(nt)?\b", pair.id)
+            self.assertTrue(txt.endswith("À confirmer."), pair.id)
+
+    def test_filter_domains(self):
+        self.assertEqual(c.filter_domains(("santé mentale", "entraînement")), ["entraînement"])
+        self.assertEqual(c.filter_domains(("activité", "sommeil")), ["sommeil"])
+        self.assertEqual(c.filter_domains(("activité", "récupération")), ["récupération"])
+        self.assertEqual(c.filter_domains(("santé mentale",)), [])
+        # Toute paire du catalogue a au moins un filtre, sauf si ses deux domaines n'en ont pas.
+        keys = {k for k, _ in c.FILTERS}
+        for pair in c.CATALOGUE:
+            self.assertEqual(bool(c.filter_domains(pair.domains)), bool(set(pair.domains) & keys), pair.id)
+
     def test_group_labels(self):
         self.assertEqual(c.group_labels(SLEEP_RPE, 6.5), ("moins de 6 h 30", "6 h 30 et plus"))
 
@@ -327,6 +351,26 @@ class EndpointTests(unittest.TestCase):
         classes = {i["id"]: i["class"] for i in body["correlations"]}
         self.assertNotEqual(classes.get("calories_hrv"), "confirmed")   # bruit : jamais confirmé
 
+    def test_v3_texts_from_server(self):
+        body = self.client.get("/api/insights/correlations").get_json()
+        self.assertEqual(body["schema"], 3)
+        item = body["correlations"][0]
+        g = item["groups"]
+        self.assertEqual(g["low"]["value_text"], c.fmt_value(g["low"]["mean"], "/10"))
+        self.assertEqual(item["meta_text"], f"{item['n']} jours · corrélation {item['magnitude']}")
+        self.assertEqual(item["filter_domains"], ["sommeil", "entraînement"])
+        self.assertTrue(item["sentence"].startswith("Quand "))                # confirmée : affirmée
+        self.assertEqual([f["label"] for f in body["filters"]],
+                         ["Toutes", "Sommeil", "Récupération", "Entraînement", "Nutrition"])
+        self.assertEqual(body["filters"][0], {"key": None, "label": "Toutes", "count": len(body["correlations"])})
+        counts = {f["key"]: f["count"] for f in body["filters"]}
+        self.assertEqual(counts["sommeil"], sum("sommeil" in i["filter_domains"] for i in body["correlations"]))
+        self.assertEqual([(x["class"], x["title"]) for x in body["sections"]],
+                         [("confirmed", "Confirmées"), ("piste", "Pistes à surveiller")])
+        self.assertTrue(all(x["empty_text"] for x in body["sections"]))
+        self.assertEqual(body["how_to_read"]["title"], "Comment lire ces résultats")
+        self.assertTrue(body["how_to_read"]["lines"])
+
     def test_zero_confirmed_is_a_valid_state(self):
         # Une piste (n = 25 : jamais confirmée) + du bruit : aucune confirmée, le moteur répond quand même.
         series = {**_series(_linked(25, seed=5), "sleep_hours", "rpe"),
@@ -338,6 +382,9 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(body["confirmed_count"], 0)
         self.assertNotIn("confirmed", [i["class"] for i in body["correlations"]])
         self.assertEqual([i["class"] for i in body["correlations"] if i["id"] == "sleep_hours_rpe"], ["piste"])
+        piste = next(i for i in body["correlations"] if i["id"] == "sleep_hours_rpe")
+        self.assertTrue(piste["sentence"].startswith("Piste : quand "))
+        self.assertTrue(piste["sentence"].endswith("À confirmer."))
 
     def test_cached_per_day_and_explicit_refresh(self):
         self.client.get("/api/insights/correlations")
