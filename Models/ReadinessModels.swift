@@ -142,7 +142,7 @@ enum HealthSection<T: Decodable>: Decodable {
 
 struct HealthToday: Decodable {
     /// Version de contenu attendue (health_today.SCHEMA côté serveur).
-    static let expectedSchema = 2
+    static let expectedSchema = 3
 
     let schema: Int?           // absent = réponse d'avant le champ
     let date: String
@@ -200,7 +200,7 @@ struct HealthTodayRecovery: Decodable {
 
 struct HealthTodayAdvice: Decodable {
     let advice: [HealthAdviceItem]
-    let missingData: [String]
+    let missingData: [HealthMissingItem]    // rédigé par le serveur (schema 3)
     let trainingToday: Bool
     let correlationsAvailable: Bool
     let adviceEmptyText: String?    // texte serveur affiché tel quel quand advice est vide
@@ -215,6 +215,14 @@ struct HealthTodayAdvice: Decodable {
         case trainingToday         = "training_today"
         case correlationsAvailable = "correlations_available"
     }
+}
+
+/// Donnée manquante rédigée par le serveur : texte affiché tel quel ; action = destination
+/// de l'app (« meals », « checkin ») ou nil (pas de bouton).
+struct HealthMissingItem: Decodable, Equatable {
+    let code: String
+    let text: String
+    let action: String?
 }
 
 struct HealthAdviceItem: Decodable {

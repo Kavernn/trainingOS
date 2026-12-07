@@ -1185,13 +1185,33 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(fresh.map { $0.contains("·") }, false)                            // succès depuis l'ouverture
     }
 
+    /// Schema 3 : missing_data rédigé par le serveur {code, text, action}, action null = pas de bouton.
+    func testHealthTodayMissingDataWrittenByServer() throws {
+        let items: [[String: Any]] = [
+            ["code": "meals_yesterday", "text": "Repas d'hier non saisis", "action": "meals"],
+            ["code": "nutrition_target", "text": "Cible nutritionnelle non définie", "action": NSNull()],
+        ]
+        let data: [String: Any] = ["advice": [Any](), "missing_data": items,
+                                   "training_today": true, "correlations_available": true]
+        let a = try XCTUnwrap(try healthToday { $0["advice"] = ["data": data] }.advice.value)
+        XCTAssertEqual(a.missingData, [
+            HealthMissingItem(code: "meals_yesterday", text: "Repas d'hier non saisis", action: "meals"),
+            HealthMissingItem(code: "nutrition_target", text: "Cible nutritionnelle non définie", action: nil),
+        ])
+        // Ancien format (codes bruts) : section illisible → indisponible, jamais un texte inventé.
+        let old: [String: Any] = ["advice": [Any](), "missing_data": ["meals_yesterday"],
+                                  "training_today": true, "correlations_available": true]
+        XCTAssertNil(try healthToday { $0["advice"] = ["data": old] }.advice.value)
+    }
+
     /// Cache d'un autre format (schema absent ou différent) : pas de seed.
     func testHealthTodaySeedRejectedOnOtherSchema() throws {
         let at = Date()
         let current = try healthToday { $0["schema"] = HealthToday.expectedSchema }
         XCTAssertNotNil(HealthToday.usableSeed((current, at)).0)
         XCTAssertEqual(HealthToday.usableSeed((current, at)).1, at)
-        for old in [try healthToday { $0.removeValue(forKey: "schema") }, try healthToday { $0["schema"] = 1 }] {
+        for old in [try healthToday { $0.removeValue(forKey: "schema") }, try healthToday { $0["schema"] = 1 },
+                    try healthToday { $0["schema"] = 2 }] {
             let seed = HealthToday.usableSeed((old, at))
             XCTAssertNil(seed.0)
             XCTAssertNil(seed.1)
