@@ -190,8 +190,10 @@ struct PeakPredictionResponse: Codable {
 // MARK: - Morning Brief
 struct MorningBriefData: Codable {
     let date: String
-    let sessionToday: String
-    let sessionIntensity: String
+    // null quand le planning est illisible (sessionError porte la raison) : jamais de séance inventée.
+    let sessionToday: String?
+    let sessionIntensity: String?
+    let sessionError: String?
     let lss: Double?
     let recommendation: String  // "go" | "go_caution" | "reduce" | "defer"
     let message: String
@@ -203,13 +205,23 @@ struct MorningBriefData: Codable {
     let components: MorningBriefComponents?
     // F4: ritual context for coaching
     let ritualRate7d: Double?
+    // Lot 5b : brief basé sur la readiness — textes identiques à /api/health/today.
+    let readinessScore: Int?
+    let readinessVerdict: String?
+    let readinessWeighs: [String]?
+    let readinessHolds: [String]?
 
     enum CodingKeys: String, CodingKey {
         case date, lss, recommendation, message, adjustments, flags, components
         case sessionToday     = "session_today"
         case sessionIntensity = "session_intensity"
+        case sessionError     = "session_error"
         case dataCoverage     = "data_coverage"
         case ritualRate7d     = "ritual_rate_7d"
+        case readinessScore   = "readiness_score"
+        case readinessVerdict = "readiness_verdict"
+        case readinessWeighs  = "readiness_weighs"
+        case readinessHolds   = "readiness_holds"
     }
 }
 

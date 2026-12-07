@@ -141,16 +141,27 @@ enum HealthSection<T: Decodable>: Decodable {
 }
 
 struct HealthToday: Decodable {
+    /// Version de contenu attendue (health_today.SCHEMA côté serveur).
+    static let expectedSchema = 2
+
+    let schema: Int?           // absent = réponse d'avant le champ
     let date: String
     let recovery: HealthSection<HealthTodayRecovery>
     let advice:   HealthSection<HealthTodayAdvice>
     let normals:  HealthSection<HealthTodayNormals>
     let energy:   HealthSection<HealthTodayEnergy>
 
-    private enum CodingKeys: String, CodingKey { case date, recovery, advice, normals, energy }
+    private enum CodingKeys: String, CodingKey { case schema, date, recovery, advice, normals, energy }
+
+    /// Cache disque utilisable comme seed seulement s'il est du format attendu ;
+    /// sinon rien (l'écran montre le chargement et l'appel part).
+    static func usableSeed(_ cached: (HealthToday?, Date?)) -> (HealthToday?, Date?) {
+        cached.0?.schema == expectedSchema ? cached : (nil, nil)
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        schema = try? c.decodeIfPresent(Int.self, forKey: .schema)
         date = try c.decode(String.self, forKey: .date)
         func section<T: Decodable>(_ key: CodingKeys) -> HealthSection<T> {
             (try? c.decode(HealthSection<T>.self, forKey: key)) ?? .unavailable(error: "missing_section", reason: nil)
@@ -164,6 +175,7 @@ struct HealthToday: Decodable {
 
 struct HealthTodayRecovery: Decodable {
     let score: Int?
+    let verdict: String?    // "go" | "moderate" | "rest" | nil — clé serveur (couleur de l'anneau)
     let verdictLabel: String?
     let normalText: String?
     let yesterday: Double?
@@ -173,8 +185,13 @@ struct HealthTodayRecovery: Decodable {
     let reason: String?     // sans score : raison explicite (ex. no_core_signal)
     let text: String?       // sans score : phrase du serveur
 
+    /// Au moins une ligne à afficher (sinon la carte est masquée).
+    var hasContent: Bool {
+        score != nil || verdictLabel != nil || text != nil || !weighs.isEmpty || !holds.isEmpty
+    }
+
     enum CodingKeys: String, CodingKey {
-        case score, yesterday, weighs, holds, reason, text
+        case score, verdict, yesterday, weighs, holds, reason, text
         case verdictLabel  = "verdict_label"
         case normalText    = "normal_text"
         case yesterdayText = "yesterday_text"
@@ -186,9 +203,14 @@ struct HealthTodayAdvice: Decodable {
     let missingData: [String]
     let trainingToday: Bool
     let correlationsAvailable: Bool
+    let adviceEmptyText: String?    // texte serveur affiché tel quel quand advice est vide
+
+    /// Au moins une ligne à afficher : un conseil, ou le texte « zéro conseil » du serveur.
+    var hasContent: Bool { !advice.isEmpty || adviceEmptyText != nil }
 
     enum CodingKeys: String, CodingKey {
         case advice
+        case adviceEmptyText       = "advice_empty_text"
         case missingData           = "missing_data"
         case trainingToday         = "training_today"
         case correlationsAvailable = "correlations_available"
@@ -213,6 +235,8 @@ struct HealthAdviceItem: Decodable {
 
 struct HealthTodayNormals: Decodable {
     let items: [HealthNormalItem]
+
+    var hasContent: Bool { !items.isEmpty }
 }
 
 struct HealthNormalItem: Decodable {
@@ -220,9 +244,11 @@ struct HealthNormalItem: Decodable {
     let name: String
     let unit: String
     let status: String?        // "below" | "within" | "above" | nil
+    let tone: String?          // "favorable" | "unfavorable" | "neutral" — décidé par le serveur
     let statusText: String?
     let valueText: String?
     let normalText: String?
+    let bandText: String?      // « normale 28–67 ms » | « cible 180 g » — affiché tel quel
     // Nombres pour dessiner la bande uniquement (jamais affichés tels quels).
     let value: Double?
     let low: Double?
@@ -231,10 +257,11 @@ struct HealthNormalItem: Decodable {
     let scaleMax: Double?
 
     enum CodingKeys: String, CodingKey {
-        case key, name, unit, status, value, low, high
+        case key, name, unit, status, tone, value, low, high
         case statusText = "status_text"
         case valueText  = "value_text"
         case normalText = "normal_text"
+        case bandText   = "band_text"
         case scaleMin   = "scale_min"
         case scaleMax   = "scale_max"
     }

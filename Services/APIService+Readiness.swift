@@ -92,6 +92,16 @@ extension APIService {
         return try APIService.decoder.decode(ReadinessResponse.self, from: data)
     }
 
+    // Lot 5e : écran Santé « Aujourd'hui » en un appel. Le cache disque sert de seed
+    // (dernier résultat connu affiché immédiatement) ; l'écran relit toujours le réseau.
+    static let healthTodayCacheKey = "health_today"
+
+    func fetchHealthToday(forceRefresh: Bool = false) async throws -> HealthToday {
+        let url  = try buildURL(path: "/api/health/today")
+        let data = try await fetchWithCache(url: url, key: Self.healthTodayCacheKey, forceRefresh: forceRefresh)
+        return try APIService.decoder.decode(HealthToday.self, from: data)
+    }
+
     func fetchReadinessHistory(days: Int = 14, forceRefresh: Bool = false) async throws -> [ReadinessHistoryPoint] {
         let url  = try buildURL(path: "/api/readiness/history",
                                 queryItems: [URLQueryItem(name: "days", value: String(days))])

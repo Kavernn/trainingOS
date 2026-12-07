@@ -9,6 +9,8 @@ struct MentalAmeView: View {
     @State private var emotionsState    = Loadable<[MoodEmotion]>()
     @State private var moodHistoryState = Loadable<PagedResponse<MoodEntry>>()
     @State private var lssState         = Loadable<LifeStressScore>()
+    // Rappel PSS dû (déplacé de l'écran Santé, lot 5e) : même condition check_due.
+    @State private var pssDueState      = Loadable<PSSDueStatus>()
     @State private var showMoodSheet    = false
     @AppStorage("mh_disclaimer_dismissed") private var disclaimerDismissed = false
 
@@ -30,7 +32,7 @@ struct MentalAmeView: View {
     }
 
     private var allStates: [any LoadableStateView] {
-        [moodDueState, summaryState, emotionsState, moodHistoryState, lssState]
+        [moodDueState, summaryState, emotionsState, moodHistoryState, lssState, pssDueState]
     }
     private var topFailureAggregator: LoadableAggregator {
         LoadableAggregator(groups: [
@@ -48,6 +50,12 @@ struct MentalAmeView: View {
                     ErrorBannerView.fromAggregator(topFailureAggregator)
                         .padding(.horizontal)
                         .padding(.top, 8)
+
+                    if let pss = pssDueState.value, pss.isDue, let msg = pss.message {
+                        PSSDueBanner(message: msg)
+                            .padding(.horizontal)
+                            .padding(.top, 8)
+                    }
 
                     SignalDuJourHeader(
                         lss: lss,
@@ -91,6 +99,7 @@ struct MentalAmeView: View {
         let eSeed = api.cachedSeed(for: APIService.moodEmotionsCacheKey, as: [MoodEmotion].self)
         let mSeed = api.cachedSeed(for: APIService.moodHistoryCacheKey(offset: 0), as: PagedResponse<MoodEntry>.self)
         let lSeed = api.cachedSeed(for: APIService.lifeStressScoreCacheKey(), as: LifeStressScore.self)
+        let pSeed = api.cachedSeed(for: APIService.pssCheckDueCacheKey(type: "full"), as: PSSDueStatus.self)
 
         async let dLoad: Void = moodDueState.load(seed: dSeed.0, savedAt: dSeed.1) {
             try await api.checkMoodDue(forceRefresh: true)
@@ -107,11 +116,44 @@ struct MentalAmeView: View {
         async let lLoad: Void = lssState.load(seed: lSeed.0, savedAt: lSeed.1) {
             try await api.fetchLifeStressScore(forceRefresh: true)
         }
+        async let pLoad: Void = pssDueState.load(seed: pSeed.0, savedAt: pSeed.1) {
+            try await api.checkPSSDue(type: "full", forceRefresh: true)
+        }
         _ = await dLoad
         _ = await sLoad
         _ = await eLoad
         _ = await mLoad
         _ = await lLoad
+        _ = await pLoad
+    }
+}
+
+/// Bandeau « questionnaire PSS dû » — texte du serveur (check_due), lien vers PSSView.
+private struct PSSDueBanner: View {
+    let message: String
+
+    var body: some View {
+        NavigationLink(destination: PSSView()) {
+            HStack(spacing: 10) {
+                Image(systemName: "brain.head.profile")
+                    .font(.appLabel.weight(.regular)).foregroundColor(.statusPurple)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(.appCaption.weight(.medium))
+                    .foregroundColor(.appTextPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.appCaption).foregroundColor(.appTextMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(12)
+            .frame(minHeight: 44)
+            .glassCard(color: .statusPurple, intensity: 0.07)
+            .cornerRadius(12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -5,6 +5,7 @@
 
 import XCTest
 import UIKit
+import SwiftUI
 import HealthKit
 @testable import TrainingOS
 
@@ -1131,6 +1132,109 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(item.correlationIds)
     }
 
+    // MARK: - Lot 5e : tone, bilan sans repas, zéro conseil, brief readiness
+
+    func testHealthNormalToneDecodesAsSentByServer() throws {
+        let items = try XCTUnwrap(try healthToday().normals.value).items
+        XCTAssertEqual(items.first { $0.key == "resting_hr" }?.tone, "favorable")   // below
+        XCTAssertEqual(items.first { $0.key == "hrv" }?.tone, "neutral")          // within
+        XCTAssertTrue(items.allSatisfy { ["favorable", "unfavorable", "neutral"].contains($0.tone ?? "") })
+        XCTAssertEqual(try XCTUnwrap(try healthToday().recovery.value).verdict, "go")
+    }
+
+    func testHealthTodayNoMealsHasNoScore() throws {
+        let energy = try XCTUnwrap(try healthToday().energy.value)
+        XCTAssertEqual(energy.state, "no_meals")
+        XCTAssertNil(energy.balance)
+        XCTAssertFalse(Mirror(reflecting: energy).children.contains { $0.label == "score" })
+    }
+
+    func testHealthTodayZeroAdviceIsAValidState() throws {
+        let empty: [String: Any] = ["advice": [Any](), "missing_data": [Any](),
+                                    "training_today": false, "correlations_available": false]
+        let t = try healthToday { $0["advice"] = ["data": empty] }
+        let a = try XCTUnwrap(t.advice.value)
+        XCTAssertTrue(a.advice.isEmpty)
+        XCTAssertFalse(a.trainingToday)
+    }
+
+    /// Réponse réelle déployée : texte « zéro conseil », lignes cible et libellé de bande servis.
+    func testHealthTodayServedTextsDecode() throws {
+        let t = try JSONDecoder().decode(HealthToday.self, from: Data(healthTodayTargetJSON.utf8))
+        XCTAssertEqual(try XCTUnwrap(t.advice.value).adviceEmptyText, "Rien à signaler : aucun écart défavorable aujourd'hui.")
+        let items = try XCTUnwrap(t.normals.value).items
+        let prot = try XCTUnwrap(items.first { $0.key == "proteines" })
+        XCTAssertEqual(prot.bandText, "cible 180 g")
+        XCTAssertEqual(prot.statusText, "100 % de ta cible")
+        XCTAssertEqual(prot.tone, "favorable")
+        XCTAssertEqual(prot.low, 0.0)
+        XCTAssertEqual(items.first { $0.key == "hrv" }?.bandText, "normale 28–67 ms")
+    }
+
+    /// Retour au premier plan → relecture ; sans succès depuis l'ouverture, l'en-tête le dit.
+    func testHealthTodayReloadsOnForegroundAndFlagsNoRefresh() {
+        XCTAssertTrue(HealthTodayFreshness.reloads(on: .active, visible: true))
+        XCTAssertFalse(HealthTodayFreshness.reloads(on: .active, visible: false))   // autre onglet visible
+        XCTAssertFalse(HealthTodayFreshness.reloads(on: .inactive, visible: true))
+        XCTAssertFalse(HealthTodayFreshness.reloads(on: .background, visible: true))
+        let today = DateFormatter.isoDate.string(from: .now)
+        let opened = Date(), before = opened.addingTimeInterval(-840), after = opened.addingTimeInterval(1)
+        let stale = HealthTodayFreshness.text(serverDate: today, savedAt: before, isRefreshing: false, openedAt: opened)
+        XCTAssertEqual(stale.map { $0.hasSuffix(" · pas encore rafraîchi") }, true)   // échec ou annulation
+        let fresh = HealthTodayFreshness.text(serverDate: today, savedAt: after, isRefreshing: false, openedAt: opened)
+        XCTAssertEqual(fresh.map { $0.contains("·") }, false)                            // succès depuis l'ouverture
+    }
+
+    /// Cache d'un autre format (schema absent ou différent) : pas de seed.
+    func testHealthTodaySeedRejectedOnOtherSchema() throws {
+        let at = Date()
+        let current = try healthToday { $0["schema"] = HealthToday.expectedSchema }
+        XCTAssertNotNil(HealthToday.usableSeed((current, at)).0)
+        XCTAssertEqual(HealthToday.usableSeed((current, at)).1, at)
+        for old in [try healthToday { $0.removeValue(forKey: "schema") }, try healthToday { $0["schema"] = 1 }] {
+            let seed = HealthToday.usableSeed((old, at))
+            XCTAssertNil(seed.0)
+            XCTAssertNil(seed.1)
+        }
+    }
+
+    /// Carte sans ligne à afficher : masquée (zéro conseil sans texte serveur, normales vides, récup vide).
+    func testHealthCardHiddenWithoutText() throws {
+        let empty: [String: Any] = ["advice": [Any](), "missing_data": [Any](),
+                                    "training_today": false, "correlations_available": false]
+        XCTAssertFalse(try XCTUnwrap(try healthToday { $0["advice"] = ["data": empty] }.advice.value).hasContent)
+        var withText = empty
+        withText["advice_empty_text"] = "Rien à signaler : aucun écart défavorable aujourd'hui."
+        XCTAssertTrue(try XCTUnwrap(try healthToday { $0["advice"] = ["data": withText] }.advice.value).hasContent)
+        XCTAssertFalse(try XCTUnwrap(try healthToday { $0["normals"] = ["data": ["items": [Any]()]] }.normals.value).hasContent)
+        let bare: [String: Any] = ["weighs": [Any](), "holds": [Any]()]
+        XCTAssertFalse(try XCTUnwrap(try healthToday { $0["recovery"] = ["data": bare] }.recovery.value).hasContent)
+        XCTAssertTrue(try XCTUnwrap(try healthToday().recovery.value).hasContent)
+    }
+
+    /// Planning illisible : brief 200 généré par morning_brief.get_morning_brief (day_kind en échec).
+    func testMorningBriefWithoutPlanningDecodes() throws {
+        let brief = try JSONDecoder().decode(MorningBriefData.self, from: Data(morningBriefNoPlanningJSON.utf8))
+        XCTAssertNil(brief.sessionToday)
+        XCTAssertNil(brief.sessionIntensity)
+        XCTAssertEqual(brief.sessionError, "planning_changes unavailable")
+        XCTAssertEqual(brief.recommendation, "go")
+        XCTAssertEqual(brief.readinessScore, 86)
+    }
+
+    /// Brief généré par le moteur serveur (morning_brief._evaluate sur la section recovery réelle).
+    func testMorningBriefReadinessFieldsDecode() throws {
+        let brief = try JSONDecoder().decode(MorningBriefData.self, from: Data(morningBriefReadinessJSON.utf8))
+        XCTAssertEqual(brief.recommendation, "go")
+        XCTAssertEqual(brief.message, "Prêt — récupération 86. Pèse le plus : Charge d'entraînement : −2,8 pts. Tient le plus : HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts.")
+        XCTAssertEqual(brief.readinessScore, 86)
+        XCTAssertEqual(brief.readinessVerdict, "Prêt")
+        XCTAssertEqual(brief.readinessWeighs, ["Charge d'entraînement : −2,8 pts", "Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"])
+        XCTAssertEqual(brief.readinessHolds?.count, 3)
+        XCTAssertNil(brief.flags)
+        XCTAssertNil(brief.components)
+    }
+
     /// Brief réel sans lss, flags, data_coverage ni components (préparation de 5b) : décode,
     /// et rien n'est inventé (pas de drapeau, pas de composants).
     func testMorningBriefDecodesWithoutLifeBalanceFields() throws {
@@ -1161,11 +1265,23 @@ private let correlationsV2JSON = #"""
 """#
 
 private let healthTodayProdJSON = #"""
-{"advice":{"data":{"advice":[],"correlations_available":true,"missing_data":[],"training_today":true}},"date":"2026-12-06","energy":{"data":{"balance":null,"detail":"Dépense estimée jusqu'ici : 2 120 kcal. Le bilan s'affiche dès ta première saisie.","reason":"no_meals","state":"no_meals","title":"Aucun repas saisi aujourd'hui"}},"normals":{"data":{"items":[{"high":7.73,"key":"sleep_hours","low":5.36,"name":"Durée de sommeil","normal_text":"5 h 22 – 7 h 43","scale_max":9.29,"scale_min":4.18,"status":"above","status_text":"Au-dessus de ta normale","unit":"h","value":8.1,"value_text":"8 h 06"},{"high":9.34,"key":"sleep_quality","low":4.36,"name":"Qualité de sommeil","normal_text":"4–10/10","scale_max":10.0,"scale_min":1.87,"status":"within","status_text":"Dans ta normale","unit":"/10","value":8.0,"value_text":"8/10"},{"high":66.52,"key":"hrv","low":28.27,"name":"HRV","normal_text":"28–67 ms","scale_max":85.64,"scale_min":9.14,"status":"within","status_text":"Dans ta normale","unit":"ms","value":63.0,"value_text":"63 ms"},{"high":82.82,"key":"resting_hr","low":71.78,"name":"FC repos","normal_text":"72–82 bpm","scale_max":88.34,"scale_min":62.48,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":68.0,"value_text":"68 bpm"},{"high":92.1,"key":"hr_morning","low":68.35,"name":"FC matin","normal_text":"69–92 bpm","scale_max":103.97,"scale_min":53.12,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":65.0,"value_text":"65 bpm"},{"high":108.33,"key":"hr_evening","low":77.4,"name":"FC soir","normal_text":"77–109 bpm","scale_max":123.79,"scale_min":61.94,"status":null,"status_text":"Pas de mesure","unit":"bpm","value":null,"value_text":null},{"high":12389.11,"key":"steps","low":5593.02,"name":"Pas (hier)","normal_text":"5 594–12 389 pas","scale_max":32385.04,"scale_min":2194.98,"status":"above","status_text":"Au-dessus de ta normale","unit":"pas","value":28987.0,"value_text":"28 987 pas"},{"high":736.66,"key":"active_energy","low":389.25,"name":"Énergie active (hier)","normal_text":"390–736 kcal","scale_max":1588.05,"scale_min":215.55,"status":"above","status_text":"Au-dessus de ta normale","unit":"kcal","value":1414.3410000000013,"value_text":"1 415 kcal"},{"high":7.27,"key":"energy_pre","low":3.84,"name":"Énergie du matin","normal_text":"3–8/10","scale_max":8.98,"scale_min":2.12,"status":"within","status_text":"Dans ta normale","unit":"/10","value":6.0,"value_text":"6/10"},{"high":5.87,"key":"fatigue_perceived","low":1.47,"name":"Fatigue perçue","normal_text":"1–6/10","scale_max":8.07,"scale_min":0.0,"status":"within","status_text":"Dans ta normale","unit":"/10","value":4.0,"value_text":"4/10"},{"high":null,"key":"spo2","low":null,"name":"SpO2","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"%","value":97.4,"value_text":"97 %"},{"high":null,"key":"wrist_temp","low":null,"name":"Température poignet","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"°C","value":36.17,"value_text":"36,2 °C"},{"high":2853.95,"key":"calories","low":2354.91,"name":"Calories (hier)","normal_text":"2 354–2 854 kcal","scale_max":3103.47,"scale_min":2105.39,"status":"within","status_text":"Dans ta normale","unit":"kcal","value":2733.0,"value_text":"2 733 kcal"},{"high":187.46,"key":"proteines","low":124.33,"name":"Protéines (hier)","normal_text":"124–188 g","scale_max":219.03,"scale_min":92.76,"status":"within","status_text":"Dans ta normale","unit":"g","value":180.0,"value_text":"180 g"}]}},"recovery":{"data":{"holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 06, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"],"normal_text":"Ta normale : 65–91","score":86,"verdict_label":"Prêt","weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"yesterday":66.0,"yesterday_text":"Hier : 66"}}}
+{"advice":{"data":{"advice":[],"correlations_available":true,"missing_data":[],"training_today":true}},"date":"2026-12-06","energy":{"data":{"balance":null,"detail":"Dépense estimée jusqu'ici : 2 120 kcal. Le bilan s'affiche dès ta première saisie.","reason":"no_meals","state":"no_meals","title":"Aucun repas saisi aujourd'hui"}},"normals":{"data":{"items":[{"high":7.73,"key":"sleep_hours","low":5.36,"name":"Durée de sommeil","normal_text":"5 h 22 – 7 h 43","scale_max":9.29,"scale_min":4.18,"status":"above","status_text":"Au-dessus de ta normale","unit":"h","value":8.1,"value_text":"8 h 06","tone":"favorable"},{"high":9.34,"key":"sleep_quality","low":4.36,"name":"Qualité de sommeil","normal_text":"4–10/10","scale_max":10.0,"scale_min":1.87,"status":"within","status_text":"Dans ta normale","unit":"/10","value":8.0,"value_text":"8/10","tone":"neutral"},{"high":66.52,"key":"hrv","low":28.27,"name":"HRV","normal_text":"28–67 ms","scale_max":85.64,"scale_min":9.14,"status":"within","status_text":"Dans ta normale","unit":"ms","value":63.0,"value_text":"63 ms","tone":"neutral"},{"high":82.82,"key":"resting_hr","low":71.78,"name":"FC repos","normal_text":"72–82 bpm","scale_max":88.34,"scale_min":62.48,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":68.0,"value_text":"68 bpm","tone":"favorable"},{"high":92.1,"key":"hr_morning","low":68.35,"name":"FC matin","normal_text":"69–92 bpm","scale_max":103.97,"scale_min":53.12,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":65.0,"value_text":"65 bpm","tone":"favorable"},{"high":108.33,"key":"hr_evening","low":77.4,"name":"FC soir","normal_text":"77–109 bpm","scale_max":123.79,"scale_min":61.94,"status":null,"status_text":"Pas de mesure","unit":"bpm","value":null,"value_text":null,"tone":"neutral"},{"high":12389.11,"key":"steps","low":5593.02,"name":"Pas (hier)","normal_text":"5 594–12 389 pas","scale_max":32385.04,"scale_min":2194.98,"status":"above","status_text":"Au-dessus de ta normale","unit":"pas","value":28987.0,"value_text":"28 987 pas","tone":"favorable"},{"high":736.66,"key":"active_energy","low":389.25,"name":"Énergie active (hier)","normal_text":"390–736 kcal","scale_max":1588.05,"scale_min":215.55,"status":"above","status_text":"Au-dessus de ta normale","unit":"kcal","value":1414.3410000000013,"value_text":"1 415 kcal","tone":"neutral"},{"high":7.27,"key":"energy_pre","low":3.84,"name":"Énergie du matin","normal_text":"3–8/10","scale_max":8.98,"scale_min":2.12,"status":"within","status_text":"Dans ta normale","unit":"/10","value":6.0,"value_text":"6/10","tone":"neutral"},{"high":5.87,"key":"fatigue_perceived","low":1.47,"name":"Fatigue perçue","normal_text":"1–6/10","scale_max":8.07,"scale_min":0.0,"status":"within","status_text":"Dans ta normale","unit":"/10","value":4.0,"value_text":"4/10","tone":"neutral"},{"high":null,"key":"spo2","low":null,"name":"SpO2","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"%","value":97.4,"value_text":"97 %","tone":"neutral"},{"high":null,"key":"wrist_temp","low":null,"name":"Température poignet","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"°C","value":36.17,"value_text":"36,2 °C","tone":"neutral"},{"high":2853.95,"key":"calories","low":2354.91,"name":"Calories (hier)","normal_text":"2 354–2 854 kcal","scale_max":3103.47,"scale_min":2105.39,"status":"within","status_text":"Dans ta normale","unit":"kcal","value":2733.0,"value_text":"2 733 kcal","tone":"neutral"},{"high":187.46,"key":"proteines","low":124.33,"name":"Protéines (hier)","normal_text":"124–188 g","scale_max":219.03,"scale_min":92.76,"status":"within","status_text":"Dans ta normale","unit":"g","value":180.0,"value_text":"180 g","tone":"neutral"}]}},"recovery":{"data":{"holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 06, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"],"normal_text":"Ta normale : 65–91","score":86,"verdict_label":"Prêt","weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"yesterday":66.0,"yesterday_text":"Hier : 66","verdict":"go"}}}
 """#
 
 private let healthAdviceEngineJSON = #"""
 {"rule_id":"recovery_streak_3","priority":1,"indicator":"hrv","title":"Allège ton volume de 20 % aujourd'hui","why":"Ta HRV est sous ta normale depuis 3 jours (38 ms aujourd'hui ; normale 46–52 ms). Une décharge reste ta décision.","sources":["normale"],"value":38.0,"normal":{"mean":49.3,"sd":3.31,"low":45.99,"high":52.61},"streak_days":3}
+"""#
+
+private let healthTodayTargetJSON = #"""
+{"advice":{"data":{"advice":[],"advice_empty_text":"Rien à signaler : aucun écart défavorable aujourd'hui.","correlations_available":true,"missing_data":[],"training_today":true}},"date":"2026-12-06","energy":{"data":{"balance":null,"detail":"Dépense estimée jusqu'ici : 2 708 kcal. Le bilan s'affiche dès ta première saisie.","reason":"no_meals","state":"no_meals","title":"Aucun repas saisi aujourd'hui"}},"normals":{"data":{"items":[{"band_text":"normale 5 h 22 – 7 h 43","high":7.73,"key":"sleep_hours","low":5.36,"name":"Durée de sommeil","normal_text":"5 h 22 – 7 h 43","scale_max":9.33,"scale_min":4.18,"status":"above","status_text":"Au-dessus de ta normale","tone":"favorable","unit":"h","value":8.144935264719857,"value_text":"8 h 09"},{"band_text":"normale 4–10/10","high":9.34,"key":"sleep_quality","low":4.36,"name":"Qualité de sommeil","normal_text":"4–10/10","scale_max":10.0,"scale_min":1.87,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"/10","value":8.0,"value_text":"8/10"},{"band_text":"normale 28–67 ms","high":66.52,"key":"hrv","low":28.27,"name":"HRV","normal_text":"28–67 ms","scale_max":85.64,"scale_min":9.14,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"ms","value":63.006958377624116,"value_text":"63 ms"},{"band_text":"normale 72–82 bpm","high":82.82,"key":"resting_hr","low":71.78,"name":"FC repos","normal_text":"72–82 bpm","scale_max":88.34,"scale_min":62.48,"status":"below","status_text":"Sous ta normale","tone":"favorable","unit":"bpm","value":68.0,"value_text":"68 bpm"},{"band_text":"normale 69–92 bpm","high":92.1,"key":"hr_morning","low":68.35,"name":"FC matin","normal_text":"69–92 bpm","scale_max":103.97,"scale_min":53.12,"status":"below","status_text":"Sous ta normale","tone":"favorable","unit":"bpm","value":65.0,"value_text":"65 bpm"},{"band_text":"normale 77–109 bpm","high":108.33,"key":"hr_evening","low":77.4,"name":"FC soir","normal_text":"77–109 bpm","scale_max":123.79,"scale_min":61.94,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"bpm","value":101.0,"value_text":"101 bpm"},{"band_text":"normale 5 594–12 389 pas","high":12389.11,"key":"steps","low":5593.02,"name":"Pas (hier)","normal_text":"5 594–12 389 pas","scale_max":32385.04,"scale_min":2194.98,"status":"above","status_text":"Au-dessus de ta normale","tone":"favorable","unit":"pas","value":28987.0,"value_text":"28 987 pas"},{"band_text":"normale 390–736 kcal","high":736.66,"key":"active_energy","low":389.25,"name":"Énergie active (hier)","normal_text":"390–736 kcal","scale_max":1588.05,"scale_min":215.55,"status":"above","status_text":"Au-dessus de ta normale","tone":"neutral","unit":"kcal","value":1414.3410000000013,"value_text":"1 415 kcal"},{"band_text":"normale 3–8/10","high":7.27,"key":"energy_pre","low":3.84,"name":"Énergie du matin","normal_text":"3–8/10","scale_max":8.98,"scale_min":2.12,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"/10","value":6.0,"value_text":"6/10"},{"band_text":"normale 1–6/10","high":5.87,"key":"fatigue_perceived","low":1.47,"name":"Fatigue perçue","normal_text":"1–6/10","scale_max":8.07,"scale_min":0.0,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"/10","value":4.0,"value_text":"4/10"},{"band_text":null,"high":null,"key":"spo2","low":null,"name":"SpO2","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","tone":"neutral","unit":"%","value":97.2,"value_text":"97 %"},{"band_text":null,"high":null,"key":"wrist_temp","low":null,"name":"Température poignet","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","tone":"neutral","unit":"°C","value":36.17,"value_text":"36,2 °C"},{"band_text":"cible 2 733 kcal","high":2733.0,"key":"calories","low":0.0,"name":"Calories (hier)","normal_text":"cible 2 733 kcal","reference":"target","scale_max":3416.25,"scale_min":0.0,"status":"above","status_text":"100 % de ta cible","tone":"favorable","unit":"kcal","value":2733.0,"value_text":"2 733 kcal"},{"band_text":"cible 180 g","high":180.0,"key":"proteines","low":0.0,"name":"Protéines (hier)","normal_text":"cible 180 g","reference":"target","scale_max":225.0,"scale_min":0.0,"status":"above","status_text":"100 % de ta cible","tone":"favorable","unit":"g","value":180.0,"value_text":"180 g"}]}},"recovery":{"data":{"holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 09, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"],"normal_text":"Ta normale : 65–91","score":86,"verdict":"go","verdict_label":"Prêt","weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"yesterday":66.0,"yesterday_text":"Hier : 66"}}}
+"""#
+
+private let morningBriefNoPlanningJSON = #"""
+{"date":"2026-12-06","session_today":null,"session_intensity":null,"session_error":"planning_changes unavailable","recommendation":"go","message":"Prêt — récupération 86. Pèse le plus : Charge d'entraînement : −2,8 pts. Tient le plus : HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts.","adjustments":[],"readiness_score":86,"readiness_verdict":"Prêt","readiness_weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"readiness_holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 09, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"],"breathwork_yesterday":false,"meditation_yesterday":false,"engagement_streak":0}
+"""#
+
+private let morningBriefReadinessJSON = #"""
+{"adjustments":[],"breathwork_yesterday":false,"date":"2026-12-06","engagement_streak":0,"meditation_yesterday":false,"message":"Prêt — récupération 86. Pèse le plus : Charge d'entraînement : −2,8 pts. Tient le plus : HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts.","recommendation":"go","session_intensity":"moderate","session_today":"Legs B","readiness_score":86,"readiness_verdict":"Prêt","readiness_weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"readiness_holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 06, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"]}
 """#
 
 private let morningBriefWithoutLSSJSON = #"""

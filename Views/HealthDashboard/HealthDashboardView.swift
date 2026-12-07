@@ -33,17 +33,21 @@ struct HealthDashboardView: View {
     @ObservedObject private var hk = HealthKitService.shared
     @ObservedObject private var watchSync = WatchSyncService.shared
 
-    // Data — backend : 12 Loadable cache-first. Seed synchrone depuis
-    // APIService.cachedSeed → affichage INSTANTANÉ dès que le cache local
-    // existe ; appel réseau en parallèle (forceRefresh: true) qui LÈVE
-    // (contrat `load(seed:savedAt:)`) et hydrate le cache sur succès.
+    // Onglet Aujourd'hui (lot 5e) : UNE source, /api/health/today. Seed disque (dernier
+    // résultat connu, avec son heure) puis un seul appel réseau qui LÈVE.
+    @State private var todayState            = Loadable<HealthToday>()
+    // Dernière ouverture (apparition de l'écran ou retour au premier plan) : sans succès
+    // depuis, l'en-tête le dit (« pas encore rafraîchi »), annulation comprise.
+    @State private var openedAt: Date?
+    @State private var isVisible = false     // onglet Santé à l'écran (onAppear/onDisappear du TabView)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showMealSheet: Bool = false
+    // Onglets Énergie / Historique (inchangés jusqu'à 5f) : chargés à leur première ouverture.
+    // Seed synchrone depuis APIService.cachedSeed, puis réseau (forceRefresh: true).
+    @State private var othersRequested: Bool = false
     @State private var weekState             = Loadable<[DailyHealthSummary]>()
-    @State private var lifeStressState       = Loadable<LifeStressScore>()
-    @State private var lifeStressTrendState  = Loadable<[LifeStressScore]>()
-    @State private var pssDueState           = Loadable<PSSDueStatus>()
     @State private var readinessState        = Loadable<ReadinessResponse>()
     @State private var recoveryLogState      = Loadable<[RecoveryEntry]>()
-    @State private var sleepStatsState       = Loadable<SleepStats>()
     @State private var energyState           = Loadable<EnergyDaily>()
     @State private var energyHistoryState    = Loadable<[EnergyHistoryDay]>()
     @State private var hrvAnalysisState      = Loadable<HRVAnalysis>()
@@ -54,24 +58,13 @@ struct HealthDashboardView: View {
     // Accessors : garde le body intact. SwiftUI observe les Loadable via
     // Observation → chaque lecture `xxxState.value` est tracée automatiquement.
     private var week: [DailyHealthSummary]           { weekState.value ?? [] }
-    private var lifeStress: LifeStressScore?         { lifeStressState.value }
-    private var lifeStressTrend: [LifeStressScore]   { lifeStressTrendState.value ?? [] }
-    private var pssDueStatus: PSSDueStatus?          { pssDueState.value }
     private var readiness: ReadinessResponse?        { readinessState.value }
     private var recoveryLog: [RecoveryEntry]         { recoveryLogState.value ?? [] }
-    private var sleepStats: SleepStats?              { sleepStatsState.value }
     private var energy: EnergyDaily?                 { energyState.value }
     private var energyHistory: [EnergyHistoryDay]    { energyHistoryState.value ?? [] }
     private var hrvAnalysis: HRVAnalysis?            { hrvAnalysisState.value }
     private var sleepHistory: [SleepEntry]           { sleepHistoryState.value ?? [] }
     private var readinessHistory: [ReadinessHistoryPoint] { readinessHistoryState.value ?? [] }
-
-    // Data — live HealthKit
-    @State private var hkRestingHR: Double? = nil
-    @State private var hkHRV: Double? = nil
-    @State private var hkSpO2: Double? = nil
-    @State private var hkWristTemp: Double? = nil
-    @State private var hkActiveEnergy: Double? = nil
 
     // Sync + sheet
     @State private var syncError: String? = nil
@@ -79,49 +72,37 @@ struct HealthDashboardView: View {
     @State private var showLogSheet: Bool = false
 
     private var today: DailyHealthSummary? { week.first }
-    private var yesterday: DailyHealthSummary? { week.dropFirst().first }
     private var todayRecovery: RecoveryEntry? { recoveryLog.first }
     private var dailySummary: DailySummary? {
         readiness?.score.map { DailySummary(recoveryScore: Double($0)) }
     }
 
-    /// True dès qu'un endpoint principal a rendu un résultat (seed cache OU
-    /// live). Préserve le fix de perf : si cache local présent, hasAnyData
-    /// est true AVANT le premier await réseau — la vue skip AppLoadingView.
-    private var hasAnyData: Bool {
-        !week.isEmpty
-        || readiness != nil
-        || !recoveryLog.isEmpty
-        || sleepStats != nil
-        || lifeStress != nil
-        || energy != nil
-        || hrvAnalysis != nil
-    }
-
-    /// Agrège les 12 Loadable pour un unique `ErrorBannerView.fromAggregator` d'écran
-    /// (incluant l'onglet Énergie/Récup : HealthDashboard est l'enveloppe).
-    /// retryAll relance les 12 via `loadData()`.
-    private var allLoadableStates: [any LoadableStateView] {
+    /// Bandeau d'erreur de l'onglet affiché. Aujourd'hui : l'appel agrégé (+ la relecture
+    /// de la récup avant « Compléter ma récupération »). Autres onglets : leurs Loadable.
+    private var otherLoadableStates: [any LoadableStateView] {
         [
-            weekState, lifeStressState, lifeStressTrendState,
-            pssDueState, readinessState, recoveryLogState,
-            sleepStatsState, energyState, energyHistoryState,
+            weekState, readinessState, recoveryLogState,
+            energyState, energyHistoryState,
             hrvAnalysisState, sleepHistoryState, readinessHistoryState,
         ]
     }
 
     private var topFailureAggregator: LoadableAggregator {
-        LoadableAggregator(groups: [
-            LoadableRetryGroup(
-                states: allLoadableStates,
-                retry: { await loadData() }
-            )
-        ])
+        activeTab == 0
+            ? LoadableAggregator(groups: [
+                LoadableRetryGroup(states: [todayState], retry: { await loadToday() }),
+                LoadableRetryGroup(states: [recoveryLogState], retry: { await loadRecoveryLog() }),
+              ])
+            : LoadableAggregator(groups: [
+                LoadableRetryGroup(states: otherLoadableStates, retry: { await loadOthers() })
+              ])
     }
 
     /// AppLoadingView UNIQUEMENT en cold pur (aucun cache, chargement en cours).
     private var isInitialColdLoad: Bool {
-        !hasAnyData && allLoadableStates.contains { $0.isLoading }
+        activeTab == 0
+            ? todayState.isInitialLoad
+            : otherLoadableStates.allSatisfy { !$0.hasValue } && otherLoadableStates.contains { $0.isLoading }
     }
 
     var body: some View {
@@ -156,17 +137,33 @@ struct HealthDashboardView: View {
                             .padding(.bottom, contentBottomPadding)
                             .animation(.easeInOut(duration: 0.2), value: activeTab)
                         }
-                        .refreshable { await loadData() }
+                        .refreshable {
+                            if activeTab == 0 { await loadToday() } else { await loadOthers() }
+                        }
                     }
                 }
             }
             .navigationTitle("Santé")
             .navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $showLogSheet) {
-                LogRecoverySheet(prefillEntry: todayRecovery, onSaved: { await loadData() })
+                LogRecoverySheet(prefillEntry: todayRecovery, onSaved: { await reloadAfterRecovery() })
+            }
+            .sheet(isPresented: $showMealSheet) {
+                AddNutritionSheet { await loadToday() }
             }
         }
-        .task { await loadData() }
+        .task { await openToday() }     // relancé à chaque retour sur l'onglet (probe 2)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
+        .onChange(of: scenePhase) { _, phase in
+            // .task ne se relance pas au retour au premier plan : l'onglet reste en mémoire.
+            if HealthTodayFreshness.reloads(on: phase, visible: isVisible) { Task { await openToday() } }
+        }
+        .task(id: activeTab) {
+            guard activeTab != 0, !othersRequested else { return }
+            othersRequested = true
+            await loadOthers()
+        }
     }
 
     // MARK: - Tab 0 — Aujourd'hui
@@ -174,85 +171,64 @@ struct HealthDashboardView: View {
     @ViewBuilder
     private var todayTab: some View {
         HKSyncHeader(watchSync: watchSync, isSyncing: isSyncing, syncError: syncError,
+                     freshness: HealthTodayFreshness.text(serverDate: todayState.value?.date,
+                                                          savedAt: todayState.lastUpdated,
+                                                          isRefreshing: todayState.isLoading,
+                                                          openedAt: openedAt),
                      onSync: { Task { await syncNow() } })
             .padding(.horizontal, 16)
             .appearAnimation(delay: 0.02)
 
-        if let pss = pssDueStatus, pss.isDue, let msg = pss.message {
-            NavigationLink(destination: PSSView()) {
-                HStack(spacing: 10) {
-                    Image(systemName: "brain.head.profile")
-                        .font(.appLabel.weight(.regular)).foregroundColor(.statusPurple)
-                    Text(msg)
-                        .font(.appCaption.weight(.medium))
-                        .foregroundColor(.appTextPrimary)
-                        .multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.appCaption).foregroundColor(.gray)
-                }
-                .padding(12)
-                .glassCard(color: .statusPurple, intensity: 0.07)
-                .cornerRadius(12)
+        // Carte sans ligne à afficher : masquée. Section en erreur : « Indisponible » + raison.
+        if let t = todayState.value {
+            if t.recovery.value?.hasContent != false {
+                HealthRecoveryCard(section: t.recovery)
+                    .padding(.horizontal, 16)
+                    .appearAnimation(delay: 0.04)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .appearAnimation(delay: 0.03)
-        }
 
-        ReadinessHero(score: readiness?.score)
-            .padding(.horizontal, 16)
-            .appearAnimation(delay: 0.04)
+            if t.advice.value?.hasContent != false {
+                HealthAdviceCard(section: t.advice)
+                    .padding(.horizontal, 16)
+                    .appearAnimation(delay: 0.06)
+            }
 
-        if let t = today {
-            HealthKPIGrid(summary: t, yesterday: yesterday, history: week,
-                          hkRestingHR: hkRestingHR, hkHRV: hkHRV,
-                          hkSpO2: hkSpO2, hkWristTemp: hkWristTemp,
-                          hkActiveEnergy: hkActiveEnergy)
-                .padding(.horizontal, 16)
-                .appearAnimation(delay: 0.06)
-        }
-
-        if let t = today, t.bodyWeight != nil || t.bodyFatPct != nil {
-            BodyMetricsCard(summary: t)
+            HealthEnergyCard(section: t.energy, onLogMeal: { showMealSheet = true })
                 .padding(.horizontal, 16)
                 .appearAnimation(delay: 0.08)
+
+            if t.normals.value?.hasContent != false {
+                HealthNormalsCard(section: t.normals)
+                    .padding(.horizontal, 16)
+                    .appearAnimation(delay: 0.10)
+            }
         }
 
-        if let lss = lifeStress {
-            LifeStressCard(score: lss, trend: lifeStressTrend)
-                .padding(.horizontal, 16)
-                .appearAnimation(delay: 0.10)
-        }
-
-        if let stats = sleepStats {
-            SleepStatsRow(stats: stats)
-                .padding(.horizontal, 16)
-                .appearAnimation(delay: 0.12)
-        }
-
-        if let entry = todayRecovery {
-            SecondaryMetricsGrid(entry: entry)
-                .padding(.horizontal, 16)
-                .appearAnimation(delay: 0.14)
-            DeltaFCCard(entry: entry)
-                .padding(.horizontal, 16)
-                .appearAnimation(delay: 0.16)
-        }
-
-        Button { showLogSheet = true } label: {
+        Button {
+            Task {
+                // Préremplissage inchangé (dernier log de récup) : relu à la demande, plus à l'ouverture.
+                await loadRecoveryLog()
+                if recoveryLogState.value != nil || recoveryLogState.error == nil { showLogSheet = true }
+            }
+        } label: {
             HStack(spacing: 6) {
-                Image(systemName: "pencil.line").font(.appCaption)
-                Text("Compléter ma récup").font(.appCaption.weight(.semibold))
+                if recoveryLogState.isLoading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "pencil.line").font(.appCaption)
+                }
+                Text("Compléter ma récupération").font(.appCaption.weight(.semibold))
             }
             .foregroundColor(Color.appOnSurface.opacity(0.7))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(Color.appSurfaceInset)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .disabled(recoveryLogState.isLoading)
         .padding(.horizontal, 16)
-        .appearAnimation(delay: 0.18)
+        .appearAnimation(delay: 0.12)
     }
 
     // MARK: - Tab 1 — Énergie
@@ -292,6 +268,12 @@ struct HealthDashboardView: View {
     @ViewBuilder
     private var historyTab: some View {
         VStack(spacing: 16) {
+            // Déplacée de l'onglet Aujourd'hui (lot 5e), en attendant le Journal (5f).
+            if let t = today, t.bodyWeight != nil || t.bodyFatPct != nil {
+                BodyMetricsCard(summary: t)
+                    .padding(.horizontal, 16)
+            }
+
             if !readinessHistory.isEmpty {
                 Recovery14dChart(history: readinessHistory)
                     .padding(14)
@@ -331,53 +313,64 @@ struct HealthDashboardView: View {
             }
         }
         .sheet(item: $editTarget) { entry in
-            LogRecoverySheet(prefillEntry: entry, onSaved: { await loadData() })
+            LogRecoverySheet(prefillEntry: entry, onSaved: { await reloadAfterRecovery() })
         }
     }
 
     // MARK: - Data
 
-    private func loadData() async {
+    private func openToday() async {
+        openedAt = .now
+        await loadToday()
+    }
+
+    private func loadToday() async {
+        let seed = HealthToday.usableSeed(
+            APIService.shared.cachedSeed(for: APIService.healthTodayCacheKey, as: HealthToday.self))
+        await todayState.load(seed: seed.0, savedAt: seed.1) {
+            try await APIService.shared.fetchHealthToday(forceRefresh: true)
+        }
+    }
+
+    private func loadRecoveryLog() async {
+        let api = APIService.shared
+        let seed = api.cachedSeed(for: APIService.recoveryDataCacheKey, as: RecoveryDataResponse.self)
+        await recoveryLogState.load(seed: seed.0?.recoveryLog, savedAt: seed.1) {
+            try await api.fetchRecoveryData(forceRefresh: true)
+        }
+    }
+
+    /// Après une saisie de récup : l'agrégat, et les autres onglets s'ils ont déjà été ouverts.
+    private func reloadAfterRecovery() async {
+        await loadToday()
+        if othersRequested { await loadOthers() }
+    }
+
+    private func loadOthers() async {
         let api = APIService.shared
 
         // 1) Seeds synchrones depuis le cache local (frais OU stale).
         let weekSeed            = api.cachedSeed(for: APIService.weeklyHealthSummaryCacheKey(days: 7), as: [DailyHealthSummary].self)
-        let lifeStressSeed      = api.cachedSeed(for: APIService.lifeStressScoreCacheKey(), as: LifeStressScore.self)
-        let lifeStressTrendSeed = api.cachedSeed(for: APIService.lifeStressTrendCacheKey(days: 7), as: [LifeStressScore].self)
-        let pssDueSeed          = api.cachedSeed(for: APIService.pssCheckDueCacheKey(type: "full"), as: PSSDueStatus.self)
         let readinessSeed       = api.cachedSeed(for: APIService.readinessCacheKey, as: ReadinessResponse.self)
         let recoveryRawSeed     = api.cachedSeed(for: APIService.recoveryDataCacheKey, as: RecoveryDataResponse.self)
-        let sleepStatsSeed      = api.cachedSeed(for: APIService.sleepStatsCacheKey, as: SleepStats.self)
         let energySeed          = api.cachedSeed(for: APIService.energyDailyCacheKey(), as: EnergyDaily.self)
         let energyHistorySeed   = api.cachedSeed(for: APIService.energyHistoryCacheKey(days: 7), as: [EnergyHistoryDay].self)
         let hrvSeed             = api.cachedSeed(for: APIService.hrvAnalysisCacheKey, as: HRVAnalysis.self)
         let sleepHistoryRawSeed = api.cachedSeed(for: APIService.sleepHistoryCacheKey(offset: 0), as: PagedResponse<SleepEntry>.self)
         let readinessHistoryRawSeed = api.cachedSeed(for: APIService.readinessHistoryCacheKey(days: 14), as: ReadinessHistoryResponse.self)
 
-        // 2) 12 async let indépendants — déclaration et await dans le MÊME
+        // 2) 8 async let indépendants — déclaration et await dans le MÊME
         // ordre pour éviter le LIFO async-let crash iOS 26 beta. Chaque load
-        // affecte seed+savedAt AVANT le await réseau → `hasAnyData` passe
-        // à true dès la première ligne, la vue est rendue instantanément.
+        // affecte seed+savedAt AVANT le await réseau → la vue est rendue
+        // instantanément dès qu'un cache local existe.
         async let weekLoad: Void = weekState.load(seed: weekSeed.0, savedAt: weekSeed.1) {
             try await api.fetchWeeklyHealthSummary(days: 7, forceRefresh: true)
-        }
-        async let lifeStressLoad: Void = lifeStressState.load(seed: lifeStressSeed.0, savedAt: lifeStressSeed.1) {
-            try await api.fetchLifeStressScore(forceRefresh: true)
-        }
-        async let lifeStressTrendLoad: Void = lifeStressTrendState.load(seed: lifeStressTrendSeed.0, savedAt: lifeStressTrendSeed.1) {
-            try await api.fetchLifeStressTrend(days: 7, forceRefresh: true)
-        }
-        async let pssDueLoad: Void = pssDueState.load(seed: pssDueSeed.0, savedAt: pssDueSeed.1) {
-            try await api.checkPSSDue(type: "full", forceRefresh: true)
         }
         async let readinessLoad: Void = readinessState.load(seed: readinessSeed.0, savedAt: readinessSeed.1) {
             try await api.fetchReadiness(forceRefresh: true)
         }
         async let recoveryLogLoad: Void = recoveryLogState.load(seed: recoveryRawSeed.0?.recoveryLog, savedAt: recoveryRawSeed.1) {
             try await api.fetchRecoveryData(forceRefresh: true)
-        }
-        async let sleepStatsLoad: Void = sleepStatsState.load(seed: sleepStatsSeed.0, savedAt: sleepStatsSeed.1) {
-            try await api.fetchSleepStats(forceRefresh: true)
         }
         async let energyLoad: Void = energyState.load(seed: energySeed.0, savedAt: energySeed.1) {
             try await api.fetchEnergyDaily(forceRefresh: true)
@@ -397,29 +390,13 @@ struct HealthDashboardView: View {
         }
 
         _ = await weekLoad
-        _ = await lifeStressLoad
-        _ = await lifeStressTrendLoad
-        _ = await pssDueLoad
         _ = await readinessLoad
         _ = await recoveryLogLoad
-        _ = await sleepStatsLoad
         _ = await energyLoad
         _ = await energyHistoryLoad
         _ = await hrvLoad
         _ = await sleepHistoryLoad
         _ = await readinessHistoryLoad
-
-        await fetchHKLive()
-    }
-
-    private func fetchHKLive() async {
-        guard await hk.requestAuthorization() else { return }
-        // sequential — async let LIFO crash on iOS 26 beta
-        hkRestingHR    = await hk.fetchLatestRestingHR()
-        hkHRV          = await hk.fetchLatestHRV()
-        hkSpO2         = await hk.fetchLatestSpO2()
-        hkWristTemp    = await hk.fetchLatestWristTemperature()
-        hkActiveEnergy = await hk.fetchTodayActiveEnergy()
     }
 
     // MARK: - HK sync
@@ -439,11 +416,364 @@ struct HealthDashboardView: View {
         } catch {
             syncError = "Erreur sync — réessaie"
         }
-        await loadData()
+        await reloadAfterRecovery()
     }
 #else
     private func syncNow() async {}
 #endif
+}
+
+// MARK: - Onglet Aujourd'hui (lot 5e) — source unique /api/health/today
+//
+// Règle : les textes du serveur sont affichés tels quels. Aucun seuil local, aucun
+// String(format:). Les seules décisions côté app traduisent une clé serveur en token
+// de couleur (verdict, tone).
+
+private enum HealthTone {
+    static func color(_ tone: String?) -> Color {
+        switch tone {
+        case "favorable":   return .forge            // accent de l'app, pas de vert
+        case "unfavorable": return .statusOrange
+        default:            return .appTextMuted     // neutre = gris
+        }
+    }
+
+    static func verdictColor(_ verdict: String?) -> Color {
+        switch verdict {
+        case "go":       return .forge                // Prêt : accent de l'app, pas de vert
+        case "moderate": return .statusOrange
+        case "rest":     return .statusRed
+        default:         return .appTextMuted
+        }
+    }
+}
+
+/// Heure du dernier résultat connu (« Mis à jour à 22 h 39 », fr_CA 24 h) ;
+/// « · mise à jour en cours » si ce résultat n'est pas d'aujourd'hui et qu'un appel tourne ;
+/// « · pas encore rafraîchi » si aucun succès depuis la dernière ouverture (échec ou annulation).
+enum HealthTodayFreshness {
+    private static let hour: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_CA")
+        f.dateFormat = "H' h 'mm"
+        return f
+    }()
+
+    static func text(serverDate: String?, savedAt: Date?, isRefreshing: Bool, openedAt: Date?) -> String? {
+        guard let savedAt else { return nil }
+        var line = "Mis à jour à " + hour.string(from: savedAt)
+        if let serverDate, serverDate != DateFormatter.isoDate.string(from: .now), isRefreshing {
+            line += " · mise à jour en cours"
+        } else if !isRefreshing, let openedAt, savedAt < openedAt {
+            line += " · pas encore rafraîchi"
+        }
+        return line
+    }
+
+    /// Retour au premier plan : relecture seulement si l'onglet Santé est visible
+    /// (le retour sur l'onglet recharge déjà via .task).
+    static func reloads(on phase: ScenePhase, visible: Bool) -> Bool { phase == .active && visible }
+}
+
+/// Section en erreur : sa raison, rien d'inventé.
+private struct HealthSectionUnavailable: View {
+    let title: String
+    let reason: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            AppSectionHeader(title)
+            Text("Indisponible pour l'instant")
+                .font(.appLabel)
+                .foregroundColor(.appTextPrimary)
+            Text(reason)
+                .font(.appCaption)
+                .foregroundColor(.appTextMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .glassCard()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct HealthRecoveryCard: View {
+    let section: HealthSection<HealthTodayRecovery>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Récupération", reason: reason ?? error)
+        case .data(let r):
+            content(r)
+        }
+    }
+
+    /// VoiceOver : une phrase (score, verdict, normale · hier), textes serveur tels quels.
+    static func spokenSummary(_ r: HealthTodayRecovery, context: [String]) -> String {
+        var parts: [String] = ["Récupération"]
+        if let score = r.score { parts.append("\(score) sur 100") }
+        if let label = r.verdictLabel ?? r.text { parts.append(label) }
+        parts.append(contentsOf: context)
+        return parts.joined(separator: ", ")
+    }
+
+    private func content(_ r: HealthTodayRecovery) -> some View {
+        let color = HealthTone.verdictColor(r.verdict)
+        let context = [r.normalText, r.yesterdayText].compactMap { $0 }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.appSurfaceInset, lineWidth: 6)
+                    Circle()
+                        .trim(from: 0, to: r.score.map { CGFloat($0) / 100 } ?? 0)
+                        .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeOut(duration: 0.6), value: r.score)
+                    Text(r.score.map { "\($0)" } ?? "—")
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .foregroundColor(color)
+                }
+                .frame(width: 68, height: 68)
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("RÉCUPÉRATION")
+                        .font(.appCaption.weight(.bold))
+                        .tracking(2)
+                        .foregroundColor(.appTextSecondary)
+                    Text(r.verdictLabel ?? r.text ?? "—")
+                        .font(r.verdictLabel != nil ? Font.appTitle : Font.appLabel)
+                        .foregroundColor(r.verdictLabel != nil ? color : Color.appTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !context.isEmpty {
+                        Text(context.joined(separator: " · "))
+                            .font(.appCaption)
+                            .foregroundColor(.appTextMuted)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Self.spokenSummary(r, context: context))
+
+            if !r.weighs.isEmpty || !r.holds.isEmpty {
+                Divider()
+                if !r.weighs.isEmpty {
+                    HealthRecoveryList(title: "Ce qui pèse aujourd'hui", items: r.weighs, color: HealthTone.color("unfavorable"))
+                }
+                if !r.holds.isEmpty {
+                    HealthRecoveryList(title: "Ce qui tient", items: r.holds, color: HealthTone.color("favorable"))
+                }
+            }
+        }
+        .padding(14)
+        .glassCard(color: color, intensity: 0.07)
+    }
+}
+
+private struct HealthRecoveryList: View {
+    let title: String
+    let items: [String]
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(color)
+            ForEach(items, id: \.self) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
+                    Text(item)
+                        .font(.appLabel)
+                        .foregroundColor(.appTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct HealthAdviceCard: View {
+    let section: HealthSection<HealthTodayAdvice>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Conseils du jour", reason: reason ?? error)
+        case .data(let a):
+            VStack(alignment: .leading, spacing: 12) {
+                AppSectionHeader("Conseils du jour")
+                if a.advice.isEmpty {
+                    if let empty = a.adviceEmptyText {
+                        Text(empty)
+                            .font(.appLabel)
+                            .foregroundColor(.appTextSecondary)
+                    }
+                } else {
+                    ForEach(a.advice, id: \.ruleId) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Circle().fill(Color.forge).frame(width: 8, height: 8).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.title)
+                                    .font(.appBody.weight(.semibold))
+                                    .foregroundColor(.appTextPrimary)
+                                Text(item.why)
+                                    .font(.appLabel)
+                                    .foregroundColor(.appTextSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("Source : " + item.sources.joined(separator: " · "))
+                                    .font(.appCaption)
+                                    .foregroundColor(.appTextMuted)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .glassCard()
+        }
+    }
+}
+
+private struct HealthNormalsCard: View {
+    let section: HealthSection<HealthTodayNormals>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Comparé à ta normale", reason: reason ?? error)
+        case .data(let n):
+            VStack(alignment: .leading, spacing: 0) {
+                AppSectionHeader("Comparé à ta normale")
+                ForEach(Array(n.items.enumerated()), id: \.element.key) { idx, item in
+                    HealthNormalRow(item: item)
+                        .padding(.vertical, 10)
+                    if idx < n.items.count - 1 { Divider() }
+                }
+            }
+            .padding(14)
+            .glassCard()
+        }
+    }
+}
+
+private struct HealthNormalRow: View {
+    let item: HealthNormalItem
+
+    private var hasBand: Bool {
+        item.low != nil && item.high != nil && item.scaleMin != nil && item.scaleMax != nil
+            && item.bandText != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.name)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextPrimary)
+                Spacer()
+                if let v = item.valueText {
+                    Text(v)
+                        .font(.appBody.weight(.semibold))
+                        .foregroundColor(HealthTone.color(item.tone))
+                }
+            }
+            if hasBand {
+                HealthNormalBar(item: item)
+                    .frame(height: 10)
+                HStack {
+                    if let band = item.bandText {
+                        Text(band)
+                    }
+                    Spacer()
+                    if let st = item.statusText { Text(st) }
+                }
+                .font(.appCaption)
+                .foregroundColor(.appTextMuted)
+            } else if let st = item.statusText {
+                Text(st)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextMuted)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.name, item.valueText, item.statusText].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// Bande low–high sur l'échelle min–max du serveur ; point = valeur, couleur selon tone.
+private struct HealthNormalBar: View {
+    let item: HealthNormalItem
+
+    /// Position horizontale d'une valeur sur l'échelle fournie par le serveur.
+    private func x(_ v: Double, _ width: CGFloat) -> CGFloat {
+        let lo = item.scaleMin ?? 0
+        let span = max((item.scaleMax ?? 1) - lo, .ulpOfOne)
+        return CGFloat(min(max((v - lo) / span, 0), 1)) * width
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.appSurfaceInset)
+                    .frame(height: 4)
+                if let low = item.low, let high = item.high {
+                    Capsule()
+                        .fill(Color.appTextMuted.opacity(0.45))
+                        .frame(width: max(x(high, geo.size.width) - x(low, geo.size.width), 2), height: 4)
+                        .offset(x: x(low, geo.size.width))
+                }
+                if let v = item.value {
+                    Circle()
+                        .fill(HealthTone.color(item.tone))
+                        .frame(width: 10, height: 10)
+                        .offset(x: x(v, geo.size.width) - 5)
+                }
+            }
+            .frame(height: geo.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct HealthEnergyCard: View {
+    let section: HealthSection<HealthTodayEnergy>
+    let onLogMeal: () -> Void
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Bilan énergétique", reason: reason ?? error)
+        case .data(let e):
+            VStack(alignment: .leading, spacing: 8) {
+                AppSectionHeader("Bilan énergétique")
+                Text(e.title)
+                    .font(.appHeadline)
+                    .foregroundColor(.appTextPrimary)
+                if let d = e.detail {
+                    Text(d)
+                        .font(.appLabel)
+                        .foregroundColor(.appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if e.state == "no_meals" {
+                    PrimaryButton(title: "Saisir", icon: "fork.knife", style: .outlined, size: .medium,
+                                  action: onLogMeal)
+                        .padding(.top, 4)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .glassCard()
+        }
+    }
 }
 
 // MARK: - Tab Picker
@@ -1324,6 +1654,7 @@ private struct HKSyncHeader: View {
     @ObservedObject var watchSync: WatchSyncService
     let isSyncing: Bool
     let syncError: String?
+    let freshness: String?
     let onSync: () -> Void
 
     var body: some View {
@@ -1334,14 +1665,11 @@ private struct HKSyncHeader: View {
                         .font(.appCaption.weight(.black))
                         .tracking(2)
                         .foregroundColor(.gray)
-                    if let last = watchSync.lastSyncDate {
-                        Text("Synchro \(last.formatted(.relative(presentation: .numeric).locale(Locale(identifier: "fr_CA"))))")
+                    // Une seule ligne d'horodatage : celle des données affichées (lot 5e).
+                    if let freshness {
+                        Text(freshness)
                             .font(.appMicro)
-                            .foregroundColor(.gray.opacity(0.7))
-                    } else {
-                        Text("Jamais synchronisé")
-                            .font(.appMicro)
-                            .foregroundColor(.gray.opacity(0.7))
+                            .foregroundColor(.appTextMuted)
                     }
                 }
                 Spacer()

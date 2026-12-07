@@ -227,9 +227,16 @@ struct MorningRevealView: View {
                             .tracking(3)
                             .foregroundColor(accentColor.opacity(0.75))
 
-                        Text(brief.sessionToday.isEmpty ? title : brief.sessionToday)
-                            .font(.system(size: 30, weight: .black, design: .rounded))
-                            .foregroundColor(.appTextPrimary)
+                        // Planning illisible : « Séance indisponible » ; null sans erreur : rien.
+                        if let session = brief.sessionToday {
+                            Text(session.isEmpty ? title : session)
+                                .font(.system(size: 30, weight: .black, design: .rounded))
+                                .foregroundColor(.appTextPrimary)
+                        } else if brief.sessionError != nil {
+                            Text("Séance indisponible")
+                                .font(.appHeadline)
+                                .foregroundColor(.appTextMuted)
+                        }
 
                         Text(brief.message)
                             .font(.appLabel)
@@ -248,17 +255,19 @@ struct MorningRevealView: View {
             Spacer().frame(height: 48)
 
             if showDetails, let brief = morningBrief {
-                VStack(spacing: 20) {
-                    if let components = brief.components {
-                        RevealComponentsRow(components: components)
+                // Lot 5e : readiness seulement (verdict, ce qui pèse / tient), textes serveur tels
+                // quels. Plus rien de l'Équilibre de vie (composants, drapeaux).
+                VStack(spacing: 16) {
+                    if let verdict = brief.readinessVerdict {
+                        Text(verdict)
+                            .font(.appHeadline)
+                            .foregroundColor(accentColor)
                     }
-                    let activeFlags = activeFlagChips(for: brief)
-                    if !activeFlags.isEmpty {
-                        HStack(spacing: 8) {
-                            ForEach(activeFlags, id: \.text) { chip in
-                                RevealFlagChip(icon: chip.icon, text: chip.text, color: chip.color)
-                            }
-                        }
+                    if let weighs = brief.readinessWeighs, !weighs.isEmpty {
+                        RevealReadinessList(title: "Ce qui pèse", items: weighs, color: .statusOrange)
+                    }
+                    if let holds = brief.readinessHolds, !holds.isEmpty {
+                        RevealReadinessList(title: "Ce qui tient", items: holds, color: .forge)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -427,6 +436,33 @@ struct MorningRevealView: View {
             try? await Task.sleep(nanoseconds: 700_000_000)
             withAnimation(.easeOut(duration: 0.35)) { showButton = true }
         }
+    }
+}
+
+// MARK: - Readiness (lot 5e)
+private struct RevealReadinessList: View {
+    let title: String
+    let items: [String]
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.appCaption.weight(.bold))
+                .tracking(1.5)
+                .foregroundColor(color)
+            ForEach(items, id: \.self) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
+                    Text(item)
+                        .font(.appLabel)
+                        .foregroundColor(.appTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
