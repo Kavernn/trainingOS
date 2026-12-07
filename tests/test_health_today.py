@@ -91,7 +91,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertTrue(rec["weighs"][0].startswith("HRV 38 ms, sous ta normale ("), rec["weighs"][0])
         self.assertTrue(rec["weighs"][0].endswith(" : −6,2 pts"))
         self.assertEqual(rec["holds"][1], "Charge d'entraînement : +1,4 pt")
-        self.assertEqual(len(rec["holds"]), 2)                       # énergie active neutre retirée
+        self.assertEqual(len(rec["holds"]), 2)                       # énergie active à 0 retirée
         self.assertEqual([a["rule_id"] for a in body["advice"]["data"]["advice"]], ["recovery_streak_3"])
         names = {i["key"]: i["name"] for i in body["normals"]["data"]["items"]}
         self.assertEqual((names["steps"], names["active_energy"], names["hrv"]),
@@ -139,6 +139,39 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertLess(hrv["value"], hrv["low"])
         self.assertLess(hrv["low"], hrv["high"])
         self.assertLess(hrv["high"], hrv["scale_max"])
+
+
+class RecoveryListsTests(unittest.TestCase):
+    def comp(self, key, impact):
+        return {"key": key, "impact": impact, "side": "weighs" if impact < 0 else "holds", "flag": None, "indicator": None}
+
+    def test_only_impact_of_one_point_or_more_at_most_three_sorted(self):
+        comps = [self.comp("acwr", -0.9), self.comp("pattern", -1.0), self.comp("nutrition", -4.0),
+                 self.comp("muscle_rec", -2.5), self.comp("hrv", -1.2),
+                 self.comp("rhr", 0.99), self.comp("sleep_duration", 1.5), self.comp("subjective", 3.0)]
+        out = health_today.build_recovery({**READINESS, "components": comps}, {}, None)
+        self.assertEqual(out["weighs"], ["Nutrition : −4,0 pts", "Récupération musculaire : −2,5 pts",
+                                         "HRV : −1,2 pt"])
+        self.assertEqual(out["holds"], ["Ressenti : +3,0 pts", "Durée de sommeil : +1,5 pt"])
+
+
+class ScaleBoundsTests(unittest.TestCase):
+    def ind(self, unit, value, low, high):
+        return {"key": "k", "label": "X", "unit": unit, "value": value, "status": "within",
+                "normal": {"mean": (low + high) / 2, "low": low, "high": high}, "reference_days": 30}
+
+    def test_bounds_capped_to_natural_scale(self):
+        for unit, value, low, high, cap in (("/10", 9.5, 4.36, 9.34, 10.0), ("%", 99.0, 95.0, 99.5, 100.0)):
+            it = health_today.normal_item(self.ind(unit, value, low, high), False)
+            self.assertEqual(it["scale_max"], cap, unit)
+            self.assertGreaterEqual(it["scale_min"], 0.0)
+
+    def test_never_negative_minimum(self):
+        it = health_today.normal_item(self.ind("/10", 1.0, 0.5, 6.0), False)
+        self.assertEqual(it["scale_min"], 0.0)
+        it = health_today.normal_item(self.ind("ms", 30.0, 10.0, 80.0), False)
+        self.assertEqual(it["scale_min"], 0.0)
+        self.assertGreater(it["scale_max"], 80.0)                   # pas de plafond pour ms
 
 
 class WithinNormalFormattingTests(unittest.TestCase):

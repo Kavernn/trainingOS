@@ -24,6 +24,11 @@ _SIDE_WORD = {"below": "sous", "within": "dans", "above": "au-dessus de"}
 # Cumulatifs : jugés sur la veille (la journée en cours n'a pas de statut).
 _ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
 
+# Échelle naturelle : bornes de dessin plafonnées (jamais de minimum négatif).
+_SCALE_MAX = {"/10": 10.0, "%": 100.0}
+# « Ce qui pèse / ce qui tient » : seulement ce qui compte (|impact| ≥ 1 pt), au plus 3 par liste.
+MIN_IMPACT, MAX_PER_SIDE = 1.0, 3
+
 _MODULE_LABEL = {"hrv": "HRV", "rhr": "FC repos", "acwr": "Charge d'entraînement", "sleep_quality": "Qualité de sommeil",
                  "sleep_duration": "Durée de sommeil", "subjective": "Ressenti", "muscle_rec": "Récupération musculaire",
                  "nutrition": "Nutrition", "pattern": "Régularité", "active_energy": "Énergie active (jour de repos)"}
@@ -70,9 +75,12 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
     if normal is not None:
         lo, hi = normal["low"], normal["high"]
         pad = (hi - lo) * 0.5 or 1.0
-        smin = min(lo, value if value is not None else lo) - pad
+        smin = max(0.0, min(lo, value if value is not None else lo) - pad)
         smax = max(hi, value if value is not None else hi) + pad
-        item.update(low=lo, high=hi, scale_min=round(max(0.0, smin), 2), scale_max=round(smax, 2))
+        cap = _SCALE_MAX.get(unit)
+        if cap is not None:
+            smax = min(cap, smax)
+        item.update(low=lo, high=hi, scale_min=round(smin, 2), scale_max=round(smax, 2))
     return item
 
 
@@ -104,9 +112,9 @@ def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: f
                 "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
                 "weighs": [], "holds": []}
     comps = [c for c in readiness.get("components") or []
-             if c.get("impact") is not None and not (c["key"] == "active_energy" and not c.get("flag") and c["impact"] == 0)]
-    weighs = sorted((c for c in comps if c["side"] == "weighs"), key=lambda c: c["impact"])
-    holds = sorted((c for c in comps if c["side"] == "holds"), key=lambda c: -c["impact"])
+             if c.get("impact") is not None and abs(c["impact"]) >= MIN_IMPACT]
+    weighs = sorted((c for c in comps if c["side"] == "weighs"), key=lambda c: c["impact"])[:MAX_PER_SIDE]
+    holds = sorted((c for c in comps if c["side"] == "holds"), key=lambda c: -c["impact"])[:MAX_PER_SIDE]
     normal = readiness.get("normal")
     normal_text = None
     if normal is not None:
