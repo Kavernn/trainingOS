@@ -24,6 +24,26 @@ _SIDE_WORD = {"below": "sous", "within": "dans", "above": "au-dessus de"}
 # Cumulatifs : jugés sur la veille (la journée en cours n'a pas de statut).
 _ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
 
+# Ton d'un écart à la normale : (sous, au-dessus). Dans la normale ou sans statut → neutral.
+# Calories et protéines : jugées sur la cible (conseils), pas sur la normale → neutres.
+# Énergie active : ni bonne ni mauvaise en soi. Température : seule une hausse est défavorable.
+_TONE = {
+    "sleep_hours": ("unfavorable", "favorable"), "sleep_quality": ("unfavorable", "favorable"),
+    "hrv": ("unfavorable", "favorable"), "resting_hr": ("favorable", "unfavorable"),
+    "hr_morning": ("favorable", "unfavorable"), "hr_evening": ("favorable", "unfavorable"),
+    "steps": ("unfavorable", "favorable"), "energy_pre": ("unfavorable", "favorable"),
+    "fatigue_perceived": ("favorable", "unfavorable"), "spo2": ("unfavorable", "favorable"),
+    "wrist_temp": ("neutral", "unfavorable"),
+}
+
+
+def tone(key: str, status: str | None) -> str:
+    if status not in ("below", "above"):
+        return "neutral"
+    pair = _TONE.get(key)
+    return "neutral" if pair is None else pair[0 if status == "below" else 1]
+
+
 # Échelle naturelle : bornes de dessin plafonnées (jamais de minimum négatif).
 _SCALE_MAX = {"/10": 10.0, "%": 100.0}
 # « Ce qui pèse / ce qui tient » : seulement ce qui compte (|impact| ≥ 1 pt), au plus 3 par liste.
@@ -57,7 +77,7 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
     """Un indicateur prêt à afficher. ind = sortie de personal_normals.indicator."""
     name = ind["label"] + (" (hier)" if on_yesterday else "")
     value, normal, unit, status = ind["value"], ind["normal"], ind["unit"], ind["status"]
-    item = {"key": ind["key"], "name": name, "unit": unit, "status": status,
+    item = {"key": ind["key"], "name": name, "unit": unit, "status": status, "tone": tone(ind["key"], status),
             "value": value, "low": None, "high": None, "scale_min": None, "scale_max": None,
             "value_text": None, "normal_text": None}
     if normal is not None and value is not None and status is not None:
@@ -107,7 +127,7 @@ def component_phrase(c: dict, normals: dict[str, dict]) -> str:
 
 def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: float | None) -> dict:
     if readiness.get("score") is None:
-        return {"score": None, "verdict_label": None, "reason": readiness.get("reason") or "no_signal_today",
+        return {"score": None, "verdict": None, "verdict_label": None, "reason": readiness.get("reason") or "no_signal_today",
                 "text": readiness.get("why"), "normal_text": None, "yesterday": yesterday_score,
                 "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
                 "weighs": [], "holds": []}
@@ -123,6 +143,7 @@ def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: f
         normal_text = "Ta normale : " + value_and_band(s, normal, "", direction)[1]
     return {
         "score":          readiness["score"],
+        "verdict":        readiness.get("verdict"),     # go | moderate | rest (couleur de l'anneau)
         "verdict_label":  readiness.get("verdict_label"),
         "normal_text":    normal_text,
         "yesterday":      yesterday_score,
@@ -156,28 +177,37 @@ def build_energy(e: dict) -> dict:
 
 
 # ── Agrégat ───────────────────────────────────────────────────────────────────
+def _normal_inputs(shared: dict) -> tuple[list, list]:
+    if "rows" not in shared:
+        shared["rows"] = (db.get_recovery_logs(limit=pn.WINDOW_DAYS + 5, strict=True),
+                          db.get_nutrition_daily_full(days=pn.WINDOW_DAYS + 3, strict=True))
+    return shared["rows"]
+
+
+def recovery_today(today: str | None = None, shared: dict | None = None) -> dict:
+    """Section recovery (score, verdict, pèse / tient) — source unique de ces textes, aussi
+    pour le brief du matin. Lève si une lecture échoue (l'appelant décide de l'état)."""
+    import readiness
+    from correlations import _strict_rows
+    today = today or _today_mtl()
+    rec, nut = _normal_inputs(shared if shared is not None else {})
+    normals = {i["key"]: i for i in pn.compute_normals(today, rec, nut, today=today)["indicators"]}
+    yday = next((r for r in _strict_rows("readiness_daily", "date, score", _prev(today))
+                 if str(r.get("date"))[:10] == _prev(today)), None)
+    return build_recovery(readiness.compute(), normals,
+                          float(yday["score"]) if yday and yday.get("score") is not None else None)
+
+
 def get_today() -> dict:
     today = _today_mtl()
     shared: dict = {}
 
-    def _normal_inputs():
-        if "rows" not in shared:
-            shared["rows"] = (db.get_recovery_logs(limit=pn.WINDOW_DAYS + 5, strict=True),
-                              db.get_nutrition_daily_full(days=pn.WINDOW_DAYS + 3, strict=True))
-        return shared["rows"]
-
     def normals_section():
-        rec, nut = _normal_inputs()
+        rec, nut = _normal_inputs(shared)
         return {"items": build_normals(today, rec, nut)}
 
     def recovery_section():
-        import readiness
-        from correlations import _strict_rows
-        rec, nut = _normal_inputs()
-        normals = {i["key"]: i for i in pn.compute_normals(today, rec, nut, today=today)["indicators"]}
-        yday = next((r for r in _strict_rows("readiness_daily", "date, score", _prev(today))
-                     if str(r.get("date"))[:10] == _prev(today)), None)
-        return build_recovery(readiness.compute(), normals, float(yday["score"]) if yday and yday.get("score") is not None else None)
+        return recovery_today(today, shared)
 
     def advice_section():
         from health_advice import get_advice

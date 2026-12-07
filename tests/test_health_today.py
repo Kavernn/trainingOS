@@ -84,7 +84,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         for s in ("recovery", "advice", "normals", "energy"):
             self.assertIn("data", body[s], s)
         rec = body["recovery"]["data"]
-        self.assertEqual((rec["score"], rec["verdict_label"]), (74, "Modéré"))
+        self.assertEqual((rec["score"], rec["verdict"], rec["verdict_label"]), (74, "moderate", "Modéré"))
         self.assertEqual(rec["normal_text"], "Ta normale : 78–82")
         self.assertEqual(rec["yesterday_text"], "Hier : 82")
         self.assertEqual(len(rec["weighs"]), 1)
@@ -132,8 +132,11 @@ class HealthTodayRouteTests(unittest.TestCase):
                       body["recovery"]["data"]["weighs"][0])
 
     def test_band_numbers_for_drawing(self):
-        hrv = next(i for i in self.get()["normals"]["data"]["items"] if i["key"] == "hrv")
+        items = self.get()["normals"]["data"]["items"]
+        self.assertTrue(all(i["tone"] in ("favorable", "unfavorable", "neutral") for i in items))
+        hrv = next(i for i in items if i["key"] == "hrv")
         self.assertEqual(hrv["status"], "below")
+        self.assertEqual(hrv["tone"], "unfavorable")
         self.assertEqual(hrv["status_text"], "Sous ta normale")
         self.assertLessEqual(hrv["scale_min"], hrv["value"])
         self.assertLess(hrv["value"], hrv["low"])
@@ -172,6 +175,23 @@ class ScaleBoundsTests(unittest.TestCase):
         it = health_today.normal_item(self.ind("ms", 30.0, 10.0, 80.0), False)
         self.assertEqual(it["scale_min"], 0.0)
         self.assertGreater(it["scale_max"], 80.0)                   # pas de plafond pour ms
+
+
+class ToneTests(unittest.TestCase):
+    def test_direction_decides_tone_server_side(self):
+        self.assertEqual(health_today.tone("resting_hr", "below"), "favorable")
+        self.assertEqual(health_today.tone("resting_hr", "above"), "unfavorable")
+        self.assertEqual(health_today.tone("hrv", "below"), "unfavorable")
+        self.assertEqual(health_today.tone("hrv", "above"), "favorable")
+        self.assertEqual(health_today.tone("fatigue_perceived", "above"), "unfavorable")
+        self.assertEqual(health_today.tone("wrist_temp", "below"), "neutral")
+        self.assertEqual(health_today.tone("calories", "below"), "neutral")
+        self.assertEqual(health_today.tone("hrv", "within"), "neutral")
+        self.assertEqual(health_today.tone("hrv", None), "neutral")
+
+    def test_every_normal_item_carries_a_tone(self):
+        tones = {health_today.tone(k, st) for k, *_ in personal_normals.INDICATORS for st in ("below", "within", "above", None)}
+        self.assertLessEqual(tones, {"favorable", "unfavorable", "neutral"})
 
 
 class WithinNormalFormattingTests(unittest.TestCase):
