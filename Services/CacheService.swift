@@ -70,7 +70,6 @@ final class CacheService {
         // Analytics — computed server-side, changes rarely
         "insights":           30 * 60,
         "life_stress":        30 * 60,
-        "smart_day":          30 * 60,
         "weekly_report":      3600,
         // Profile
         "profil_data":        30 * 60,
@@ -84,7 +83,6 @@ final class CacheService {
         // Weather — Open-Meteo, refreshed every 30 min
         "weather_data":  1800,
         // Coach analytics (cartes bilan) — data physio du jour + agrégations lentes
-        "overtraining_risk":   30 * 60,    // dépend des logs du jour, même famille que readiness
         "one_rm_programming":  30 * 60,    // change à chaque /api/log via weights.history
         "pain_journal":        60 * 60,    // agrégat exercise_logs.pain_zone, change lent
         // Coach page — 7 clés autrefois sur défaut implicite 3600s, désormais explicites.

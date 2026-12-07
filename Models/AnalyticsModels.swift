@@ -330,36 +330,6 @@ struct CorrelationsData: Codable {
     }
 }
 
-// MARK: - Smart Day Recommendation
-struct SmartDayRecommendation: Codable {
-    let intensity:        String          // "normale" | "réduite" | "repos"
-    let confidence:       Double          // 0–1
-    let reason:           String
-    let cta:              String
-    let recoveryScore:    Double?
-    let hrv:              Double?
-    let restingHr:        Double?
-    let acwr:             Double?
-    let daysSinceSession: Int
-    let suggestedSession: String?
-
-    enum CodingKeys: String, CodingKey {
-        case intensity, confidence, reason, cta, hrv, acwr
-        case recoveryScore    = "recovery_score"
-        case restingHr        = "resting_hr"
-        case daysSinceSession = "days_since_session"
-        case suggestedSession = "suggested_session"
-    }
-
-    var intensityColor: String {
-        switch intensity {
-        case "normale": return "green"
-        case "réduite": return "orange"
-        default:        return "red"
-        }
-    }
-}
-
 // MARK: - Weekly Report
 struct WeeklyReport: Codable {
     let weekStart:           String
@@ -515,29 +485,6 @@ struct PainJournalResponse: Codable {
     enum CodingKeys: String, CodingKey {
         case entries
         case byExercise = "by_exercise"
-    }
-}
-
-// MARK: - Overtraining Risk
-struct OvertrainingRisk: Codable {
-    let riskScore:        Int
-    let level:            String   // "low" | "moderate" | "high"
-    let flags:            [String]
-    let recommendation:   String
-    // Optionnels — backend post-fix garantit leur présence, mais un payload cache
-    // pré-fix ou en transit doit décoder normalement (couplage évité).
-    let dataCoverage:     Int?     // 0-4 sources évaluables
-    let insufficientData: Bool?    // true à coverage 0 seul
-
-    /// True quand aucune source n'était évaluable — l'iOS doit afficher un état vide
-    /// explicite au lieu du "low" fantôme. Défaut safe: false si champ absent.
-    var isInsufficient: Bool { insufficientData ?? false }
-
-    enum CodingKeys: String, CodingKey {
-        case level, flags, recommendation
-        case riskScore        = "risk_score"
-        case dataCoverage     = "data_coverage"
-        case insufficientData = "insufficient_data"
     }
 }
 

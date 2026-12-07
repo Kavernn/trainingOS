@@ -913,12 +913,6 @@ extension APIService {
         catch { return .failed("Application non confirmée. Recharge les suggestions avant de réessayer.") }
     }
 
-    func fetchSmartDay() async throws -> SmartDayRecommendation {
-        let url = try buildURL(path: "/api/smart_day")
-        let data = try await fetchWithCache(url: url, key: "smart_day")
-        return try APIService.decoder.decode(SmartDayRecommendation.self, from: data)
-    }
-
     func fetchWeeklyReport() async throws -> WeeklyReport {
         let url = try buildURL(path: "/api/weekly_report")
         var req = URLRequest(url: url)

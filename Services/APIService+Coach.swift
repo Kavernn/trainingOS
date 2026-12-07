@@ -48,12 +48,6 @@ extension APIService {
 
     // MARK: - Coach analytics cards (bilan)
 
-    func fetchOvertrainingRisk() async throws -> OvertrainingRisk {
-        let url  = try buildURL(path: "/api/overtraining_risk")
-        let data = try await fetchWithCache(url: url, key: "overtraining_risk")
-        return try APIService.decoder.decode(OvertrainingRisk.self, from: data)
-    }
-
     func fetchPainJournal() async throws -> PainJournalResponse {
         let url  = try buildURL(path: "/api/pain_journal")
         let data = try await fetchWithCache(url: url, key: "pain_journal")
