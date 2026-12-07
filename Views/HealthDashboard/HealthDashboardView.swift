@@ -325,10 +325,16 @@ struct HealthDashboardView: View {
     }
 
     private func loadToday() async {
-        let seed = HealthToday.usableSeed(
+        let cached = HealthToday.splitSeed(
             APIService.shared.cachedSeed(for: APIService.healthTodayCacheKey, as: HealthToday.self))
-        await todayState.load(seed: seed.0, savedAt: seed.1) {
+        await todayState.load(seed: cached.seed.0, savedAt: cached.seed.1) {
             try await APIService.shared.fetchHealthToday(forceRefresh: true)
+        }
+        // Échec sans rien à l'écran : le résultat d'un autre jour, avec sa date d'enregistrement
+        // (l'en-tête affiche alors « Données d'hier — hors ligne »).
+        if todayState.value == nil, todayState.error != nil, let old = cached.fallback.0 {
+            todayState.value = old
+            todayState.lastUpdated = cached.fallback.1
         }
     }
 

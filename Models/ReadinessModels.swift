@@ -159,6 +159,16 @@ struct HealthToday: Decodable {
         cached.0?.schema == expectedSchema ? cached : (nil, nil)
     }
 
+    /// Lot 5f C3 : seul un résultat du jour (date serveur, heure de Montréal) s'affiche avant le
+    /// réseau. Un résultat d'un autre jour n'est gardé que comme repli si l'appel échoue, marqué.
+    static func splitSeed(_ cached: (HealthToday?, Date?),
+                          today: String = DateFormatter.isoDate.string(from: .now))
+        -> (seed: (HealthToday?, Date?), fallback: (HealthToday?, Date?)) {
+        let usable = usableSeed(cached)
+        guard let value = usable.0 else { return ((nil, nil), (nil, nil)) }
+        return value.date == today ? (usable, (nil, nil)) : ((nil, nil), usable)
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schema = try? c.decodeIfPresent(Int.self, forKey: .schema)

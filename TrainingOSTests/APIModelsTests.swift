@@ -1215,6 +1215,22 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(try healthToday { $0["advice"] = ["data": old] }.advice.value)
     }
 
+    /// Lot 5f C3 : seed d'un autre jour jamais affiché avant le réseau ; gardé comme repli marqué.
+    func testHealthTodaySeedOfOtherDayIsOnlyAFallback() throws {
+        let at = Date()
+        let t = try healthToday { $0["schema"] = HealthToday.expectedSchema }      // date 2026-12-06
+        let sameDay = HealthToday.splitSeed((t, at), today: "2026-12-06")
+        XCTAssertNotNil(sameDay.seed.0)
+        XCTAssertNil(sameDay.fallback.0)
+        let nextDay = HealthToday.splitSeed((t, at), today: "2026-12-07")
+        XCTAssertNil(nextDay.seed.0)
+        XCTAssertNil(nextDay.seed.1)
+        XCTAssertNotNil(nextDay.fallback.0)
+        XCTAssertEqual(nextDay.fallback.1, at)
+        let old = try healthToday { $0["schema"] = 2 }                               // autre format : rien
+        XCTAssertNil(HealthToday.splitSeed((old, at), today: "2026-12-07").fallback.0)
+    }
+
     /// Cache d'un autre format (schema absent ou différent) : pas de seed.
     func testHealthTodaySeedRejectedOnOtherSchema() throws {
         let at = Date()
