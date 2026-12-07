@@ -162,7 +162,8 @@ def add_entry(nom: str, calories: float, proteines: float = 0,
               pct_proteines_declared: float | None = None,
               target_calories_snapshot: int | None = None,
               target_proteines_snapshot: int | None = None,
-              forced_real: bool = False) -> dict:
+              forced_real: bool = False, heure: str | None = None) -> dict:
+    """heure = « HH:MM » de la saisie (rejeu hors ligne : heure d'origine), sinon maintenant."""
     now_mtl = datetime.now(timezone.utc)
     try:
         from zoneinfo import ZoneInfo
@@ -179,7 +180,7 @@ def add_entry(nom: str, calories: float, proteines: float = 0,
         "proteines": round(proteines, 1),
         "glucides":  round(glucides,  1),
         "lipides":   round(lipides,   1),
-        "heure":     now_mtl.strftime("%H:%M"),
+        "heure":     heure or now_mtl.strftime("%H:%M"),
         "source":    source,
     }
     if meal_type:

@@ -18,6 +18,23 @@ def api_nutrition_add():
         val = float(data.get(field, 0))
         if val < 0 or val > 10000:
             return jsonify({"error": f"{field} invalide (0–10000)"}), 422
+    # Jour du repas (carnet lot 6) : date explicite, sinon jour Montréal de logged_at (horodatage de
+    # la saisie côté client, conservé tel quel par la file hors ligne), sinon aujourd'hui. Un repas
+    # saisi à 23 h et rejoué après minuit reste sur son jour. Invalide ou futur → 422, jamais deviné.
+    from datetime import date as _date
+    from zoneinfo import ZoneInfo
+    from utils import _parse_iso_aware, _today_mtl
+    day, logged_at = data.get("date"), data.get("logged_at")
+    try:
+        when = (_parse_iso_aware(logged_at).astimezone(ZoneInfo("America/Montreal"))
+                if logged_at is not None else None)
+        if day is not None and not (isinstance(day, str) and len(day) == 10 and _date.fromisoformat(day)):
+            raise ValueError(day)
+    except (TypeError, ValueError):
+        return jsonify({"error": "date (AAAA-MM-JJ) ou logged_at (ISO 8601 avec fuseau) invalide"}), 422
+    entry_date = day or (when.date().isoformat() if when else _today_mtl())
+    if entry_date > _today_mtl():
+        return jsonify({"error": "date dans le futur"}), 422
     try:
         entry = nutrition_add_entry(
             nom       = data.get("nom", ""),
@@ -27,6 +44,8 @@ def api_nutrition_add():
             lipides   = float(data.get("lipides", 0)),
             meal_type = data.get("meal_type"),
             source    = data.get("source", "manual"),
+            date      = entry_date,
+            heure     = when.strftime("%H:%M") if when else None,
         )
     except Exception as e:
         logger.error("nutrition_add insert failed: %s", e)
