@@ -3,7 +3,7 @@
 Un conseil ne se déclenche QUE sur :
   - un indicateur hors de ta normale (personal_normals) ou une série de jours sous la normale ;
   - un apport d'hier sous la cible serveur (nutrition.resolve_daily_target, même source que le
-    bilan énergétique).
+    bilan énergétique). Un jour estimé compte, avec « (estimé) » dans le texte.
 Les données manquantes ne sont pas des conseils : champ missing_data, hors plafond.
 « Chez toi » ne cite qu'une corrélation class == "confirmed" (jamais une piste) ; zéro confirmée
 = conseils sur les normales seules. Pas de diagnostic, pas de vocabulaire médical, pas de
@@ -222,10 +222,12 @@ def compute_advice(today: str, recovery: list[dict], readiness: list[dict], nutr
         ):
             target, value = float(nutrition_target[key]), float(day.get(key) or 0)
             if value < ratio * target:
-                why = (f"Hier : {_fmt(value, unit)}{noun}, soit {pct_truncated(value, target)} % "
+                # Jour estimé (lot 6b) : compte dans les conseils, toujours dit comme tel.
+                est = " (estimé)" if day.get("estimated") else ""
+                why = (f"Hier : {_fmt(value, unit)}{noun}{est}, soit {pct_truncated(value, target)} % "
                        f"de ta cible ({_fmt(target, unit)}).")
                 candidates.append(_advice(rule_id, prio, key, title, why, ["cible"], value, None,
-                                          target=round(target, 1)))
+                                          target=round(target, 1), estimated=bool(day.get("estimated"))))
 
     # Check-in du matin absent aujourd'hui.
     today_row = next((r for r in recovery if str(r.get("date"))[:10] == today), {})

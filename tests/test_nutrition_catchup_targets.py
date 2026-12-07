@@ -41,7 +41,9 @@ class CatchupTargetsTests(unittest.TestCase):
         self.db.get_evening_week_schedule.return_value = {}
         self.db.get_planning_changes.return_value = {}
         self.db.get_workout_session_by_type.return_value = None
-        self.db.get_nutrition_entries.return_value = [{"calories": 400, "proteines": 25}]
+        # Estimation antérieure du jour : la ré-estimer ne demande pas replace (lot 6b).
+        self.db.get_nutrition_entries.return_value = [
+            {"calories": 400, "proteines": 25, "source": "estimated_percent"}]
         self.db.delete_nutrition_entries_for_date.return_value = True
         self.db.insert_nutrition_entry.side_effect = lambda entry: entry
         self.addCleanup(patch.stopall)
@@ -230,6 +232,56 @@ class CatchupTargetsTests(unittest.TestCase):
         self.assertAlmostEqual(entry["pct_proteines_declared"], 0.80)
         self.assertNotIn("target_calories_snapshot",  entry)
         self.assertNotIn("target_proteines_snapshot", entry)
+
+    # ── Lot 6b : repas réels protégés, forçage « réel » ───────────────────────
+
+    def _post(self, **extra):
+        with patch.dict(sys.modules, {"readiness": MagicMock(), "routes.daily_brief": MagicMock()}):
+            return self.client.post("/api/nutrition/estimate_yesterday", json={
+                "date": "2026-09-20", "pct_calories": 75, "pct_proteines": 80,
+                "calories": 2100, "proteines": 144, **extra})
+
+    def test_real_meals_refused_without_replace_nothing_deleted(self):
+        for source in ("manual", "scan", None):
+            with self.subTest(source=source):
+                self.db.reset_mock()
+                self.db.get_nutrition_entries.return_value = [
+                    {"calories": 400, "source": source}, {"calories": 300, "source": "manual"}]
+                r = self._post()
+                self.assertEqual(r.status_code, 409)
+                self.assertEqual(r.get_json(), {"code": "real_meals_exist", "count": 2,
+                                                "error": "Ce jour a déjà 2 repas saisis"})
+                self.db.delete_nutrition_entries_for_date.assert_not_called()
+                self.db.insert_nutrition_entry.assert_not_called()
+        self.db.get_nutrition_entries.return_value = [{"calories": 400, "source": "manual"}]
+        self.assertEqual(self._post().get_json()["error"], "Ce jour a déjà 1 repas saisi")
+
+    def test_replace_true_overwrites_real_meals(self):
+        self.db.get_nutrition_entries.return_value = [{"calories": 400, "source": "manual"}]
+        self.assertEqual(self._post(replace=True).status_code, 200)
+        self.db.delete_nutrition_entries_for_date.assert_called_once_with("2026-09-20")
+        self.db.insert_nutrition_entry.assert_called_once()
+
+    def test_meals_read_failure_never_deletes(self):
+        self.db.get_nutrition_entries.side_effect = RuntimeError("base indisponible")
+        with self.assertRaises(RuntimeError):
+            nutrition.replace_day_with_estimate(75, 80, date="2026-09-20", calories=2100, proteines=144)
+        self.db.get_nutrition_entries.assert_called_with("2026-09-20", strict=True)
+        self.db.delete_nutrition_entries_for_date.assert_not_called()
+
+    def test_real_flag_sets_forced_real_only_when_true(self):
+        self._post(real=True)
+        self.assertIs(self.db.insert_nutrition_entry.call_args.args[0]["forced_real"], True)
+        self.db.reset_mock()
+        self._post()
+        self.assertNotIn("forced_real", self.db.insert_nutrition_entry.call_args.args[0])
+
+    def test_non_boolean_flags_rejected_before_any_write(self):
+        for extra in ({"real": "true"}, {"replace": 1}):
+            with self.subTest(extra=extra):
+                self.db.reset_mock()
+                self.assertEqual(self._post(**extra).status_code, 422)
+                self.db.delete_nutrition_entries_for_date.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -97,6 +97,12 @@ class DataTests(unittest.TestCase):
         self.assertEqual(s["calories"], {"2026-11-10": 2500.0})
         self.assertEqual(s["proteines"], {})
 
+    def test_estimated_nutrition_days_never_in_series(self):
+        nutrition = [{"date": "2026-11-10", "calories": 2500, "proteines": 150, "estimated": True},
+                     {"date": "2026-11-11", "calories": 2600, "proteines": 160, "estimated": False}]
+        s = c.build_series([], [], nutrition, DATES)
+        self.assertEqual((s["calories"], s["proteines"]), ({"2026-11-11": 2600.0}, {"2026-11-11": 160.0}))
+
     def test_lag_zero_and_one(self):
         series = {"sleep_hours": {"2026-11-10": 7.0, "2026-11-11": 6.0},
                   "rpe": {"2026-11-10": 8.0, "2026-11-12": 9.0}}

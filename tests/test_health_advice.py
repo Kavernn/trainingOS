@@ -132,6 +132,33 @@ class NutritionTests(unittest.TestCase):
         self.assertEqual(out["advice"][1]["why"], "Hier : 2 200 kcal, soit 84 % de ta cible (2 600 kcal).")
         self.assertEqual(out["advice"][0]["sources"], ["cible"])
 
+    def test_estimated_day_counts_and_says_so(self):
+        nut = nutrition(yesterday=(2200, 150))
+        nut[-1]["estimated"] = True
+        out = run(nut=nut)
+        self.assertEqual(ids(out), ["protein_low_yesterday", "calories_low_yesterday"])
+        self.assertEqual(out["advice"][0]["why"], "Hier : 150 g de protéines (estimé), soit 83 % de ta cible (180 g).")
+        self.assertEqual(out["advice"][1]["why"], "Hier : 2\u202f200 kcal (estimé), soit 84 % de ta cible (2\u202f600 kcal).")
+        self.assertTrue(all(a["estimated"] for a in out["advice"]))
+        self.assertFalse(any(a["estimated"] for a in run(nut=nutrition(yesterday=(2200, 150)))["advice"]))
+
+    def test_loader_estimated_flag_and_forced_real(self):
+        import db_core
+        import db_stats
+        client = MagicMock()
+        (client.table.return_value.select.return_value.gte.return_value.order.return_value
+         .execute.return_value.data) = [
+            {"date": "2026-12-05", "calories": 2500, "proteines": 170, "source": "estimated_percent"},
+            {"date": "2026-12-04", "calories": 2500, "proteines": 170, "source": "estimated_percent", "forced_real": True},
+            {"date": "2026-12-03", "calories": 2500, "proteines": 170, "source": "estimated_percent", "forced_real": False},
+            {"date": "2026-12-02", "calories": 2500, "proteines": 170, "source": "manual"},
+        ]
+        with patch.object(db_core, "_client", client), patch.object(db_core, "MODE", "ONLINE"):
+            days = {d["date"]: d for d in db_stats.get_nutrition_daily_full(days=10, strict=True)}
+        self.assertEqual({d: v["estimated"] for d, v in days.items()},
+                         {"2026-12-05": True, "2026-12-04": False, "2026-12-03": True, "2026-12-02": False})
+        self.assertEqual(days["2026-12-04"]["source"], "estimated")       # source inchangée (traçabilité pct)
+
     def test_day_without_meals_is_missing_data_not_zero(self):
         out = run(nut=nutrition(yesterday=None))
         self.assertEqual(ids(out), [])

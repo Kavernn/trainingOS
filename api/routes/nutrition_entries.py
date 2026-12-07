@@ -41,7 +41,7 @@ def api_nutrition_estimate_yesterday():
     """Remplace le total nutrition de la veille par une estimation en % des cibles.
     Date explicite et estimation affichée pour iOS; veille MTL pour anciens clients.
     """
-    from nutrition import replace_day_with_estimate
+    from nutrition import replace_day_with_estimate, RealMealsExist
     data = request.get_json() or {}
     try:
         pct_cal  = float(data.get("pct_calories"))
@@ -52,7 +52,12 @@ def api_nutrition_estimate_yesterday():
         result = replace_day_with_estimate(
             pct_cal, pct_prot, date=data.get("date"),
             calories=data.get("calories"), proteines=data.get("proteines"),
+            replace=data.get("replace", False), real=data.get("real", False),
         )
+    except RealMealsExist as e:
+        # Lot 6b : repas réels jamais écrasés sans replace=true explicite. Texte dans error
+        # (comme les 422 de cette route, affiché tel quel par l'app), code machine dans code.
+        return jsonify({"error": str(e), "code": "real_meals_exist", "count": e.count}), 409
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
     import readiness as _readiness

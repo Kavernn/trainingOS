@@ -392,6 +392,9 @@ def get_nutrition_daily_full(days: int = 60, *, strict: bool = False) -> list[di
     coupé). source = "estimated" si une entrée source="estimated_percent"
     existe pour la date (replace_day_with_estimate garantit atomicité : 1
     entrée par jour estimé), "detailed" sinon.
+    estimated (lot 6b, source unique de « jour estimé ») = une entrée
+    source="estimated_percent" sans forced_real vrai. Un jour estimé compte dans le
+    suivi et les conseils (mention « estimé »), jamais dans les normales ni les corrélations.
     strict=True : base indisponible ou erreur → exception (jamais [] confondu avec « aucun repas »).
     """
     if db_core._client is None or db_core.MODE == "OFFLINE":
@@ -406,7 +409,7 @@ def get_nutrition_daily_full(days: int = 60, *, strict: bool = False) -> list[di
             db_core._client.table("nutrition_entries")
             .select("date, calories, proteines, source, "
                     "pct_calories_declared, pct_proteines_declared, "
-                    "target_calories_snapshot")
+                    "target_calories_snapshot, forced_real")
             .gte("date", cutoff)
             .order("date", desc=True)
             .execute()
@@ -421,11 +424,13 @@ def get_nutrition_daily_full(days: int = 60, *, strict: bool = False) -> list[di
                     "pct_calories_declared":    None,
                     "pct_proteines_declared":   None,
                     "target_calories_snapshot": None,
+                    "estimated": False,
                 }
             seen[d]["calories"]  += float(row.get("calories") or 0)
             seen[d]["proteines"] += float(row.get("proteines") or 0)
             if row.get("source") == "estimated_percent":
                 seen[d]["source"] = "estimated"
+                seen[d]["estimated"] = row.get("forced_real") is not True
                 seen[d]["pct_calories_declared"]    = row.get("pct_calories_declared")
                 seen[d]["pct_proteines_declared"]   = row.get("pct_proteines_declared")
                 seen[d]["target_calories_snapshot"] = row.get("target_calories_snapshot")

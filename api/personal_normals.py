@@ -11,6 +11,8 @@ Exclusions (données douteuses déjà identifiées) :
     workout_sessions.energy_pre (énergie avant séance, défaut 3 avant le 29 nov.) n'est jamais lue.
 Cumulatifs (pas, énergie active, calories, protéines) : la journée en cours n'a pas de
 statut (reason = "day_in_progress") — 9 h du matin n'est pas « sous la normale ».
+Nutrition (lot 6b) : un jour estimé (estimated, db_stats.get_nutrition_daily_full) garde sa
+valeur du jour mais n'entre jamais dans la référence d'une normale.
 """
 from __future__ import annotations
 
@@ -86,9 +88,11 @@ def window_dates(target_date: str) -> list[str]:
 
 
 def indicator(key: str, target_date: str, by_date: dict[str, float], today: str,
-              label: str = "", unit: str = "", cumulative: bool = False) -> dict:
-    """Un indicateur : valeur du jour, normale, bande, statut, jours de référence."""
-    ref   = [by_date[d] for d in window_dates(target_date) if d in by_date]
+              label: str = "", unit: str = "", cumulative: bool = False,
+              ref_exclude: frozenset[str] | set[str] = frozenset()) -> dict:
+    """Un indicateur : valeur du jour, normale, bande, statut, jours de référence.
+    ref_exclude : dates exclues de la référence seulement (jours nutrition estimés)."""
+    ref   = [by_date[d] for d in window_dates(target_date) if d in by_date and d not in ref_exclude]
     b     = band(ref)
     value = by_date.get(target_date)
     in_progress = cumulative and target_date == today
@@ -117,6 +121,7 @@ def compute_normals(target_date: str, recovery_rows: list[dict], nutrition_days:
     """Calcul pur (testable) à partir des lignes recovery_logs et des totaux nutrition par jour."""
     today = today or _today_mtl()
     sources = {"recovery": recovery_rows, "nutrition": nutrition_days}
+    estimated = {str(r.get("date") or "")[:10] for r in nutrition_days if r.get("estimated")}
     out = []
     for key, label, unit, src, cumulative in INDICATORS:
         by_date: dict[str, float] = {}
@@ -125,7 +130,8 @@ def compute_normals(target_date: str, recovery_rows: list[dict], nutrition_days:
             v = _valid(key, row.get(key))
             if d and v is not None:
                 by_date[d] = v
-        out.append(indicator(key, target_date, by_date, today, label, unit, cumulative))
+        out.append(indicator(key, target_date, by_date, today, label, unit, cumulative,
+                             estimated if src == "nutrition" else frozenset()))
     return {"date": target_date, "window_days": WINDOW_DAYS, "min_days": MIN_DAYS, "indicators": out}
 
 

@@ -155,7 +155,7 @@ def get_nutrition_entries(date: str, *, strict: bool = False) -> List[dict]:
     def _do() -> List[dict]:
         resp = (
             db_core._client.table("nutrition_entries")
-            .select("id,date,nom,calories,proteines,glucides,lipides,heure")
+            .select("id,date,nom,calories,proteines,glucides,lipides,heure,source")
             .eq("date", date)
             .order("heure")
             .execute()

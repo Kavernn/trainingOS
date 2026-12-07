@@ -6,7 +6,8 @@ Une seule façon de faire :
     prédicteur, résultat, décalage (0 = même jour — la nuit datée J finit le matin de J ;
     1 = lendemain / nuit suivante), seuil de groupe et écart pratique minimal ;
   - 180 derniers jours, lectures strictes, exclusions (nuits < 3 h ou > 11 h, énergie de
-    séance jamais lue, durées de séance avant le 29 nov. 2026) ; n ≥ 20 jours communs ;
+    séance jamais lue, durées de séance avant le 29 nov. 2026, jours nutrition estimés) ;
+    n ≥ 20 jours communs ;
   - Spearman (rho, p), Benjamini-Hochberg sur les paires évaluées (q), stabilité par moitiés
     chronologiques, comparaison de groupes ;
   - classe confirmée / piste / non affichée, ampleur, phrase française par gabarit.
@@ -184,7 +185,7 @@ def build_series(recovery: list[dict], sessions: list[dict], nutrition: list[dic
     out["rpe"] = {d: sum(v) / len(v) for d, v in rpes.items()}
     for row in nutrition:
         d = str(row.get("date") or "")[:10]
-        if d not in dates:
+        if d not in dates or row.get("estimated"):     # jour estimé : jamais dans une corrélation
             continue
         for key in ("calories", "proteines"):
             if (v := _num(row.get(key))) is not None and v > 0:

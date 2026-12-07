@@ -89,6 +89,17 @@ class PersonalNormalsTests(unittest.TestCase):
         hrv = _ind(res, "hrv")
         self.assertEqual((hrv["reference_days"], hrv["normal"], hrv["value"]), (0, None, None))
 
+    def test_estimated_days_excluded_from_reference_but_day_value_kept(self):
+        # Lot 6b : 16 jours de référence dont 3 estimés → 13 < 14, pas de normale ; la valeur du jour reste.
+        nutr = [{"date": _ago(i + 1), "calories": 2400.0, "proteines": 160.0, "estimated": i < 3} for i in range(16)]
+        nutr.append({"date": DAY, "calories": 1500.0, "proteines": 90.0, "estimated": True})
+        cal = _ind(pn.compute_normals(DAY, [], nutr, today=TODAY), "calories")
+        self.assertEqual((cal["reference_days"], cal["normal"], cal["value"]), (13, None, 1500.0))
+        self.assertEqual(cal["reason"], "insufficient_history")
+        hrv_rows = [dict(r, hrv=50.0 + i % 3) for i, r in enumerate(_rows("hrv", [0] * 16))]
+        hrv = _ind(pn.compute_normals(DAY, hrv_rows, nutr, today=TODAY), "hrv")
+        self.assertEqual(hrv["reference_days"], 16)                       # recovery jamais filtrée
+
     def test_every_indicator_present(self):
         keys = [i["key"] for i in pn.compute_normals(DAY, [], [], today=TODAY)["indicators"]]
         self.assertEqual(keys, ["sleep_hours", "sleep_quality", "hrv", "resting_hr", "hr_morning", "hr_evening",

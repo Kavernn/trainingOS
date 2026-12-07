@@ -161,7 +161,8 @@ def add_entry(nom: str, calories: float, proteines: float = 0,
               pct_calories_declared: float | None = None,
               pct_proteines_declared: float | None = None,
               target_calories_snapshot: int | None = None,
-              target_proteines_snapshot: int | None = None) -> dict:
+              target_proteines_snapshot: int | None = None,
+              forced_real: bool = False) -> dict:
     now_mtl = datetime.now(timezone.utc)
     try:
         from zoneinfo import ZoneInfo
@@ -191,6 +192,8 @@ def add_entry(nom: str, calories: float, proteines: float = 0,
         entry["target_calories_snapshot"] = int(target_calories_snapshot)
     if target_proteines_snapshot is not None:
         entry["target_proteines_snapshot"] = int(target_proteines_snapshot)
+    if forced_real:
+        entry["forced_real"] = True
     return db.insert_nutrition_entry(entry)
 
 
@@ -207,13 +210,26 @@ def get_recent_days(n: int = 7) -> list:
 _ESTIMATE_MAX_PCT = 200  # borne haute permissive (surestimation possible)
 
 
+class RealMealsExist(Exception):
+    """Le jour a des repas réels (manual, scan) : l'estimation ne les écrase que sur replace=True."""
+    def __init__(self, count: int):
+        self.count = count
+        super().__init__(f"Ce jour a déjà {count} repas saisi{'s' if count > 1 else ''}")
+
+
 def replace_day_with_estimate(pct_calories: float, pct_proteines: float, *,
-                              date: str | None = None, calories=None, proteines=None) -> dict:
+                              date: str | None = None, calories=None, proteines=None,
+                              replace: bool = False, real: bool = False) -> dict:
     """Keep replacement semantics; explicit-date clients persist their visible estimate.
 
     Legacy percentage-only clients resolve the recovered day's configured target.
     All validation precedes the existing delete/insert sequence.
+    Lot 6b : des repas réels (toute source autre que estimated_percent) ne sont jamais
+    supprimés sans replace=True (sinon RealMealsExist) ; real=True → forced_real (« ce sont
+    mes vrais chiffres » : le jour n'est plus estimé).
     """
+    if not isinstance(replace, bool) or not isinstance(real, bool):
+        raise ValueError("replace et real doivent être des booléens")
     for name, v in (("pct_calories", pct_calories), ("pct_proteines", pct_proteines)):
         if not (0 <= v <= _ESTIMATE_MAX_PCT):
             raise ValueError(f"{name} hors bornes [0, {_ESTIMATE_MAX_PCT}] : {v}")
@@ -252,6 +268,12 @@ def replace_day_with_estimate(pct_calories: float, pct_proteines: float, *,
     pct_cal_ratio  = float(pct_calories)  / 100.0
     pct_prot_ratio = float(pct_proteines) / 100.0
 
+    # Lecture stricte : une erreur base ne vaut jamais « aucun repas réel ».
+    real_meals = [e for e in db.get_nutrition_entries(yesterday, strict=True)
+                  if e.get("source") != "estimated_percent"]
+    if real_meals and not replace:
+        raise RealMealsExist(len(real_meals))
+
     if not db.delete_nutrition_entries_for_date(yesterday):
         raise ValueError(
             f"delete_nutrition_entries_for_date({yesterday}) a échoué — "
@@ -267,6 +289,7 @@ def replace_day_with_estimate(pct_calories: float, pct_proteines: float, *,
             pct_proteines_declared=pct_prot_ratio,
             target_calories_snapshot=target_cal_snapshot,
             target_proteines_snapshot=target_prot_snapshot,
+            forced_real=real,
         )
     except Exception as e:
         raise ValueError(

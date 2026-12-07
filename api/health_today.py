@@ -110,7 +110,7 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
 _ON_TARGET = {"calories", "proteines"}
 # Version du contenu de /api/health/today : à incrémenter à chaque changement de champs ou de
 # textes. L'app refuse un cache dont le schema diffère (pas de seed d'un autre format).
-SCHEMA = 3
+SCHEMA = 4   # 4 : « (estimé) » sur calories / protéines d'hier (lot 6b)
 ADVICE_EMPTY_TEXT = "Rien à signaler : aucun écart défavorable aujourd'hui."
 # Données manquantes rédigées : code (health_advice) → texte affiché tel quel + action de l'app
 # (None = pas de bouton). Code inconnu → KeyError → section advice en erreur explicite.
@@ -121,9 +121,10 @@ MISSING_DATA = {
 }
 
 
-def target_item(item: dict, target: float | None) -> dict:
+def target_item(item: dict, target: float | None, estimated: bool = False) -> dict:
     """Ligne calories / protéines comparée à la cible. value_text inchangé ; bande 0 → cible ;
-    « N % de ta cible » (tronqué) ; favorable si ≥ 100 %, sinon neutral (les écarts sont des conseils)."""
+    « N % de ta cible » (tronqué) ; favorable si ≥ 100 %, sinon neutral (les écarts sont des conseils).
+    Jour estimé (lot 6b) : « N % de ta cible (estimé) »."""
     out = dict(item, reference="target", normal_text=None, band_text=None, low=None, high=None,
                scale_min=None, scale_max=None, status=None, tone="neutral")
     if target is None or target <= 0:
@@ -137,7 +138,7 @@ def target_item(item: dict, target: float | None) -> dict:
         return out
     pct = int(value / target * 100)
     out.update(status="below" if pct < 100 else "above", tone="favorable" if pct >= 100 else "neutral",
-               status_text=f"{_p(float(pct), '%', 1.0)} de ta cible",
+               status_text=f"{_p(float(pct), '%', 1.0)} de ta cible" + (" (estimé)" if estimated else ""),
                scale_max=round(max(float(target), float(value)) * 1.25, 2))
     return out
 
@@ -148,11 +149,12 @@ def build_normals(today: str, recovery: list[dict], nutrition: list[dict],
     yesterday = _prev(today)
     now = {i["key"]: i for i in pn.compute_normals(today, recovery, nutrition, today=today)["indicators"]}
     yday = {i["key"]: i for i in pn.compute_normals(yesterday, recovery, nutrition, today=today)["indicators"]}
+    yday_estimated = any(str(r.get("date"))[:10] == yesterday and r.get("estimated") for r in nutrition)
     items = []
     for k, *_ in pn.INDICATORS:
         item = normal_item(yday[k] if k in _ON_YESTERDAY else now[k], k in _ON_YESTERDAY)
         if k in _ON_TARGET:
-            item = target_item(item, (target or {}).get(k))
+            item = target_item(item, (target or {}).get(k), yday_estimated)
         items.append(item)
     return items
 

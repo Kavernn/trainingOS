@@ -111,7 +111,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertTrue(items["proteines"]["status_text"].endswith("de ta cible"))
 
     def test_schema_version_served(self):
-        self.assertEqual(self.get()["schema"], 3)
+        self.assertEqual(self.get()["schema"], 4)
 
     def test_missing_data_written_by_server(self):
         with patch.object(db, "get_nutrition_daily_full", return_value=nutrition(yesterday=None)):
@@ -230,6 +230,24 @@ class TargetRowsTests(unittest.TestCase):
         r = health_today.target_item(self.item("calories", 2340.0, "kcal"), 2600.0)
         self.assertEqual(r["normal_text"], "cible 2\u202f600 kcal")
         self.assertEqual(r["status_text"], "90 % de ta cible")
+
+    def test_estimated_day_says_so(self):
+        r = health_today.target_item(self.item("calories", 2470.0, "kcal"), 2600.0, estimated=True)
+        self.assertEqual(r["status_text"], "95 % de ta cible (estimé)")
+        r = health_today.target_item(self.item(value=None), 180.0, estimated=True)
+        self.assertEqual(r["status_text"], "Pas de mesure")
+
+    def test_build_normals_flags_yesterday_estimated(self):
+        nut = [{"date": "2026-12-06", "calories": 2470.0, "proteines": 171.0, "estimated": True},
+               {"date": "2026-12-05", "calories": 2600.0, "proteines": 180.0, "estimated": False}]
+        items = {i["key"]: i for i in health_today.build_normals(
+            "2026-12-07", [], nut, {"calories": 2600.0, "proteines": 180.0})}
+        self.assertEqual(items["calories"]["status_text"], "95 % de ta cible (estimé)")
+        self.assertEqual(items["proteines"]["status_text"], "95 % de ta cible (estimé)")
+        nut[0]["estimated"] = False
+        items = {i["key"]: i for i in health_today.build_normals(
+            "2026-12-07", [], nut, {"calories": 2600.0, "proteines": 180.0})}
+        self.assertEqual(items["calories"]["status_text"], "95 % de ta cible")
 
     def test_missing_target_or_value(self):
         r = health_today.target_item(self.item(), None)
