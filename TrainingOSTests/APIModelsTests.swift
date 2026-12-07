@@ -170,6 +170,12 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(MorningRevealView.reveal(kind: "caution").icon, "tortoise.fill")
     }
 
+    /// Lot 5f C6 : récupération moyenne de la semaine sur 100, jamais « /10 ».
+    func testWeeklyRecoveryIsOutOf100() {
+        XCTAssertEqual(WeeklyReportView.recoveryText(78.6), "79/100")
+        XCTAssertEqual(WeeklyReportView.recoveryText(82), "82/100")
+    }
+
     /// Lot 5f C5 : la carte Bonsoir lit health_today ; toute mutation qui invalide la readiness l'invalide aussi.
     func testHealthTodayInvalidatedWithReadiness() {
         for c in [CacheInvalidation.recoveryLogged, .wearableSynced, .nutritionLogged, .profileUpdated] {

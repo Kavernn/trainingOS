@@ -6,6 +6,9 @@ struct WeeklyReportView: View {
     let report: WeeklyReport
     @ObservedObject private var units = UnitSettings.shared
 
+    /// avg_recovery_score = moyenne des scores de récupération, sur 100 (lot 5f C6).
+    static func recoveryText(_ score: Double) -> String { "\(Int(score.rounded()))/100" }
+
     private var shareText: String {
         var lines = ["📊 Rapport semaine TrainingOS"]
         lines.append("Séances : \(report.sessionCount)")
@@ -13,7 +16,7 @@ struct WeeklyReportView: View {
         if report.totalVolumeLbs > 0 {
             lines.append("Volume : \(_formatK(units.display(report.totalVolumeLbs))) \(units.label)")
         }
-        if let r = report.avgRecoveryScore { lines.append("Récupération moy. : \(String(format: "%.1f", r))/10") }
+        if let r = report.avgRecoveryScore { lines.append("Récupération moy. : \(Self.recoveryText(r))") }
         if let s = report.avgSleepHours   { lines.append("Sommeil moy. : \(String(format: "%.1f", s))h") }
         if let c = report.nutritionCompliance { lines.append("Compliance nutrition : \(c)%") }
         return lines.joined(separator: "\n")
@@ -42,7 +45,7 @@ struct WeeklyReportView: View {
                             WeeklyKPI(value: _formatK(units.display(report.totalVolumeLbs)), label: "Volume (\(units.label))", icon: "scalemass.fill", color: .statusCyan)
                         }
                         if let r = report.avgRecoveryScore {
-                            WeeklyKPI(value: String(format: "%.1f/10", r), label: "Récup. moy.", icon: "heart.fill", color: .statusGreen)
+                            WeeklyKPI(value: Self.recoveryText(r), label: "Récup. moy.", icon: "heart.fill", color: .statusGreen)
                         }
                         if let s = report.avgSleepHours {
                             WeeklyKPI(value: String(format: "%.1fh", s), label: "Sommeil moy.", icon: "moon.fill", color: .statusBlue)
