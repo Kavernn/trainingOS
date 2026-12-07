@@ -58,15 +58,14 @@ def _amount(x: float, unit: str, step: float) -> str:
 
 
 def delta_text(item: dict, normal: dict | None) -> str | None:
-    """« 14 ms sous ta normale » / « 34 min au-dessus de ta normale » / « Dans ta normale ».
+    """« 14 ms sous ta normale » / « 34 min au-dessus de ta normale » ; dans la normale : None
+    (status_text le dit déjà).
     Écart entre les nombres AFFICHÉS (valeur et bande de value_and_band) : « 38 ms » et
     « 52–56 ms » donnent 14, jamais un écart qui ne se recalcule pas à la lecture.
     Lignes jugées sur la cible (calories, protéines) : None (status_text dit déjà le %)."""
     if item.get("reference") == "target" or normal is None or item.get("value") is None:
         return None
     status, unit = item.get("status"), item["unit"]
-    if status == "within":
-        return "Dans ta normale"
     if status not in ("below", "above"):
         return None
     v, lo, hi, step = displayed_numbers(item["value"], normal, unit, status)

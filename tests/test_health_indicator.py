@@ -55,6 +55,10 @@ class ComputeTests(unittest.TestCase):
         self.assertEqual(out["stats"][2]["value_text"], "Pas de mesure")
         self.assertIsNone(out["today"]["delta_text"])
 
+    def test_within_has_no_delta(self):
+        out = self.run_(rec=recovery(today_hrv=54.0))
+        self.assertEqual((out["today"]["status_text"], out["today"]["delta_text"]), ("Dans ta normale", None))
+
     def test_stats(self):
         out = self.run_(days=7)
         self.assertEqual([s["label"] for s in out["stats"]],
