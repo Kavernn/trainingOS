@@ -11,7 +11,8 @@ from routes.proactive_insights import _check_d1
 
 REC = {"score": 86, "verdict": "go", "verdict_label": "Prêt",
        "weighs": ["Charge d'entraînement : −2,8 pts", "Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],
-       "holds": ["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts"]}
+       "holds": ["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts"],
+       "weighs_brief": ["charge d'entraînement (−2,8 pts)"], "holds_brief": ["HRV 63 ms (+4,3 pts)"]}
 
 
 class MorningBriefEvaluateTests(unittest.TestCase):
@@ -46,15 +47,28 @@ class MorningBriefEvaluateTests(unittest.TestCase):
         for verdict, expected in (("go", "go"), ("moderate", "go_caution"), ("rest", "defer")):
             self.assertEqual(_evaluate({**REC, "verdict": verdict})[0], expected)
 
-    def test_message_uses_server_texts_verbatim_and_no_life_balance(self):
-        rec, msg = _evaluate(REC)
+    def test_message_brief_form_from_formatter_and_no_life_balance(self):
+        """Lot 6i : « Pèse le plus : fatigue perçue 7/10 (−4,8 pts). Tient le plus : HRV 58 ms (+4,4 pts). »"""
+        from health_today import build_recovery
+        normals = {"hrv": {"key": "hrv", "value": 58.0, "unit": "ms", "status": "within",
+                           "normal": {"mean": 46.0, "sd": 9.0, "low": 29.0, "high": 64.0}},
+                   "fatigue_perceived": {"key": "fatigue_perceived", "value": 7.0, "unit": "/10", "status": "above",
+                                         "normal": {"mean": 3.5, "sd": 1.5, "low": 2.0, "high": 5.0}}}
+        comps = [{"key": "subjective", "signal": "fatigue_perceived", "impact": -4.8, "side": "weighs",
+                  "indicator": {"key": "fatigue_perceived"}},
+                 {"key": "acwr", "impact": -2.7, "side": "weighs", "indicator": None},
+                 {"key": "hrv", "impact": 4.4, "side": "holds", "indicator": {"key": "hrv"}}]
+        recovery = build_recovery({"score": 79, "verdict": "go", "verdict_label": "Prêt",
+                                   "components": comps, "normal": None}, normals, None)
+        rec, msg = _evaluate(recovery)
         self.assertEqual(rec, "go")
-        self.assertEqual(msg, "Prêt — récupération 86. Pèse le plus : Charge d'entraînement : −2,8 pts. "
-                              "Tient le plus : HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts.")
+        self.assertEqual(msg, "Prêt — récupération 79. Pèse le plus : fatigue perçue 7/10 (−4,8 pts). "
+                              "Tient le plus : HRV 58 ms (+4,4 pts).")
+        self.assertEqual(recovery["weighs"][0], "Fatigue perçue 7/10 : −4,8 pts")      # listes inchangées
         self.assertNotIn("Équilibre de vie", msg)
 
     def test_empty_lists_are_omitted(self):
-        self.assertEqual(_evaluate({**REC, "weighs": [], "holds": []})[1], "Prêt — récupération 86.")
+        self.assertEqual(_evaluate({**REC, "weighs_brief": [], "holds_brief": []})[1], "Prêt — récupération 86.")
 
 
 class CheckD1ReadinessTests(unittest.TestCase):

@@ -139,7 +139,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual(brief["recommendation"], "go_caution")            # moderate
         self.assertEqual((brief["reveal_kind"], brief["title"], brief["cta"]),
                          ("caution", "Forme correcte", "Y aller sans forcer"))
-        self.assertIn(rec["weighs"][0], brief["message"])
+        self.assertIn(f"Pèse le plus : {rec['weighs_brief'][0]}.", brief["message"])   # même composant, forme brief
         self.assertNotIn("Équilibre de vie", brief["message"])
 
     def test_morning_brief_survives_planning_failure(self):

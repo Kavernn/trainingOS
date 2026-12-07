@@ -127,14 +127,15 @@ def reveal_texts(recommendation: str, training_day: bool | None) -> dict:
 def _evaluate(recovery: dict | None) -> tuple[str, str]:
     """Recommandation + message à partir de la section recovery de /api/health/today.
     Absente (lecture impossible) ou sans score → "unknown", jamais une recommandation inventée.
-    Message : verdict, puis l'élément qui pèse et celui qui tient le plus, textes serveur tels quels."""
+    Message : verdict, puis l'élément qui pèse et celui qui tient le plus (forme brief du formateur :
+    « Pèse le plus : fatigue perçue 7/10 (−4,8 pts). »)."""
     if recovery is None:
         return "unknown", "Récupération indisponible pour l'instant."
     if recovery.get("score") is None or not recovery.get("verdict"):
         return "unknown", recovery.get("text") or "Données limitées."
     parts = [f"{recovery['verdict_label']} — récupération {recovery['score']}."]
-    if recovery.get("weighs"):
-        parts.append(f"Pèse le plus : {recovery['weighs'][0]}.")
-    if recovery.get("holds"):
-        parts.append(f"Tient le plus : {recovery['holds'][0]}.")
+    if recovery.get("weighs_brief"):
+        parts.append(f"Pèse le plus : {recovery['weighs_brief'][0]}.")
+    if recovery.get("holds_brief"):
+        parts.append(f"Tient le plus : {recovery['holds_brief'][0]}.")
     return _RECOMMENDATION.get(recovery["verdict"], "unknown"), " ".join(parts)

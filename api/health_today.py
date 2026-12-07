@@ -186,17 +186,32 @@ def _component_label(c: dict) -> str:
 
 
 def component_phrase(c: dict, normals: dict[str, dict]) -> str:
-    """« HRV 58 ms : +4,4 pts » ; sans mesure du jour : « Charge d'entraînement : −2,7 pts » ;
+    """Phrase des listes « pèse / tient » : « sujet : impact »."""
+    subject, impact = component_parts(c, normals)
+    return subject if impact is None else f"{subject} : {impact}"
+
+
+def brief_phrase(c: dict, normals: dict[str, dict]) -> str:
+    """Forme du brief (lot 6i) : « fatigue perçue 7/10 (−4,8 pts) » — minuscule initiale sauf sigle
+    (HRV, FC repos), impact entre parenthèses."""
+    subject, impact = component_parts(c, normals)
+    if len(subject) > 1 and not subject[1].isupper():
+        subject = subject[0].lower() + subject[1:]
+    return subject if impact is None else f"{subject} ({impact})"
+
+
+def component_parts(c: dict, normals: dict[str, dict]) -> tuple[str, str | None]:
+    """(sujet, impact) : (« HRV 58 ms », « +4,4 pts ») ; sans mesure du jour : « Charge d'entraînement : −2,7 pts » ;
     module sans donnée aujourd'hui (impact None) : « Nutrition : pas de donnée aujourd'hui ».
     Jamais « ta normale » (lot 6i) : aucun module ne note son score contre la normale personnelle
     (HRV et FC repos : moyenne 7 j ; sommeil, fatigue : échelle ou cible fixe ; voir
     readiness._score_*) — l'écart à la normale vit dans « Comparé à ta normale », pas ici.
     Si un module vient à noter contre la normale, le citer ici pour lui seul."""
     if c["key"] == "active_energy" and c.get("reason") in _ACTIVE_ENERGY_TEXT:
-        return _ACTIVE_ENERGY_TEXT[c["reason"]]
+        return _ACTIVE_ENERGY_TEXT[c["reason"]], None
     label = _component_label(c)
     if c.get("impact") is None:
-        return f"{label} : pas de donnée aujourd'hui"
+        return f"{label} : pas de donnée aujourd'hui", None
     ind_key = (c.get("indicator") or {}).get("key")
     ind = normals.get(ind_key) if ind_key else None
     if ind and ind["value"] is not None:
@@ -206,8 +221,8 @@ def component_phrase(c: dict, normals: dict[str, dict]) -> str:
         else:
             step = 0.1 if ind["unit"] == "°C" else 1.0
             v = _p(ind["value"] if ind["unit"] == "h" else round(ind["value"] / step) * step, ind["unit"], step)
-        return f"{label} {v} : {_pts(c['impact'])}"
-    return f"{label} : {_pts(c['impact'])}"
+        return f"{label} {v}", _pts(c["impact"])
+    return label, _pts(c["impact"])
 
 
 def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: float | None) -> dict:
@@ -215,7 +230,7 @@ def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: f
         return {"score": None, "verdict": None, "verdict_label": None, "reason": readiness.get("reason") or "no_signal_today",
                 "text": readiness.get("why"), "normal_text": None, "yesterday": yesterday_score,
                 "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
-                "weighs": [], "holds": []}
+                "weighs": [], "holds": [], "weighs_brief": [], "holds_brief": []}
     comps = [c for c in readiness.get("components") or []
              if c.get("impact") is not None and abs(c["impact"]) >= MIN_IMPACT]
     weighs = sorted((c for c in comps if c["side"] == "weighs"), key=lambda c: c["impact"])[:MAX_PER_SIDE]
@@ -235,6 +250,9 @@ def build_recovery(readiness: dict, normals: dict[str, dict], yesterday_score: f
         "yesterday_text": None if yesterday_score is None else f"Hier : {round(yesterday_score)}",
         "weighs":         [component_phrase(c, normals) for c in weighs],
         "holds":          [component_phrase(c, normals) for c in holds],
+        # Mêmes composants, forme du brief (« fatigue perçue 7/10 (−4,8 pts) »).
+        "weighs_brief":   [brief_phrase(c, normals) for c in weighs],
+        "holds_brief":    [brief_phrase(c, normals) for c in holds],
     }
 
 
