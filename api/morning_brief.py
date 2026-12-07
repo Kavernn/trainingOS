@@ -34,8 +34,15 @@ def get_morning_brief():
     if cached and (now - cached["ts"]) < _CACHE_TTL:
         return cached["data"]
 
-    today     = day_kind(get_today_date())["planned_morning"] or "Repos"
-    intensity = _intensity(today)
+    # Planning illisible → brief quand même (readiness complète), séance null + raison :
+    # aucune séance ni intensité inventée, pas de 500 pour un échec du planning seul.
+    today = intensity = session_error = None
+    try:
+        today = day_kind(get_today_date())["planned_morning"] or "Repos"
+        intensity = _intensity(today)
+    except Exception as e:
+        logger.warning("morning_brief : planning illisible : %s", e)
+        session_error = str(e)[:200] or type(e).__name__
     # Lot 5b : source = readiness (verdict + composants), mêmes textes que /api/health/today.
     # L'Équilibre de vie n'entre plus dans le brief (réservé à Santé mentale).
     try:
@@ -72,6 +79,7 @@ def get_morning_brief():
         "date":                  get_today_date(),
         "session_today":         today,
         "session_intensity":     intensity,
+        "session_error":         session_error,   # null sauf planning illisible (session_today null)
         "recommendation":        rec,      # "go" | "go_caution" | "defer" | "unknown" (readiness absente)
         "message":               msg,
         "adjustments":           [],       # plus de drapeaux d'Équilibre de vie

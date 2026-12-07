@@ -120,6 +120,24 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertIn(rec["weighs"][0], brief["message"])
         self.assertNotIn("Équilibre de vie", brief["message"])
 
+    def test_morning_brief_survives_planning_failure(self):
+        import morning_brief
+        morning_brief.invalidate_cache()
+        with patch.object(morning_brief, "day_kind", side_effect=RuntimeError("planning_changes unavailable")), \
+             patch.object(morning_brief, "get_today_date", return_value=TODAY), \
+             patch.object(db, "get_spirit_metadata", return_value={}, create=True), \
+             patch("routes.ritual._engagement_streak", return_value=0), \
+             self.assertLogs("trainingos.morning_brief", level="WARNING"):
+            brief = morning_brief.get_morning_brief()
+        morning_brief.invalidate_cache()
+        self.assertIsNone(brief["session_today"])
+        self.assertIsNone(brief["session_intensity"])
+        self.assertEqual(brief["session_error"], "planning_changes unavailable")
+        rec = self.get()["recovery"]["data"]
+        self.assertEqual((brief["readiness_score"], brief["readiness_weighs"]), (rec["score"], rec["weighs"]))
+        for name in ("Push A", "Legs", "Repos"):
+            self.assertNotIn(name, brief["message"])
+
     def test_one_failing_section_does_not_erase_the_others(self):
         with patch.object(readiness, "compute", side_effect=RuntimeError("boom")):
             body = self.get()
