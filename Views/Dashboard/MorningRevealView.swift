@@ -19,6 +19,7 @@ struct MorningRevealView: View {
 
     @State private var phase: Phase = .loading
     @State private var morningBrief: MorningBriefData? = nil
+    @State private var briefOtherDay: Date? = nil     // brief d'un autre jour servi faute de réseau
 
     // Check-in state
     @State private var sleepQuality: Double = 0
@@ -184,6 +185,19 @@ struct MorningRevealView: View {
 
         VStack(spacing: 0) {
             Spacer()
+
+            if showReveal, let day = briefOtherDay, let label = OfflineDayLabel.text(savedAt: day) {
+                Text(label)
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(Color.statusYellow)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.statusYellow.opacity(0.1))
+                    .overlay(Capsule().stroke(Color.statusYellow.opacity(0.3), lineWidth: 1))
+                    .clipShape(Capsule())
+                    .padding(.bottom, 16)
+                    .transition(.opacity)
+            }
 
             if noServerRecompute && showReveal {
                 Text("Verdict calculé sans ton check-in du jour")
@@ -398,8 +412,9 @@ struct MorningRevealView: View {
     private func loadBrief() async {
         phase = .loadingReveal
         do {
-            let brief = try await APIService.shared.fetchMorningBrief()
+            let (brief, otherDay) = try await APIService.shared.fetchMorningBriefDated()
             morningBrief = brief
+            briefOtherDay = otherDay
             phase = .reveal
             runRevealSequence()
         } catch {

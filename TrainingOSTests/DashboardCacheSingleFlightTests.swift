@@ -36,7 +36,8 @@ final class DashboardCacheSingleFlightTests: XCTestCase {
     private var cache: CacheService!
     private var transport: CacheRefreshTransport!
     private var api: APIService!
-    private var now = DateFormatter.isoDate.date(from: "2026-09-28")!
+    // Horloge du jour réel : CacheService date ses écritures avec Date() (règle « autre jour », lot 5f C2).
+    private var now = Date()
     private let stale = Data("stale-authorized".utf8)
     private let url = URL(string: "https://fixture.invalid/api/streak_data?date=2026-09-28&program_id=A")!
 
@@ -52,9 +53,10 @@ final class DashboardCacheSingleFlightTests: XCTestCase {
     private func seedStale(_ key: String) throws {
         // Real disk layout; a new isolated cache has no L1 entry. TTL is not changed.
         let expired = Date().addingTimeInterval(-7200).timeIntervalSince1970
+        let savedAt = now.timeIntervalSince1970       // enregistré aujourd'hui, TTL dépassé
         var bytes = Data()
         withUnsafeBytes(of: expired) { bytes.append(contentsOf: $0) }
-        withUnsafeBytes(of: expired) { bytes.append(contentsOf: $0) }
+        withUnsafeBytes(of: savedAt) { bytes.append(contentsOf: $0) }
         bytes.append(stale)
         let safe = key.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "?", with: "_")
         try bytes.write(to: directory.appendingPathComponent(safe + ".cache"), options: .atomic)
@@ -207,12 +209,81 @@ final class DashboardCacheSingleFlightTests: XCTestCase {
         XCTAssertNil(cache.load(for: "streak_data"))
         XCTAssertNil(api.cacheRefreshTask(for: "streak_data"))
         let tomorrowURL = URL(string: "https://fixture.invalid/api/streak_data?date=2026-09-29&program_id=A")!
-        _ = try await api.fetchWithCache(url: tomorrowURL, key: "streak_data")
-        let new = try XCTUnwrap(api.cacheRefreshTask(for: "streak_data"))
+        // Le cache restant date d'hier : réseau d'abord (lot 5f C2), pas de stale servi.
+        async let next = api.fetchWithCacheDated(url: tomorrowURL, key: "streak_data")
         await transport.waitForStarts(2)
         await transport.finish(1, data: Data("today".utf8))
-        await new.value
+        let result = try await next
+        XCTAssertEqual(result.data, Data("today".utf8))
+        XCTAssertNil(result.otherDay)
         XCTAssertEqual(cache.load(for: "streak_data"), Data("today".utf8))
+    }
+
+    // MARK: - Lot 5f C2 : cache d'un autre jour (heure de Montréal)
+
+    /// Cache d'hier + réseau OK → réponse fraîche, non marquée ; le stale n'est jamais renvoyé.
+    func testOtherDayCacheNetworkFirstReturnsFresh() async throws {
+        try seedStale("morning_brief")
+        now = now.addingTimeInterval(86400)
+        async let call = api.fetchWithCacheDated(url: url, key: "morning_brief")
+        await transport.waitForStarts(1)
+        await transport.finish(0, data: Data("fresh-today".utf8))
+        let result = try await call
+        XCTAssertEqual(result.data, Data("fresh-today".utf8))
+        XCTAssertNil(result.otherDay)
+        XCTAssertNil(api.cacheRefreshTask(for: "morning_brief"))        // appel au premier plan, pas en arrière-plan
+    }
+
+    /// Cache d'hier + réseau KO → le cache, marqué de sa date ; les appelants génériques reçoivent
+    /// les mêmes données qu'avant.
+    func testOtherDayCacheMarkedWhenNetworkFails() async throws {
+        try seedStale("morning_brief")
+        let seededAt = try XCTUnwrap(cache.savedAt(for: "morning_brief"))
+        now = now.addingTimeInterval(86400)
+        async let call = api.fetchWithCacheDated(url: url, key: "morning_brief")
+        await transport.waitForStarts(1)
+        await transport.fail(0)
+        let result = try await call
+        XCTAssertEqual(result.data, stale)
+        XCTAssertEqual(result.otherDay, seededAt)
+        async let plain = api.fetchWithCache(url: url, key: "morning_brief")
+        await transport.waitForStarts(2)
+        await transport.fail(1)
+        let generic = try await plain
+        XCTAssertEqual(generic, stale)
+    }
+
+    /// Entrée mémoire encore dans son TTL mais enregistrée hier (app restée ouverte la nuit) : réseau d'abord.
+    func testFreshMemoryCacheFromYesterdayGoesToNetwork() async throws {
+        cache.save(stale, for: "readiness")
+        now = now.addingTimeInterval(86400)
+        async let call = api.fetchWithCacheDated(url: url, key: "readiness")
+        await transport.waitForStarts(1)
+        await transport.finish(0, data: Data("today".utf8))
+        let result = try await call
+        XCTAssertEqual(result.data, Data("today".utf8))
+        XCTAssertNil(result.otherDay)
+    }
+
+    /// Même jour : comportement inchangé (cache servi, aucun appel ni marque).
+    func testSameDayCacheUnchanged() async throws {
+        cache.save(stale, for: "readiness")
+        let result = try await api.fetchWithCacheDated(url: url, key: "readiness")
+        XCTAssertEqual(result.data, stale)
+        XCTAssertNil(result.otherDay)
+        let count = await transport.count()
+        XCTAssertEqual(count, 0)
+    }
+
+    func testOfflineDayLabel() {
+        let now = Date()
+        let cal = Calendar.mtl
+        XCTAssertNil(OfflineDayLabel.text(savedAt: now, now: now))
+        let yesterday = try! XCTUnwrap(cal.date(byAdding: .day, value: -1, to: now))
+        XCTAssertEqual(OfflineDayLabel.text(savedAt: yesterday, now: now), "Données d'hier — hors ligne")
+        let older = try! XCTUnwrap(cal.date(byAdding: .day, value: -3, to: now))
+        let label = try! XCTUnwrap(OfflineDayLabel.text(savedAt: older, now: now))
+        XCTAssertTrue(label.hasPrefix("Données du ") && label.hasSuffix(" — hors ligne"), label)
     }
 
     func testDifferentURLContextsNeverShareAFlight() async throws {

@@ -461,6 +461,8 @@ enum HealthTodayFreshness {
 
     static func text(serverDate: String?, savedAt: Date?, isRefreshing: Bool, openedAt: Date?) -> String? {
         guard let savedAt else { return nil }
+        // Résultat d'un autre jour sans appel en cours (échec) : jamais présenté comme aujourd'hui.
+        if !isRefreshing, let offline = OfflineDayLabel.text(savedAt: savedAt) { return offline }
         var line = "Mis à jour à " + hour.string(from: savedAt)
         if let serverDate, serverDate != DateFormatter.isoDate.string(from: .now), isRefreshing {
             line += " · mise à jour en cours"

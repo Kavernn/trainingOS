@@ -22,6 +22,7 @@ final class CacheService {
             files.forEach { try? FileManager.default.removeItem(at: $0) }
         }
         c.mem.removeAllObjects()
+        c.savedAts.removeAll()
         UserDefaults.standard.set(schemaVersion, forKey: key)
     }
 
@@ -33,6 +34,9 @@ final class CacheService {
         return c
     }()
     private var memoryKeys = Set<String>()
+    // Date d'enregistrement de chaque entrée lue ou écrite (le L1 n'en garde pas) : sert à
+    // repérer un cache d'un autre jour sans relire le disque (lot 5f C2).
+    private var savedAts: [String: Date] = [:]
     private let keysLock = NSRecursiveLock()
     // Versions belong to the existing clear operations, including prefix clears.
     // They are in-memory write fences, not another cache or freshness policy.
@@ -134,6 +138,7 @@ final class CacheService {
         withUnsafeBytes(of: expiry) { file.append(contentsOf: $0) }
         withUnsafeBytes(of: now)    { file.append(contentsOf: $0) }
         file.append(data)
+        savedAts[key] = Date(timeIntervalSince1970: now)
         try? file.write(to: fileURL(for: key), options: .atomic)
     }
 
@@ -150,6 +155,8 @@ final class CacheService {
         if Date().timeIntervalSince1970 > expiry { return nil }
         let payload = file.subdata(in: Self.headerSize..<file.count)
         mem.setObject(payload as NSData, forKey: key as NSString, cost: payload.count)
+        savedAts[key] = Date(timeIntervalSince1970: file.withUnsafeBytes {
+            $0.load(fromByteOffset: MemoryLayout<Double>.size, as: Double.self) })
         return payload
     }
 
@@ -158,6 +165,7 @@ final class CacheService {
         defer { keysLock.unlock() }
         revisions[key, default: 0] &+= 1
         mem.removeObject(forKey: key as NSString)
+        savedAts.removeValue(forKey: key)
         keysLock.withLock { memoryKeys.remove(key) }
         try? FileManager.default.removeItem(at: fileURL(for: key))
     }
@@ -181,6 +189,7 @@ final class CacheService {
                 mem.removeObject(forKey: key as NSString)
             }
             memoryKeys = memoryKeys.filter { !$0.hasPrefix(prefix) }
+            savedAts = savedAts.filter { !$0.key.hasPrefix(prefix) }
         }
     }
 
@@ -196,6 +205,20 @@ final class CacheService {
         let payload = file.subdata(in: Self.headerSize..<file.count)
         let isExpired = Date().timeIntervalSince1970 > expiry
         return (payload, isExpired, Date(timeIntervalSince1970: savedAt))
+    }
+
+    /// Date d'enregistrement de l'entrée (mémoire ou disque, fraîche ou périmée) ; nil si absente.
+    func savedAt(for key: String) -> Date? {
+        keysLock.lock()
+        defer { keysLock.unlock() }
+        if let known = savedAts[key] { return known }
+        guard let handle = try? FileHandle(forReadingFrom: fileURL(for: key)) else { return nil }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: Self.headerSize), header.count == Self.headerSize else { return nil }
+        let at = Date(timeIntervalSince1970: header.withUnsafeBytes {
+            $0.load(fromByteOffset: MemoryLayout<Double>.size, as: Double.self) })
+        savedAts[key] = at
+        return at
     }
 
     func revision(for key: String) -> UInt64 {

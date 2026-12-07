@@ -368,6 +368,28 @@ extension Calendar {
     }()
 }
 
+// MARK: - Données d'un autre jour (lot 5f C2)
+/// Libellé d'un résultat servi faute de réseau alors qu'il date d'un autre jour (heure de Montréal).
+/// nil = même jour : rien à marquer.
+enum OfflineDayLabel {
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_CA")
+        f.timeZone = Calendar.mtl.timeZone
+        f.dateFormat = "d MMM"
+        return f
+    }()
+
+    static func text(savedAt: Date, now: Date = .now) -> String? {
+        let cal = Calendar.mtl
+        if cal.isDate(savedAt, inSameDayAs: now) { return nil }
+        if let yesterday = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(savedAt, inSameDayAs: yesterday) {
+            return "Données d'hier — hors ligne"
+        }
+        return "Données du \(day.string(from: savedAt)) — hors ligne"
+    }
+}
+
 // MARK: - ISO Week helpers
 extension Date {
     // "YYYY-Www" — ISO 8601 week key, Monday-based

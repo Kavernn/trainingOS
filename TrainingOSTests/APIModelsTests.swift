@@ -1185,6 +1185,17 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(fresh.map { $0.contains("·") }, false)                            // succès depuis l'ouverture
     }
 
+    /// Lot 5f C2 : résultat d'un autre jour après échec → « Données d'hier — hors ligne », jamais « Mis à jour à ».
+    func testHealthTodayOtherDayResultMarkedOffline() throws {
+        let yesterday = try XCTUnwrap(Calendar.mtl.date(byAdding: .day, value: -1, to: .now))
+        XCTAssertEqual(HealthTodayFreshness.text(serverDate: DateFormatter.isoDate.string(from: yesterday),
+                                                 savedAt: yesterday, isRefreshing: false, openedAt: .now),
+                       "Données d'hier — hors ligne")
+        let during = HealthTodayFreshness.text(serverDate: DateFormatter.isoDate.string(from: yesterday),
+                                               savedAt: yesterday, isRefreshing: true, openedAt: .now)
+        XCTAssertEqual(during.map { $0.hasSuffix(" · mise à jour en cours") }, true)
+    }
+
     /// Schema 3 : missing_data rédigé par le serveur {code, text, action}, action null = pas de bouton.
     func testHealthTodayMissingDataWrittenByServer() throws {
         let items: [[String: Any]] = [

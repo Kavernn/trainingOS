@@ -151,9 +151,14 @@ extension APIService {
 
     // MARK: - Coach / Morning Brief
     func fetchMorningBrief() async throws -> MorningBriefData {
+        try await fetchMorningBriefDated().brief
+    }
+
+    /// otherDay : date du brief quand il vient d'un autre jour (réseau KO) — à afficher marqué.
+    func fetchMorningBriefDated() async throws -> (brief: MorningBriefData, otherDay: Date?) {
         let url = try buildURL(path: "/api/coach/morning_brief")
-        let data = try await fetchWithCache(url: url, key: "morning_brief")
-        return try APIService.decoder.decode(MorningBriefData.self, from: data)
+        let (data, otherDay) = try await fetchWithCacheDated(url: url, key: "morning_brief")
+        return (try APIService.decoder.decode(MorningBriefData.self, from: data), otherDay)
     }
 
 }

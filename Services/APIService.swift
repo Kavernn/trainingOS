@@ -347,6 +347,15 @@ class APIService: ObservableObject {
     }
 
     @MainActor func fetchWithCache(url: URL, key: String, forceRefresh: Bool = false) async throws -> Data {
+        try await fetchWithCacheDated(url: url, key: key, forceRefresh: forceRefresh).data
+    }
+
+    /// Comme fetchWithCache, avec la date des données quand elles ne sont pas du jour.
+    /// Cache (mémoire ou disque, frais ou périmé) enregistré un autre jour, heure de Montréal :
+    /// réseau d'abord ; si l'appel échoue, ce cache est renvoyé avec `otherDay` = sa date
+    /// d'enregistrement, jamais présenté comme celui d'aujourd'hui. `otherDay` nil = du jour.
+    @MainActor func fetchWithCacheDated(url: URL, key: String,
+                                        forceRefresh: Bool = false) async throws -> (data: Data, otherDay: Date?) {
         let context = cacheRefreshContext(url: url, key: key)
         if let flight = cacheRefreshes[key], flight.context != context {
             flight.task.cancel()
@@ -367,10 +376,20 @@ class APIService: ObservableObject {
             if cacheRefreshContext(url: url, key: key) == context {
                 cache.save(data, for: key, ifRevision: context.revision)
             }
-            return data
+            return (data, nil)
+        }
+        if let savedAt = cache.savedAt(for: key), !Calendar.mtl.isDate(savedAt, inSameDayAs: cacheNow()) {
+            let old = cache.load(for: key) ?? cache.loadIncludingStale(for: key).data
+            do {
+                return (try await fetchWithCacheDated(url: url, key: key, forceRefresh: true).data, nil)
+            } catch {
+                let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+                guard !cancelled, let old else { throw error }
+                return (old, savedAt)
+            }
         }
         if let cached = cache.load(for: key) {
-            return cached
+            return (cached, nil)
         }
         // Expired: serve stale data immediately + background refresh — never block
         let (stale, _, _) = cache.loadIncludingStale(for: key)
@@ -397,7 +416,7 @@ class APIService: ObservableObject {
                 }
                 cacheRefreshes[key] = CacheRefresh(token: token, context: context, task: task)
             }
-            return stale
+            return (stale, nil)
         }
         // No cache at all: foreground fetch (first launch or after explicit clear)
         var req = URLRequest(url: url)
@@ -410,7 +429,7 @@ class APIService: ObservableObject {
         if cacheRefreshContext(url: url, key: key) == context {
             cache.save(data, for: key, ifRevision: context.revision)
         }
-        return data
+        return (data, nil)
     }
 
     /// Lecture synchrone du cache (frais OU stale, peu importe) + decode, pour
