@@ -294,8 +294,8 @@ struct ProgrammeView: View {
         }
         .onAppear {
             // Reset synchrone AVANT le Task → applyJSON du refresh lira false.
-            // Consolidé avec le loadData ici (au lieu de .task séparé) car
-            // .task ne re-fire pas au retour d'onglet en TabView ; .onAppear si.
+            // Consolidé avec le loadData ici (au lieu d'un .task séparé) : un seul point
+            // d'entrée pour reset + chargement. (.task se relance lui aussi au retour d'onglet.)
             // loadData(programId: nil) : à chaque réouverture, charge l'actif
             // serveur (cohérent avec reset). Une consultation en cours ne
             // survit pas à un aller-retour d'onglet — comportement voulu.
