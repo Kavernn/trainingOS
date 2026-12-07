@@ -64,38 +64,49 @@ class ActiveEnergyOnYesterdayTests(unittest.TestCase):
             return readiness._active_energy_modifier(), dk
 
     def test_penalty_on_yesterday_rest_day(self):
-        (mult, applied), dk = self.modifier([{"date": YESTERDAY, "active_energy": 919}],
-                                            {"is_training_day": False})
-        self.assertEqual((mult, applied), (0.95, True))
+        out, dk = self.modifier([{"date": YESTERDAY, "active_energy": 919}], {"is_training_day": False})
+        self.assertEqual(out, (0.95, True, "penalty"))
         dk.assert_called_once_with(YESTERDAY)
 
     def test_no_penalty_when_yesterday_was_training(self):
-        (mult, applied), _ = self.modifier([{"date": YESTERDAY, "active_energy": 1414}],
-                                           {"is_training_day": True})
-        self.assertEqual((mult, applied), (1.0, False))
+        for ae in (1414, 300):                       # lot 6i : le jour d'entraînement se dit, même sous 800
+            out, _ = self.modifier([{"date": YESTERDAY, "active_energy": ae}], {"is_training_day": True})
+            self.assertEqual(out, (1.0, False, "training_day"), ae)
 
     def test_today_energy_does_not_count(self):
-        (mult, applied), dk = self.modifier([{"date": TODAY, "active_energy": 3000},
-                                             {"date": YESTERDAY, "active_energy": 500}],
-                                            {"is_training_day": False})
-        self.assertEqual((mult, applied), (1.0, False))
-        dk.assert_not_called()
+        out, _ = self.modifier([{"date": TODAY, "active_energy": 3000},
+                                {"date": YESTERDAY, "active_energy": 500}], {"is_training_day": False})
+        self.assertEqual(out, (1.0, False, "below_limit"))
+        out, _ = self.modifier([{"date": TODAY, "active_energy": 3000}], {"is_training_day": False})
+        self.assertEqual(out, (1.0, False, "no_measure"))
 
     def test_failed_read_is_unavailable_and_visible(self):
         with self.assertLogs("trainingos.readiness", level="WARNING"):
-            (mult, applied), _ = self.modifier([{"date": YESTERDAY, "active_energy": 919}],
-                                               kind_error=RuntimeError("planning down"))
-        self.assertEqual((mult, applied), (1.0, None))
-        comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=mult, ae_applied=applied)
+            (mult, applied, reason), _ = self.modifier([{"date": YESTERDAY, "active_energy": 919}],
+                                                       kind_error=RuntimeError("planning down"))
+        self.assertEqual((mult, applied, reason), (1.0, None, "unavailable"))
+        comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=mult, ae_applied=applied, ae_reason=reason)
         ae = next(c for c in comps if c["key"] == "active_energy")
         self.assertEqual(ae["flag"], "active_energy_unavailable")
         self.assertIsNone(ae["impact"])
         self.assertIsNone(ae["side"])
 
+    def test_active_energy_label_follows_yesterday(self):
+        """Règle 1 (lot 6i) : libellé selon day_kind(hier) ; pénalité → libellé actuel."""
+        import health_today
+        cases = {(1.0, False, "training_day"): "Énergie active d'hier : aucun effet (jour d'entraînement)",
+                 (1.0, False, "below_limit"):  "Énergie active d'hier : aucun effet",
+                 (1.0, False, "no_measure"):   "Énergie active d'hier : aucun effet (pas de mesure)",
+                 (1.0, None, "unavailable"):   "Énergie active d'hier : indisponible",
+                 (0.95, True, "penalty"):      "Énergie active d'hier (jour de repos) : −4,0 pts"}
+        for (mult, applied, reason), text in cases.items():
+            comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=mult, ae_applied=applied, ae_reason=reason)
+            ae = next(c for c in comps if c["key"] == "active_energy")
+            self.assertEqual(health_today.component_phrase(ae, {}), text, reason)
 
     def test_penalty_label_in_weighs(self):
         import health_today
-        comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=0.95, ae_applied=True)
+        comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=0.95, ae_applied=True, ae_reason="penalty")
         rec = health_today.build_recovery({"score": 76, "verdict": "go", "verdict_label": "Prêt",
                                            "components": comps, "normal": None}, {}, None)
         self.assertEqual(rec["weighs"], ["Énergie active d'hier (jour de repos) : −4,0 pts"])

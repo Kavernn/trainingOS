@@ -803,8 +803,10 @@ def _session_done_today() -> bool:
 ACTIVE_ENERGY_REST_LIMIT = 800.0
 
 
-def _active_energy_modifier() -> tuple[float, bool | None]:
-    """Retourne (multiplicateur, appliqué) — jugé sur la VEILLE (journée complète).
+def _active_energy_modifier() -> tuple[float, bool | None, str]:
+    """Retourne (multiplicateur, appliqué, raison) — jugé sur la VEILLE (journée complète).
+    raison (libellé du composant, lot 6i) : training_day | below_limit | no_measure | penalty | unavailable.
+    La nature du jour est lue d'abord : un jour d'entraînement le dit, même sous 800 kcal.
 
     Hier jour de repos (planner.day_kind) ET énergie active d'hier > 800 kcal →
     récupération moins efficace → −5 %. L'énergie du jour en cours n'entre pas dans le score.
@@ -818,14 +820,16 @@ def _active_energy_modifier() -> tuple[float, bool | None]:
         row = next((r for r in _strict_rows("recovery_logs", "date, active_energy", yesterday)
                     if str(r.get("date"))[:10] == yesterday), None)
         ae = row.get("active_energy") if row else None
-        if ae is None or float(ae) <= ACTIVE_ENERGY_REST_LIMIT:
-            return 1.0, False
         if day_kind(yesterday)["is_training_day"]:
-            return 1.0, False
-        return 0.95, True
+            return 1.0, False, "training_day"
+        if ae is None:
+            return 1.0, False, "no_measure"
+        if float(ae) <= ACTIVE_ENERGY_REST_LIMIT:
+            return 1.0, False, "below_limit"
+        return 0.95, True, "penalty"
     except Exception as e:
         logger.warning("readiness: pénalité énergie active indisponible pour %s : %s", yesterday, e)
-        return 1.0, None
+        return 1.0, None, "unavailable"
 
 
 # ── Cache 5 min (build 3b) ────────────────────────────────────────────────────
@@ -864,7 +868,8 @@ def _component_flag(key: str, details: dict) -> str | None:
 
 
 def _components(raw: list, composite: float, details: dict, rec_logs: list,
-                reference: float, ae_mult: float = 1.0, ae_applied: bool | None = False) -> list[dict]:
+                reference: float, ae_mult: float = 1.0, ae_applied: bool | None = False,
+                ae_reason: str | None = None) -> list[dict]:
     """Composants du score : valeur (score du module), poids, impact, écart à la normale, drapeau.
 
     impact = poids effectif × (score du module − référence), la référence étant ta normale du
@@ -901,6 +906,7 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list,
         side = None if impact is None else ("weighs" if impact < 0 or flag else "holds")
         out.append({
             "key":              key,
+            "signal":           details.get(key, {}).get("signal") if key == "subjective" else None,
             "score":            round(s) if s is not None else None,
             "weight":           w,
             "effective_weight": round(eff, 3) if eff is not None else None,
@@ -922,6 +928,7 @@ def _components(raw: list, composite: float, details: dict, rec_logs: list,
                              else "active_energy_penalty" if ae_applied else None),
         "indicator":        None,
         "multiplier":       ae_mult,
+        "reason":           ae_reason,
     })
     return out
 
@@ -981,11 +988,11 @@ def compute() -> dict:
         components = impact_reference = None
         if insufficient:
             score = verdict = baseline = downgrade_reason = None
-            is_relative, ae_applied = False, False
+            is_relative, ae_applied, ae_reason = False, False, None
         else:
             # Au moins un signal du jour → _total_w > 0 (plus de repli 65).
             composite = sum(s * w for s, w in _avail) / _total_w
-            ae_mult, ae_applied = _active_energy_modifier()
+            ae_mult, ae_applied, ae_reason = _active_energy_modifier()
             score    = round(max(0.0, min(100.0, composite * ae_mult)))
             baseline = _get_personal_baseline()
             verdict, is_relative, downgrade_reason = _verdict(
@@ -997,7 +1004,7 @@ def compute() -> dict:
             components = _components(_raw, composite, {"hrv": hrv_det, "sleep_quality": sq_det,
                                                        "sleep_duration": sd_det, "subjective": sub_det},
                                      rec_logs, baseline["mean"] if has_normal else composite,
-                                     ae_mult=ae_mult, ae_applied=ae_applied)
+                                     ae_mult=ae_mult, ae_applied=ae_applied, ae_reason=ae_reason)
 
         def _mod_score(s: float | None) -> int | None:
             return round(s) if s is not None else None
@@ -1008,7 +1015,9 @@ def compute() -> dict:
             "acwr":           {"score": _mod_score(acwr_score), "label": "Charge",          "detail": _acwr_detail(acwr_det)},
             "sleep_quality":  {"score": _mod_score(sq_score),   "label": "Qualité sommeil", "detail": _sleep_quality_detail(sq_det)},
             "sleep_duration": {"score": _mod_score(sd_score),   "label": "Durée sommeil",   "detail": _sleep_duration_detail(sd_det)},
-            "subjective":     {"score": _mod_score(sub_score),  "label": "Ressenti",        "detail": _subjective_detail(sub_det)},
+            "subjective":     {"score": _mod_score(sub_score),
+                               "label": "Fatigue perçue" if sub_det.get("signal") == "fatigue_perceived" else "Ressenti",
+                               "detail": _subjective_detail(sub_det)},
             "muscle_rec":     {"score": _mod_score(m_score),    "label": "Récup musc",      "detail": _muscle_detail(m_det)},
             "nutrition":      {"score": _mod_score(n_score),    "label": "Nutrition",       "detail": _nutrition_detail(n_det)},
             "pattern":        {"score": _mod_score(p_score),    "label": "Pattern",         "detail": _pattern_detail(p_det)},

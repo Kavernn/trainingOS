@@ -88,8 +88,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual(rec["normal_text"], "Ta normale : 78–82")
         self.assertEqual(rec["yesterday_text"], "Hier : 82")
         self.assertEqual(len(rec["weighs"]), 1)
-        self.assertTrue(rec["weighs"][0].startswith("HRV 38 ms, sous ta normale ("), rec["weighs"][0])
-        self.assertTrue(rec["weighs"][0].endswith(" : −6,2 pts"))
+        self.assertEqual(rec["weighs"][0], "HRV 38 ms : −6,2 pts")       # lot 6i : jamais « ta normale »
         self.assertEqual(rec["holds"][1], "Charge d'entraînement : +1,4 pt")
         self.assertEqual(len(rec["holds"]), 2)                       # énergie active à 0 retirée
         self.assertEqual([a["rule_id"] for a in body["advice"]["data"]["advice"]], ["recovery_streak_3"])
@@ -190,8 +189,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         hrv = next(i for i in body["normals"]["data"]["items"] if i["key"] == "hrv")
         why = body["advice"]["data"]["advice"][0]["why"]
         self.assertIn(f"{hrv['value_text']} aujourd'hui ; normale {hrv['normal_text']}", why)
-        self.assertIn(f"HRV {hrv['value_text']}, sous ta normale ({hrv['normal_text']})",
-                      body["recovery"]["data"]["weighs"][0])
+        self.assertEqual(f"HRV {hrv['value_text']} : −6,2 pts", body["recovery"]["data"]["weighs"][0])
 
     def test_band_numbers_for_drawing(self):
         items = self.get()["normals"]["data"]["items"]

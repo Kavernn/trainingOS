@@ -133,11 +133,38 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual([i["key"] for i in c["items"]], ["hrv", "rhr", "sleep_duration", "acwr", "nutrition"])
         texts = [i["text"] for i in c["items"]]
         self.assertEqual(texts[0], health_today.component_phrase(COMPONENTS[0], normals))   # formateur de recovery
-        self.assertEqual(texts[0], "HRV 38 ms, sous ta normale (52–56 ms) : −6,2 pts")
+        self.assertEqual(texts[0], "HRV 38 ms : −6,2 pts")
         self.assertEqual(texts[1], "FC repos : −0,3 pt")                                   # < 1 pt : gardé
         self.assertEqual(texts[-1], "Nutrition : pas de donnée aujourd'hui")
         empty = hi.build_components({"score": None, "why": "Fais ton check-in."}, {})
         self.assertEqual((empty["items"], empty["empty_text"]), ([], "Fais ton check-in."))
+
+
+class ComponentPhraseRulesTests(unittest.TestCase):
+    """Lot 6i : formateur des composants (recovery.weighs / holds, brief, Indicateur readiness)."""
+    NORMALS = {"hrv": {"key": "hrv", "value": 38.6, "unit": "ms", "status": "below",
+                       "normal": {"mean": 54.0, "sd": 2.0, "low": 52.0, "high": 56.0}},
+               "fatigue_perceived": {"key": "fatigue_perceived", "value": 7.0, "unit": "/10", "status": "above",
+                                     "normal": {"mean": 3.5, "sd": 1.5, "low": 2.0, "high": 5.0}},
+               "sleep_hours": {"key": "sleep_hours", "value": 6.28, "unit": "h", "status": None, "normal": None}}
+
+    def test_rule2_never_cites_the_normal_and_same_number_as_normal_row(self):
+        comps = [{"key": "hrv", "impact": 4.4, "indicator": {"key": "hrv"}},
+                 {"key": "subjective", "signal": "fatigue_perceived", "impact": -4.8,
+                  "indicator": {"key": "fatigue_perceived"}},
+                 {"key": "sleep_duration", "impact": 0.1, "indicator": {"key": "sleep_hours"}},
+                 {"key": "acwr", "impact": -2.7, "indicator": None}]
+        texts = [health_today.component_phrase(c, self.NORMALS) for c in comps]
+        self.assertFalse([t for t in texts if "normale" in t], texts)
+        row = health_today.normal_item(dict(self.NORMALS["hrv"], label="HRV", reference_days=30), False)
+        self.assertEqual(texts[0], f"HRV {row['value_text']} : +4,4 pts")           # 38 ms des deux côtés
+        self.assertEqual(texts[2:], ["Durée de sommeil 6 h 17 : +0,1 pt", "Charge d'entraînement : −2,7 pts"])
+
+    def test_rule3_fatigue_perceived_label(self):
+        fat = {"key": "subjective", "signal": "fatigue_perceived", "impact": -4.8, "indicator": {"key": "fatigue_perceived"}}
+        self.assertEqual(health_today.component_phrase(fat, self.NORMALS), "Fatigue perçue 7/10 : −4,8 pts")
+        sore = {"key": "subjective", "signal": "soreness_fallback", "impact": -1.2, "indicator": None}
+        self.assertEqual(health_today.component_phrase(sore, {}), "Ressenti : −1,2 pt")   # pas une fatigue perçue
 
 
 class RouteTests(unittest.TestCase):

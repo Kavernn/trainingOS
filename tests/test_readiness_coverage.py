@@ -31,7 +31,7 @@ def _patches(stack, *, hrv=NONE, rhr=NONE, sq=NONE, sd=NONE, sub=NONE,
     stack.enter_context(patch.object(r, "_score_muscle_recovery", return_value=(80.0, {}, {})))
     stack.enter_context(patch.object(r, "_score_nutrition", return_value=nutrition))
     stack.enter_context(patch.object(r, "_score_pattern", return_value=(70.0, {})))
-    stack.enter_context(patch.object(r, "_active_energy_modifier", return_value=(1.0, False)))
+    stack.enter_context(patch.object(r, "_active_energy_modifier", return_value=(1.0, False, "below_limit")))
     stack.enter_context(patch.object(r, "_get_personal_baseline", return_value=None))
     stack.enter_context(patch.object(r, "_today_mtl", return_value="2026-11-22"))
     stack.enter_context(patch("planner.get_today", return_value=None))

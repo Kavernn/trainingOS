@@ -73,7 +73,7 @@ class RhrVetoTests(unittest.TestCase):
             s.enter_context(patch.object(r, "_score_muscle_recovery", return_value=(80.0, {}, {})))
             s.enter_context(patch.object(r, "_score_nutrition", return_value=(50.0, {"target_missing": True})))
             s.enter_context(patch.object(r, "_score_pattern", return_value=(70.0, {})))
-            s.enter_context(patch.object(r, "_active_energy_modifier", return_value=(1.0, False)))
+            s.enter_context(patch.object(r, "_active_energy_modifier", return_value=(1.0, False, "below_limit")))
             s.enter_context(patch.object(r, "_get_personal_baseline", return_value=None))
             s.enter_context(patch.object(r, "_session_done_today", return_value=False))
             s.enter_context(patch("planner.get_today", return_value=None))

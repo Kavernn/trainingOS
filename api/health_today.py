@@ -20,7 +20,6 @@ from utils import _today_mtl
 logger = logging.getLogger("trainingos.health_today")
 
 _STATUS_TEXT = {"below": "Sous ta normale", "within": "Dans ta normale", "above": "Au-dessus de ta normale"}
-_SIDE_WORD = {"below": "sous", "within": "dans", "above": "au-dessus de"}
 # Cumulatifs : jugés sur la veille (la journée en cours n'a pas de statut).
 _ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
 
@@ -171,18 +170,43 @@ def _yesterday_target(today: str) -> dict | None:
 
 
 # ── Récupération ──────────────────────────────────────────────────────────────
+# Énergie active d'hier (lot 6i) : le libellé dit pourquoi la pénalité s'applique ou non (day_kind d'hier).
+_ACTIVE_ENERGY_TEXT = {
+    "training_day": "Énergie active d'hier : aucun effet (jour d'entraînement)",
+    "below_limit":  "Énergie active d'hier : aucun effet",
+    "no_measure":   "Énergie active d'hier : aucun effet (pas de mesure)",
+    "unavailable":  "Énergie active d'hier : indisponible",
+}
+
+
+def _component_label(c: dict) -> str:
+    if c["key"] == "subjective" and c.get("signal") == "fatigue_perceived":
+        return "Fatigue perçue"
+    return _MODULE_LABEL.get(c["key"], c["key"])
+
+
 def component_phrase(c: dict, normals: dict[str, dict]) -> str:
-    """« HRV 38 ms, sous ta normale (42–58 ms) : −6,2 pts » ; sans mesure comparable : « Charge : +1,4 pt » ;
-    module sans donnée aujourd'hui (impact None) : « Nutrition : pas de donnée aujourd'hui »."""
-    label = _MODULE_LABEL.get(c["key"], c["key"])
+    """« HRV 58 ms : +4,4 pts » ; sans mesure du jour : « Charge d'entraînement : −2,7 pts » ;
+    module sans donnée aujourd'hui (impact None) : « Nutrition : pas de donnée aujourd'hui ».
+    Jamais « ta normale » (lot 6i) : aucun module ne note son score contre la normale personnelle
+    (HRV et FC repos : moyenne 7 j ; sommeil, fatigue : échelle ou cible fixe ; voir
+    readiness._score_*) — l'écart à la normale vit dans « Comparé à ta normale », pas ici.
+    Si un module vient à noter contre la normale, le citer ici pour lui seul."""
+    if c["key"] == "active_energy" and c.get("reason") in _ACTIVE_ENERGY_TEXT:
+        return _ACTIVE_ENERGY_TEXT[c["reason"]]
+    label = _component_label(c)
     if c.get("impact") is None:
         return f"{label} : pas de donnée aujourd'hui"
     ind_key = (c.get("indicator") or {}).get("key")
     ind = normals.get(ind_key) if ind_key else None
-    if ind and ind["value"] is not None and ind["normal"] is not None and ind["status"]:
-        direction = None if ind["status"] == "within" else ind["status"]
-        v, band = value_and_band(ind["value"], ind["normal"], ind["unit"], direction)
-        return f"{label} {v}, {_SIDE_WORD[ind['status']]} ta normale ({band}) : {_pts(c['impact'])}"
+    if ind and ind["value"] is not None:
+        if ind["normal"] is not None and ind["status"]:     # même arrondi que « Comparé à ta normale »
+            v = value_and_band(ind["value"], ind["normal"], ind["unit"],
+                               None if ind["status"] == "within" else ind["status"])[0]
+        else:
+            step = 0.1 if ind["unit"] == "°C" else 1.0
+            v = _p(ind["value"] if ind["unit"] == "h" else round(ind["value"] / step) * step, ind["unit"], step)
+        return f"{label} {v} : {_pts(c['impact'])}"
     return f"{label} : {_pts(c['impact'])}"
 
 

@@ -25,7 +25,7 @@ def _rec(d, **kw):
     return row
 
 
-def _compute(rec_rows, history, scores, dets=None, ae=(1.0, False)):
+def _compute(rec_rows, history, scores, dets=None, ae=(1.0, False, "below_limit")):
     hrv, rhr, sq, sd, sub = scores
     dets = dets or {}
     with ExitStack() as s:
@@ -104,7 +104,7 @@ class ReadinessComponentsTests(unittest.TestCase):
 
     def test_normal_plus_impacts_equals_displayed_score_with_active_energy(self):
         history = [{"date": _ago(i), "score": 70 + (i % 2) * 10} for i in range(1, 21)]   # normale 75
-        data = _compute(self.rows, history, (60.0, 70.0, 90.0, 90.0, 70.0), ae=(0.95, True))
+        data = _compute(self.rows, history, (60.0, 70.0, 90.0, 90.0, 70.0), ae=(0.95, True, "penalty"))
         comps = {c["key"]: c for c in data["components"]}
         self.assertEqual(data["impact_reference"], {"value": 75.0, "source": "normal"})
         ae = comps["active_energy"]
