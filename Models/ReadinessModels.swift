@@ -142,7 +142,7 @@ enum HealthSection<T: Decodable>: Decodable {
 
 struct HealthToday: Decodable {
     /// Version de contenu attendue (health_today.SCHEMA côté serveur).
-    static let expectedSchema = 3
+    static let expectedSchema = 4   // 4 : « (estimé) » sur calories / protéines d'hier (lot 6b)
 
     let schema: Int?           // absent = réponse d'avant le champ
     let date: String

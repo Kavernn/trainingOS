@@ -200,6 +200,9 @@ private struct NutritionCatchupSheet: View {
     @State private var pctProteines: Double = 100
     @State private var isCommitting = false
     @State private var errorMessage: String? = nil
+    // Lot 6c : « mes vrais chiffres » → forced_real ; 409 → confirmation avant d'écraser des repas réels.
+    @State private var isReal = false
+    @State private var replaceMessage: String? = nil
 
     @State private var target: DailyNutritionTarget?
     @State private var isLoadingTarget = false
@@ -271,6 +274,17 @@ private struct NutritionCatchupSheet: View {
                     Button("Réessayer") { Task { await loadTarget() } }
                 }
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Ce sont mes vrais chiffres", isOn: $isReal)
+                        .font(.appBody)
+                        .tint(Color.forge)
+                        .disabled(isCommitting)
+                    Text(isReal
+                         ? "Comptés comme réels : ils entrent dans tes normales et tes corrélations."
+                         : "Comptés comme estimés : suivis et utilisés dans les conseils, hors de tes normales et corrélations.")
+                        .font(.appCaption).foregroundColor(.appTextMuted)
+                }
+
                 Text("Cette estimation remplace les \(prompt.entriesCount) entrée(s) actuelles du \(prompt.catchupDate).")
                     .font(.appCaption).foregroundColor(.gray.opacity(0.7))
 
@@ -302,6 +316,17 @@ private struct NutritionCatchupSheet: View {
                 .disabled(isCommitting)
             }
             .padding()
+            .confirmationDialog(replaceMessage ?? "", isPresented: Binding(
+                get: { replaceMessage != nil }, set: { if !$0 { replaceMessage = nil } }
+            ), titleVisibility: .visible) {
+                Button("Remplacer par l'estimation", role: .destructive) {
+                    replaceMessage = nil
+                    Task { await commit(replace: true) }
+                }
+                Button("Garder mes repas", role: .cancel) { replaceMessage = nil }
+            } message: {
+                Text("Les repas saisis seront supprimés.")
+            }
             .task { if target == nil { await loadTarget() } }
             .navigationTitle("Rattrapage nutrition")
             .navigationBarTitleDisplayMode(.inline)
@@ -324,12 +349,15 @@ private struct NutritionCatchupSheet: View {
         }
     }
 
-    private func commit() async {
+    private func commit(replace: Bool = false) async {
         guard let estimate else { return }
         errorMessage = nil
         isCommitting = true
         do {
-            try await appState.commitYesterdayEstimate(estimate: estimate, pctCal: pctCalories, pctProt: pctProteines)
+            try await appState.commitYesterdayEstimate(estimate: estimate, pctCal: pctCalories, pctProt: pctProteines,
+                                                       real: isReal, replace: replace)
+        } catch APIError.serverError(409, let msg) {
+            replaceMessage = msg            // « Ce jour a déjà N repas saisis » (serveur), rien n'a été écrit
         } catch {
             errorMessage = "Écriture échouée — réessaie. \(error.localizedDescription)"
         }

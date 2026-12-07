@@ -38,20 +38,34 @@ extension APIService {
         return try APIService.decoder.decode([DayNutritionHistory].self, from: data)
     }
 
-    func postYesterdayEstimate(estimate: NutritionCatchupEstimate, pctCalories: Double, pctProteines: Double) async throws {
+    /// Corps de /api/nutrition/estimate_yesterday. Lot 6b : real → forced_real (« mes vrais
+    /// chiffres ») ; replace=true seulement après confirmation (sinon 409 si repas réels).
+    static func yesterdayEstimateBody(estimate: NutritionCatchupEstimate, pctCalories: Double,
+                                      pctProteines: Double, real: Bool, replace: Bool) -> [String: Any] {
+        [
+            "date": estimate.date,
+            "calories": estimate.calories,
+            "proteines": estimate.proteines,
+            "pct_calories":  pctCalories,
+            "pct_proteines": pctProteines,
+            "real": real,
+            "replace": replace,
+        ]
+    }
+
+    /// 409 = le jour a déjà des repas réels (texte serveur dans le message de l'erreur) :
+    /// rien n'a été écrit, l'appelant demande confirmation puis relance avec replace=true.
+    func postYesterdayEstimate(estimate: NutritionCatchupEstimate, pctCalories: Double, pctProteines: Double,
+                               real: Bool, replace: Bool) async throws {
         // Bypass offlinePost : conserver le retry manuel de cette écriture datée.
         // Fail loud sur réseau ; le sheet gère le retry manuel.
         let url = try buildURL(path: "/api/nutrition/estimate_yesterday")
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
-            "date": estimate.date,
-            "calories": estimate.calories,
-            "proteines": estimate.proteines,
-            "pct_calories":  pctCalories,
-            "pct_proteines": pctProteines,
-        ])
+        req.httpBody = try JSONSerialization.data(withJSONObject: Self.yesterdayEstimateBody(
+            estimate: estimate, pctCalories: pctCalories, pctProteines: pctProteines,
+            real: real, replace: replace))
         req.timeoutInterval = 15
         let (data, response) = try await URLSession.authed.data(for: req)
         if let http = response as? HTTPURLResponse, http.statusCode >= 400 {

@@ -149,9 +149,10 @@ final class AppState: ObservableObject {
 
     /// Écriture de l'estimation. Sur throw : NI pending clear NI guard posé —
     /// le sheet reste ouvert avec message d'erreur pour retry manuel.
-    func commitYesterdayEstimate(estimate: NutritionCatchupEstimate, pctCal: Double, pctProt: Double) async throws {
+    func commitYesterdayEstimate(estimate: NutritionCatchupEstimate, pctCal: Double, pctProt: Double,
+                                 real: Bool, replace: Bool) async throws {
         try await APIService.shared.postYesterdayEstimate(
-            estimate: estimate, pctCalories: pctCal, pctProteines: pctProt
+            estimate: estimate, pctCalories: pctCal, pctProteines: pctProt, real: real, replace: replace
         )
         dismissNutritionCatchup(ackForToday: true)
     }

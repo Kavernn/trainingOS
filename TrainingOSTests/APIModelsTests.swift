@@ -1268,7 +1268,7 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNotNil(HealthToday.usableSeed((current, at)).0)
         XCTAssertEqual(HealthToday.usableSeed((current, at)).1, at)
         for old in [try healthToday { $0.removeValue(forKey: "schema") }, try healthToday { $0["schema"] = 1 },
-                    try healthToday { $0["schema"] = 2 }] {
+                    try healthToday { $0["schema"] = 2 }, try healthToday { $0["schema"] = 3 }] {
             let seed = HealthToday.usableSeed((old, at))
             XCTAssertNil(seed.0)
             XCTAssertNil(seed.1)
@@ -1322,6 +1322,22 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(brief.flags)
         XCTAssertNil(brief.dataCoverage)
         XCTAssertNil(brief.components)
+    }
+
+    /// Lot 6c : real et replace toujours envoyés, explicitement (replace=true seulement après confirmation).
+    func testYesterdayEstimateBodyCarriesRealAndReplace() {
+        let e = NutritionCatchupEstimate(date: "2026-12-06", calories: 2400, proteines: 170)
+        let body = APIService.yesterdayEstimateBody(estimate: e, pctCalories: 90, pctProteines: 95,
+                                                    real: true, replace: false)
+        XCTAssertEqual(body["real"] as? Bool, true)
+        XCTAssertEqual(body["replace"] as? Bool, false)
+        XCTAssertEqual(body["date"] as? String, "2026-12-06")
+        XCTAssertEqual(body["calories"] as? Int, 2400)
+        XCTAssertEqual(body["pct_proteines"] as? Double, 95)
+        let replaced = APIService.yesterdayEstimateBody(estimate: e, pctCalories: 90, pctProteines: 95,
+                                                        real: false, replace: true)
+        XCTAssertEqual(replaced["real"] as? Bool, false)
+        XCTAssertEqual(replaced["replace"] as? Bool, true)
     }
 }
 
