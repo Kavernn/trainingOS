@@ -110,3 +110,140 @@ extension ReadinessResponse {
         }
     }
 }
+
+// MARK: - GET /api/health/today (lot 5d — modèles seulement)
+//
+// Chaque section est décodée indépendamment : {data} ou {error, reason}. Une section absente
+// ou illisible devient .unavailable sans empêcher le décodage des autres. Les textes du
+// serveur sont stockés tels quels : l'app ne reformate aucune valeur.
+
+enum HealthSection<T: Decodable>: Decodable {
+    case data(T)
+    case unavailable(error: String, reason: String?)
+
+    private enum Keys: String, CodingKey { case data, error, reason }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        if let value = try? c.decode(T.self, forKey: .data) {
+            self = .data(value)
+            return
+        }
+        // Erreur explicite du serveur, ou `data` présent mais illisible.
+        self = .unavailable(error: (try? c.decode(String.self, forKey: .error)) ?? "invalid_section",
+                            reason: try? c.decode(String.self, forKey: .reason))
+    }
+
+    var value: T? {
+        if case .data(let v) = self { return v }
+        return nil
+    }
+}
+
+struct HealthToday: Decodable {
+    let date: String
+    let recovery: HealthSection<HealthTodayRecovery>
+    let advice:   HealthSection<HealthTodayAdvice>
+    let normals:  HealthSection<HealthTodayNormals>
+    let energy:   HealthSection<HealthTodayEnergy>
+
+    private enum CodingKeys: String, CodingKey { case date, recovery, advice, normals, energy }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decode(String.self, forKey: .date)
+        func section<T: Decodable>(_ key: CodingKeys) -> HealthSection<T> {
+            (try? c.decode(HealthSection<T>.self, forKey: key)) ?? .unavailable(error: "missing_section", reason: nil)
+        }
+        recovery = section(.recovery)
+        advice   = section(.advice)
+        normals  = section(.normals)
+        energy   = section(.energy)
+    }
+}
+
+struct HealthTodayRecovery: Decodable {
+    let score: Int?
+    let verdictLabel: String?
+    let normalText: String?
+    let yesterday: Double?
+    let yesterdayText: String?
+    let weighs: [String]
+    let holds: [String]
+    let reason: String?     // sans score : raison explicite (ex. no_core_signal)
+    let text: String?       // sans score : phrase du serveur
+
+    enum CodingKeys: String, CodingKey {
+        case score, yesterday, weighs, holds, reason, text
+        case verdictLabel  = "verdict_label"
+        case normalText    = "normal_text"
+        case yesterdayText = "yesterday_text"
+    }
+}
+
+struct HealthTodayAdvice: Decodable {
+    let advice: [HealthAdviceItem]
+    let missingData: [String]
+    let trainingToday: Bool
+    let correlationsAvailable: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case advice
+        case missingData           = "missing_data"
+        case trainingToday         = "training_today"
+        case correlationsAvailable = "correlations_available"
+    }
+}
+
+struct HealthAdviceItem: Decodable {
+    let ruleId: String
+    let priority: Int
+    let indicator: String?
+    let title: String
+    let why: String
+    let sources: [String]
+    let correlationIds: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case priority, indicator, title, why, sources
+        case ruleId         = "rule_id"
+        case correlationIds = "correlation_ids"
+    }
+}
+
+struct HealthTodayNormals: Decodable {
+    let items: [HealthNormalItem]
+}
+
+struct HealthNormalItem: Decodable {
+    let key: String
+    let name: String
+    let unit: String
+    let status: String?        // "below" | "within" | "above" | nil
+    let statusText: String?
+    let valueText: String?
+    let normalText: String?
+    // Nombres pour dessiner la bande uniquement (jamais affichés tels quels).
+    let value: Double?
+    let low: Double?
+    let high: Double?
+    let scaleMin: Double?
+    let scaleMax: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case key, name, unit, status, value, low, high
+        case statusText = "status_text"
+        case valueText  = "value_text"
+        case normalText = "normal_text"
+        case scaleMin   = "scale_min"
+        case scaleMax   = "scale_max"
+    }
+}
+
+struct HealthTodayEnergy: Decodable {
+    let state: String          // "ok" | "no_meals" | "error"
+    let title: String
+    let detail: String?
+    let reason: String?
+    let balance: Int?          // nil sans repas : aucun score, aucun bilan inventé
+}

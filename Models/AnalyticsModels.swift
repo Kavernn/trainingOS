@@ -196,8 +196,10 @@ struct MorningBriefData: Codable {
     let recommendation: String  // "go" | "go_caution" | "reduce" | "defer"
     let message: String
     let adjustments: [String]
-    let flags: MorningBriefFlags
-    let dataCoverage: Double
+    // Optionnels (lot 5d, préparation de 5b) : issus de l'Équilibre de vie, ils seront
+    // remplacés par de nouveaux champs readiness puis retirés. Absents → rien d'affiché.
+    let flags: MorningBriefFlags?
+    let dataCoverage: Double?
     let components: MorningBriefComponents?
     // F4: ritual context for coaching
     let ritualRate7d: Double?

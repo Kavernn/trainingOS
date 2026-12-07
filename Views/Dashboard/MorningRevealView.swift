@@ -403,13 +403,13 @@ struct MorningRevealView: View {
 
     private func activeFlagChips(for brief: MorningBriefData) -> [(icon: String, text: String, color: Color)] {
         var chips: [(icon: String, text: String, color: Color)] = []
-        if brief.flags.sleepDeprivation {
+        if brief.flags?.sleepDeprivation == true {
             chips.append((icon: "moon.zzz.fill", text: "Manque de sommeil", color: .statusBlue))
         }
-        if brief.flags.hrvDrop {
+        if brief.flags?.hrvDrop == true {
             chips.append((icon: "waveform.path.ecg", text: "HRV en baisse", color: Color.forge))
         }
-        if brief.flags.trainingOverload {
+        if brief.flags?.trainingOverload == true {
             chips.append((icon: "flame.fill", text: "Surcharge", color: .statusRed))
         }
         return chips

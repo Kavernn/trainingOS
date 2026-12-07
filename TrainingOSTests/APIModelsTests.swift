@@ -1058,6 +1058,90 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(rows[3].source)
         XCTAssertNil(rows[3].targetCalories)
     }
+
+    // MARK: - Lot 5d : GET /api/health/today (sections indépendantes, textes serveur tels quels)
+
+    private func healthToday(_ mutate: (inout [String: Any]) -> Void = { _ in }) throws -> HealthToday {
+        var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(healthTodayProdJSON.utf8)) as? [String: Any])
+        mutate(&obj)
+        return try JSONDecoder().decode(HealthToday.self, from: JSONSerialization.data(withJSONObject: obj))
+    }
+
+    /// Payload réel de /api/health/today (déployé, 2026-12-06).
+    func testHealthTodayRealPayloadDecodesEverySection() throws {
+        let t = try healthToday()
+        XCTAssertEqual(t.date, "2026-12-06")
+        let rec = try XCTUnwrap(t.recovery.value)
+        XCTAssertEqual(rec.score, 86)
+        XCTAssertEqual(rec.verdictLabel, "Prêt")
+        XCTAssertEqual(rec.normalText, "Ta normale : 65–91")
+        XCTAssertEqual(rec.yesterdayText, "Hier : 66")
+        XCTAssertEqual(rec.weighs, ["Charge d'entraînement : −2,8 pts", "Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"])
+        XCTAssertEqual(rec.holds, ["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts", "FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts", "Durée de sommeil 8 h 06, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"])
+        let adv = try XCTUnwrap(t.advice.value)
+        XCTAssertEqual(adv.advice.count, 0)
+        XCTAssertEqual(adv.missingData, [])
+        XCTAssertEqual(adv.trainingToday, true)
+        let items = try XCTUnwrap(t.normals.value).items
+        XCTAssertEqual(items.count, 14)
+        let hrv = try XCTUnwrap(items.first { $0.key == "hrv" })
+        XCTAssertEqual(hrv.name, "HRV")
+        XCTAssertEqual(hrv.valueText, "63 ms")
+        XCTAssertEqual(hrv.normalText, "28–67 ms")
+        XCTAssertEqual(hrv.statusText, "Dans ta normale")
+        XCTAssertEqual(try XCTUnwrap(items.first { $0.key == "sleep_quality" }).scaleMax, 10.0)
+        let energy = try XCTUnwrap(t.energy.value)
+        XCTAssertEqual(energy.state, "no_meals")
+        XCTAssertEqual(energy.title, "Aucun repas saisi aujourd'hui")
+        XCTAssertEqual(energy.detail, "Dépense estimée jusqu'ici : 2 120 kcal. Le bilan s'affiche dès ta première saisie.")
+        XCTAssertNil(energy.balance)
+    }
+
+    func testHealthTodaySectionInErrorKeepsTheOthers() throws {
+        let t = try healthToday { $0["recovery"] = ["error": "recovery_unavailable", "reason": "boom"] }
+        guard case .unavailable(let error, let reason) = t.recovery else { return XCTFail("recovery devrait être indisponible") }
+        XCTAssertEqual(error, "recovery_unavailable")
+        XCTAssertEqual(reason, "boom")
+        XCTAssertNotNil(t.advice.value)
+        XCTAssertNotNil(t.normals.value)
+        XCTAssertNotNil(t.energy.value)
+    }
+
+    func testHealthTodayMissingOrInvalidSectionKeepsTheOthers() throws {
+        let t = try healthToday {
+            $0.removeValue(forKey: "normals")
+            $0["energy"] = ["data": ["state": 3]]          // data illisible
+        }
+        guard case .unavailable(let missing, _) = t.normals else { return XCTFail("normals absente") }
+        XCTAssertEqual(missing, "missing_section")
+        guard case .unavailable(let invalid, _) = t.energy else { return XCTFail("energy illisible") }
+        XCTAssertEqual(invalid, "invalid_section")
+        XCTAssertNotNil(t.recovery.value)
+        XCTAssertNotNil(t.advice.value)
+    }
+
+    /// Conseil produit par le moteur serveur (health_advice.compute_advice), stocké tel quel.
+    func testHealthAdviceItemFromEngineDecodes() throws {
+        let item = try JSONDecoder().decode(HealthAdviceItem.self, from: Data(healthAdviceEngineJSON.utf8))
+        XCTAssertEqual(item.ruleId, "recovery_streak_3")
+        XCTAssertEqual(item.priority, 1)
+        XCTAssertEqual(item.title, "Allège ton volume de 20 % aujourd'hui")
+        XCTAssertEqual(item.why, "Ta HRV est sous ta normale depuis 3 jours (38 ms aujourd'hui ; normale 46–52 ms). Une décharge reste ta décision.")
+        XCTAssertEqual(item.sources, ["normale"])
+        XCTAssertNil(item.correlationIds)
+    }
+
+    /// Brief réel sans lss, flags, data_coverage ni components (préparation de 5b) : décode,
+    /// et rien n'est inventé (pas de drapeau, pas de composants).
+    func testMorningBriefDecodesWithoutLifeBalanceFields() throws {
+        let brief = try JSONDecoder().decode(MorningBriefData.self, from: Data(morningBriefWithoutLSSJSON.utf8))
+        XCTAssertEqual(brief.recommendation, "go")
+        XCTAssertEqual(brief.message, "Équilibre de vie 80/100 — récupération optimale. Legs B au programme.")
+        XCTAssertNil(brief.lss)
+        XCTAssertNil(brief.flags)
+        XCTAssertNil(brief.dataCoverage)
+        XCTAssertNil(brief.components)
+    }
 }
 
 private let nutritionHistoryProd10dJSON = #"""
@@ -1074,4 +1158,16 @@ private let dnaProd90dJSON = #"""
 
 private let correlationsV2JSON = #"""
 {"date":"2026-12-01","computed_at":"2026-12-01T12:00:00+00:00","window_days":180,"catalogue_size":24,"evaluated_pairs":1,"confirmed_count":1,"piste_count":0,"correlations":[{"id":"sleep_hours_rpe","domains":["sommeil","entraînement"],"indicators":["sleep_hours","rpe"],"predictor":{"key":"sleep_hours","label":"Durée de sommeil","unit":"h"},"outcome":{"key":"rpe","label":"RPE de séance","unit":"/10"},"lag":0,"sentence":"Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 7,2.","groups":{"threshold":6.5,"threshold_source":"pair","unit":"/10","low":{"label":"moins de 6 h 30","mean":8.56,"n":30},"high":{"label":"6 h 30 et plus","mean":7.16,"n":30},"diff":-1.4,"diff_pct":-16.3},"n":60,"rho":-0.936,"p":0.0,"q":0.0,"stable":true,"rho_first_half":-0.912,"rho_second_half":-0.928,"class":"confirmed","magnitude":"forte"}]}
+"""#
+
+private let healthTodayProdJSON = #"""
+{"advice":{"data":{"advice":[],"correlations_available":true,"missing_data":[],"training_today":true}},"date":"2026-12-06","energy":{"data":{"balance":null,"detail":"Dépense estimée jusqu'ici : 2 120 kcal. Le bilan s'affiche dès ta première saisie.","reason":"no_meals","state":"no_meals","title":"Aucun repas saisi aujourd'hui"}},"normals":{"data":{"items":[{"high":7.73,"key":"sleep_hours","low":5.36,"name":"Durée de sommeil","normal_text":"5 h 22 – 7 h 43","scale_max":9.29,"scale_min":4.18,"status":"above","status_text":"Au-dessus de ta normale","unit":"h","value":8.1,"value_text":"8 h 06"},{"high":9.34,"key":"sleep_quality","low":4.36,"name":"Qualité de sommeil","normal_text":"4–10/10","scale_max":10.0,"scale_min":1.87,"status":"within","status_text":"Dans ta normale","unit":"/10","value":8.0,"value_text":"8/10"},{"high":66.52,"key":"hrv","low":28.27,"name":"HRV","normal_text":"28–67 ms","scale_max":85.64,"scale_min":9.14,"status":"within","status_text":"Dans ta normale","unit":"ms","value":63.0,"value_text":"63 ms"},{"high":82.82,"key":"resting_hr","low":71.78,"name":"FC repos","normal_text":"72–82 bpm","scale_max":88.34,"scale_min":62.48,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":68.0,"value_text":"68 bpm"},{"high":92.1,"key":"hr_morning","low":68.35,"name":"FC matin","normal_text":"69–92 bpm","scale_max":103.97,"scale_min":53.12,"status":"below","status_text":"Sous ta normale","unit":"bpm","value":65.0,"value_text":"65 bpm"},{"high":108.33,"key":"hr_evening","low":77.4,"name":"FC soir","normal_text":"77–109 bpm","scale_max":123.79,"scale_min":61.94,"status":null,"status_text":"Pas de mesure","unit":"bpm","value":null,"value_text":null},{"high":12389.11,"key":"steps","low":5593.02,"name":"Pas (hier)","normal_text":"5 594–12 389 pas","scale_max":32385.04,"scale_min":2194.98,"status":"above","status_text":"Au-dessus de ta normale","unit":"pas","value":28987.0,"value_text":"28 987 pas"},{"high":736.66,"key":"active_energy","low":389.25,"name":"Énergie active (hier)","normal_text":"390–736 kcal","scale_max":1588.05,"scale_min":215.55,"status":"above","status_text":"Au-dessus de ta normale","unit":"kcal","value":1414.3410000000013,"value_text":"1 415 kcal"},{"high":7.27,"key":"energy_pre","low":3.84,"name":"Énergie du matin","normal_text":"3–8/10","scale_max":8.98,"scale_min":2.12,"status":"within","status_text":"Dans ta normale","unit":"/10","value":6.0,"value_text":"6/10"},{"high":5.87,"key":"fatigue_perceived","low":1.47,"name":"Fatigue perçue","normal_text":"1–6/10","scale_max":8.07,"scale_min":0.0,"status":"within","status_text":"Dans ta normale","unit":"/10","value":4.0,"value_text":"4/10"},{"high":null,"key":"spo2","low":null,"name":"SpO2","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"%","value":97.4,"value_text":"97 %"},{"high":null,"key":"wrist_temp","low":null,"name":"Température poignet","normal_text":null,"scale_max":null,"scale_min":null,"status":null,"status_text":"Pas encore de normale (6/14 jours)","unit":"°C","value":36.17,"value_text":"36,2 °C"},{"high":2853.95,"key":"calories","low":2354.91,"name":"Calories (hier)","normal_text":"2 354–2 854 kcal","scale_max":3103.47,"scale_min":2105.39,"status":"within","status_text":"Dans ta normale","unit":"kcal","value":2733.0,"value_text":"2 733 kcal"},{"high":187.46,"key":"proteines","low":124.33,"name":"Protéines (hier)","normal_text":"124–188 g","scale_max":219.03,"scale_min":92.76,"status":"within","status_text":"Dans ta normale","unit":"g","value":180.0,"value_text":"180 g"}]}},"recovery":{"data":{"holds":["HRV 63 ms, dans ta normale (28–67 ms) : +4,3 pts","FC repos 68 bpm, sous ta normale (72–82 bpm) : +3,2 pts","Durée de sommeil 8 h 06, au-dessus de ta normale (5 h 22 – 7 h 43) : +2,2 pts"],"normal_text":"Ta normale : 65–91","score":86,"verdict_label":"Prêt","weighs":["Charge d'entraînement : −2,8 pts","Ressenti 4/10, dans ta normale (1–6/10) : −1,8 pt"],"yesterday":66.0,"yesterday_text":"Hier : 66"}}}
+"""#
+
+private let healthAdviceEngineJSON = #"""
+{"rule_id":"recovery_streak_3","priority":1,"indicator":"hrv","title":"Allège ton volume de 20 % aujourd'hui","why":"Ta HRV est sous ta normale depuis 3 jours (38 ms aujourd'hui ; normale 46–52 ms). Une décharge reste ta décision.","sources":["normale"],"value":38.0,"normal":{"mean":49.3,"sd":3.31,"low":45.99,"high":52.61},"streak_days":3}
+"""#
+
+private let morningBriefWithoutLSSJSON = #"""
+{"adjustments":[],"breathwork_yesterday":false,"date":"2026-12-06","engagement_streak":0,"meditation_yesterday":false,"message":"Équilibre de vie 80/100 — récupération optimale. Legs B au programme.","recommendation":"go","session_intensity":"moderate","session_today":"Legs B"}
 """#
