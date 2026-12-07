@@ -61,13 +61,20 @@ extension ErrorBannerView {
     /// si aucune panne globale, sinon un ErrorBannerView dérivé (icône wifi.slash
     /// vs triangle, titre Hors ligne/Erreur réseau, âge des dernières données,
     /// retry = aggregator.retryAll). Un seul endroit à maintenir côté UI.
+    /// « Données d'il y a 16 h » — français (fr_CA) quelle que soit la langue de l'appareil.
+    static func ageText(since date: Date, now: Date = .now) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "fr_CA")
+        f.unitsStyle = .short           // .abbreviated donne « -16 h » en fr_CA
+        f.dateTimeStyle = .numeric
+        return "Données d'\(f.localizedString(for: date, relativeTo: now))"
+    }
+
     @ViewBuilder
     static func fromAggregator(_ aggregator: LoadableAggregator) -> some View {
         if aggregator.hasGlobalFailure {
             let isOffline = aggregator.globalKind == .offline
-            let ageDetail: String? = aggregator.oldestSuccess.map {
-                "Données \($0.formatted(.relative(presentation: .named)))"
-            }
+            let ageDetail: String? = aggregator.oldestSuccess.map { ageText(since: $0) }
             ErrorBannerView(
                 error:   isOffline ? "Hors ligne" : "Erreur réseau",
                 detail:  ageDetail,

@@ -170,6 +170,13 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(MorningRevealView.reveal(kind: "caution").icon, "tortoise.fill")
     }
 
+    /// Lot 5g : âge des données de la bannière hors ligne en français, jamais « 16 hours ago ».
+    func testOfflineBannerAgeInFrench() {
+        let now = Date()
+        XCTAssertEqual(ErrorBannerView.ageText(since: now.addingTimeInterval(-16 * 3600), now: now), "Données d'il y a 16\u{00A0}h")
+        XCTAssertEqual(ErrorBannerView.ageText(since: now.addingTimeInterval(-5 * 60), now: now), "Données d'il y a 5\u{00A0}min")
+    }
+
     /// Lot 5f C6 : récupération moyenne de la semaine sur 100, jamais « /10 ».
     func testWeeklyRecoveryIsOutOf100() {
         XCTAssertEqual(WeeklyReportView.recoveryText(78.6), "79/100")
