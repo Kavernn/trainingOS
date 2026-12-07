@@ -223,6 +223,14 @@ def api_smart_day():
 
 _weekly_report_cache: dict = {}
 
+def recovery_points(avg_recovery: float | None) -> int:
+    """Points de récupération du score hebdo. avg_recovery = moyenne des scores readiness, sur 100
+    (lot 5f C7 : l'ancien barème 7/5/3 supposait 0–10 et donnait toujours 20)."""
+    if avg_recovery is None:
+        return 10
+    return 20 if avg_recovery >= 70 else 15 if avg_recovery >= 50 else 10 if avg_recovery >= 30 else 5
+
+
 @analytics_coach_bp.route("/api/weekly_report")
 def api_weekly_report():
     """Aggregated summary for the last 7 days: volume, PRs, recovery, nutrition, sleep."""
@@ -334,10 +342,7 @@ def api_weekly_report():
         pts += 25 if nutrition_compliance >= 80 else 18 if nutrition_compliance >= 60 else 12 if nutrition_compliance >= 40 else 6
     else:
         pts += 12
-    if avg_recovery is not None:
-        pts += 20 if avg_recovery >= 7 else 15 if avg_recovery >= 5 else 10 if avg_recovery >= 3 else 5
-    else:
-        pts += 10
+    pts += recovery_points(avg_recovery)
     weekly_score = min(pts, 100)
 
     focus: list[str] = []
