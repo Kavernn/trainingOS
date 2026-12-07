@@ -93,5 +93,12 @@ class ActiveEnergyOnYesterdayTests(unittest.TestCase):
         self.assertIsNone(ae["side"])
 
 
+    def test_penalty_label_in_weighs(self):
+        import health_today
+        comps = readiness._components([], 80.0, {}, [], 80.0, ae_mult=0.95, ae_applied=True)
+        rec = health_today.build_recovery({"score": 76, "verdict": "go", "verdict_label": "Prêt",
+                                           "components": comps, "normal": None}, {}, None)
+        self.assertEqual(rec["weighs"], ["Énergie active d'hier (jour de repos) : −4,0 pts"])
+
 if __name__ == "__main__":
     unittest.main()
