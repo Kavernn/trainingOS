@@ -100,6 +100,25 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual(en["state"], "ok")
         self.assertIn("Apports 2 400 kcal", en["detail"].replace(" ", " "))
 
+    def test_morning_brief_without_life_balance_and_same_texts(self):
+        import morning_brief
+        morning_brief.invalidate_cache()
+        with patch.object(morning_brief, "get_today", return_value="Push A"), \
+             patch.object(morning_brief, "get_today_date", return_value=TODAY), \
+             patch.object(db, "get_spirit_metadata", return_value={}, create=True), \
+             patch("routes.ritual._engagement_streak", return_value=0):
+            brief = morning_brief.get_morning_brief()
+        morning_brief.invalidate_cache()
+        for gone in ("lss", "components", "flags", "data_coverage"):
+            self.assertNotIn(gone, brief)
+        rec = self.get()["recovery"]["data"]
+        self.assertEqual(brief["readiness_weighs"], rec["weighs"])
+        self.assertEqual(brief["readiness_holds"], rec["holds"])
+        self.assertEqual((brief["readiness_score"], brief["readiness_verdict"]), (rec["score"], rec["verdict_label"]))
+        self.assertEqual(brief["recommendation"], "go_caution")            # moderate
+        self.assertIn(rec["weighs"][0], brief["message"])
+        self.assertNotIn("Équilibre de vie", brief["message"])
+
     def test_one_failing_section_does_not_erase_the_others(self):
         with patch.object(readiness, "compute", side_effect=RuntimeError("boom")):
             body = self.get()
