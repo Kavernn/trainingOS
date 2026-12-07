@@ -513,21 +513,15 @@ final class APIModelsTests: XCTestCase {
 
     // MARK: - Build 9 : chaque information une seule fois
 
-    private func hrvAnalysis(avg7: String, trend: String) throws -> HRVAnalysis {
-        let json = #"{"today_rmssd":25.7,"hrv_7d_avg":"# + avg7 + #","hrv_30d_avg":46,"hrv_cv":null,"hrv_score":62.5,"hrv_zone":"red","hrv_trend":"# + trend + #","consecutive_low_days":2,"streak_alert":false,"contextual_message":null,"history_7d":[],"baseline_available":true,"data_points_7d":7,"data_points_30d":30,"sd_30d":8}"#
-        return try JSONDecoder().decode(HRVAnalysis.self, from: Data(json.utf8))
-    }
-
+    /// Lot 5g : case Récupération = textes serveur de la normale HRV, plus de « HRV 7 j » calculé.
     @MainActor
-    func testRecoveryTileShowsSevenDayTrendNotTodayValue() throws {
-        let down = try hrvAnalysis(avg7: "41.4", trend: "\"down\"")
-        XCTAssertEqual(DashboardDomainGrid.recoveryValue(down), "HRV 7 j : 41 ms")
-        XCTAssertEqual(DashboardDomainGrid.recoverySubtext(down), "En baisse sur 7 j")
-        XCTAssertFalse(DashboardDomainGrid.recoveryValue(down).contains("26"))   // valeur du jour : hero seulement
-        let unknown = try hrvAnalysis(avg7: "null", trend: "null")
-        XCTAssertEqual(DashboardDomainGrid.recoveryValue(unknown), "HRV 7 j : —")
-        XCTAssertEqual(DashboardDomainGrid.recoverySubtext(unknown), "Tendance insuffisante")
-        XCTAssertEqual(DashboardDomainGrid.recoveryValue(nil), "HRV 7 j : —")
+    func testRecoveryTileShowsServerHRVTexts() throws {
+        let json = #"{"key":"hrv","name":"HRV","unit":"ms","status":"within","tone":"neutral","status_text":"Dans ta normale","value_text":"58 ms","normal_text":null,"band_text":"normale 29–64 ms","value":58,"low":29,"high":64,"scale_min":null,"scale_max":null}"#
+        let hrv = try JSONDecoder().decode(HealthNormalItem.self, from: Data(json.utf8))
+        XCTAssertEqual(DashboardDomainGrid.recoveryValue(hrv), "HRV 58 ms")
+        XCTAssertEqual(DashboardDomainGrid.recoverySubtext(hrv), "Dans ta normale")
+        XCTAssertEqual(DashboardDomainGrid.recoveryValue(nil), "HRV —")
+        XCTAssertEqual(DashboardDomainGrid.recoverySubtext(nil), "—")
     }
 
     @MainActor

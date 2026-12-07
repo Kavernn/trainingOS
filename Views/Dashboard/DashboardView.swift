@@ -141,7 +141,7 @@ struct DashboardView: View {
             // 2 — Grille domaines (Entraînement · Nutrition · Récupération · Finances)
             DashboardDomainGrid(
                 dash: dash,
-                hrvAnalysis: vm.hasCurrentDayContext ? vm.hrvAnalysis : nil,
+                hrv: heroNormal("hrv"),
                 streak: vm.hasCurrentDayContext ? vm.streakData : nil,
                 budgetStatus: vm.budgetStatus,
                 onOpenSession: onOpenSession,

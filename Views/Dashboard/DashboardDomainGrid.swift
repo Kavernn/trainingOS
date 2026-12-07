@@ -48,7 +48,7 @@ private struct DomainTile: View {
 // MARK: - Domain Grid 2×2
 struct DashboardDomainGrid: View {
     let dash: DashboardData
-    let hrvAnalysis: HRVAnalysis?
+    let hrv: HealthNormalItem?          // normale « hrv » de /api/health/today
     /// Même règle que la streak et l'alerte « semaine en jeu » (weekly_streaks.py, cible 5).
     let streak: StreakResponse?
     let budgetStatus: BudgetStatus?
@@ -83,19 +83,9 @@ struct DashboardDomainGrid: View {
         return "Cible non configurée"
     }
 
-    // Récupération — TENDANCE 7 j (build 9) ; la valeur du jour vit dans le hero seulement.
-    static func recoveryValue(_ hrv: HRVAnalysis?) -> String {
-        guard let avg = hrv?.hrv7dAvg else { return "HRV 7 j : —" }
-        return "HRV 7 j : \(Int(avg.rounded())) ms"
-    }
-    static func recoverySubtext(_ hrv: HRVAnalysis?) -> String {
-        switch hrv?.hrvTrend {
-        case "up":     return "En hausse sur 7 j"
-        case "down":   return "En baisse sur 7 j"
-        case "stable": return "Stable sur 7 j"
-        default:       return "Tendance insuffisante"
-        }
-    }
+    // Récupération — textes du serveur (lot 5g) : value_text + status_text de la normale HRV.
+    static func recoveryValue(_ hrv: HealthNormalItem?) -> String { "HRV \(hrv?.valueText ?? "—")" }
+    static func recoverySubtext(_ hrv: HealthNormalItem?) -> String { hrv?.statusText ?? "—" }
 
     // Finances — état vide honnête si budgetStatus nil. Formatage AU SITE d'affichage.
     static func financeText(cents: Int?, revealed: Bool) -> String {
@@ -144,8 +134,8 @@ struct DashboardDomainGrid: View {
                     DomainTile(
                         icon: "heart.text.square.fill",
                         title: "RÉCUPÉRATION",
-                        value: Self.recoveryValue(hrvAnalysis),
-                        subtext: Self.recoverySubtext(hrvAnalysis),
+                        value: Self.recoveryValue(hrv),
+                        subtext: Self.recoverySubtext(hrv),
                         tint: Color.domainAccent(.recovery)
                     )
                 }
