@@ -6,23 +6,14 @@ struct ReadinessResponse: Codable {
     let score: Int?
     let verdict: String?         // "go" | "moderate" | "rest" | nil
     let why: String
-    let adjustment: String?
-    let modules: ReadinessModules
-    let muscleRecovery: [String: MuscleGroupRecovery]
     let todaySession: String?
     // Commit 4 — baseline HRV unifiée : source unique = backend.
     let hrvStatus: HRVStatus?
-    // Commit 5 — transparence du calcul verdict.
-    let verdictMethod: String?      // "relative" (baseline personnelle) | "absolute_cold_start"
-    let downgradeReason: String?    // raison du garde-fou (plancher / veto HRV / veto RHR)
 
     enum CodingKeys: String, CodingKey {
-        case score, verdict, why, adjustment, modules
-        case muscleRecovery      = "muscle_recovery"
+        case score, verdict, why
         case todaySession        = "today_session"
         case hrvStatus           = "hrv_status"
-        case verdictMethod       = "verdict_method"
-        case downgradeReason     = "downgrade_reason"
     }
 }
 
@@ -43,45 +34,6 @@ struct HRVStatus: Codable {
     }
 }
 
-struct ReadinessModules: Codable {
-    let hrv:           ReadinessModule
-    let rhr:           ReadinessModule
-    let acwr:          ReadinessModule
-    let sleepQuality:  ReadinessModule
-    let sleepDuration: ReadinessModule
-    let subjective:    ReadinessModule
-    let muscleRec:     ReadinessModule
-    let nutrition:     ReadinessModule
-    let pattern:       ReadinessModule
-
-    enum CodingKeys: String, CodingKey {
-        case hrv, rhr, acwr, subjective, nutrition, pattern
-        case sleepQuality  = "sleep_quality"
-        case sleepDuration = "sleep_duration"
-        case muscleRec     = "muscle_rec"
-    }
-}
-
-struct ReadinessModule: Codable {
-    let score:  Int?   // nil = données insuffisantes → afficher "—"
-    let label:  String
-    let detail: String
-}
-
-struct MuscleGroupRecovery: Codable {
-    let pct:            Int
-    let hoursRemaining: Int
-    let hoursSince:     Int
-    let status:         String  // "ready" | "almost" | "partial"
-    let label:          String
-
-    enum CodingKeys: String, CodingKey {
-        case pct, status, label
-        case hoursRemaining = "hours_remaining"
-        case hoursSince     = "hours_since"
-    }
-}
-
 extension ReadinessResponse {
     var verdictColor: String {
         switch verdict {
@@ -89,15 +41,6 @@ extension ReadinessResponse {
         case "moderate": return "yellow"
         case "rest":     return "red"
         default:         return "gray"
-        }
-    }
-
-    var verdictEmoji: String {
-        switch verdict {
-        case "go":       return "🟢"
-        case "moderate": return "🟡"
-        case "rest":     return "🔴"
-        default:         return ""    // le libellé « — » suffit
         }
     }
 
@@ -346,6 +289,22 @@ struct HealthIndicatorDrivers: Decodable {
     }
 }
 
+struct HealthIndicatorComponent: Decodable {
+    let key: String
+    let side: String?          // "weighs" | "holds" | nil (pas de donnée aujourd'hui)
+    let text: String
+}
+
+struct HealthIndicatorComponents: Decodable {
+    let items: [HealthIndicatorComponent]
+    let emptyText: String
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case emptyText = "empty_text"
+    }
+}
+
 struct HealthIndicator: Decodable {
     let key: String
     let name: String
@@ -356,8 +315,9 @@ struct HealthIndicator: Decodable {
     let stats: [HealthIndicatorStat]
     let advice: HealthSection<HealthIndicatorAdvice>
     let drivers: HealthSection<HealthIndicatorDrivers>
+    let components: HealthSection<HealthIndicatorComponents>?   // readiness seulement (lot 6i)
 
-    private enum CodingKeys: String, CodingKey { case key, name, days, today, chart, stats, advice, drivers }
+    private enum CodingKeys: String, CodingKey { case key, name, days, today, chart, stats, advice, drivers, components }
     private enum TodayKeys: String, CodingKey { case deltaText = "delta_text" }
 
     init(from decoder: Decoder) throws {
@@ -375,6 +335,7 @@ struct HealthIndicator: Decodable {
         }
         advice = section(.advice)
         drivers = section(.drivers)
+        components = c.contains(.components) ? section(.components) : nil
     }
 }
 

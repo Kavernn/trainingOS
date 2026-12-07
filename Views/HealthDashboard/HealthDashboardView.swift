@@ -424,6 +424,11 @@ private enum HealthTone {
         }
     }
 
+    /// Valeur affichée en grand (écran Indicateur, lot 6i) : neutre = texte principal, jamais gris.
+    static func valueColor(_ tone: String?) -> Color {
+        tone == "favorable" || tone == "unfavorable" ? color(tone) : .appTextPrimary
+    }
+
     static func verdictColor(_ verdict: String?) -> Color {
         switch verdict {
         case "go":       return .forge                // Prêt : accent de l'app, pas de vert
@@ -941,6 +946,9 @@ struct HealthIndicatorView: View {
                         }
                         .padding(14)
                         .glassCard()
+                        if let comps = ind.components {
+                            IndicatorComponentsCard(section: comps)
+                        }
                         IndicatorAdviceCard(section: ind.advice)
                         IndicatorDriversCard(section: ind.drivers)
                     } else if state.isLoading {
@@ -973,12 +981,12 @@ private struct IndicatorHeader: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(t.valueText ?? "Pas de mesure")
                 .font(.appCardHero)
-                .foregroundColor(t.valueText == nil ? .appTextMuted : HealthTone.color(t.tone))
+                .foregroundColor(t.valueText == nil ? .appTextMuted : HealthTone.valueColor(t.tone))
             if let st = t.statusText {
                 Text(st).font(.appLabel).foregroundColor(.appTextPrimary)
             }
             if let delta = indicator.deltaText {
-                Text(delta).font(.appLabel).foregroundColor(HealthTone.color(t.tone))
+                Text(delta).font(.appLabel).foregroundColor(HealthTone.valueColor(t.tone))
             }
             if let band = t.bandText {
                 Text(band).font(.appCaption).foregroundColor(.appTextMuted)
@@ -1004,9 +1012,11 @@ private struct IndicatorChart: View {
         let lo = chart.scaleMin ?? 0, hi = chart.scaleMax ?? 1
         Chart {
             ForEach(pts.filter { $0.p.low != nil && $0.p.high != nil }) { pt in
+                // Accent à 35 % : contraste bande/carte 1,37:1 (Blood) à 3,11:1 (Monochrome) sur les
+                // 21 thèmes, contre ≈ 1,1:1 pour l'ancien gris (calcul WCAG, lot 6i).
                 AreaMark(x: .value("Jour", pt.d), yStart: .value("Basse", pt.p.low!), yEnd: .value("Haute", pt.p.high!))
-                    .foregroundStyle(Color.appTextMuted.opacity(0.18))
-                    .interpolationMethod(.monotone)
+                    .foregroundStyle(Color.forge.opacity(0.35))
+                    .interpolationMethod(.linear)
             }
             ForEach(pts.filter { $0.p.mean != nil }) { pt in
                 LineMark(x: .value("Jour", pt.d), y: .value("Moyenne", pt.p.mean!), series: .value("s", "moyenne"))
@@ -1016,7 +1026,7 @@ private struct IndicatorChart: View {
             ForEach(pts.filter { $0.p.value != nil }) { pt in
                 LineMark(x: .value("Jour", pt.d), y: .value("Valeur", pt.p.value!), series: .value("s", "valeur"))
                     .foregroundStyle(Color.forge)
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(.linear)        // segments droits : jamais au-delà des mesures
             }
             if let last, let v = last.p.value {
                 PointMark(x: .value("Jour", last.d), y: .value("Valeur", v))
@@ -1025,6 +1035,12 @@ private struct IndicatorChart: View {
             }
         }
         .chartYScale(domain: lo...max(hi, lo + 1))
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: "fr_CA")))
+            }
+        }
         .accessibilityHidden(true)      // valeurs lues dans l'en-tête et les stats
     }
 }
@@ -1049,6 +1065,41 @@ private struct IndicatorAdviceCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .glassCard()
+        }
+    }
+}
+
+/// Readiness (lot 6i) : tous les composants du score, phrases du serveur ; pastille = côté (pèse / tient).
+private struct IndicatorComponentsCard: View {
+    let section: HealthSection<HealthIndicatorComponents>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Composants du score", reason: reason ?? error)
+        case .data(let c):
+            VStack(alignment: .leading, spacing: 8) {
+                AppSectionHeader("Composants du score")
+                if c.items.isEmpty {
+                    Text(c.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
+                }
+                ForEach(c.items, id: \.key) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle()
+                            .fill(item.side == "weighs" ? Color.statusOrange
+                                  : item.side == "holds" ? Color.forge : Color.appTextMuted)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                        Text(item.text)
+                            .font(.appLabel)
+                            .foregroundColor(.appTextPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

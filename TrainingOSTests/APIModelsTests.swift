@@ -139,7 +139,6 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(r.score)
         XCTAssertNil(r.verdict)
         XCTAssertEqual(r.verdictLabel, "—")
-        XCTAssertEqual(r.verdictEmoji, "")
         XCTAssertEqual(r.verdictColor, "gray")
     }
 
@@ -152,10 +151,8 @@ final class APIModelsTests: XCTestCase {
     func testRestVerdictStaysRestButUnknownNeverBecomesRest() throws {
         let rest = try JSONDecoder().decode(ReadinessResponse.self, from: Self.readinessJSON(score: "30", verdict: "\"rest\""))
         XCTAssertEqual(rest.verdictLabel, "Repos")
-        XCTAssertEqual(rest.verdictEmoji, "🔴")
         let unknown = try JSONDecoder().decode(ReadinessResponse.self, from: Self.readinessJSON(score: "50", verdict: "\"bizarre\""))
         XCTAssertEqual(unknown.verdictLabel, "—")
-        XCTAssertNotEqual(unknown.verdictEmoji, "🔴")
     }
 
     // MARK: - Brief du matin & badge « Parfait » (build 2a)
@@ -476,6 +473,20 @@ final class APIModelsTests: XCTestCase {
         guard case .unavailable(let err, let reason) = b.drivers else { return XCTFail("drivers attendu en erreur") }
         XCTAssertEqual(err, "drivers_unavailable"); XCTAssertEqual(reason, "down")
         XCTAssertNotNil(b.advice.value)                                // une panne n'efface pas le reste
+    }
+
+    /// Payload réel de /api/health/indicator/readiness?days=7 (prod 2026-12-07, lot 6i) : composants décodés ;
+    /// un autre indicateur (sans clé components) → nil, pas une section en erreur.
+    func testReadinessIndicatorComponentsDecode() throws {
+        let ind = try APIService.decoder.decode(HealthIndicator.self, from: Data(readinessIndicatorJSON.utf8))
+        XCTAssertEqual(ind.key, "readiness")
+        XCTAssertEqual(ind.today.valueText, "79")
+        let items = try XCTUnwrap(ind.components?.value?.items)
+        XCTAssertEqual(items.count, 10)
+        XCTAssertEqual(items.first?.side, "weighs")
+        XCTAssertEqual(items.first?.text, "Ressenti 7/10, au-dessus de ta normale (2–5/10) : −4,8 pts")
+        let hrv = try APIService.decoder.decode(HealthIndicator.self, from: Data(healthIndicatorJSON.utf8))
+        XCTAssertNil(hrv.components)
     }
 
     /// Cache V2 (sans textes serveur) : ne se décode plus → jamais affiché comme V3.
@@ -1388,6 +1399,10 @@ private let nutritionHistorySyntheticJSON = #"""
 
 private let dnaProd90dJSON = #"""
 {"archetype":{"available":true,"key":"grinder","label":"The Grinder","tagline":"Never misses. Never quits."},"computed_at":"2026-10-20T13:28:15.956360+00:00","consistency":{"active_weeks_pct":100,"archetype":"Warrior","cv":0.36,"score":88,"sessions_per_week":4.6,"weekly_counts":[5,7,4,5,5,4,6,4,2,7,5,5,1],"weekly_streak_best":13,"weekly_streak_current":3},"dna_seed":"f0ffdfb7","intensity":{"compound_pct":46,"endurance_pct":23,"excluded_no_load_profile":23,"force_pct":21,"hypertrophy_pct":56,"insufficient_data":false,"invalid_dates":0,"isolation_pct":54,"label":"Power Builder","n_sessions":56,"score":57},"intensity_timeline":[{"endurance_pct":12,"hypertrophy_pct":66,"month":"2026-05","strength_pct":22,"total_sets":213},{"endurance_pct":11,"hypertrophy_pct":62,"month":"2026-06","strength_pct":28,"total_sets":349},{"endurance_pct":18,"hypertrophy_pct":56,"month":"2026-07","strength_pct":26,"total_sets":416},{"endurance_pct":28,"hypertrophy_pct":50,"month":"2026-08","strength_pct":22,"total_sets":491},{"endurance_pct":29,"hypertrophy_pct":58,"month":"2026-09","strength_pct":13,"total_sets":249},{"endurance_pct":14,"hypertrophy_pct":66,"month":"2026-10","strength_pct":20,"total_sets":253}],"movement_patterns":{"diversity_score":118,"excluded_no_pattern":0,"has_data":true,"insufficient_data":false,"invalid_dates":0,"n_sessions":56,"patterns":[{"pattern":"Horizontal Push","pct":13,"sets":137},{"pattern":"Horizontal Pull","pct":12,"sets":126},{"pattern":"Elbow Flexion","pct":11,"sets":122},{"pattern":"Gainage","pct":9,"sets":102},{"pattern":"pull_vertical","pct":9,"sets":95},{"pattern":"Elbow Extension","pct":8,"sets":90},{"pattern":"Vertical Pull","pct":8,"sets":85},{"pattern":"Isolation","pct":8,"sets":81},{"pattern":"Vertical Push","pct":7,"sets":75},{"pattern":"pull_horizontal","pct":3,"sets":34},{"pattern":"Rotation","pct":3,"sets":33},{"pattern":"Hip Hinge","pct":2,"sets":21},{"pattern":"Squat","pct":2,"sets":21},{"pattern":"Plyometric","pct":2,"sets":18},{"pattern":"push_vertical","pct":1,"sets":12},{"pattern":"hinge","pct":1,"sets":9},{"pattern":"push_horizontal","pct":1,"sets":6},{"pattern":"rotation","pct":0,"sets":4},{"pattern":"Cardio","pct":0,"sets":2},{"pattern":"Carry","pct":0,"sets":1}],"ratios":{"push_horiz_vert":0.5},"total_sets":1074},"muscle_dominants":[{"effective_sets":15.8,"muscle":"Dos","pct":17,"sets":16},{"effective_sets":11.0,"muscle":"Pectoraux","pct":12,"sets":11},{"effective_sets":9.4,"muscle":"Triceps brachial","pct":10,"sets":9},{"effective_sets":7.6,"muscle":"Biceps brachial","pct":8,"sets":8},{"effective_sets":6.2,"muscle":"Épaules","pct":7,"sets":6},{"effective_sets":5.4,"muscle":"Arrière d'épaule","pct":6,"sets":5}],"muscle_dominants_meta":{"excluded_full_deload":0,"insufficient_data":false,"n_sessions":105},"period":{"from":"2026-07-22","to":"2026-10-20"},"ppl":{"balance_score":67,"core_pct":3,"insufficient_data":false,"invalid_dates":0,"legs_pct":9,"n_sessions":56,"other_pct":6,"pull_pct":52,"push_pct":39,"verdict":"Push-déficit"},"recovery":{"avg_rest_days":null,"optimal_rest_days":null,"ratio":null,"score":null,"verdict":null},"session_spacing":{"excluded_deload_sessions":5,"insufficient_data":false,"invalid_dates":0,"median_days":1.0,"n_gaps":56,"n_sessions":57,"p25_days":1.0,"p75_days":1.0},"signature_lifts":[{"first_date":"2026-07-31","last_date":"2026-10-19","name":"Triceps Pushdown","pr_date":"2026-08-17","pr_e1rm_lbs":203.5,"pr_lbs":130.0,"pr_reps":11,"progression_pct":-0.9,"session_count":17},{"first_date":"2026-07-27","last_date":"2026-10-19","name":"Bench Press","pr_date":"2026-08-06","pr_e1rm_lbs":234.3,"pr_lbs":185.0,"pr_reps":5,"progression_pct":0.0,"session_count":11},{"first_date":"2026-07-30","last_date":"2026-10-19","name":"Overhead Triceps Extension","pr_date":"2026-10-05","pr_e1rm_lbs":147.3,"pr_lbs":90.0,"pr_reps":15,"progression_pct":9.1,"session_count":11},{"first_date":"2026-07-24","last_date":"2026-10-18","name":"T-Bar Row","pr_date":"2026-07-17","pr_e1rm_lbs":120.0,"pr_lbs":90.0,"pr_reps":9,"progression_pct":-10.0,"session_count":11},{"first_date":"2026-07-24","last_date":"2026-10-13","name":"Face Pull","pr_date":"2026-08-05","pr_e1rm_lbs":229.1,"pr_lbs":140.0,"pr_reps":13,"progression_pct":8.3,"session_count":11}]}
+"""#
+
+private let readinessIndicatorJSON = #"""
+{"advice":{"data":{"empty_text":"Aucun conseil lié à cet indicateur aujourd'hui.","items":[]}},"chart":{"scale_max":94.51,"scale_min":59.96,"series":[{"date":"2026-12-01","high":91.63,"low":62.84,"mean":77.23,"status":"within","value":78.0},{"date":"2026-12-02","high":91.38,"low":65.29,"mean":78.33,"status":"within","value":82.0},{"date":"2026-12-03","high":91.19,"low":65.21,"mean":78.2,"status":"within","value":82.0},{"date":"2026-12-04","high":91.23,"low":65.24,"mean":78.23,"status":"within","value":76.0},{"date":"2026-12-05","high":91.01,"low":65.05,"mean":78.03,"status":"within","value":66.0},{"date":"2026-12-06","high":90.88,"low":65.85,"mean":78.37,"status":"within","value":86.0},{"date":"2026-12-07","high":89.83,"low":65.97,"mean":77.9,"status":"within","value":79.0}]},"components":{"data":{"empty_text":"Pas de score aujourd'hui.","items":[{"key":"subjective","side":"weighs","text":"Ressenti 7/10, au-dessus de ta normale (2–5/10) : −4,8 pts"},{"key":"acwr","side":"weighs","text":"Charge d'entraînement : −2,7 pts"},{"key":"sleep_quality","side":"weighs","text":"Qualité de sommeil 7/10, dans ta normale (4–10/10) : −1,7 pt"},{"key":"hrv","side":"holds","text":"HRV 58 ms, dans ta normale (29–64 ms) : +4,4 pts"},{"key":"rhr","side":"holds","text":"FC repos 66 bpm, sous ta normale (72–82 bpm) : +3,3 pts"},{"key":"muscle_rec","side":"holds","text":"Récupération musculaire : +1,7 pt"},{"key":"nutrition","side":"holds","text":"Nutrition : +0,5 pt"},{"key":"sleep_duration","side":"holds","text":"Durée de sommeil 6 h 17, dans ta normale (5 h 24 – 7 h 48) : +0,1 pt"},{"key":"pattern","side":"holds","text":"Régularité : +0,1 pt"},{"key":"active_energy","side":"holds","text":"Énergie active d'hier (jour de repos) : +0,0 pt"}]}},"date":"2026-12-07","days":7,"drivers":{"data":{"empty_text":"Aucune corrélation trouvée pour l'instant.","items":[],"title":"Ce qui fait bouger : Readiness"}},"key":"readiness","name":"Readiness","schema":1,"stats":[{"label":"Ta normale","value_text":"65–90"},{"label":"Moyenne 7 j","value_text":"78"},{"label":"Jours sous ta normale (7 j)","value_text":"0 sur 7"}],"today":{"band_text":"normale 65–90","delta_text":null,"high":89.83,"key":"readiness","low":65.97,"name":"Readiness","normal_text":"65–90","scale_max":101.76,"scale_min":54.04,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"","value":79.0,"value_text":"79"},"unit":""}
 """#
 
 private let healthIndicatorJSON = #"""
