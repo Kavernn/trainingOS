@@ -47,7 +47,9 @@ struct MorningRevealView: View {
     private var accentColor: Color { Self.reveal(kind: morningBrief?.revealKind).color }
     private var icon: String { Self.reveal(kind: morningBrief?.revealKind).icon }
     /// Titre et bouton rédigés par le serveur (lot 5f C5) ; l'app n'écrit aucun verdict.
-    private var title: String? { morningBrief?.title }
+    /// Sans titre serveur (brief d'avant le champ) : libellé neutre, jamais vide ni verdict.
+    private var title: String { morningBrief?.title ?? Self.neutralTitle }
+    static let neutralTitle = "Ton matin"
     private var cta: String { morningBrief?.cta ?? "Continuer" }
 
     /// Ton du serveur → icône et couleur seulement. Absent / inconnu → neutre (jamais un faux repos).
@@ -56,7 +58,7 @@ struct MorningRevealView: View {
         case "go":      return ("bolt.fill", .statusGreen)
         case "caution": return ("tortoise.fill", .appWarning)
         case "rest":    return ("moon.zzz.fill", .forge)
-        default:        return ("questionmark.circle", .appTextMuted)
+        default:        return ("sun.horizon.fill", .appTextMuted)
         }
     }
 
@@ -236,16 +238,14 @@ struct MorningRevealView: View {
                     }
 
                     VStack(spacing: 10) {
-                        if let title {
-                            Text(title.uppercased())
-                                .font(.appCaption.weight(.black))
-                                .tracking(3)
-                                .foregroundColor(accentColor.opacity(0.75))
-                        }
+                        Text(title.uppercased())
+                            .font(.appCaption.weight(.black))
+                            .tracking(3)
+                            .foregroundColor(accentColor.opacity(0.75))
 
                         // Planning illisible : « Séance indisponible » ; null sans erreur : rien.
                         if let session = brief.sessionToday {
-                            Text(session.isEmpty ? (title ?? "") : session)
+                            Text(session.isEmpty ? title : session)
                                 .font(.system(size: 30, weight: .black, design: .rounded))
                                 .foregroundColor(.appTextPrimary)
                         } else if brief.sessionError != nil {

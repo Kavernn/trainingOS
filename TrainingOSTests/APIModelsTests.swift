@@ -163,8 +163,9 @@ final class APIModelsTests: XCTestCase {
     @MainActor
     func testMorningRevealIsNeutralWithoutRealRecommendation() {
         for missing in [nil, "unknown", "bizarre", ""] as [String?] {
-            XCTAssertEqual(MorningRevealView.reveal(kind: missing).icon, "questionmark.circle", "\(String(describing: missing))")
+            XCTAssertEqual(MorningRevealView.reveal(kind: missing).icon, "sun.horizon.fill", "\(String(describing: missing))")
         }
+        XCTAssertEqual(MorningRevealView.neutralTitle, "Ton matin")
         XCTAssertEqual(MorningRevealView.reveal(kind: "rest").icon, "moon.zzz.fill")
         XCTAssertEqual(MorningRevealView.reveal(kind: "go").icon, "bolt.fill")
         XCTAssertEqual(MorningRevealView.reveal(kind: "caution").icon, "tortoise.fill")
