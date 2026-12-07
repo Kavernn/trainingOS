@@ -448,7 +448,8 @@ def group_labels(pair: Pair, threshold: float) -> tuple[str, str]:
 
 def sentence(pair: Pair, groups: dict, piste: bool = False) -> str:
     """« Quand tu dors moins de 6 h 30, ton RPE est plus élevé : 8,6 contre 8,0. »
-    Piste (lot 6d) : jamais affirmée — « Piste : quand …, ton RPE semble plus élevé : … À confirmer. »"""
+    Piste (lot 6d) : jamais affirmée — « Quand …, ton RPE semble plus élevé : … À confirmer. » (lot 6i : sans préfixe,
+    la section « Pistes à surveiller » le dit déjà)."""
     _, xunit, _, low_phrase, _, _ = VARIABLES[pair.x]
     _, yunit, _, _, noun, agree = VARIABLES[pair.y]
     low, high = groups["low_mean"], groups["high_mean"]
@@ -461,7 +462,7 @@ def sentence(pair: Pair, groups: dict, piste: bool = False) -> str:
         comp = _ADJ[agree][0] if low > high else _ADJ[agree][1]
     cond = low_phrase.format(t=fmt_threshold(groups["threshold"], xunit))
     body = f"{noun}{timing} {verb} {comp} : {fmt_value(low, yunit)} contre {fmt_value(high, yunit)}."
-    return f"Piste : quand {cond}, {body} À confirmer." if piste else f"Quand {cond}, {body}"
+    return f"Quand {cond}, {body}" + (" À confirmer." if piste else "")
 
 
 # ── V2 · Endpoint (étape 6) ───────────────────────────────────────────────────

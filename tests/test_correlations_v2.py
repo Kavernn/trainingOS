@@ -290,9 +290,9 @@ class SentenceTests(unittest.TestCase):
     def test_piste_never_affirmed(self):
         by = {p.id: p for p in c.CATALOGUE}
         self.assertEqual(c.sentence(SLEEP_RPE, self._g(6.5, 8.6, 8.0), piste=True),
-                         "Piste : quand tu dors moins de 6 h 30, ton RPE semble plus élevé : 8,6 contre 8,0. À confirmer.")
+                         "Quand tu dors moins de 6 h 30, ton RPE semble plus élevé : 8,6 contre 8,0. À confirmer.")
         self.assertEqual(c.sentence(by["proteines_soreness"], self._g(150, 4.2, 3.1), piste=True),
-                         "Piste : quand tu manges moins de 150 g de protéines, tes courbatures le lendemain "
+                         "Quand tu manges moins de 150 g de protéines, tes courbatures le lendemain "
                          "semblent plus élevées : 4,2 contre 3,1. À confirmer.")
         for pair in c.CATALOGUE:
             txt = c.sentence(pair, self._g(pair.threshold or 5, 4.0, 3.0), piste=True)
@@ -383,7 +383,8 @@ class EndpointTests(unittest.TestCase):
         self.assertNotIn("confirmed", [i["class"] for i in body["correlations"]])
         self.assertEqual([i["class"] for i in body["correlations"] if i["id"] == "sleep_hours_rpe"], ["piste"])
         piste = next(i for i in body["correlations"] if i["id"] == "sleep_hours_rpe")
-        self.assertTrue(piste["sentence"].startswith("Piste : quand "))
+        self.assertTrue(piste["sentence"].startswith("Quand "))
+        self.assertTrue(piste["sentence"].endswith(" À confirmer."))
         self.assertTrue(piste["sentence"].endswith("À confirmer."))
 
     def test_cached_per_day_and_explicit_refresh(self):
