@@ -345,15 +345,11 @@ struct SleepEntry: Codable, Identifiable {
 }
 
 struct SleepStats: Codable {
-    let avgDuration: Double?
-    let avgQuality: Double?
     let total: Int
     let streak: Int
 
     enum CodingKeys: String, CodingKey {
         case total, streak
-        case avgDuration = "avg_duration"
-        case avgQuality  = "avg_quality"
     }
 }
 

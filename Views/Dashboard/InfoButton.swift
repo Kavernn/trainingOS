@@ -28,60 +28,6 @@ struct CardInfoButton: View {
     }
 }
 
-// MARK: - Tappable metric cell (recovery / wellness grids)
-
-struct TappableMetricCell: View {
-    let label: String
-    let value: String
-    let icon: String
-    let color: Color
-    var valueColor: Color = .white
-    var subtitle: String? = nil
-    let infoEntry: InfoEntry
-
-    @State private var showInfo = false
-
-    var body: some View {
-        Button { showInfo = true } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.appCaption)
-                    .foregroundColor(color)
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 3) {
-                        Text(label)
-                            .font(.appMicro.weight(.semibold))
-                            .tracking(0.3)
-                            .foregroundColor(.gray)
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 8))
-                            .foregroundColor(.gray.opacity(0.45))
-                    }
-                    Text(value)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(valueColor)
-                    if let sub = subtitle {
-                        Text(sub)
-                            .font(.appMicro)
-                            .foregroundColor(.gray)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.appSurfaceInset)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .sheet(isPresented: $showInfo) {
-            InfoSheetView(title: label, entries: [infoEntry])
-        }
-    }
-}
-
 struct InfoSheetView: View {
     let title: String
     let entries: [InfoEntry]
@@ -185,11 +131,6 @@ extension InfoEntry {
     ]
 
     // Recovery & sleep metrics — Énergie & Récupération tab
-    static let readinessMetric = InfoEntry(
-        term: "Readiness — Score de préparation",
-        definition: "Score composite 0–100 qui estime si ton corps est prêt à performer aujourd'hui. Il combine HRV, sommeil, charge d'entraînement (ACWR), fatigue perçue et nutrition.\n\n76–100 → Optimal : séance intense ou test de force.\n61–75 → Bon : entraîne-toi normalement.\n41–60 → Modéré : réduis volume/intensité de 15–20 %.\n0–40 → Repos : récupération active seulement."
-    )
-
     static let hrvMetric = InfoEntry(
         term: "HRV — Variabilité cardiaque",
         definition: "Mesure l'irrégularité entre tes battements au repos (en ms, RMSSD). Une HRV élevée indique un système nerveux bien récupéré ; une HRV basse signale fatigue, stress ou surentraînement.\n\nSynchronisée automatiquement depuis Apple Watch / HealthKit, idéalement mesurée au réveil.\n\nPour l'améliorer : dors 7–9h, évite l'alcool, espace les séances intenses, pratique la cohérence cardiaque."
@@ -235,11 +176,6 @@ extension InfoEntry {
         definition: "Fréquence cardiaque moyenne entre 21h et 23h. Une FC soir élevée peut indiquer un stress résiduel, une séance tardive ou un sommeil perturbé à venir."
     )
 
-    static let deltaFcMetric = InfoEntry(
-        term: "Delta FC — Écart matin / post-séance",
-        definition: "Différence entre ta FC post-séance et ta FC matin. Un delta faible (≤ 10 bpm) = bonne récupération cardiovasculaire. 11–20 bpm = modéré. > 20 bpm = récupération incomplète — privilégie le repos ou une séance légère."
-    )
-
     static let sleepDurationMetric = InfoEntry(
         term: "Durée de sommeil",
         definition: "Temps total de sommeil effectif cette nuit (heures). Objectif optimal : 7–9h.\n\n< 6h : récupération musculaire et hormonale compromise.\n6–7h : court mais acceptable ponctuellement.\n7–9h : optimal.\n> 9h : long — peut indiquer dette de sommeil ou fatigue accumulée.\n\nSource : Apple Watch (auto) ou saisie manuelle."
@@ -248,11 +184,6 @@ extension InfoEntry {
     static let sleepQualityMetric = InfoEntry(
         term: "Qualité de sommeil",
         definition: "Évaluation subjective de la qualité de ta nuit (1–5 ou 1–10 selon la source). La Watch ne mesure pas la qualité ressentie — seule une saisie manuelle ou le log sommeil la renseigne.\n\nImpact direct sur le score de readiness (15 % du poids)."
-    )
-
-    static let sleepStreakMetric = InfoEntry(
-        term: "Jours consécutifs avec sommeil enregistré",
-        definition: "Nombre de jours d'affilée, jusqu'à aujourd'hui, pour lesquels une durée de sommeil est enregistrée — quelle que soit cette durée. Compté sur les 90 derniers jours : « 90+ » au-delà."
     )
 
     static let activeEnergyMetric = InfoEntry(
