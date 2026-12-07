@@ -100,6 +100,16 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual(en["state"], "ok")
         self.assertIn("Apports 2 400 kcal", en["detail"].replace(" ", " "))
 
+    def test_advice_empty_text_and_target_rows_from_server(self):
+        body = self.get()
+        self.assertEqual(body["advice"]["data"]["advice_empty_text"],
+                         "Rien à signaler : aucun écart défavorable aujourd'hui.")
+        items = {i["key"]: i for i in body["normals"]["data"]["items"]}
+        self.assertEqual(items["proteines"]["normal_text"], "cible 180 g")
+        self.assertEqual(items["calories"]["reference"], "target")
+        self.assertTrue(items["hrv"]["band_text"].startswith("normale "))     # autres lignes : normale
+        self.assertTrue(items["proteines"]["status_text"].endswith("de ta cible"))
+
     def test_morning_brief_without_life_balance_and_same_texts(self):
         import morning_brief
         morning_brief.invalidate_cache()
@@ -180,6 +190,39 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertLess(hrv["value"], hrv["low"])
         self.assertLess(hrv["low"], hrv["high"])
         self.assertLess(hrv["high"], hrv["scale_max"])
+
+
+class TargetRowsTests(unittest.TestCase):
+    def item(self, key="proteines", value=181.7, unit="g"):
+        return {"key": key, "name": "Protéines (hier)", "unit": unit, "status": "within", "tone": "neutral",
+                "value": value, "low": 150.0, "high": 190.0, "scale_min": 130.0, "scale_max": 210.0,
+                "value_text": "182 g", "normal_text": "150–190 g", "status_text": "Dans ta normale"}
+
+    def test_at_or_above_target_is_favorable(self):
+        r = health_today.target_item(self.item(value=181.7), 180.0)
+        self.assertEqual(r["value_text"], "182 g")                       # inchangé
+        self.assertEqual((r["normal_text"], r["band_text"]), ("cible 180 g", "cible 180 g"))
+        self.assertEqual(r["status_text"], "100 % de ta cible")
+        self.assertEqual(r["tone"], "favorable")
+        self.assertEqual((r["low"], r["high"], r["scale_min"]), (0.0, 180.0, 0.0))
+        self.assertGreaterEqual(r["scale_max"], 181.7)
+
+    def test_below_target_is_neutral_and_truncated(self):
+        r = health_today.target_item(self.item(value=179.9), 180.0)
+        self.assertEqual(r["status_text"], "99 % de ta cible")            # tronqué, pas arrondi à 100
+        self.assertEqual(r["tone"], "neutral")
+
+    def test_calories_target_text(self):
+        r = health_today.target_item(self.item("calories", 2340.0, "kcal"), 2600.0)
+        self.assertEqual(r["normal_text"], "cible 2\u202f600 kcal")
+        self.assertEqual(r["status_text"], "90 % de ta cible")
+
+    def test_missing_target_or_value(self):
+        r = health_today.target_item(self.item(), None)
+        self.assertEqual((r["status_text"], r["tone"], r["low"], r["normal_text"]),
+                         ("Cible indisponible", "neutral", None, None))
+        r = health_today.target_item(self.item(value=None), 180.0)
+        self.assertEqual((r["status_text"], r["normal_text"]), ("Pas de mesure", "cible 180 g"))
 
 
 class RecoveryListsTests(unittest.TestCase):

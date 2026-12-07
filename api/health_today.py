@@ -101,15 +101,60 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
         if cap is not None:
             smax = min(cap, smax)
         item.update(low=lo, high=hi, scale_min=round(smin, 2), scale_max=round(smax, 2))
+    # Libellé de la bande, prêt à afficher (l'app n'ajoute aucun mot).
+    item["band_text"] = None if item.get("normal_text") is None else "normale " + item["normal_text"]
     return item
 
 
-def build_normals(today: str, recovery: list[dict], nutrition: list[dict]) -> list[dict]:
+# Calories et protéines : jugées sur la CIBLE d'hier (même source que les conseils), pas sur la normale.
+_ON_TARGET = {"calories", "proteines"}
+ADVICE_EMPTY_TEXT = "Rien à signaler : aucun écart défavorable aujourd'hui."
+
+
+def target_item(item: dict, target: float | None) -> dict:
+    """Ligne calories / protéines comparée à la cible. value_text inchangé ; bande 0 → cible ;
+    « N % de ta cible » (tronqué) ; favorable si ≥ 100 %, sinon neutral (les écarts sont des conseils)."""
+    out = dict(item, reference="target", normal_text=None, band_text=None, low=None, high=None,
+               scale_min=None, scale_max=None, status=None, tone="neutral")
+    if target is None or target <= 0:
+        out["status_text"] = "Cible indisponible"
+        return out
+    cible = "cible " + _p(float(round(target)), item["unit"], 1.0)
+    out.update(normal_text=cible, band_text=cible, low=0.0, high=float(target), scale_min=0.0)
+    value = item["value"]
+    if value is None:
+        out.update(status_text="Pas de mesure", scale_max=round(float(target) * 1.25, 2))
+        return out
+    pct = int(value / target * 100)
+    out.update(status="below" if pct < 100 else "above", tone="favorable" if pct >= 100 else "neutral",
+               status_text=f"{_p(float(pct), '%', 1.0)} de ta cible",
+               scale_max=round(max(float(target), float(value)) * 1.25, 2))
+    return out
+
+
+def build_normals(today: str, recovery: list[dict], nutrition: list[dict],
+                  target: dict | None = None) -> list[dict]:
+    """target = cible d'hier {calories, proteines} (resolve_daily_target) ou None (indisponible)."""
     yesterday = _prev(today)
     now = {i["key"]: i for i in pn.compute_normals(today, recovery, nutrition, today=today)["indicators"]}
     yday = {i["key"]: i for i in pn.compute_normals(yesterday, recovery, nutrition, today=today)["indicators"]}
-    return [normal_item(yday[k] if k in _ON_YESTERDAY else now[k], k in _ON_YESTERDAY)
-            for k, *_ in pn.INDICATORS]
+    items = []
+    for k, *_ in pn.INDICATORS:
+        item = normal_item(yday[k] if k in _ON_YESTERDAY else now[k], k in _ON_YESTERDAY)
+        if k in _ON_TARGET:
+            item = target_item(item, (target or {}).get(k))
+        items.append(item)
+    return items
+
+
+def _yesterday_target(today: str) -> dict | None:
+    """Cible d'hier, même fonction que les conseils. Indisponible → None, loggé (lignes « Cible indisponible »)."""
+    from nutrition import resolve_daily_target
+    try:
+        return resolve_daily_target(_prev(today))
+    except Exception as e:
+        logger.warning("health/today : cible nutrition d'hier indisponible : %s", e)
+        return None
 
 
 # ── Récupération ──────────────────────────────────────────────────────────────
@@ -204,7 +249,7 @@ def get_today() -> dict:
 
     def normals_section():
         rec, nut = _normal_inputs(shared)
-        return {"items": build_normals(today, rec, nut)}
+        return {"items": build_normals(today, rec, nut, _yesterday_target(today))}
 
     def recovery_section():
         return recovery_today(today, shared)
@@ -212,7 +257,9 @@ def get_today() -> dict:
     def advice_section():
         from health_advice import get_advice
         a = get_advice()
-        return {k: a[k] for k in ("advice", "missing_data", "training_today", "correlations_available")}
+        out = {k: a[k] for k in ("advice", "missing_data", "training_today", "correlations_available")}
+        out["advice_empty_text"] = ADVICE_EMPTY_TEXT    # affiché tel quel quand advice est vide
+        return out
 
     def energy_section():
         import energy
