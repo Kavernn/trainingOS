@@ -83,16 +83,27 @@ extension APIService {
         CacheInvalidation.nutritionLogged.invalidate()
     }
 
-    func addNutritionEntry(name: String, calories: Double, proteines: Double,
-                           glucides: Double, lipides: Double, mealType: String? = nil,
-                           source: String = "manual", date: String? = nil) async throws {
+    /// Corps de /api/nutrition/add. logged_at = instant de la saisie, figé dans le payload : la file
+    /// hors ligne le rejoue tel quel, le serveur range le repas sur le jour Montréal de cet instant
+    /// (un repas de 23 h envoyé après minuit reste sur son jour).
+    static func nutritionAddBody(name: String, calories: Double, proteines: Double, glucides: Double,
+                                 lipides: Double, mealType: String?, source: String,
+                                 loggedAt: Date = Date()) -> [String: Any] {
         var payload: [String: Any] = [
             "nom": name, "calories": calories,
             "proteines": proteines, "glucides": glucides, "lipides": lipides,
-            "source": source
+            "source": source,
+            "logged_at": ISO8601DateFormatter().string(from: loggedAt),
         ]
         if let mt = mealType { payload["meal_type"] = mt }
-        if let d  = date     { payload["date"] = d }
+        return payload
+    }
+
+    func addNutritionEntry(name: String, calories: Double, proteines: Double,
+                           glucides: Double, lipides: Double, mealType: String? = nil,
+                           source: String = "manual") async throws {
+        let payload = Self.nutritionAddBody(name: name, calories: calories, proteines: proteines,
+                                            glucides: glucides, lipides: lipides, mealType: mealType, source: source)
         _ = try await offlinePost(endpoint: "/api/nutrition/add", payload: payload)
         CacheInvalidation.nutritionLogged.invalidate()
         UserDefaults.standard.set(DateFormatter.isoDate.string(from: Date()), forKey: "nutrition.last.log.date")

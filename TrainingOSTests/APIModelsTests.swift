@@ -1373,6 +1373,16 @@ final class APIModelsTests: XCTestCase {
     }
 
     /// Lot 6c : real et replace toujours envoyés, explicitement (replace=true seulement après confirmation).
+    /// /api/nutrition/add : l'instant de saisie part dans le payload (rejoué tel quel hors ligne).
+    func testNutritionAddBodyCarriesLoggedAt() throws {
+        let at = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-08T04:30:00Z"))   // 23 h 30 à Montréal
+        let body = APIService.nutritionAddBody(name: "Pâtes", calories: 600, proteines: 20, glucides: 90,
+                                               lipides: 10, mealType: nil, source: "manual", loggedAt: at)
+        XCTAssertEqual(body["logged_at"] as? String, "2026-12-08T04:30:00Z")
+        XCTAssertNil(body["date"])
+        XCTAssertNil(body["meal_type"])
+    }
+
     func testYesterdayEstimateBodyCarriesRealAndReplace() {
         let e = NutritionCatchupEstimate(date: "2026-12-06", calories: 2400, proteines: 170)
         let body = APIService.yesterdayEstimateBody(estimate: e, pctCalories: 90, pctProteines: 95,
