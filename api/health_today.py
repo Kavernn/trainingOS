@@ -26,14 +26,14 @@ _ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
 
 # Ton d'un écart à la normale : (sous, au-dessus). Dans la normale ou sans statut → neutral.
 # Calories et protéines : jugées sur la cible (conseils), pas sur la normale → neutres.
-# Énergie active : ni bonne ni mauvaise en soi. Température : seule une hausse est défavorable.
+# Énergie active : ni bonne ni mauvaise en soi. SpO2 et température du poignet : neutres dans
+# les deux sens — aucune interprétation médicale, même par la couleur.
 _TONE = {
     "sleep_hours": ("unfavorable", "favorable"), "sleep_quality": ("unfavorable", "favorable"),
     "hrv": ("unfavorable", "favorable"), "resting_hr": ("favorable", "unfavorable"),
     "hr_morning": ("favorable", "unfavorable"), "hr_evening": ("favorable", "unfavorable"),
     "steps": ("unfavorable", "favorable"), "energy_pre": ("unfavorable", "favorable"),
-    "fatigue_perceived": ("favorable", "unfavorable"), "spo2": ("unfavorable", "favorable"),
-    "wrist_temp": ("neutral", "unfavorable"),
+    "fatigue_perceived": ("favorable", "unfavorable"),
 }
 
 

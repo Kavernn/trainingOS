@@ -203,7 +203,9 @@ class ToneTests(unittest.TestCase):
         self.assertEqual(health_today.tone("hrv", "below"), "unfavorable")
         self.assertEqual(health_today.tone("hrv", "above"), "favorable")
         self.assertEqual(health_today.tone("fatigue_perceived", "above"), "unfavorable")
-        self.assertEqual(health_today.tone("wrist_temp", "below"), "neutral")
+        for key in ("wrist_temp", "spo2"):                                  # pas d'interprétation médicale
+            for st in ("below", "above"):
+                self.assertEqual(health_today.tone(key, st), "neutral", (key, st))
         self.assertEqual(health_today.tone("calories", "below"), "neutral")
         self.assertEqual(health_today.tone("hrv", "within"), "neutral")
         self.assertEqual(health_today.tone("hrv", None), "neutral")
