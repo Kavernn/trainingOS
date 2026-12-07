@@ -285,6 +285,99 @@ struct HealthNormalItem: Decodable {
     }
 }
 
+// MARK: - Écran Indicateur (lot 6g) — /api/health/indicator/<key>?days=7|30|90
+
+/// Navigation depuis une ligne de « Comparé à ta normale ».
+struct HealthIndicatorRoute: Hashable {
+    let key: String
+    let name: String
+}
+
+struct HealthIndicatorPoint: Decodable, Identifiable {
+    let date: String
+    let value: Double?
+    let low: Double?       // normale de CE jour (nil = pas encore de normale)
+    let high: Double?
+    let mean: Double?
+    let status: String?
+    var id: String { date }
+}
+
+struct HealthIndicatorChart: Decodable {
+    let series: [HealthIndicatorPoint]
+    let scaleMin: Double?
+    let scaleMax: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case series
+        case scaleMin = "scale_min"
+        case scaleMax = "scale_max"
+    }
+}
+
+struct HealthIndicatorStat: Decodable {
+    let label: String
+    let valueText: String
+
+    enum CodingKeys: String, CodingKey {
+        case label
+        case valueText = "value_text"
+    }
+}
+
+struct HealthIndicatorAdvice: Decodable {
+    let items: [HealthAdviceItem]
+    let emptyText: String
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case emptyText = "empty_text"
+    }
+}
+
+struct HealthIndicatorDrivers: Decodable {
+    let title: String
+    let items: [CorrelationInsight]
+    let emptyText: String
+
+    enum CodingKeys: String, CodingKey {
+        case title, items
+        case emptyText = "empty_text"
+    }
+}
+
+struct HealthIndicator: Decodable {
+    let key: String
+    let name: String
+    let days: Int
+    let today: HealthNormalItem      // la ligne exacte de /api/health/today
+    let deltaText: String?           // today.delta_text : « 14 ms sous ta normale » (nil dans la normale)
+    let chart: HealthIndicatorChart
+    let stats: [HealthIndicatorStat]
+    let advice: HealthSection<HealthIndicatorAdvice>
+    let drivers: HealthSection<HealthIndicatorDrivers>
+
+    private enum CodingKeys: String, CodingKey { case key, name, days, today, chart, stats, advice, drivers }
+    private enum TodayKeys: String, CodingKey { case deltaText = "delta_text" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        name = try c.decode(String.self, forKey: .name)
+        days = try c.decode(Int.self, forKey: .days)
+        today = try c.decode(HealthNormalItem.self, forKey: .today)
+        deltaText = try c.nestedContainer(keyedBy: TodayKeys.self, forKey: .today)
+            .decodeIfPresent(String.self, forKey: .deltaText)
+        chart = try c.decode(HealthIndicatorChart.self, forKey: .chart)
+        stats = try c.decode([HealthIndicatorStat].self, forKey: .stats)
+        func section<T: Decodable>(_ key: CodingKeys) -> HealthSection<T> {
+            (try? c.decode(HealthSection<T>.self, forKey: key)) ?? .unavailable(error: "missing_section", reason: nil)
+        }
+        advice = section(.advice)
+        drivers = section(.drivers)
+    }
+}
+
 struct HealthTodayEnergy: Decodable {
     let state: String          // "ok" | "no_meals" | "error"
     let title: String

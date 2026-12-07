@@ -162,6 +162,9 @@ struct HealthDashboardView: View {
             }
             .navigationTitle("Santé")
             .navigationBarTitleDisplayMode(.large)
+            .navigationDestination(for: HealthIndicatorRoute.self) { route in
+                HealthIndicatorView(route: route)
+            }
             .sheet(isPresented: $showLogSheet) {
                 LogRecoverySheet(prefillEntry: todayRecovery, onSaved: { await reloadAfterRecovery() })
             }
@@ -710,8 +713,19 @@ private struct HealthNormalsCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 AppSectionHeader("Comparé à ta normale")
                 ForEach(Array(n.items.enumerated()), id: \.element.key) { idx, item in
-                    HealthNormalRow(item: item)
-                        .padding(.vertical, 10)
+                    // Lot 6g : chaque ligne ouvre l'écran Indicateur.
+                    NavigationLink(value: HealthIndicatorRoute(key: item.key, name: item.name)) {
+                        HStack(spacing: 8) {
+                            HealthNormalRow(item: item)
+                            Image(systemName: "chevron.right")
+                                .font(.appCaption.weight(.semibold))
+                                .foregroundColor(.appTextMuted)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 10)
                     if idx < n.items.count - 1 { Divider() }
                 }
             }
@@ -964,6 +978,182 @@ private struct CorrelationHowToReadCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .glassCard()
+    }
+}
+
+// MARK: - Écran Indicateur (lot 6g) — /api/health/indicator, textes serveur tels quels
+
+struct HealthIndicatorView: View {
+    let route: HealthIndicatorRoute
+    @State private var days = 30
+    @State private var state = Loadable<HealthIndicator>()
+
+    var body: some View {
+        ZStack {
+            AmbientBackground(color: .statusCyan)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    ErrorBannerView.fromAggregator(LoadableAggregator(groups: [
+                        LoadableRetryGroup(states: [state], retry: { await load() })
+                    ]))
+                    Picker("Période", selection: $days) {
+                        Text("7 j").tag(7)
+                        Text("30 j").tag(30)
+                        Text("90 j").tag(90)
+                    }
+                    .pickerStyle(.segmented)
+
+                    if let ind = state.value {
+                        IndicatorHeader(indicator: ind)
+                        IndicatorChart(chart: ind.chart, tone: ind.today.tone)
+                            .frame(height: 200)
+                            .padding(14)
+                            .glassCard()
+                        VStack(spacing: 10) {
+                            ForEach(ind.stats, id: \.label) { StatRow(label: $0.label, value: $0.valueText) }
+                        }
+                        .padding(14)
+                        .glassCard()
+                        IndicatorAdviceCard(section: ind.advice)
+                        IndicatorDriversCard(section: ind.drivers)
+                    } else if state.isLoading {
+                        AppLoadingView()
+                    }
+                }
+                .padding(16)
+            }
+            .refreshable { await load() }
+        }
+        .navigationTitle(route.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: days) { await load() }
+    }
+
+    private func load() async {
+        let api = APIService.shared
+        let seed = api.cachedSeed(for: APIService.healthIndicatorCacheKey(route.key, days: days), as: HealthIndicator.self)
+        await state.load(seed: seed.0, savedAt: seed.1) {
+            try await api.fetchHealthIndicator(key: route.key, days: days, forceRefresh: true)
+        }
+    }
+}
+
+private struct IndicatorHeader: View {
+    let indicator: HealthIndicator
+
+    var body: some View {
+        let t = indicator.today
+        VStack(alignment: .leading, spacing: 4) {
+            Text(t.valueText ?? "Pas de mesure")
+                .font(.appCardHero)
+                .foregroundColor(t.valueText == nil ? .appTextMuted : HealthTone.color(t.tone))
+            if let st = t.statusText {
+                Text(st).font(.appLabel).foregroundColor(.appTextPrimary)
+            }
+            if let delta = indicator.deltaText {
+                Text(delta).font(.appLabel).foregroundColor(HealthTone.color(t.tone))
+            }
+            if let band = t.bandText {
+                Text(band).font(.appCaption).foregroundColor(.appTextMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .glassCard()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Bande de normale de chaque jour, moyenne (pointillés), valeurs, point du jour.
+private struct IndicatorChart: View {
+    let chart: HealthIndicatorChart
+    let tone: String?
+
+    private struct Pt: Identifiable { let id: String; let d: Date; let p: HealthIndicatorPoint }
+
+    var body: some View {
+        let pts = chart.series.compactMap { p in DateFormatter.isoDate.date(from: p.date).map { Pt(id: p.date, d: $0, p: p) } }
+        let last = pts.last(where: { $0.p.value != nil })
+        let lo = chart.scaleMin ?? 0, hi = chart.scaleMax ?? 1
+        Chart {
+            ForEach(pts.filter { $0.p.low != nil && $0.p.high != nil }) { pt in
+                AreaMark(x: .value("Jour", pt.d), yStart: .value("Basse", pt.p.low!), yEnd: .value("Haute", pt.p.high!))
+                    .foregroundStyle(Color.appTextMuted.opacity(0.18))
+                    .interpolationMethod(.monotone)
+            }
+            ForEach(pts.filter { $0.p.mean != nil }) { pt in
+                LineMark(x: .value("Jour", pt.d), y: .value("Moyenne", pt.p.mean!), series: .value("s", "moyenne"))
+                    .foregroundStyle(Color.appTextMuted)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            ForEach(pts.filter { $0.p.value != nil }) { pt in
+                LineMark(x: .value("Jour", pt.d), y: .value("Valeur", pt.p.value!), series: .value("s", "valeur"))
+                    .foregroundStyle(Color.forge)
+                    .interpolationMethod(.monotone)
+            }
+            if let last, let v = last.p.value {
+                PointMark(x: .value("Jour", last.d), y: .value("Valeur", v))
+                    .foregroundStyle(tone == "favorable" || tone == "unfavorable" ? HealthTone.color(tone) : Color.forge)
+                    .symbolSize(80)
+            }
+        }
+        .chartYScale(domain: lo...max(hi, lo + 1))
+        .accessibilityHidden(true)      // valeurs lues dans l'en-tête et les stats
+    }
+}
+
+private struct IndicatorAdviceCard: View {
+    let section: HealthSection<HealthIndicatorAdvice>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Conseil", reason: reason ?? error)
+        case .data(let a):
+            VStack(alignment: .leading, spacing: 8) {
+                AppSectionHeader("Conseil")
+                if a.items.isEmpty {
+                    Text(a.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
+                }
+                ForEach(a.items, id: \.ruleId) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title).font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
+                        Text(item.why).font(.appLabel).foregroundColor(.appTextSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .glassCard()
+        }
+    }
+}
+
+/// « Ce qui fait bouger … » : corrélations où l'indicateur est le résultat (pistes en gris).
+private struct IndicatorDriversCard: View {
+    let section: HealthSection<HealthIndicatorDrivers>
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Ce qui le fait bouger", reason: reason ?? error)
+        case .data(let d):
+            VStack(alignment: .leading, spacing: 0) {
+                AppSectionHeader(d.title)
+                if d.items.isEmpty {
+                    Text(d.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
+                }
+                ForEach(Array(d.items.enumerated()), id: \.element.id) { idx, item in
+                    CorrelationRow(item: item).padding(.vertical, 10)
+                    if idx < d.items.count - 1 { Divider() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .glassCard()
+        }
     }
 }
 

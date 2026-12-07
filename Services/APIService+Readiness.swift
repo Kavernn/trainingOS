@@ -102,6 +102,17 @@ extension APIService {
         return try APIService.decoder.decode(HealthToday.self, from: data)
     }
 
+    static func healthIndicatorCacheKey(_ key: String, days: Int) -> String { "health_indicator_\(key)_\(days)" }
+
+    /// Écran Indicateur (lot 6g). Lève sur erreur (404 indicateur inconnu, 503 lecture impossible).
+    func fetchHealthIndicator(key: String, days: Int, forceRefresh: Bool = false) async throws -> HealthIndicator {
+        let url  = try buildURL(path: "/api/health/indicator/\(key)",
+                                queryItems: [URLQueryItem(name: "days", value: String(days))])
+        let data = try await fetchWithCache(url: url, key: Self.healthIndicatorCacheKey(key, days: days),
+                                            forceRefresh: forceRefresh)
+        return try APIService.decoder.decode(HealthIndicator.self, from: data)
+    }
+
     /// Carte Bonsoir (lot 5f C5) : otherDay = date du résultat quand il vient d'un autre jour (réseau KO).
     func fetchHealthTodayDated(forceRefresh: Bool = false) async throws -> (today: HealthToday, otherDay: Date?) {
         let url = try buildURL(path: "/api/health/today")
