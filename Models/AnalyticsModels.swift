@@ -85,7 +85,6 @@ struct DailyHealthSummary: Codable, Identifiable {
     let restingHeartRate: Double?
     let hrv: Double?
     let soreness: Double?
-    let recoveryScore: Double?
     let heartRateAvg: Double?
 
     let bodyWeight: Double?
@@ -115,7 +114,6 @@ struct DailyHealthSummary: Codable, Identifiable {
         case sleepDuration      = "sleep_duration"
         case sleepQuality       = "sleep_quality"
         case restingHeartRate   = "resting_heart_rate"
-        case recoveryScore      = "recovery_score"
         case heartRateAvg       = "heart_rate_avg"
         case bodyWeight         = "body_weight"
         case bodyFatPct         = "body_fat_pct"

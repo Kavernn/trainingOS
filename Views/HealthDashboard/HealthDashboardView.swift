@@ -1066,16 +1066,10 @@ struct HealthDayDetailSheet: View {
                                         value: String(format: "%.0f ms", hrv))
                     }
                 }
-                if day.recoveryScore != nil || day.soreness != nil {
+                if let soreness = day.soreness {
                     Section("Récupération") {
-                        if let rec = day.recoveryScore {
-                            DetailMetricRow(icon: "bolt.fill", color: Color.forge, label: "Score",
-                                            value: "\(Int(rec)) / 100")
-                        }
-                        if let soreness = day.soreness {
-                            DetailMetricRow(icon: "figure.strengthtraining.traditional", color: Color.forge,
-                                            label: "Courbatures", value: "\(Int(soreness)) / 10")
-                        }
+                        DetailMetricRow(icon: "figure.strengthtraining.traditional", color: Color.forge,
+                                        label: "Courbatures", value: "\(Int(soreness)) / 10")
                     }
                 }
                 if let w = day.bodyWeight {
