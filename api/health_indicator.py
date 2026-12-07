@@ -22,7 +22,7 @@ import db
 import personal_normals as pn
 from health_advice import _p, displayed_numbers, value_and_band
 from health_today import (_ON_TARGET, _ON_YESTERDAY, _SCALE_MAX, _section, _yesterday_target,
-                          build_normals)
+                          build_normals, component_phrase, normal_item)
 from utils import _today_mtl
 
 SCHEMA = 1
@@ -34,11 +34,19 @@ ADVICE_EMPTY_TEXT = "Aucun conseil lié à cet indicateur aujourd'hui."
 DRIVERS_EMPTY_TEXT = "Aucune corrélation trouvée pour l'instant."
 
 
+# Score readiness (lot 6i) : hors de « Comparé à ta normale », ouvert depuis l'anneau du Dashboard.
+# Série = readiness_daily ; normale = même calcul (30 j précédents, ≥ 14 j) que le verdict relatif.
+READINESS_SPEC = ("readiness", "Readiness", "", "readiness", False)
+COMPONENTS_EMPTY_TEXT = "Pas de score aujourd'hui."
+
+
 class UnknownIndicator(KeyError):
     pass
 
 
 def _spec(key: str) -> tuple:
+    if key == READINESS_SPEC[0]:
+        return READINESS_SPEC
     for spec in pn.INDICATORS:
         if spec[0] == key:
             return spec
@@ -54,6 +62,9 @@ def _amount(x: float, unit: str, step: float) -> str:
     """Écart positif, déjà sur la grille `step` : « 34 min », « 6 ms », « 1,2 °C »."""
     if unit == "h":
         return f"{round(x * 60)} min"
+    if unit == "":                                          # score readiness
+        n = round(x / step) * step
+        return f"{n:.0f} pt" if n < 2 else f"{n:.0f} pts"
     return _p(round(x / step) * step, unit, step)
 
 
@@ -75,14 +86,15 @@ def delta_text(item: dict, normal: dict | None) -> str | None:
 
 
 def compute_indicator(key: str, days: int, today: str, recovery: list[dict], nutrition: list[dict],
-                      target: dict | None = None) -> dict:
-    """Calcul pur (testable) : today, chart, stats. target = cible d'hier (calories / protéines)."""
+                      target: dict | None = None, readiness_rows: list[dict] = ()) -> dict:
+    """Calcul pur (testable) : today, chart, stats. target = cible d'hier (calories / protéines).
+    readiness_rows = readiness_daily {date, score} (score du jour compris) pour key=readiness."""
     _, label, unit, src, cumulative = _spec(key)
-    rows = recovery if src == "recovery" else nutrition
+    rows = {"recovery": recovery, "nutrition": nutrition, "readiness": readiness_rows}[src]
     by_date: dict[str, float] = {}
     for row in rows:
         d = str(row.get("date") or "")[:10]
-        v = pn._valid(key, row.get(key))
+        v = pn._valid(key, row.get("score" if src == "readiness" else key))
         if d and v is not None:
             by_date[d] = v
     exclude = ({str(r.get("date") or "")[:10] for r in nutrition if r.get("estimated")}
@@ -97,7 +109,10 @@ def compute_indicator(key: str, days: int, today: str, recovery: list[dict], nut
                        "mean": n["mean"] if n else None})
 
     # Ligne du jour : exactement celle de /api/health/today (cumulatifs jugés sur la veille).
-    item = next(i for i in build_normals(today, recovery, nutrition, target) if i["key"] == key)
+    if src == "readiness":
+        item = normal_item(pn.indicator(key, today, by_date, today, label, unit, cumulative), False)
+    else:
+        item = next(i for i in build_normals(today, recovery, nutrition, target) if i["key"] == key)
     ref_day = _dates(today, 2)[0] if key in _ON_YESTERDAY else today
     ref = pn.indicator(key, ref_day, by_date, today, label, unit, cumulative, exclude)
     item = dict(item, delta_text=delta_text(item, ref["normal"]))
@@ -150,6 +165,21 @@ def drivers_for(key: str, correlations: list[dict]) -> dict:
     return {"title": title, "items": items, "empty_text": DRIVERS_EMPTY_TEXT}
 
 
+def build_components(r: dict, normals: dict[str, dict]) -> dict:
+    """TOUS les composants du score (pas seulement |impact| ≥ 1 pt), chacun en phrase de
+    component_phrase (même formateur que recovery.weighs / holds) : ce qui pèse (du plus lourd),
+    ce qui tient (du plus fort), puis les modules sans donnée aujourd'hui."""
+    if r.get("score") is None:
+        return {"items": [], "empty_text": r.get("why") or COMPONENTS_EMPTY_TEXT}
+    comps = r.get("components") or []
+    order = (sorted((c for c in comps if c.get("side") == "weighs"), key=lambda c: c["impact"])
+             + sorted((c for c in comps if c.get("side") == "holds"), key=lambda c: -c["impact"])
+             + [c for c in comps if c.get("impact") is None])
+    return {"items": [{"key": c["key"], "side": c.get("side"), "text": component_phrase(c, normals)}
+                      for c in order],
+            "empty_text": COMPONENTS_EMPTY_TEXT}
+
+
 def get_indicator(key: str, days: int) -> dict:
     _spec(key)                                              # inconnu → UnknownIndicator (404)
     if days not in DAYS:
@@ -160,7 +190,21 @@ def get_indicator(key: str, days: int) -> dict:
     recovery = db.get_recovery_logs(limit=span + 5, strict=True)
     nutrition = db.get_nutrition_daily_full(days=span, strict=True)
     target = _yesterday_target(today) if key in _ON_TARGET else None
-    out = compute_indicator(key, days, today, recovery, nutrition, target)
+    readiness_rows, components = [], None
+    if key == READINESS_SPEC[0]:
+        import readiness
+        from correlations import _strict_rows
+        cutoff = (date_cls.fromisoformat(today) - timedelta(days=span)).isoformat()
+        r = readiness.compute()             # même calcul que l'anneau : le score du jour est le sien
+        readiness_rows = [row for row in _strict_rows("readiness_daily", "date, score", cutoff)
+                          if str(row.get("date"))[:10] != today]
+        if r.get("score") is not None:
+            readiness_rows.append({"date": today, "score": r["score"]})
+        components = build_components(r, {i["key"]: i for i in
+                                          pn.compute_normals(today, recovery, nutrition, today=today)["indicators"]})
+    out = compute_indicator(key, days, today, recovery, nutrition, target, readiness_rows)
+    if components is not None:
+        out["components"] = {"data": components}
 
     def advice():
         from health_advice import get_advice

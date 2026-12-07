@@ -83,7 +83,7 @@ class ComputeTests(unittest.TestCase):
 
     def test_unknown_key(self):
         with self.assertRaises(hi.UnknownIndicator):
-            self.run_("readiness")
+            self.run_("nope")
 
     def test_drivers_only_where_outcome(self):
         cs = [{"id": "a", "outcome": {"key": "hrv"}, "class": "piste"},
@@ -93,6 +93,51 @@ class ComputeTests(unittest.TestCase):
         self.assertEqual(([c["id"] for c in d["items"]], d["title"]), (["a"], "Ce qui fait bouger ta HRV"))
         self.assertEqual([c["id"] for c in hi.drivers_for("energy_pre", cs)["items"]], ["c"])
         self.assertEqual(hi.drivers_for("spo2", cs)["title"], "Ce qui fait bouger : SpO2")
+
+
+def readiness_rows(n=40, today=55.0):
+    rows = [{"date": _d(i), "score": 70.0 + (i % 4) * 2} for i in range(1, n)]
+    return rows + [{"date": TODAY, "score": today}]
+
+
+COMPONENTS = [
+    {"key": "hrv", "score": 40, "impact": -6.2, "side": "weighs", "flag": None,
+     "indicator": {"key": "hrv", "status": "below"}},
+    {"key": "acwr", "score": 75, "impact": 0.4, "side": "holds", "flag": None, "indicator": None},
+    {"key": "sleep_duration", "score": 80, "impact": 2.5, "side": "holds", "flag": None, "indicator": None},
+    {"key": "nutrition", "score": None, "impact": None, "side": None, "flag": None, "indicator": None},
+    {"key": "rhr", "score": 60, "impact": -0.3, "side": "weighs", "flag": None, "indicator": None},
+]
+
+
+class ReadinessTests(unittest.TestCase):
+    def test_series_and_today_row(self):
+        out = hi.compute_indicator("readiness", 30, TODAY, [], [], readiness_rows=readiness_rows())
+        self.assertEqual((out["name"], out["today"]["value_text"], out["today"]["status"]), ("Readiness", "55", "below"))
+        self.assertEqual(out["today"]["tone"], "unfavorable")
+        lo = int(out["today"]["normal_text"].split("–")[0])                       # écart sur les nombres affichés
+        self.assertEqual(out["today"]["delta_text"], f"{lo - 55} pts sous ta normale")
+        last = out["chart"]["series"][-1]
+        self.assertEqual(last["value"], 55.0)
+        self.assertLess(last["low"], last["mean"])
+
+    def test_no_history_never_invented(self):
+        out = hi.compute_indicator("readiness", 7, TODAY, [], [], readiness_rows=readiness_rows(n=5))
+        self.assertTrue(all(p["low"] is None for p in out["chart"]["series"]))
+        self.assertIsNone(out["today"]["delta_text"])
+
+    def test_components_all_in_server_phrases(self):
+        normals = {"hrv": {"key": "hrv", "value": 38.0, "unit": "ms", "status": "below",
+                           "normal": {"mean": 54.0, "sd": 2.0, "low": 52.0, "high": 56.0}}}
+        c = hi.build_components({"score": 55, "components": COMPONENTS}, normals)
+        self.assertEqual([i["key"] for i in c["items"]], ["hrv", "rhr", "sleep_duration", "acwr", "nutrition"])
+        texts = [i["text"] for i in c["items"]]
+        self.assertEqual(texts[0], health_today.component_phrase(COMPONENTS[0], normals))   # formateur de recovery
+        self.assertEqual(texts[0], "HRV 38 ms, sous ta normale (52–56 ms) : −6,2 pts")
+        self.assertEqual(texts[1], "FC repos : −0,3 pt")                                   # < 1 pt : gardé
+        self.assertEqual(texts[-1], "Nutrition : pas de donnée aujourd'hui")
+        empty = hi.build_components({"score": None, "why": "Fais ton check-in."}, {})
+        self.assertEqual((empty["items"], empty["empty_text"]), ([], "Fais ton check-in."))
 
 
 class RouteTests(unittest.TestCase):
@@ -132,6 +177,15 @@ class RouteTests(unittest.TestCase):
         with patch.object(db, "get_recovery_logs", side_effect=RuntimeError("down")):
             r = self.client.get("/api/health/indicator/hrv")
             self.assertEqual((r.status_code, r.get_json()["error"]), (503, "indicator_unavailable"))
+
+    def test_readiness_route(self):
+        with patch("readiness.compute", return_value={"score": 55, "components": COMPONENTS}), \
+             patch("correlations._strict_rows", return_value=readiness_rows(today=99.0)):
+            b = self.client.get("/api/health/indicator/readiness?days=7").get_json()
+        self.assertEqual((b["key"], b["today"]["value_text"]), ("readiness", "55"))     # score de compute(), pas la ligne stockée
+        self.assertEqual(len(b["components"]["data"]["items"]), 5)
+        self.assertEqual(b["drivers"]["data"]["items"], [])
+        self.assertNotIn("components", self.client.get("/api/health/indicator/hrv").get_json())
 
     def test_advice_or_drivers_failure_isolated(self):
         with patch("correlations.get_correlations", side_effect=RuntimeError("down")):

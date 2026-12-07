@@ -34,6 +34,7 @@ _TONE = {
     "hr_morning": ("favorable", "unfavorable"), "hr_evening": ("favorable", "unfavorable"),
     "steps": ("unfavorable", "favorable"), "energy_pre": ("unfavorable", "favorable"),
     "fatigue_perceived": ("favorable", "unfavorable"),
+    "readiness": ("unfavorable", "favorable"),          # écran Indicateur (lot 6i)
 }
 
 
@@ -171,8 +172,11 @@ def _yesterday_target(today: str) -> dict | None:
 
 # ── Récupération ──────────────────────────────────────────────────────────────
 def component_phrase(c: dict, normals: dict[str, dict]) -> str:
-    """« HRV 38 ms, sous ta normale (42–58 ms) : −6,2 pts » ; sans mesure comparable : « Charge : +1,4 pt »."""
+    """« HRV 38 ms, sous ta normale (42–58 ms) : −6,2 pts » ; sans mesure comparable : « Charge : +1,4 pt » ;
+    module sans donnée aujourd'hui (impact None) : « Nutrition : pas de donnée aujourd'hui »."""
     label = _MODULE_LABEL.get(c["key"], c["key"])
+    if c.get("impact") is None:
+        return f"{label} : pas de donnée aujourd'hui"
     ind_key = (c.get("indicator") or {}).get("key")
     ind = normals.get(ind_key) if ind_key else None
     if ind and ind["value"] is not None and ind["normal"] is not None and ind["status"]:
