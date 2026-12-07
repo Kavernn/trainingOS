@@ -38,9 +38,11 @@ def get_morning_brief():
 
     # Planning illisible → brief quand même (readiness complète), séance null + raison :
     # aucune séance ni intensité inventée, pas de 500 pour un échec du planning seul.
-    today = intensity = session_error = None
+    today = intensity = session_error = training = None
     try:
-        today = day_kind(get_today_date())["planned_morning"] or "Repos"
+        kind = day_kind(get_today_date())
+        today = kind["planned_morning"] or "Repos"
+        training = kind["is_training_day"]
         intensity = _intensity(today)
     except Exception as e:
         logger.warning("morning_brief : planning illisible : %s", e)
@@ -84,6 +86,8 @@ def get_morning_brief():
         "session_error":         session_error,   # null sauf planning illisible (session_today null)
         "recommendation":        rec,      # "go" | "go_caution" | "defer" | "unknown" (readiness absente)
         "message":               msg,
+        # Lot 5f C5 : titre, bouton et ton de l'écran du matin rédigés ici (l'app n'écrit rien).
+        **reveal_texts(rec, training),
         "adjustments":           [],       # plus de drapeaux d'Équilibre de vie
         # Nouveaux champs (lot 5b) — textes identiques à /api/health/today recovery.
         "readiness_score":       recovery.get("score") if recovery else None,
@@ -99,6 +103,25 @@ def get_morning_brief():
 
 
 _RECOMMENDATION = {"go": "go", "moderate": "go_caution", "rest": "defer"}
+
+_START_DAY = "Commencer ma journée"
+
+
+def reveal_texts(recommendation: str, training_day: bool | None) -> dict:
+    """Titre + bouton de l'écran du matin, et reveal_kind (go | caution | rest | unknown) pour
+    l'icône et la couleur. Jour de repos (day_kind) → titre de repos, jamais « Partir au combat » ;
+    planning illisible (training_day None) → bouton neutre."""
+    if training_day is False:
+        return {"reveal_kind": "rest", "title": "Jour de repos", "cta": _START_DAY}
+    if recommendation == "defer":
+        return {"reveal_kind": "rest", "title": "Repos conseillé", "cta": _START_DAY}
+    if recommendation == "go":
+        return {"reveal_kind": "go", "title": "Journée optimale",
+                "cta": "Partir au combat" if training_day else _START_DAY}
+    if recommendation == "go_caution":
+        return {"reveal_kind": "caution", "title": "Forme correcte",
+                "cta": "Y aller sans forcer" if training_day else _START_DAY}
+    return {"reveal_kind": "unknown", "title": "Données insuffisantes", "cta": _START_DAY}
 
 
 def _evaluate(recovery: dict | None) -> tuple[str, str]:

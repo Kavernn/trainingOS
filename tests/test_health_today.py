@@ -138,6 +138,8 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual(brief["readiness_holds"], rec["holds"])
         self.assertEqual((brief["readiness_score"], brief["readiness_verdict"]), (rec["score"], rec["verdict_label"]))
         self.assertEqual(brief["recommendation"], "go_caution")            # moderate
+        self.assertEqual((brief["reveal_kind"], brief["title"], brief["cta"]),
+                         ("caution", "Forme correcte", "Y aller sans forcer"))
         self.assertIn(rec["weighs"][0], brief["message"])
         self.assertNotIn("Équilibre de vie", brief["message"])
 
@@ -158,6 +160,7 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertEqual((brief["readiness_score"], brief["readiness_weighs"]), (rec["score"], rec["weighs"]))
         for name in ("Push A", "Legs", "Repos"):
             self.assertNotIn(name, brief["message"])
+        self.assertEqual(brief["cta"], "Commencer ma journée")             # jour inconnu : bouton neutre
 
     def test_one_failing_section_does_not_erase_the_others(self):
         with patch.object(readiness, "compute", side_effect=RuntimeError("boom")):

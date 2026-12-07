@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
-from morning_brief import _evaluate
+from morning_brief import _evaluate, reveal_texts
 from routes.proactive_insights import _check_d1
 
 
@@ -24,6 +24,23 @@ class MorningBriefEvaluateTests(unittest.TestCase):
         rec, msg = _evaluate({"score": None, "verdict": None, "text": "Pas de HRV… fais ton check-in.",
                               "weighs": [], "holds": []})
         self.assertEqual((rec, msg), ("unknown", "Pas de HRV… fais ton check-in."))
+
+    def test_rest_day_never_says_partir_au_combat(self):
+        for rec in ("go", "go_caution", "defer", "unknown"):
+            t = reveal_texts(rec, False)
+            self.assertEqual((t["reveal_kind"], t["title"]), ("rest", "Jour de repos"), rec)
+            self.assertNotEqual(t["cta"], "Partir au combat")
+
+    def test_training_day_titles(self):
+        self.assertEqual(reveal_texts("go", True),
+                         {"reveal_kind": "go", "title": "Journée optimale", "cta": "Partir au combat"})
+        self.assertEqual(reveal_texts("go_caution", True)["reveal_kind"], "caution")
+        self.assertEqual(reveal_texts("defer", True)["title"], "Repos conseillé")
+        self.assertEqual(reveal_texts("unknown", True)["reveal_kind"], "unknown")
+
+    def test_unreadable_planning_keeps_neutral_button(self):
+        for rec in ("go", "go_caution", "defer", "unknown"):
+            self.assertEqual(reveal_texts(rec, None)["cta"], "Commencer ma journée", rec)
 
     def test_verdict_mapping(self):
         for verdict, expected in (("go", "go"), ("moderate", "go_caution"), ("rest", "defer")):
