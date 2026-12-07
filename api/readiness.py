@@ -934,8 +934,10 @@ _INSUFFICIENT_WHY = "Pas de HRV, FC repos, sommeil ni ressenti aujourd'hui — f
 def compute() -> dict:
     """Compute and return the full readiness payload."""
     now    = _time.time()
+    day    = _today_mtl()
     cached = _CACHE.get("result")
-    if cached and (now - cached["ts"]) < READINESS_CACHE_TTL_SECONDS:
+    # Résultat d'un autre jour (Montréal) jamais servi, même dans les 5 min après minuit.
+    if cached and cached.get("day") == day and (now - cached["ts"]) < READINESS_CACHE_TTL_SECONDS:
         return cached["data"]
 
     try:
@@ -1096,7 +1098,7 @@ def compute() -> dict:
         except Exception as e:
             logger.warning("readiness_daily persist failed for %s: %s", target_date, e)
 
-        _CACHE["result"] = {"data": data, "ts": now}
+        _CACHE["result"] = {"data": data, "ts": now, "day": day}
         return data
 
     except Exception as e:

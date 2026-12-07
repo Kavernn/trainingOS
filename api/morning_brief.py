@@ -30,8 +30,10 @@ def _intensity(session):
 
 def get_morning_brief():
     now    = _time.time()
+    day    = get_today_date()
     cached = _CACHE.get("result")
-    if cached and (now - cached["ts"]) < _CACHE_TTL:
+    # Brief d'un autre jour (Montréal) jamais servi, même dans les 5 min après minuit.
+    if cached and cached.get("day") == day and (now - cached["ts"]) < _CACHE_TTL:
         return cached["data"]
 
     # Planning illisible → brief quand même (readiness complète), séance null + raison :
@@ -92,7 +94,7 @@ def get_morning_brief():
         "meditation_yesterday":  meditation_yesterday,
         "engagement_streak":     engagement_streak,
     }
-    _CACHE["result"] = {"data": result, "ts": now}
+    _CACHE["result"] = {"data": result, "ts": now, "day": day}
     return result
 
 

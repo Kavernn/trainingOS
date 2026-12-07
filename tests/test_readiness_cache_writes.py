@@ -65,7 +65,7 @@ class ReadinessTTLTests(unittest.TestCase):
         import readiness as r
         self.assertEqual(r.READINESS_CACHE_TTL_SECONDS, 300)
         r.invalidate_cache()
-        r._CACHE["result"] = {"data": {"score": 70, "cached": True}, "ts": 1_000.0}
+        r._CACHE["result"] = {"data": {"score": 70, "cached": True}, "ts": 1_000.0, "day": r._today_mtl()}
         with patch.object(r._time, "time", return_value=1_000.0 + 299):
             self.assertTrue(r.compute().get("cached"))      # encore valide
         with patch.object(r._time, "time", return_value=1_000.0 + 301), \
