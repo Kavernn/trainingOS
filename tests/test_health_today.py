@@ -111,7 +111,15 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertTrue(items["proteines"]["status_text"].endswith("de ta cible"))
 
     def test_schema_version_served(self):
-        self.assertEqual(self.get()["schema"], 2)
+        self.assertEqual(self.get()["schema"], 3)
+
+    def test_missing_data_written_by_server(self):
+        with patch.object(db, "get_nutrition_daily_full", return_value=nutrition(yesterday=None)):
+            missing = self.get()["advice"]["data"]["missing_data"]
+        self.assertIn({"code": "meals_yesterday", "text": "Repas d'hier non saisis", "action": "meals"}, missing)
+        for m in missing:
+            self.assertEqual(set(m), {"code", "text", "action"})
+            self.assertTrue(m["text"])
 
     def test_morning_brief_without_life_balance_and_same_texts(self):
         import morning_brief

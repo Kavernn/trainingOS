@@ -110,8 +110,15 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
 _ON_TARGET = {"calories", "proteines"}
 # Version du contenu de /api/health/today : à incrémenter à chaque changement de champs ou de
 # textes. L'app refuse un cache dont le schema diffère (pas de seed d'un autre format).
-SCHEMA = 2
+SCHEMA = 3
 ADVICE_EMPTY_TEXT = "Rien à signaler : aucun écart défavorable aujourd'hui."
+# Données manquantes rédigées : code (health_advice) → texte affiché tel quel + action de l'app
+# (None = pas de bouton). Code inconnu → KeyError → section advice en erreur explicite.
+MISSING_DATA = {
+    "meals_yesterday":  ("Repas d'hier non saisis", "meals"),
+    "checkin_today":    ("Check-in du matin non fait", "checkin"),
+    "nutrition_target": ("Cible nutritionnelle non définie", None),
+}
 
 
 def target_item(item: dict, target: float | None) -> dict:
@@ -262,6 +269,8 @@ def get_today() -> dict:
         a = get_advice()
         out = {k: a[k] for k in ("advice", "missing_data", "training_today", "correlations_available")}
         out["advice_empty_text"] = ADVICE_EMPTY_TEXT    # affiché tel quel quand advice est vide
+        out["missing_data"] = [{"code": c, "text": MISSING_DATA[c][0], "action": MISSING_DATA[c][1]}
+                               for c in a["missing_data"]]
         return out
 
     def energy_section():
