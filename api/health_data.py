@@ -11,7 +11,6 @@ Ce module fusionne ces sources en un objet quotidien unifié sans créer de
 nouvelles clés de stockage (agrégation à la volée).
 
 Endpoints exposés dans index.py :
-  GET /api/health/daily_summary?date=YYYY-MM-DD
   GET /api/health/weekly_summary?days=7
 """
 from __future__ import annotations

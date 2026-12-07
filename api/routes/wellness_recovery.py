@@ -119,17 +119,6 @@ def api_delete_recovery():
     return jsonify({"ok": True})
 
 
-@wellness_recovery_bp.route("/api/health/daily_summary")
-def api_health_daily_summary():
-    """
-    Résumé santé unifié pour un jour donné.
-    ?date=YYYY-MM-DD  (défaut : aujourd'hui)
-    """
-    from health_data import get_daily_health_summary
-    target_date = request.args.get("date")
-    return jsonify(get_daily_health_summary(target_date))
-
-
 @wellness_recovery_bp.route("/api/health/normals")
 def api_health_normals():
     """« Ta normale » de chaque indicateur pour une date (personal_normals).

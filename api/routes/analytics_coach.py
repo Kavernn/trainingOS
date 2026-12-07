@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 import logging
 import time
 from utils import _today_mtl, _now_mtl
-from session_names import canonical_session_name
 
 logger = logging.getLogger("trainingos")
 
@@ -122,103 +121,6 @@ def api_insights_correlations():
         logger.error("insights/correlations : lecture impossible : %s", e)
         return jsonify({"error": "correlations_unavailable",
                         "message": "Données illisibles — corrélations non calculées, réessaie."}), 503
-
-
-@analytics_coach_bp.route("/api/smart_day")
-def api_smart_day():
-    """
-    Returns a session recommendation for today based on:
-    - Recovery score (from today's recovery log)
-    - HRV trend
-    - Days since last session of each type
-    - ACWR load ratio
-    """
-    from health_data import get_daily_health_summary
-    from acwr import calc_acwr
-    import db as _db
-    from datetime import date as date_cls, timedelta
-
-    today = date_cls.fromisoformat(_today_mtl()).isoformat()
-    summary      = get_daily_health_summary(today)
-    recovery     = summary.get("recovery_score")      # 0–100
-    hrv          = summary.get("hrv")
-    resting_hr   = summary.get("resting_heart_rate")
-
-    sessions_raw = _db.get_workout_sessions(limit=30)
-    sessions_by_type: dict[str, int] = {}  # session_type → days since last
-    for s in sessions_raw:
-        stype = s.get("session_type") or "morning"
-        sname = canonical_session_name(s.get("session_name")) or stype
-        d = s.get("date")
-        if not d:
-            continue
-        try:
-            delta = (date_cls.fromisoformat(_today_mtl()) - date_cls.fromisoformat(str(d))).days
-        except ValueError:
-            continue
-        if sname not in sessions_by_type or delta < sessions_by_type[sname]:
-            sessions_by_type[sname] = delta
-
-    days_rest = min(sessions_by_type.values(), default=7)
-
-    try:
-        acwr_data = calc_acwr()
-        acwr = acwr_data.get("acwr")
-    except Exception:
-        acwr = None
-
-    if recovery is not None:
-        score = recovery  # 0–100
-    else:
-        score = 50.0
-
-    if hrv is not None:
-        if hrv >= 60:   score = min(100, score + 10)
-        elif hrv < 30:  score = max(0,   score - 15)
-
-    if acwr is not None and acwr > 1.5:
-        score = max(0, score - 20)
-
-    if score >= 70:
-        intensity  = "normale"
-        confidence = round(min(0.95, 0.70 + score / 1000), 2)
-        if days_rest == 0:
-            reason = "Récupération optimale — séance normale recommandée."
-        else:
-            reason = f"Récupération optimale ({int(score)}/100) — c'est le moment de pousser."
-        cta = "💪 Entraîne-toi"
-    elif score >= 50:
-        intensity  = "réduite"
-        confidence = round(min(0.85, 0.55 + score / 1000), 2)
-        reason = f"Récupération modérée ({int(score)}/100) — privilégie un volume réduit ou technique."
-        cta = "🟡 Volume réduit"
-    elif days_rest >= 3:
-        intensity  = "normale"
-        confidence = 0.60
-        reason = f"Récupération faible ({int(score)}/100) mais {days_rest} jours sans séance — écoute ton corps."
-        cta = "⚠️ Léger ou repos"
-    else:
-        intensity  = "repos"
-        confidence = round(min(0.90, 0.65 + (100 - score) / 200), 2)
-        reason = f"Récupération insuffisante ({int(score)}/100) — repos actif ou mobilité."
-        cta = "😴 Repos recommandé"
-
-    suggested_session: str | None = None
-    if intensity != "repos" and sessions_by_type:
-        suggested_session = max(sessions_by_type, key=lambda k: sessions_by_type[k])
-
-    return jsonify({
-        "intensity":          intensity,
-        "confidence":         confidence,
-        "reason":             reason,
-        "cta":                cta,
-        "recovery_score":     recovery,
-        "hrv":                hrv,
-        "resting_hr":         resting_hr,
-        "acwr":               acwr,
-        "days_since_session": days_rest,
-        "suggested_session":  suggested_session,
-    })
 
 
 _weekly_report_cache: dict = {}
