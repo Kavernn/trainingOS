@@ -163,14 +163,34 @@ final class APIModelsTests: XCTestCase {
     @MainActor
     func testMorningRevealIsNeutralWithoutRealRecommendation() {
         for missing in [nil, "unknown", "bizarre", ""] as [String?] {
-            let r = MorningRevealView.reveal(for: missing)
-            XCTAssertEqual(r.title, "Données insuffisantes", "\(String(describing: missing))")
-            XCTAssertNotEqual(r.icon, "moon.zzz.fill")
+            XCTAssertEqual(MorningRevealView.reveal(kind: missing).icon, "questionmark.circle", "\(String(describing: missing))")
         }
-        XCTAssertEqual(MorningRevealView.reveal(for: "defer").title, "Journée de repos")
-        XCTAssertEqual(MorningRevealView.reveal(for: "go").title, "Journée optimale")
-        XCTAssertEqual(MorningRevealView.reveal(for: "go_caution").title, "Forme correcte")
-        XCTAssertEqual(MorningRevealView.reveal(for: "reduce").title, "Intensité réduite")
+        XCTAssertEqual(MorningRevealView.reveal(kind: "rest").icon, "moon.zzz.fill")
+        XCTAssertEqual(MorningRevealView.reveal(kind: "go").icon, "bolt.fill")
+        XCTAssertEqual(MorningRevealView.reveal(kind: "caution").icon, "tortoise.fill")
+    }
+
+    /// Lot 5f C5 : la carte Bonsoir lit health_today ; toute mutation qui invalide la readiness l'invalide aussi.
+    func testHealthTodayInvalidatedWithReadiness() {
+        for c in [CacheInvalidation.recoveryLogged, .wearableSynced, .nutritionLogged, .profileUpdated] {
+            XCTAssertTrue(c.keys.contains("readiness"))
+            XCTAssertTrue(c.keys.contains("health_today"), "\(c)")
+        }
+    }
+
+    /// Lot 5f C5 : titre, bouton et ton viennent du brief (réponse réelle d'un jour de repos).
+    func testMorningBriefTitleAndButtonFromServer() throws {
+        let json = #"""
+        {"date":"2026-12-07","session_today":"Repos","session_intensity":"moderate","session_error":null,
+         "recommendation":"go","message":"Prêt — récupération 79.","adjustments":[],"readiness_score":79,
+         "readiness_verdict":"Prêt","readiness_weighs":[],"readiness_holds":[],
+         "reveal_kind":"rest","title":"Jour de repos","cta":"Commencer ma journée"}
+        """#
+        let b = try JSONDecoder().decode(MorningBriefData.self, from: Data(json.utf8))
+        XCTAssertEqual(b.revealKind, "rest")
+        XCTAssertEqual(b.title, "Jour de repos")
+        XCTAssertEqual(b.cta, "Commencer ma journée")
+        XCTAssertNotEqual(b.cta, "Partir au combat")
     }
 
     @MainActor
@@ -451,8 +471,10 @@ final class APIModelsTests: XCTestCase {
 
     @MainActor
     func testHeroAsksForCheckInOnlyWhenReadinessHasNoScore() throws {
-        let empty = try JSONDecoder().decode(ReadinessResponse.self, from: Self.readinessJSON(score: "null", verdict: "null"))
-        let scored = try JSONDecoder().decode(ReadinessResponse.self, from: Self.readinessJSON(score: "72", verdict: "\"go\""))
+        let scored = try XCTUnwrap(try healthToday().recovery.value)               // score 86
+        let none: [String: Any] = ["score": NSNull(), "verdict": NSNull(), "weighs": [Any](), "holds": [Any](),
+                                   "reason": "no_core_signal", "text": "Pas de HRV… fais ton check-in."]
+        let empty = try XCTUnwrap(try healthToday { $0["recovery"] = ["data": none] }.recovery.value)
         XCTAssertTrue(DashboardHeroState.needsCheckIn(empty))
         XCTAssertFalse(DashboardHeroState.needsCheckIn(scored))
         XCTAssertFalse(DashboardHeroState.needsCheckIn(nil))   // chargement / erreur : pas d'invitation

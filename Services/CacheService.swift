@@ -56,6 +56,8 @@ final class CacheService {
         // Readiness : 5 min, aligné sur READINESS_CACHE_TTL_SECONDS (api/readiness.py, build 3b).
         // Check-in, séance terminée et tirer-pour-rafraîchir la relisent sans cache (build 3a).
         "readiness":          5 * 60,
+        // Agrégat Santé (score + normales), lu par la carte Bonsoir : même fraîcheur que readiness.
+        "health_today":       5 * 60,
         "readiness_history":  30 * 60,   // points quotidiens : 30 min suffisent
         "cardio_data":        30 * 60,
         "acwr":               60 * 60,

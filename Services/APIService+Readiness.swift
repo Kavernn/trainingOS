@@ -102,6 +102,14 @@ extension APIService {
         return try APIService.decoder.decode(HealthToday.self, from: data)
     }
 
+    /// Carte Bonsoir (lot 5f C5) : otherDay = date du résultat quand il vient d'un autre jour (réseau KO).
+    func fetchHealthTodayDated(forceRefresh: Bool = false) async throws -> (today: HealthToday, otherDay: Date?) {
+        let url = try buildURL(path: "/api/health/today")
+        let (data, otherDay) = try await fetchWithCacheDated(url: url, key: Self.healthTodayCacheKey,
+                                                             forceRefresh: forceRefresh)
+        return (try APIService.decoder.decode(HealthToday.self, from: data), otherDay)
+    }
+
     func fetchReadinessHistory(days: Int = 14, forceRefresh: Bool = false) async throws -> [ReadinessHistoryPoint] {
         let url  = try buildURL(path: "/api/readiness/history",
                                 queryItems: [URLQueryItem(name: "days", value: String(days))])

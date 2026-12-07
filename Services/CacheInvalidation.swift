@@ -97,7 +97,7 @@ enum CacheInvalidation {
         case .deloadApplied:
             return ["seance_data", "dashboard", "morning_brief"]
         case .recoveryLogged:
-            return ["recovery_data", "hrv_analysis", "readiness", "morning_brief",
+            return ["recovery_data", "hrv_analysis", "readiness", "health_today", "morning_brief",
                     "overtraining_risk"]
         case .pssSubmitted:
             return ["pss_history", "pss_check_due_full", "morning_brief"]
@@ -126,7 +126,7 @@ enum CacheInvalidation {
             return ["seance_data", "seance_soir_data"]
         case .wearableSynced:
             return ["recovery_data", "cardio_data", "hrv_analysis",
-                    "sleep_history", "sleep_today", "sleep_stats", "readiness", "morning_brief",
+                    "sleep_history", "sleep_today", "sleep_stats", "readiness", "health_today", "morning_brief",
                     "overtraining_risk"]
         case .ritualActioned:
             return ["ritual_today", "ritual_streak", "morning_brief"]
@@ -155,7 +155,7 @@ enum CacheInvalidation {
         case .plateauDismissed:
             return ["plateau_alerts"]
         case .nutritionLogged:
-            return ["nutrition_data", "dashboard", "readiness", "morning_brief"]
+            return ["nutrition_data", "dashboard", "readiness", "health_today", "morning_brief"]
         case .cardioLogged:
             return ["cardio_data", "cardio_metrics", "streak_data"]
         case .energyLogged:
@@ -163,7 +163,7 @@ enum CacheInvalidation {
         case .dashboardInvalidated:
             return ["dashboard"]
         case .profileUpdated:
-            return ["profil_data", "dashboard", "readiness", "morning_brief"]
+            return ["profil_data", "dashboard", "readiness", "health_today", "morning_brief"]
         }
     }
 

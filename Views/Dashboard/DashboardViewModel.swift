@@ -57,6 +57,7 @@ final class P2State: @unchecked Sendable {
     var deload: DeloadReport? = nil
     var moodDue: MoodDueStatus? = nil
     var morningBrief: MorningBriefData? = nil
+    var morningBriefOtherDay: Date? = nil
     var morningBriefFailed = false
     var todayRecovery: RecoveryEntry? = nil
     var hrvAnalysis: HRVAnalysis? = nil
@@ -74,6 +75,8 @@ final class P2State: @unchecked Sendable {
 
 final class P3State: @unchecked Sendable {
     var readinessData: ReadinessResponse? = nil
+    var healthToday: HealthToday? = nil
+    var healthTodayOtherDay: Date? = nil
     var streakData: StreakResponse? = nil
     var warRoomEnabled: Bool?
     var warRoomHasResult: Bool?
@@ -86,7 +89,7 @@ enum DashboardDayField: Sendable {
 }
 
 enum DashboardAnalyticsField: Sendable {
-    case readiness, streak, tonnage, warRoomConfig, warRoomStatus, effects
+    case readiness, healthToday, streak, tonnage, warRoomConfig, warRoomStatus, effects
 }
 
 // MARK: - DashboardSignalEngine
@@ -193,6 +196,10 @@ final class DashboardViewModel: ObservableObject {
     @Published var deload: DeloadReport?
     @Published var moodDue: MoodDueStatus?
     @Published var morningBrief: MorningBriefData?
+    @Published var morningBriefOtherDay: Date?          // brief d'un autre jour servi faute de réseau
+    // Carte Bonsoir (lot 5f C5) : score, verdict et normales du serveur, comme l'écran Santé.
+    @Published var healthToday: HealthToday?
+    @Published var healthTodayOtherDay: Date?
     @Published var todayRecovery: RecoveryEntry?
     @Published var readinessData: ReadinessResponse?
     @Published var dailyPattern: PatternEntry?
@@ -423,6 +430,7 @@ final class DashboardViewModel: ObservableObject {
         let program = APIService.shared.dashboardPlan?.programme.active_program_id
         if publishedProgram != program || publishedDate != today {
             deload = nil; moodDue = nil; morningBrief = nil; todayRecovery = nil
+            morningBriefOtherDay = nil; healthToday = nil; healthTodayOtherDay = nil
             readinessData = nil; ritualToday = nil; hrvAnalysis = nil
             resetMacroInputs()
             todayNutritionType = nil; cardioToday = nil
@@ -471,7 +479,10 @@ final class DashboardViewModel: ObservableObject {
                 return (.moodDue, 0)
             }
             group.addTask { @MainActor in
-                do { p2.morningBrief = try await APIService.shared.fetchMorningBrief(); return (.morningBrief, 0) }
+                do {
+                    (p2.morningBrief, p2.morningBriefOtherDay) = try await APIService.shared.fetchMorningBriefDated()
+                    return (.morningBrief, 0)
+                }
                 catch is CancellationError { return (.morningBrief, 0) }
                 catch let error as URLError where error.code == .cancelled { return (.morningBrief, 0) }
                 catch {
@@ -575,7 +586,7 @@ final class DashboardViewModel: ObservableObject {
                 case .moodDue:
                     if let value = p2.moodDue { moodDue = value }
                 case .morningBrief:
-                    if let value = p2.morningBrief { morningBrief = value }
+                    if let value = p2.morningBrief { morningBrief = value; morningBriefOtherDay = p2.morningBriefOtherDay }
                     let failed = p2.morningBriefFailed && morningBrief == nil
                     if morningBriefFailed != failed { morningBriefFailed = failed }
                 case .recovery:
@@ -620,6 +631,17 @@ final class DashboardViewModel: ObservableObject {
                         return r
                     }
                     return .readiness
+                }
+                group.addTask { @MainActor in
+                    do {
+                        let (t, otherDay) = try await APIService.shared.fetchHealthTodayDated(forceRefresh: forced)
+                        guard self.canPublish(contextVersion, today: today) else { return .healthToday }
+                        p3.healthToday = t
+                        p3.healthTodayOtherDay = otherDay
+                    } catch {
+                        if LoadError.from(error) != nil { self.logger.error("fetchHealthToday: \(error, privacy: .public)") }
+                    }
+                    return .healthToday
                 }
                 group.addTask { @MainActor in
                     await self.streakState.load {
@@ -707,6 +729,8 @@ final class DashboardViewModel: ObservableObject {
                 switch field {
                 case .readiness:
                     if let value = p3.readinessData { readinessData = value }
+                case .healthToday:
+                    if let value = p3.healthToday { healthToday = value; healthTodayOtherDay = p3.healthTodayOtherDay }
                 case .streak:
                     if let value = p3.streakData { streakData = value }
                 case .tonnage:
@@ -753,7 +777,7 @@ final class DashboardViewModel: ObservableObject {
     func refreshMorningBrief() async {
         morningBriefFailed = false
         do {
-            morningBrief = try await APIService.shared.fetchMorningBrief()
+            (morningBrief, morningBriefOtherDay) = try await APIService.shared.fetchMorningBriefDated()
         } catch is CancellationError {
             return
         } catch let error as URLError where error.code == .cancelled {

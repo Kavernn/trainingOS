@@ -1,24 +1,26 @@
 import SwiftUI
 import UIKit
 
-// Hero State — salutation + ring readiness (verdictAccent) + HRV + sommeil +
-// streak relogé + phrase de synthèse (readiness.why). Remplace l'ancien
-// DashboardReadinessHero. Source unique par domaine, états vides honnêtes.
+// Hero State — salutation (locale) + anneau, verdict, HRV, sommeil et phrase, tous rédigés
+// par le serveur (lot 5f C5) : section recovery et normales de /api/health/today, message du
+// brief. Mêmes textes que l'écran Santé ; aucun calcul ni texte de valeur local.
 
 struct DashboardHeroState: View {
     @AppStorage(HeroMoodPreference.storageKey) private var heroMoodRawValue = HeroMoodPreference.currentRawValue
 
-    let readiness: ReadinessResponse?
-    let hrvAnalysis: HRVAnalysis?
-    let recovery: RecoveryEntry?
+    let recovery: HealthTodayRecovery?
+    let hrv: HealthNormalItem?           // normale « hrv » : value_text + status_text
+    let sleep: HealthNormalItem?         // normale « sleep_hours »
+    let message: String?                 // brief.message
+    let offlineLabel: String?            // « Données d'hier — hors ligne » (cache d'un autre jour)
     let weeklyStreak: Int
     let userName: String?
     var onRingTap: () -> Void = {}
     var onCheckIn: () -> Void = {}
 
-    /// Readiness reçue mais sans score (aucun signal du jour) → invitation au check-in.
-    static func needsCheckIn(_ readiness: ReadinessResponse?) -> Bool {
-        readiness != nil && readiness?.score == nil
+    /// Récupération reçue mais sans score (aucun signal du jour) → invitation au check-in.
+    static func needsCheckIn(_ recovery: HealthTodayRecovery?) -> Bool {
+        recovery != nil && recovery?.score == nil
     }
 
     // MARK: Salutation
@@ -39,28 +41,10 @@ struct DashboardHeroState: View {
 
     // MARK: Ring readiness
     private var ringProgress: Double {
-        guard let s = readiness?.score else { return 0 }
+        guard let s = recovery?.score else { return 0 }
         return Double(s) / 100.0
     }
-    private var ringColor: Color { Color.verdictAccent(readiness?.verdict) }
-
-    // MARK: HRV bloc
-    private var hrvValue: String {
-        guard let ms = hrvAnalysis?.todayRmssd else { return "—" }
-        return "HRV \(Int(ms)) ms"
-    }
-    private var hrvDeltaLabel: String {
-        guard let score = hrvAnalysis?.hrvScore else { return "—" }
-        let delta = Int(score - 100)
-        let sign = delta >= 0 ? "+" : "-"
-        return "\(sign)\(abs(delta))% vs ta moyenne 7 j"
-    }
-
-    // MARK: Sommeil bloc
-    private var sleepValue: String {
-        guard let h = recovery?.sleepHours else { return "—" }
-        return String(format: "%.1f h", h)
-    }
+    private var ringColor: Color { Color.verdictAccent(recovery?.verdict) }
 
     private var moodImage: UIImage? {
         let normalizedRawValue = HeroMoodPreference.normalizedRawValue(heroMoodRawValue)
@@ -83,18 +67,18 @@ struct DashboardHeroState: View {
                 Button(action: onRingTap) {
                     ProgressRing(progress: ringProgress, color: ringColor, size: 64, lineWidth: 7,
                                  backgroundColor: Color.appTextPrimary.opacity(0.35)) {
-                        Text(readiness?.score.map(String.init) ?? "—")
+                        Text(recovery?.score.map(String.init) ?? "—")
                             .font(.appHeadline.weight(.bold))
-                            .foregroundColor(readiness?.score == nil ? .appTextSecondary : .appTextPrimary)
+                            .foregroundColor(recovery?.score == nil ? .appTextSecondary : .appTextPrimary)
                     }
                 }
                 .buttonStyle(.plain)
-                .disabled(readiness == nil)
-                .accessibilityLabel(readiness?.score.map { "Readiness \($0) sur 100, détails" } ?? "Readiness indisponible, détails")
+                .disabled(recovery == nil)
+                .accessibilityLabel(recovery?.score.map { "Récupération \($0) sur 100, détails" } ?? "Récupération indisponible, détails")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(readiness?.verdictLabel ?? "—")
+                    Text(recovery?.verdictLabel ?? "—")
                         .font(.appHeadline.weight(.bold))
-                        .foregroundColor(readiness?.verdict == nil ? .appTextSecondary
+                        .foregroundColor(recovery?.verdict == nil ? .appTextSecondary
                                          : (Self.isSurgicalTheme ? .appTextPrimary : ringColor))
                     if weeklyStreak > 0 {
                         Label(weeklyStreak == 1 ? "1 semaine" : "\(weeklyStreak) semaines", systemImage: "flame.fill")
@@ -106,18 +90,23 @@ struct DashboardHeroState: View {
             }
 
             HStack(spacing: 16) {
-                statCell(icon: "waveform.path.ecg", value: hrvValue, label: hrvDeltaLabel)
-                // Durée seule : le jugement sur le sommeil vient de la phrase serveur (une seule règle).
-                statCell(icon: "moon.zzz.fill", value: sleepValue, label: nil)
+                statCell(icon: "waveform.path.ecg", value: hrv?.valueText ?? "—", label: hrv?.statusText)
+                statCell(icon: "moon.zzz.fill", value: sleep?.valueText ?? "—", label: sleep?.statusText)
                 Spacer(minLength: 0)
             }
 
-            if Self.needsCheckIn(readiness) {
+            if let offlineLabel {
+                Label(offlineLabel, systemImage: "wifi.slash")
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(Color.statusYellow)
+            }
+
+            if Self.needsCheckIn(recovery) {
                 PrimaryButton(title: "Fais ton check-in", icon: "checkmark.circle", size: .medium, action: onCheckIn)
             }
 
-            if let why = readiness?.why, !why.isEmpty {
-                Text(why)
+            if let message, !message.isEmpty {
+                Text(message)
                     .font(.appBody)
                     .foregroundColor(.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)

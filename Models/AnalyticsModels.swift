@@ -210,9 +210,14 @@ struct MorningBriefData: Codable {
     let readinessVerdict: String?
     let readinessWeighs: [String]?
     let readinessHolds: [String]?
+    // Lot 5f C5 : écran du matin rédigé par le serveur (day_kind). Absents (cache d'avant) → titre
+    // masqué, bouton neutre.
+    let title: String?
+    let cta: String?
+    let revealKind: String?          // "go" | "caution" | "rest" | "unknown" → icône et couleur
 
     enum CodingKeys: String, CodingKey {
-        case date, lss, recommendation, message, adjustments, flags, components
+        case date, lss, recommendation, message, adjustments, flags, components, title, cta
         case sessionToday     = "session_today"
         case sessionIntensity = "session_intensity"
         case sessionError     = "session_error"
@@ -222,6 +227,7 @@ struct MorningBriefData: Codable {
         case readinessVerdict = "readiness_verdict"
         case readinessWeighs  = "readiness_weighs"
         case readinessHolds   = "readiness_holds"
+        case revealKind       = "reveal_kind"
     }
 }
 

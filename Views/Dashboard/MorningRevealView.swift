@@ -44,19 +44,19 @@ struct MorningRevealView: View {
 
     private var todayStr: String { AppState.shared.todayStr }
 
-    private var accentColor: Color { Self.reveal(for: morningBrief?.recommendation).color }
-    private var icon: String { Self.reveal(for: morningBrief?.recommendation).icon }
-    private var title: String { Self.reveal(for: morningBrief?.recommendation).title }
+    private var accentColor: Color { Self.reveal(kind: morningBrief?.revealKind).color }
+    private var icon: String { Self.reveal(kind: morningBrief?.revealKind).icon }
+    /// Titre et bouton rédigés par le serveur (lot 5f C5) ; l'app n'écrit aucun verdict.
+    private var title: String? { morningBrief?.title }
+    private var cta: String { morningBrief?.cta ?? "Continuer" }
 
-    /// « Journée de repos » seulement pour `defer`. Absent / inconnu (ex. « unknown »
-    /// quand le LSS manque) → neutre : jamais un faux conseil de repos (build 2a).
-    static func reveal(for recommendation: String?) -> (title: String, icon: String, color: Color) {
-        switch recommendation {
-        case "go":         return ("Journée optimale", "bolt.fill", .statusGreen)
-        case "go_caution": return ("Forme correcte", "tortoise.fill", .appWarning)
-        case "reduce":     return ("Intensité réduite", "arrow.down.circle.fill", .statusOrange)
-        case "defer":      return ("Journée de repos", "moon.zzz.fill", .statusRed)
-        default:           return ("Données insuffisantes", "questionmark.circle", .appTextMuted)
+    /// Ton du serveur → icône et couleur seulement. Absent / inconnu → neutre (jamais un faux repos).
+    static func reveal(kind: String?) -> (icon: String, color: Color) {
+        switch kind {
+        case "go":      return ("bolt.fill", .statusGreen)
+        case "caution": return ("tortoise.fill", .appWarning)
+        case "rest":    return ("moon.zzz.fill", .forge)
+        default:        return ("questionmark.circle", .appTextMuted)
         }
     }
 
@@ -236,14 +236,16 @@ struct MorningRevealView: View {
                     }
 
                     VStack(spacing: 10) {
-                        Text(title.uppercased())
-                            .font(.appCaption.weight(.black))
-                            .tracking(3)
-                            .foregroundColor(accentColor.opacity(0.75))
+                        if let title {
+                            Text(title.uppercased())
+                                .font(.appCaption.weight(.black))
+                                .tracking(3)
+                                .foregroundColor(accentColor.opacity(0.75))
+                        }
 
                         // Planning illisible : « Séance indisponible » ; null sans erreur : rien.
                         if let session = brief.sessionToday {
-                            Text(session.isEmpty ? title : session)
+                            Text(session.isEmpty ? (title ?? "") : session)
                                 .font(.system(size: 30, weight: .black, design: .rounded))
                                 .foregroundColor(.appTextPrimary)
                         } else if brief.sessionError != nil {
@@ -292,7 +294,7 @@ struct MorningRevealView: View {
 
             if showButton {
                 Button(action: onDismiss) {
-                    Text("Partir au combat")
+                    Text(cta)
                         .font(.appBody.weight(.bold))
                         .foregroundColor(Color.appBg)
                         .frame(maxWidth: .infinity)

@@ -359,14 +359,28 @@ struct DashboardView: View {
 
     }
 
+    // Carte Bonsoir (lot 5f C5) : entrées sorties du view builder (type-check).
+    private var heroToday: HealthToday? { vm.hasCurrentDayContext ? vm.healthToday : nil }
+    private func heroNormal(_ key: String) -> HealthNormalItem? {
+        heroToday?.normals.value?.items.first { $0.key == key }
+    }
+    /// La plus ancienne des deux sources servies faute de réseau d'un autre jour.
+    private var heroOfflineLabel: String? {
+        guard vm.hasCurrentDayContext,
+              let day = [vm.healthTodayOtherDay, vm.morningBriefOtherDay].compactMap({ $0 }).min() else { return nil }
+        return OfflineDayLabel.text(savedAt: day)
+    }
+
     var appearanceBanner: some View {
             // 6 — Hero State (salutation, ring readiness, HRV, sommeil, streak hebdo, synthèse).
             // Build 3c : anneau → fiche readiness ; « Fais ton check-in » sans score ;
             // reste du hero → onglet Santé (tap + action VoiceOver).
             DashboardHeroState(
-                readiness:    vm.hasCurrentDayContext ? vm.readinessData : nil,
-                hrvAnalysis:  vm.hasCurrentDayContext ? vm.hrvAnalysis : nil,
-                recovery:     vm.hasCurrentDayContext ? vm.todayRecovery : nil,
+                recovery:     heroToday?.recovery.value,
+                hrv:          heroNormal("hrv"),
+                sleep:        heroNormal("sleep_hours"),
+                message:      vm.hasCurrentDayContext ? vm.morningBrief?.message : nil,
+                offlineLabel: heroOfflineLabel,
                 weeklyStreak: vm.hasCurrentDayContext ? (vm.streakData?.weeklyStreakCurrent ?? 0) : 0,
                 userName:     api.dashboard?.profile.name,
                 onRingTap:    { showReadinessSheet = true },
