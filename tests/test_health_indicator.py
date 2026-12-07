@@ -113,7 +113,7 @@ COMPONENTS = [
 class ReadinessTests(unittest.TestCase):
     def test_series_and_today_row(self):
         out = hi.compute_indicator("readiness", 30, TODAY, [], [], readiness_rows=readiness_rows())
-        self.assertEqual((out["name"], out["today"]["value_text"], out["today"]["status"]), ("Readiness", "55", "below"))
+        self.assertEqual((out["name"], out["today"]["value_text"], out["today"]["status"]), ("Récupération", "55", "below"))
         self.assertEqual(out["today"]["tone"], "unfavorable")
         lo = int(out["today"]["normal_text"].split("–")[0])                       # écart sur les nombres affichés
         self.assertEqual(out["today"]["delta_text"], f"{lo - 55} pts sous ta normale")
@@ -211,7 +211,9 @@ class RouteTests(unittest.TestCase):
             b = self.client.get("/api/health/indicator/readiness?days=7").get_json()
         self.assertEqual((b["key"], b["today"]["value_text"]), ("readiness", "55"))     # score de compute(), pas la ligne stockée
         self.assertEqual(len(b["components"]["data"]["items"]), 5)
-        self.assertEqual(b["drivers"]["data"]["items"], [])
+        self.assertNotIn("drivers", b)                                    # composants à la place
+        self.assertEqual(b["name"], "Récupération")
+        self.assertIn("drivers", self.client.get("/api/health/indicator/hrv").get_json())
         self.assertNotIn("components", self.client.get("/api/health/indicator/hrv").get_json())
 
     def test_advice_or_drivers_failure_isolated(self):

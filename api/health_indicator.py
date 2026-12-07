@@ -36,7 +36,7 @@ DRIVERS_EMPTY_TEXT = "Aucune corrélation trouvée pour l'instant."
 
 # Score readiness (lot 6i) : hors de « Comparé à ta normale », ouvert depuis l'anneau du Dashboard.
 # Série = readiness_daily ; normale = même calcul (30 j précédents, ≥ 14 j) que le verdict relatif.
-READINESS_SPEC = ("readiness", "Readiness", "", "readiness", False)
+READINESS_SPEC = ("readiness", "Récupération", "", "readiness", False)   # libellé de la carte Santé et du Dashboard
 COMPONENTS_EMPTY_TEXT = "Pas de score aujourd'hui."
 
 
@@ -216,5 +216,7 @@ def get_indicator(key: str, days: int) -> dict:
         return drivers_for(key, get_correlations()["correlations"])
 
     out["advice"] = _section("advice", advice)
-    out["drivers"] = _section("drivers", drivers)
+    # Readiness : exclue des corrélations par construction, ses composants tiennent ce rôle → pas de drivers.
+    if key != READINESS_SPEC[0]:
+        out["drivers"] = _section("drivers", drivers)
     return out
