@@ -108,6 +108,9 @@ def normal_item(ind: dict, on_yesterday: bool) -> dict:
 
 # Calories et protéines : jugées sur la CIBLE d'hier (même source que les conseils), pas sur la normale.
 _ON_TARGET = {"calories", "proteines"}
+# Version du contenu de /api/health/today : à incrémenter à chaque changement de champs ou de
+# textes. L'app refuse un cache dont le schema diffère (pas de seed d'un autre format).
+SCHEMA = 2
 ADVICE_EMPTY_TEXT = "Rien à signaler : aucun écart défavorable aujourd'hui."
 
 
@@ -266,6 +269,7 @@ def get_today() -> dict:
         return build_energy(energy.compute_energy_daily(today, strict=True))
 
     return {
+        "schema":   SCHEMA,
         "date":     today,
         "recovery": _section("recovery", recovery_section),
         "advice":   _section("advice", advice_section),

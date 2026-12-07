@@ -110,6 +110,9 @@ class HealthTodayRouteTests(unittest.TestCase):
         self.assertTrue(items["hrv"]["band_text"].startswith("normale "))     # autres lignes : normale
         self.assertTrue(items["proteines"]["status_text"].endswith("de ta cible"))
 
+    def test_schema_version_served(self):
+        self.assertEqual(self.get()["schema"], 2)
+
     def test_morning_brief_without_life_balance_and_same_texts(self):
         import morning_brief
         morning_brief.invalidate_cache()
