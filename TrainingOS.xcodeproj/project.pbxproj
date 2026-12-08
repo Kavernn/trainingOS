@@ -47,7 +47,6 @@
 		7674B3B36F2A226C98AE4815 /* TrainingOSUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D883D22AF81F48D1A03A9157 /* TrainingOSUITests.swift */; };
 		7A7D9979F59AAFF388833765 /* BudgetModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D9887CCB93891D19B6AA41 /* BudgetModels.swift */; };
 		7ACF294B2ADCEC68F9444BAC /* PatternModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E163D5411790B6DA5108E310 /* PatternModels.swift */; };
-		7EA2D26DEE90B553FCA9F265 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0692BAD378B2EFECD9C7F518 /* RecoveryView.swift */; };
 		848288DCA8A442D283353361 /* PRCelebrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BCB1E93F594E8EB37A9985 /* PRCelebrationView.swift */; };
 		85D803C4A27641218806BA3F /* EducationalCapsuleCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A04079C3AD4EE4B30B64C7 /* EducationalCapsuleCard.swift */; };
 		88AE06959F6C41BB819C117B /* NotificationCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178857F4F15844198720466F /* NotificationCenterView.swift */; };
@@ -190,12 +189,7 @@
 		PS000002PS000002PS000002 /* ProgressionSuggestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = PS000001PS000001PS000001 /* ProgressionSuggestion.swift */; };
 		PS000004PS000004PS000004 /* ProgressionSuggestionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = PS000003PS000003PS000003 /* ProgressionSuggestionsSheet.swift */; };
 		RH000002RH000002RH000002 /* RPEHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = RH000001RH000001RH000001 /* RPEHelper.swift */; };
-		RV0001RV0001RV0001RV0001 /* RecoveryRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0001RR0001RR0001RR0001 /* RecoveryRow.swift */; };
-		RV0003RV0003RV0003RV0003 /* RecoveryCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0003RR0003RR0003RR0003 /* RecoveryCharts.swift */; };
-		RV0004RV0004RV0004RV0004 /* RecoveryEmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0004RR0004RR0004RR0004 /* RecoveryEmptyState.swift */; };
 		RV0005RV0005RV0005RV0005 /* LogRecoverySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */; };
-		RV0006RV0006RV0006RV0006 /* WatchSyncBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0006RR0006RR0006RR0006 /* WatchSyncBannerView.swift */; };
-		RV0007RV0007RV0007RV0007 /* HRVAnalysisCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0007RR0007RR0007RR0007 /* HRVAnalysisCard.swift */; };
 		RV0008RV0008RV0008RV0008 /* RecoveryPerformanceBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */; };
 		SC000001SC000001SC000001 /* SelfCareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC000002SC000002SC000002 /* SelfCareView.swift */; };
 		SC0002SC0002SC0002SC0002 /* SessionChips.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC0001SC0001SC0001SC0001 /* SessionChips.swift */; };
@@ -291,7 +285,6 @@
 
 /* Begin PBXFileReference section */
 		058BA2E35BCC575568655DDC /* ExerciseViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExerciseViewModel.swift; sourceTree = "<group>"; };
-		0692BAD378B2EFECD9C7F518 /* RecoveryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecoveryView.swift; sourceTree = "<group>"; };
 		07D371C240AB1E744F76FA81 /* ErrorBannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ErrorBannerView.swift; sourceTree = "<group>"; };
 		07F5AB1A421041E59142D99A /* NutritionViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NutritionViewModel.swift; sourceTree = "<group>"; };
 		12186D7E0477FF4F0975C7DA /* RitualView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RitualView.swift; sourceTree = "<group>"; };
@@ -480,12 +473,7 @@
 		PS000001PS000001PS000001 /* ProgressionSuggestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionSuggestion.swift; sourceTree = "<group>"; };
 		PS000003PS000003PS000003 /* ProgressionSuggestionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionSuggestionsSheet.swift; sourceTree = "<group>"; };
 		RH000001RH000001RH000001 /* RPEHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RPEHelper.swift; sourceTree = "<group>"; };
-		RR0001RR0001RR0001RR0001 /* RecoveryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryRow.swift; sourceTree = "<group>"; };
-		RR0003RR0003RR0003RR0003 /* RecoveryCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryCharts.swift; sourceTree = "<group>"; };
-		RR0004RR0004RR0004RR0004 /* RecoveryEmptyState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryEmptyState.swift; sourceTree = "<group>"; };
 		RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogRecoverySheet.swift; sourceTree = "<group>"; };
-		RR0006RR0006RR0006RR0006 /* WatchSyncBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncBannerView.swift; sourceTree = "<group>"; };
-		RR0007RR0007RR0007RR0007 /* HRVAnalysisCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HRVAnalysisCard.swift; sourceTree = "<group>"; };
 		RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryPerformanceBanner.swift; sourceTree = "<group>"; };
 		SC000002SC000002SC000002 /* SelfCareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfCareView.swift; sourceTree = "<group>"; };
 		SC0001SC0001SC0001SC0001 /* SessionChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionChips.swift; sourceTree = "<group>"; };
@@ -1085,13 +1073,7 @@
 		EE494F72F21A4AAE1BCC94D5 /* Recovery */ = {
 			isa = PBXGroup;
 			children = (
-				0692BAD378B2EFECD9C7F518 /* RecoveryView.swift */,
-				RR0001RR0001RR0001RR0001 /* RecoveryRow.swift */,
-				RR0003RR0003RR0003RR0003 /* RecoveryCharts.swift */,
-				RR0004RR0004RR0004RR0004 /* RecoveryEmptyState.swift */,
 				RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */,
-				RR0006RR0006RR0006RR0006 /* WatchSyncBannerView.swift */,
-				RR0007RR0007RR0007RR0007 /* HRVAnalysisCard.swift */,
 				RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */,
 			);
 			path = Recovery;
@@ -1475,13 +1457,7 @@
 				E6F7A8B9C0D1E2F3A4B5C6D7 /* CardioActiveView.swift in Sources */,
 				A8B9C0D1E2F3A4B5C6D7E8F9 /* CardioSummaryView.swift in Sources */,
 				HC000001HC000001HC000001 /* EditHIITSheet.swift in Sources */,
-				7EA2D26DEE90B553FCA9F265 /* RecoveryView.swift in Sources */,
-				RV0001RV0001RV0001RV0001 /* RecoveryRow.swift in Sources */,
-				RV0003RV0003RV0003RV0003 /* RecoveryCharts.swift in Sources */,
-				RV0004RV0004RV0004RV0004 /* RecoveryEmptyState.swift in Sources */,
 				RV0005RV0005RV0005RV0005 /* LogRecoverySheet.swift in Sources */,
-				RV0006RV0006RV0006RV0006 /* WatchSyncBannerView.swift in Sources */,
-				RV0007RV0007RV0007RV0007 /* HRVAnalysisCard.swift in Sources */,
 				RV0008RV0008RV0008RV0008 /* RecoveryPerformanceBanner.swift in Sources */,
 				9E8ED6F12F56136AE817562F /* HealthKitService.swift in Sources */,
 				AA1100032F5D98BA002AE470 /* NetworkMonitor.swift in Sources */,

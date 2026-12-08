@@ -688,9 +688,10 @@ private struct LifeStressBreakdownCard: View {
                 .font(.appCaption)
                 .foregroundStyle(Color.appOnSurface.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
-            NavigationLink(destination: RecoveryView()) {
+            // Lot 7 : la récup se consulte et se saisit dans l'onglet Santé (RecoveryView retirée).
+            Button { AppState.shared.pendingDeepLink = "recovery" } label: {
                 HStack(spacing: 6) {
-                    Text("Ouvrir Recovery")
+                    Text("Ouvrir Santé")
                         .font(.appCaption.weight(.semibold))
                         .foregroundColor(.appTextPrimary)
                     Image(systemName: "chevron.right")
