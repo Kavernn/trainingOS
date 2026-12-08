@@ -50,13 +50,6 @@ extension RecoveryEntry {
     }
 }
 
-struct DailySummary: Codable {
-    let recoveryScore: Double?
-    enum CodingKeys: String, CodingKey {
-        case recoveryScore = "recovery_score"
-    }
-}
-
 // MARK: - Wearable Snapshot (Apple Watch → Supabase)
 struct WearableWorkout {
     let type: String
@@ -315,41 +308,6 @@ struct BreathworkCorrelation: Codable {
         case delta
         case daysWithBw    = "days_with_bw"
         case daysWithoutBw = "days_without_bw"
-    }
-}
-
-// MARK: - Sleep
-struct SleepEntry: Codable, Identifiable {
-    let id: String
-    let date: String
-    let bedtime: String
-    let wakeTime: String
-    let durationHours: Double
-    let quality: Int
-    let qualityLabel: String
-    let qualityEmoji: String
-    let durationCategory: String
-    let notes: String?
-    let insights: [String]
-    let loggedAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, date, bedtime, notes, insights, quality
-        case wakeTime         = "wake_time"
-        case durationHours    = "duration_hours"
-        case qualityLabel     = "quality_label"
-        case qualityEmoji     = "quality_emoji"
-        case durationCategory = "duration_category"
-        case loggedAt         = "logged_at"
-    }
-}
-
-struct SleepStats: Codable {
-    let total: Int
-    let streak: Int
-
-    enum CodingKeys: String, CodingKey {
-        case total, streak
     }
 }
 

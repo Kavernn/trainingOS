@@ -91,7 +91,6 @@
 		APIME002APIME002APIME002 /* APIService+Mental.swift in Sources */ = {isa = PBXBuildFile; fileRef = APIME001APIME001APIME001 /* APIService+Mental.swift */; };
 		APINU002APINU002APINU002 /* APIService+Nutrition.swift in Sources */ = {isa = PBXBuildFile; fileRef = APINU001APINU001APINU001 /* APIService+Nutrition.swift */; };
 		APIPR002APIPR002APIPR002 /* APIService+Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = APIPR001APIPR001APIPR001 /* APIService+Profile.swift */; };
-		APISL002APISL002APISL002 /* APIService+Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = APISL001APISL001APISL001 /* APIService+Sleep.swift */; };
 		APIWE002APIWE002APIWE002 /* APIService+Wellness.swift in Sources */ = {isa = PBXBuildFile; fileRef = APIWE001APIWE001APIWE001 /* APIService+Wellness.swift */; };
 		APIWO002APIWO002APIWO002 /* APIService+Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = APIWO001APIWO001APIWO001 /* APIService+Workout.swift */; };
 		AT000001AT000001AT000001 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AT000002AT000002AT000002 /* AppTheme.swift */; };
@@ -190,7 +189,6 @@
 		PS000004PS000004PS000004 /* ProgressionSuggestionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = PS000003PS000003PS000003 /* ProgressionSuggestionsSheet.swift */; };
 		RH000002RH000002RH000002 /* RPEHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = RH000001RH000001RH000001 /* RPEHelper.swift */; };
 		RV0005RV0005RV0005RV0005 /* LogRecoverySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */; };
-		RV0008RV0008RV0008RV0008 /* RecoveryPerformanceBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */; };
 		SC000001SC000001SC000001 /* SelfCareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC000002SC000002SC000002 /* SelfCareView.swift */; };
 		SC0002SC0002SC0002SC0002 /* SessionChips.swift in Sources */ = {isa = PBXBuildFile; fileRef = SC0001SC0001SC0001SC0001 /* SessionChips.swift */; };
 		SE001001AA00300B2F5DDDDD /* SeasonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = SE001000AA00300B2F5DDDDD /* SeasonModels.swift */; };
@@ -362,7 +360,6 @@
 		APIME001APIME001APIME001 /* APIService+Mental.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Mental.swift"; sourceTree = "<group>"; };
 		APINU001APINU001APINU001 /* APIService+Nutrition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Nutrition.swift"; sourceTree = "<group>"; };
 		APIPR001APIPR001APIPR001 /* APIService+Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Profile.swift"; sourceTree = "<group>"; };
-		APISL001APISL001APISL001 /* APIService+Sleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Sleep.swift"; sourceTree = "<group>"; };
 		APIWE001APIWE001APIWE001 /* APIService+Wellness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Wellness.swift"; sourceTree = "<group>"; };
 		APIWO001APIWO001APIWO001 /* APIService+Workout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIService+Workout.swift"; sourceTree = "<group>"; };
 		AT000002AT000002AT000002 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
@@ -474,7 +471,6 @@
 		PS000003PS000003PS000003 /* ProgressionSuggestionsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressionSuggestionsSheet.swift; sourceTree = "<group>"; };
 		RH000001RH000001RH000001 /* RPEHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RPEHelper.swift; sourceTree = "<group>"; };
 		RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogRecoverySheet.swift; sourceTree = "<group>"; };
-		RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryPerformanceBanner.swift; sourceTree = "<group>"; };
 		SC000002SC000002SC000002 /* SelfCareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfCareView.swift; sourceTree = "<group>"; };
 		SC0001SC0001SC0001SC0001 /* SessionChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionChips.swift; sourceTree = "<group>"; };
 		SE001000AA00300B2F5DDDDD /* SeasonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonModels.swift; sourceTree = "<group>"; };
@@ -882,7 +878,6 @@
 				D5E6F7A8B9C0D1E2F3A4B5C6 /* CardioSessionManager.swift */,
 				APIWE001APIWE001APIWE001 /* APIService+Wellness.swift */,
 				APIME001APIME001APIME001 /* APIService+Mental.swift */,
-				APISL001APISL001APISL001 /* APIService+Sleep.swift */,
 				APIEN001APIEN001APIEN001 /* APIService+Energy.swift */,
 				NOTSC001NOTSC001NOTSC001 /* NotificationScheduler.swift */,
 				D0FE1CA8525F46319027AD6D /* AlertService.swift */,
@@ -1074,7 +1069,6 @@
 			isa = PBXGroup;
 			children = (
 				RR0005RR0005RR0005RR0005 /* LogRecoverySheet.swift */,
-				RR0008RR0008RR0008RR0008 /* RecoveryPerformanceBanner.swift */,
 			);
 			path = Recovery;
 			sourceTree = "<group>";
@@ -1390,7 +1384,6 @@
 				C4D5E6F7A8B9C0D1E2F3A4B5 /* CardioSessionManager.swift in Sources */,
 				APIWE002APIWE002APIWE002 /* APIService+Wellness.swift in Sources */,
 				APIME002APIME002APIME002 /* APIService+Mental.swift in Sources */,
-				APISL002APISL002APISL002 /* APIService+Sleep.swift in Sources */,
 				APIEN002APIEN002APIEN002 /* APIService+Energy.swift in Sources */,
 				NOTSC002NOTSC002NOTSC002 /* NotificationScheduler.swift in Sources */,
 				TDYW002TDYW002TDYW002002 /* TodayWidgets.swift in Sources */,
@@ -1458,7 +1451,6 @@
 				A8B9C0D1E2F3A4B5C6D7E8F9 /* CardioSummaryView.swift in Sources */,
 				HC000001HC000001HC000001 /* EditHIITSheet.swift in Sources */,
 				RV0005RV0005RV0005RV0005 /* LogRecoverySheet.swift in Sources */,
-				RV0008RV0008RV0008RV0008 /* RecoveryPerformanceBanner.swift in Sources */,
 				9E8ED6F12F56136AE817562F /* HealthKitService.swift in Sources */,
 				AA1100032F5D98BA002AE470 /* NetworkMonitor.swift in Sources */,
 				AA1100042F5D98BA002AE470 /* CacheService.swift in Sources */,

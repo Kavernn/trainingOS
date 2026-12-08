@@ -77,38 +77,6 @@ struct EnergySession: Codable, Identifiable {
     }
 }
 
-// MARK: - History (7j)
-
-struct EnergyHistoryDay: Codable, Identifiable {
-    var id: String { date }
-    let date: String
-    let bmr: Int
-    let eatWorkouts: Int
-    let eatCardio: Int
-    let neat: Int?
-    let tdee: Int
-    let intake: Int?
-    let balance: Int?
-    let balanceStatus: String?
-    let hasData: Bool
-
-    enum CodingKeys: String, CodingKey {
-        case date, bmr, tdee, intake, balance, neat
-        case eatWorkouts   = "eat_workouts"
-        case eatCardio     = "eat_cardio"
-        case balanceStatus = "balance_status"
-        case hasData       = "has_data"
-    }
-
-    var isSurplus: Bool { (balance ?? 0) >= 0 }
-
-    var shortDate: String {
-        let parts = date.split(separator: "-")
-        guard parts.count == 3 else { return date }
-        return "\(parts[2])/\(parts[1])"
-    }
-}
-
 // MARK: - Display helpers
 
 extension EnergyDaily {

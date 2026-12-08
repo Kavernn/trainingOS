@@ -1,16 +1,6 @@
 import Foundation
 import UserNotifications
 
-struct ReadinessHistoryPoint: Decodable, Identifiable {
-    let date: String
-    let score: Int
-    var id: String { date }
-}
-
-struct ReadinessHistoryResponse: Decodable {
-    let history: [ReadinessHistoryPoint]
-}
-
 extension APIService {
     /// Synchronise le flag deload_active en UserDefaults depuis le serveur.
     /// Annule immédiatement les notifs culpabilisantes si le deload vient de s'activer.
@@ -82,10 +72,6 @@ extension APIService {
 
     static let readinessCacheKey = "readiness"
 
-    static func readinessHistoryCacheKey(days: Int = 14) -> String {
-        "readiness_history_\(days)d"
-    }
-
     func fetchReadiness(forceRefresh: Bool = false) async throws -> ReadinessResponse {
         let url  = try buildURL(path: "/api/readiness")
         let data = try await fetchWithCache(url: url, key: Self.readinessCacheKey, forceRefresh: forceRefresh)
@@ -133,12 +119,6 @@ extension APIService {
         return (try APIService.decoder.decode(HealthToday.self, from: data), otherDay)
     }
 
-    func fetchReadinessHistory(days: Int = 14, forceRefresh: Bool = false) async throws -> [ReadinessHistoryPoint] {
-        let url  = try buildURL(path: "/api/readiness/history",
-                                queryItems: [URLQueryItem(name: "days", value: String(days))])
-        let data = try await fetchWithCache(url: url, key: Self.readinessHistoryCacheKey(days: days), forceRefresh: forceRefresh)
-        return try APIService.decoder.decode(ReadinessHistoryResponse.self, from: data).history
-    }
 
     func fetchStreaks(date: String? = nil) async throws -> StreakResponse {
         let items: [URLQueryItem] = date.map { [URLQueryItem(name: "date", value: $0)] } ?? []

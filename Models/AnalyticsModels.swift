@@ -74,61 +74,6 @@ struct DeloadReport: Codable {
     }
 }
 
-// MARK: - Health Dashboard
-struct DailyHealthSummary: Codable, Identifiable {
-    var id: String { date }
-    let date: String
-
-    let steps: Int?
-    let sleepDuration: Double?
-    let sleepQuality: Double?
-    let restingHeartRate: Double?
-    let hrv: Double?
-    let soreness: Double?
-    let heartRateAvg: Double?
-
-    let bodyWeight: Double?
-    let bodyFatPct: Double?
-    let waistCm: Double?
-
-    let distanceKm: Double?
-    let activeMinutes: Double?
-    let pace: String?
-    let cardioType: String?
-    let cardioCalories: Double?
-
-    let trainingRpe: Double?
-    let trainingDurationMin: Double?
-    let trainingExercises: [String]?
-
-    let calories: Double?
-    let protein: Double?
-    let carbs: Double?
-    let fat: Double?
-    let meals: Int?
-
-    let dataSources: [String]?
-
-    enum CodingKeys: String, CodingKey {
-        case date, steps, soreness, pace, calories, protein, carbs, fat, meals, hrv
-        case sleepDuration      = "sleep_duration"
-        case sleepQuality       = "sleep_quality"
-        case restingHeartRate   = "resting_heart_rate"
-        case heartRateAvg       = "heart_rate_avg"
-        case bodyWeight         = "body_weight"
-        case bodyFatPct         = "body_fat_pct"
-        case waistCm            = "waist_cm"
-        case distanceKm         = "distance_km"
-        case activeMinutes      = "active_minutes"
-        case cardioType         = "cardio_type"
-        case cardioCalories     = "cardio_calories"
-        case trainingRpe        = "training_rpe"
-        case trainingDurationMin = "training_duration_min"
-        case trainingExercises  = "training_exercises"
-        case dataSources        = "data_sources"
-    }
-}
-
 // MARK: - ACWR
 struct ACWRData: Codable {
     let ratio: Double
