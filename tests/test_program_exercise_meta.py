@@ -178,7 +178,7 @@ class TestLibraryNeverRewritesProgram(BaseRouteTest):
 class TestZeroRestMeansNoRest(BaseRouteTest):
     """Décision A (2026-11-24) : 0 = « pas de repos » explicite ; seul le vide est refusé."""
     def test_library_accepts_zero_rest(self):
-        r = self.post("/api/save_exercise", {"name": "Zone-2", "weight_type": "machine", "rest_seconds": 0})
+        r = self.post("/api/save_exercise", {"name": "Zone-2", "weight_type": "machine", "rest_seconds": 0, "default_scheme": "1x30min"})
         self.assertEqual(200, r.status_code)
         self.assertEqual(0, self.store["inventory"]["Zone-2"]["rest_seconds"])
 

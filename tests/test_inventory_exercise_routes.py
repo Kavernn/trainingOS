@@ -28,7 +28,7 @@ class TestSaveExerciseCreate(BaseRouteTest):
 
     def test_type_derived_never_read(self):
         self.post("/api/save_exercise", {"rest_seconds": 90,
-            "name": "Rope Curl", "weight_type": "cable_single", "type": "machine",
+            "name": "Rope Curl", "weight_type": "cable_single", "type": "machine", "default_scheme": "3x12",
         })
         self.assertEqual("cable", self.store["inventory"]["Rope Curl"]["type"])
 
@@ -53,7 +53,7 @@ class TestSaveExerciseCreate(BaseRouteTest):
 
     def test_archived_name_409(self):
         self.store["archived_exercises"] = {"Old Press": {"id": "a1", "deleted_at": "2026-11-01"}}
-        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "old press", "weight_type": "barbell",
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "old press", "weight_type": "barbell", "default_scheme": "3x5",
                                              "bar_weight": 45})
         self.assertEqual(409, r.status_code)
         self.assertIn("archivé", self.json(r)["error"])
@@ -127,5 +127,5 @@ class TestCatalogueTrackingPreservation(BaseRouteTest):
             self.assertEqual(self.store['inventory'][name]['default_scheme'], scheme)
 
     def test_legacy_endurance_without_modality_still_means_time(self):
-        self.post('/api/save_exercise', {'rest_seconds': 90, 'name': 'Legacy timer', 'weight_type': 'endurance'})
+        self.post('/api/save_exercise', {'rest_seconds': 90, 'name': 'Legacy timer', 'weight_type': 'endurance', 'default_scheme': '3x30s'})
         self.assertEqual(self.store['inventory']['Legacy timer']['tracking_type'], 'time')

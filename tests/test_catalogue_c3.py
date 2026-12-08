@@ -325,10 +325,10 @@ class TestSaveExercisePartial(_Base):
     def test_create_defaults_and_unilateral(self):
         r = self.post("/api/save_exercise", {"name": "Uni Row", "rest_seconds": 90, "weight_type": "dumbbell",
                                              "movement_pattern": "pull_horizontal", "muscle_specific": "Grand dorsal",
-                                             "is_unilateral": True, "tips": "Coude serré"})
+                                             "is_unilateral": True, "tips": "Coude serré", "default_scheme": " 3x10-12 "})
         self.assertEqual(200, r.status_code, self.json(r))
         got = self.store["inventory"]["Uni Row"]
-        self.assertEqual((True, "Coude serré", 0.0, "3x8-12", "pull", ["back"]),
+        self.assertEqual((True, "Coude serré", 0.0, "3x10-12", "pull", ["back"]),
                          (got["is_unilateral"], got["tips"], got["bar_weight"], got["default_scheme"],
                           got["pattern"], got["muscles"]))
 
@@ -460,7 +460,8 @@ class TestEzBar(_Base):
 class TestEzBarIncrement(_Base):
     def test_new_ez_bar_exercise_increment_5(self):
         r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "EZ Inc", "weight_type": "ez_bar",
-                                             "movement_pattern": "isolation_arm", "muscle_specific": "Biceps"})
+                                             "movement_pattern": "isolation_arm", "muscle_specific": "Biceps",
+                                             "default_scheme": "3x10"})
         self.assertEqual(200, r.status_code, self.json(r))
         self.assertEqual(5.0, self.store["inventory"]["EZ Inc"]["increment"])
         from progression import _get_increment
@@ -475,3 +476,22 @@ class TestPickerAliases(_Base):
         items = {i["name"]: i for sec in r["sections"] for i in sec["items"]}
         self.assertIn("Développé couché", items["Bench Press"]["aliases"])
         self.assertTrue(all(isinstance(i["aliases"], list) for i in items.values()))
+
+
+class TestPrescriptionRequired(_Base):
+    BODY = {"rest_seconds": 90, "weight_type": "dumbbell", "movement_pattern": "pull_horizontal",
+            "muscle_specific": "Grand dorsal"}
+
+    def test_create_without_or_blank_prescription_422_no_fallback(self):
+        for extra in ({}, {"default_scheme": ""}, {"default_scheme": "   "}, {"default_scheme": None}):
+            r = self.post("/api/save_exercise", {**self.BODY, "name": "No Scheme", **extra})
+            self.assertEqual(422, r.status_code, extra)
+            self.assertEqual("Indique une prescription", self.json(r)["error"])
+        self.assertNotIn("No Scheme", self.store["inventory"])
+
+    def test_edit_rules(self):
+        before = self.store["inventory"]["Bench Press"].get("default_scheme")
+        self.assertEqual(200, self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press"}).status_code)
+        self.assertEqual(before, self.store["inventory"]["Bench Press"].get("default_scheme"))   # absent = inchangé
+        r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "default_scheme": ""})
+        self.assertEqual(422, r.status_code)                                                    # vidée → refusée

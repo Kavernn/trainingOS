@@ -34,9 +34,16 @@ def api_save_exercise():
         if isinstance(rest, bool) or not isinstance(rest, int) or rest < 0:
             return jsonify({"error": "rest_seconds requis (entier ≥ 0)"}), 400
 
+    # Prescription obligatoire, aucun repli inventé : création, ou modification qui l'envoie.
+    if current is None or "default_scheme" in data:
+        scheme = data.get("default_scheme")
+        if not isinstance(scheme, str) or not scheme.strip():
+            return jsonify({"error": "Indique une prescription"}), 422
+        data["default_scheme"] = scheme.strip()
+
     # Champs saisis. Création : défauts ; modification (C5d) : seuls les champs présents.
     defaults = {
-        "increment": 5.0, "bar_weight": 0.0, "default_scheme": "3x8-12", "level": "",
+        "increment": 5.0, "bar_weight": 0.0, "default_scheme": None, "level": "",
         "tracking_type": "reps", "rest_seconds": None, "tips": None, "muscle_specific": None,
         "secondary_muscles": [], "movement_pattern": None, "weight_type": None, "equipment": [],
         "alternate_name": None, "is_unilateral": False,
