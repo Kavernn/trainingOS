@@ -1542,19 +1542,38 @@ final class CatalogueIdentityTests: XCTestCase {
     func testEditSendsIdNeverOriginalName() throws {
         var item = InventoryItem(name: "Barbell Bench Press", row)   // renommage : même id
         item.restSeconds = 120
-        let body = try XCTUnwrap(CatalogueView.saveBody(item, editing: true))
+        let body = try XCTUnwrap(ExerciseFormValues(item).saveBody(editing: true, barWeightEquipment: ["barbell"]))
         XCTAssertEqual(body["id"] as? String, "5b2f6c1e-0000-4000-8000-000000000001")
         XCTAssertEqual(body["name"] as? String, "Barbell Bench Press")
         XCTAssertNil(body["original_name"])
     }
 
     func testEditWithoutIdRefusedNoNameFallback() {
-        XCTAssertNil(CatalogueView.saveBody(InventoryItem(name: "Bench Press", [:]), editing: true))
+        XCTAssertNil(ExerciseFormValues(InventoryItem(name: "Bench Press", [:])).saveBody(editing: true, barWeightEquipment: []))
     }
 
     func testCreationSendsNoId() throws {
-        let body = try XCTUnwrap(CatalogueView.saveBody(InventoryItem(name: "New", row), editing: false))
+        let body = try XCTUnwrap(ExerciseFormValues(InventoryItem(name: "New", row)).saveBody(editing: false, barWeightEquipment: []))
         XCTAssertNil(body["id"])
+    }
+
+    /// C5 : l'app n'envoie que les choix ; groupe, catégorie, type, badge, pattern, muscles = serveur.
+    func testSaveBodySendsOnlyChoicesAndIsJSON() throws {
+        var v = ExerciseFormValues()
+        v.name = " Curl "; v.movement = "isolation_arm"; v.muscle = "Biceps"; v.equipment = "dumbbell"
+        v.unilateral = true; v.notes = "  "
+        let body = try XCTUnwrap(v.saveBody(editing: false, barWeightEquipment: ["barbell", "landmine"]))
+        for derived in ["muscle_group", "category", "type", "load_profile", "pattern", "muscles", "level", "equipment"] {
+            XCTAssertNil(body[derived], derived)
+        }
+        XCTAssertNil(body["bar_weight"])                       // haltères : pas de poids de barre
+        XCTAssertEqual(body["name"] as? String, "Curl")
+        XCTAssertEqual(body["is_unilateral"] as? Bool, true)
+        XCTAssertTrue(body["tips"] is NSNull)
+        XCTAssertTrue(body["rest_seconds"] is NSNull)          // jamais un Optional dans le JSON
+        XCTAssertNoThrow(try JSONSerialization.data(withJSONObject: body))
+        v.equipment = "landmine"; v.barWeight = "35"
+        XCTAssertEqual(v.saveBody(editing: false, barWeightEquipment: ["barbell", "landmine"])?["bar_weight"] as? Double, 35)
     }
 
     func testVariantNameTakenIgnoresCaseAndSpaces() {
@@ -1632,5 +1651,46 @@ final class CatalogueListTests: XCTestCase {
         XCTAssertEqual(names(nil, nil, nil, true), ["Romanian Deadlift"])
         XCTAssertEqual(names(nil, nil, nil, false).count, 3)          // ordre serveur conservé
         XCTAssertEqual(names("Ischios", "bodyweight", nil, false), [])
+    }
+}
+
+
+// MARK: - Catalogue C5 : fiche, choix du formulaire, encadré déduit (formes réelles du serveur)
+
+final class CatalogueCardTests: XCTestCase {
+    func testCardDecodes() throws {
+        let json = #"""
+        {"id":"a1","name":"Weighted Crunch","attributes":[{"label":"Prescription","value":"3×10-15 · Legs B · repos 120 s"}],
+         "programs":[{"name":"Hiver 2027","active":true,"sessions":[{"name":"Legs B","prescription":"3×10-15"},{"name":"Push A","prescription":"2×10-15"}]}],
+         "merged":{"text":"Inclut l'historique de Old Crunch"},
+         "performance":{"kind":"best_load","label":"Meilleure charge","unit":"lb","current":70.0,"best":82.5},
+         "progression":[{"date":"2026-11-01","value":70.0}],
+         "last_sessions":[{"date":"2026-12-01","summary":"70 lb × 12","from_name":null},{"date":"2026-06-01","summary":"60 lb × 15","from_name":"Old Crunch"}],
+         "alternatives":[{"id":"b2","name":"Cable Crunch","subtitle":"Câble · Core / Gainage · 3×12"}]}
+        """#
+        guard case .card(let c) = try ExerciseCardResponse.decode(Data(json.utf8)) else { return XCTFail("fiche attendue") }
+        XCTAssertEqual(c.programs.first?.sessions.map(\.prescription), ["3×10-15", "2×10-15"])
+        XCTAssertEqual(c.lastSessions.map(\.fromName), [nil, "Old Crunch"])
+        XCTAssertEqual(c.performance.label, "Meilleure charge")
+        XCTAssertEqual(ExerciseCardResponse.number(82.5), "82.5")
+        XCTAssertEqual(ExerciseCardResponse.number(70), "70")
+    }
+
+    func testEmptyPerformanceAndRedirect() throws {
+        let empty = #"{"id":"a","name":"X","attributes":[],"programs":[],"merged":null,"performance":{"kind":null,"label":null,"unit":null,"current":null,"best":null},"progression":[],"last_sessions":[],"alternatives":[]}"#
+        guard case .card(let c) = try ExerciseCardResponse.decode(Data(empty.utf8)) else { return XCTFail() }
+        XCTAssertNil(c.performance.current)
+        guard case .redirect(let id) = try ExerciseCardResponse.decode(Data(#"{"redirect_id":"b2"}"#.utf8)) else { return XCTFail() }
+        XCTAssertEqual(id, "b2")
+    }
+
+    func testFormOptionsAndDeduction() throws {
+        let opts = #"{"movements":[{"family":"Isolation","options":[{"key":"isolation_arm","label":"Isolation bras"}]}],"muscles":[{"group":"Dos","muscles":["Grand dorsal","Thoracique"]}],"equipment":[{"key":"barbell","label":"Barre"}],"tracking":[{"key":"reps","label":"Reps / charge"}],"bar_weight_equipment":["barbell","landmine"],"secondary_max":3}"#
+        let o = try ExerciseFormOptions.decode(Data(opts.utf8))
+        XCTAssertEqual(o.barWeightEquipment, ["barbell", "landmine"])
+        XCTAssertEqual(o.secondaryMax, 3)
+        let d = try ExerciseDeduction.decode(Data(#"{"items":[{"label":"Groupe","value":"Biceps"}],"errors":["Choisis le muscle principal"]}"#.utf8))
+        XCTAssertEqual(d.items.first?.value, "Biceps")
+        XCTAssertEqual(d.errors, ["Choisis le muscle principal"])
     }
 }

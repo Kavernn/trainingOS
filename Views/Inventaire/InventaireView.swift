@@ -32,6 +32,7 @@ struct InventoryItem: Identifiable {
     var weightType: String
     var equipment: [String]
     var alternateName: String?
+    var isUnilateral: Bool
     /// UUID catalogue (exercises.id) : toute modification passe par lui, jamais par le nom.
     var catalogueId: String?
 
@@ -58,6 +59,7 @@ struct InventoryItem: Identifiable {
         self.weightType       = d["weight_type"]      as? String ?? ""
         self.equipment        = d["equipment"]        as? [String] ?? []
         self.alternateName    = d["alternate_name"]   as? String
+        self.isUnilateral     = d["is_unilateral"]    as? Bool ?? false
     }
 }
 
@@ -125,11 +127,11 @@ struct CatalogueView: View {
     @State private var mutationError: String?
     @State private var pendingDeletes: Set<String> = []  // names en vol
     @State private var queuedDeletes:  Set<String> = []  // names enfilés hors ligne
-    @State private var isSavePending = false
     @State private var loadError: String?
     @State private var pendingDelete: String?
     @State private var addToProgramTarget: InventoryItem?
-    @State private var detailTarget: InventoryItem?
+    @State private var cardTarget: CatalogueCardRoute?
+    @State private var variantSource: (id: String, name: String)?
 
     private var entries: [CatalogueListResponse.Entry] { catalogue?.exercises ?? [] }
 
@@ -220,29 +222,32 @@ struct CatalogueView: View {
                 }
             }
             .sheet(isPresented: $showAdd) {
-                InventoryFormSheet(existing: nil, prefillName: prefillName.isEmpty ? nil : prefillName, existingNames: items.map(\.name)) { saved in
-                    Task { await postSave(saved) }
+                ExerciseFormSheet(existing: nil, prefillName: prefillName.isEmpty ? nil : prefillName) {
+                    Task { await loadData() }
                 }
             }
             .sheet(item: $editTarget) { target in
-                InventoryFormSheet(existing: target, existingNames: items.map(\.name)) { saved in
-                    Task { await postSave(saved, editing: true) }
-                }
+                ExerciseFormSheet(existing: target) { Task { await loadData() } }
             }
             .sheet(item: $addToProgramTarget) { target in
                 AddExerciseToProgramSheet(exercise: target) {
                     Task { await loadData() }
                 }
             }
-            .sheet(item: $detailTarget) { target in
-                CatalogueExerciseDetailView(item: target, isInProgram: entries.contains { $0.name == target.name && !$0.activeSessions.isEmpty }) {
-                    editTarget = target
-                } onArchive: {
-                    pendingDelete = target.name
-                } onAddToProgram: {
-                    addToProgramTarget = target
-                } onReload: {
-                    Task { await loadData() }
+            .sheet(item: $cardTarget) { route in
+                CatalogueCardSheet(route: route, actions: CatalogueCardActions(
+                    edit: { name in editTarget = items.first { $0.name == name } },
+                    addToSession: { name in addToProgramTarget = items.first { $0.name == name } },
+                    createVariant: { id, name in variantSource = (id, name) },
+                    archive: { name in pendingDelete = name }))
+            }
+            .sheet(isPresented: Binding(get: { variantSource != nil }, set: { if !$0 { variantSource = nil } })) {
+                if let src = variantSource {
+                    let item = items.first { $0.name == src.name }
+                    CreateVariantSheet(originalName: src.name, sourceId: src.id, existingNames: entries.map(\.name),
+                                       originalMuscles: item?.muscles ?? [], originalPattern: item?.pattern ?? "",
+                                       originalScheme: item?.defaultScheme ?? "", originalCategory: item?.category ?? "",
+                                       onCreated: { _ in Task { await loadData() } })
                 }
             }
         }
@@ -433,7 +438,7 @@ struct CatalogueView: View {
                     .listRowBackground(Color.appCard)
                     .listRowSeparatorTint(Color.appSeparator)
                     .contentShape(Rectangle())
-                    .onTapGesture { detailTarget = items.first { $0.name == entry.name } }
+                    .onTapGesture { cardTarget = entry.catalogueId.map(CatalogueCardRoute.init(id:)) }
                     .accessibilityAddTraits(.isButton)
             }
         }
@@ -507,57 +512,6 @@ struct CatalogueView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-        }
-    }
-
-    /// Corps de /api/save_exercise. Édition = par id (C0a) ; sans id en édition → nil
-    /// (jamais de repli par nom : le serveur ferait un upsert sur le nom).
-    static func saveBody(_ item: InventoryItem, editing: Bool) -> [String: Any]? {
-        var body: [String: Any] = [
-            "name":              item.name,
-            "type":              item.type,
-            "category":          item.category,
-            "pattern":           item.pattern,
-            "level":             item.level,
-            "bar_weight":        item.barWeight,
-            "increment":         item.increment,
-            "default_scheme":    item.defaultScheme,
-            "muscles":           item.muscles,
-            "tracking_type":     item.trackingType,
-            "rest_seconds":      item.restSeconds as Any,
-            "load_profile":      item.loadProfile.isEmpty ? NSNull() : item.loadProfile,
-            "tips":              item.notes ?? NSNull(),
-            "muscle_group":      item.muscleGroup.isEmpty ? NSNull() : item.muscleGroup,
-            "muscle_specific":   item.muscleSpecific ?? NSNull(),
-            "secondary_muscles": item.secondaryMuscles,
-            "movement_pattern":  item.movementPattern.isEmpty ? NSNull() : item.movementPattern,
-            "weight_type":       item.weightType.isEmpty ? NSNull() : item.weightType,
-            "equipment":         item.equipment,
-            "alternate_name":    item.alternateName ?? NSNull(),
-        ]
-        if editing {
-            guard let id = item.catalogueId else { return nil }
-            body["id"] = id
-        }
-        return body
-    }
-
-    private func postSave(_ item: InventoryItem, editing: Bool = false) async {
-        guard let body = Self.saveBody(item, editing: editing) else {
-            mutationError = "Exercice sans identifiant — recharge le catalogue"
-            return
-        }
-        isSavePending = true
-        mutationError = nil
-        defer { isSavePending = false }
-        do {
-            try await APIService.shared.saveExercise(body)
-            // Succès serveur : reload reflète l'état réel.
-            await loadData()
-        } catch APIError.serverError(_, let msg) {
-            mutationError = msg.isEmpty ? "Erreur serveur" : msg
-        } catch {
-            mutationError = "Erreur réseau — réessaie"
         }
     }
 
@@ -654,812 +608,6 @@ struct CatalogueRow: View {
     }
 }
 
-// MARK: - Form Sheet (Add & Edit)
-
-// ── Taxonomie musculaire ──────────────────────────────────────────────────────
-
-private let kMusclesByGroup = CatalogueTaxonomy.musclesByGroup
-private let kMovementPatterns = CatalogueTaxonomy.movementPatterns
-
-private struct WeightTypeOption {
-    let key: String
-    let label: String
-    let note: String
-    let color: Color
-}
-
-private let kWeightTypes: [WeightTypeOption] = [
-    WeightTypeOption(key: "landmine", label: "Landmine", note: "Barre chargée d’un côté", color: Color.forge),
-    WeightTypeOption(key: "barbell",      label: "Barre",        note: "Poids par côté + barre",   color: Color.forge),
-    WeightTypeOption(key: "dumbbell",     label: "Haltères",     note: "Poids par haltère",         color: .statusBlue),
-    WeightTypeOption(key: "cable_single", label: "Câble",        note: "Poids de la pile",          color: .teal),
-    WeightTypeOption(key: "cable_double", label: "Câble ×2",     note: "Pile × 2 (bilatéral)",     color: .teal),
-    WeightTypeOption(key: "press",        label: "Presse",       note: "Charge totale machine",     color: .statusPurple),
-    WeightTypeOption(key: "fixed_weight", label: "Poids fixe",   note: "Pas de reps comptées",      color: .statusYellow),
-    WeightTypeOption(key: "bodyweight",   label: "Corps",        note: "Poids corporel",            color: .statusGreen),
-    WeightTypeOption(key: "endurance",    label: "Endurance",    note: "Durée en secondes",         color: .statusCyan),
-    WeightTypeOption(key: "machine",      label: "Machine",      note: "Sélecteur de pile",         color: .statusPurple),
-]
-
-private let kEquipmentOptions = CatalogueTaxonomy.equipmentOptions
-
-// ── Backward compat helpers ───────────────────────────────────────────────────
-
-private func muscleGroupToEnglish(_ g: String) -> String {
-    switch g {
-    case "Pectoraux":         return "chest"
-    case "Dos":               return "back"
-    case "Épaules":           return "shoulders"
-    case "Biceps", "Biceps+Avant-bras": return "biceps"
-    case "Avant-bras": return "forearms"
-    case "Trapèzes": return "traps"
-    case "Triceps":           return "triceps"
-    case "Quadriceps":        return "quads"
-    case "Ischio-jambiers":   return "hamstrings"
-    case "Fessiers":          return "fessiers"
-    case "Mollets":           return "calves"
-    case "Core":              return "core"
-    case "Hanches":           return "adductors"
-    case "Cou":               return "neck"
-    default:                  return "other"
-    }
-}
-
-func weightTypeToLegacy(_ wt: String) -> String {
-    switch wt {
-    case "landmine":     return "landmine"
-    case "barbell":      return "barbell"
-    case "dumbbell":     return "dumbbell"
-    case "cable_single": return "cable"
-    case "cable_double": return "cable_double"
-    case "bodyweight":   return "bodyweight"
-    case "endurance":    return "bodyweight"
-    case "press":        return "press"
-    case "fixed_weight": return "fixed_weight"
-    default:             return "machine"
-    }
-}
-
-private func movementPatternToLegacy(_ mp: String) -> String {
-    switch mp {
-    case "push_horizontal", "push_vertical":   return "push"
-    case "pull_horizontal", "pull_vertical":   return "pull"
-    case "squat", "unilateral_leg":            return "squat"
-    case "hinge":                              return "hinge"
-    case "core", "rotation":                   return "core"
-    case "carry":                              return "carry"
-    default:                                   return "isolation"
-    }
-}
-
-private func categoryFromMovementPattern(_ mp: String) -> String {
-    switch mp {
-    case "push_horizontal", "push_vertical", "isolation_chest": return "push"
-    case "pull_horizontal", "pull_vertical", "isolation_back":  return "pull"
-    case "squat", "hinge", "unilateral_leg", "press_machine",
-         "isolation_leg":                                      return "legs"
-    case "core", "rotation":                                   return "core"
-    case "cardio":                                             return "cardio"
-    default:                                                   return ""
-    }
-}
-
-// ── Muscles secondaires — sheet ───────────────────────────────────────────────
-
-private struct SecondaryMusclesSheet: View {
-    @Binding var selected: Set<String>
-    let excludedPrimary: String?
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.appBg.ignoresSafeArea()
-                List {
-                    ForEach(kMusclesByGroup, id: \.group) { entry in
-                        if !entry.specifics.isEmpty {
-                            Section {
-                                ForEach(entry.specifics, id: \.self) { muscle in
-                                    let isPrimary = muscle == excludedPrimary
-                                    let isSelected = selected.contains(muscle)
-                                    let isMaxed = selected.count >= 3 && !isSelected
-                                    Button {
-                                        guard !isPrimary, !isMaxed else { return }
-                                        if isSelected { selected.remove(muscle) } else { selected.insert(muscle) }
-                                    } label: {
-                                        HStack {
-                                            Text(muscle)
-                                                .font(.appLabel.weight(.regular))
-                                                .foregroundColor(isPrimary || isMaxed ? .gray.opacity(0.4) : .white)
-                                            Spacer()
-                                            if isSelected {
-                                                Image(systemName: "checkmark.circle.fill").foregroundColor(Color.forge)
-                                            } else if isPrimary {
-                                                Text("principal").font(.appMicro).foregroundColor(.gray.opacity(0.5))
-                                            }
-                                        }
-                                    }
-                                    .disabled(isPrimary || isMaxed)
-                                    .listRowBackground(Color.appCard)
-                                }
-                            } header: {
-                                Text(entry.group)
-                                    .font(.appCaption.weight(.semibold))
-                                    .foregroundColor(.gray)
-                                    .textCase(nil)
-                            }
-                        }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-            }
-            .navigationTitle("Muscles secondaires (max 3)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("OK") { dismiss() }.foregroundColor(Color.forge)
-                }
-            }
-        }
-    }
-}
-
-// ── Formulaire principal ──────────────────────────────────────────────────────
-
-struct InventoryFormSheet: View {
-    let existing: InventoryItem?
-    var prefillName: String? = nil
-    var existingNames: [String] = []
-    let onSave: (InventoryItem) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    // Identité
-    @State private var name          = ""
-    @State private var alternateName = ""
-    // Classification musculaire
-    @State private var muscleGroup       = ""
-    @State private var muscleSpecific    = ""
-    @State private var secondaryMuscles: Set<String> = []
-    @State private var showSecondarySheet = false
-    // Pattern fonctionnel
-    @State private var movementPattern  = ""
-    // Calcul du poids
-    @State private var weightType       = ""
-    @State private var equipmentSet: Set<String> = []
-    @State private var barWeight        = "0"
-    // Progression
-    @State private var trackingType     = "reps"
-    @State private var defaultScheme    = "3x8-12"
-    @State private var timeSets         = 3
-    @State private var timeDuration     = 30
-    @State private var increment        = "5"
-    // Profil / Niveau / Notes / Repos (legacy)
-    @State private var level       = ""
-    @State private var loadProfile = ""
-    @State private var notes       = ""
-    @State private var restSecs: Int? = nil
-
-    let schemes         = ["3x5", "4x5-7", "3x8-10", "4x8-10", "3x10-12", "4x12-15", "3x15"]
-    let durationOptions = [15, 20, 30, 45, 60, 90, 120]
-
-    private func formatDur(_ s: Int) -> String {
-        s >= 60 ? "\(s / 60)min\(s % 60 > 0 ? "\(s % 60)s" : "")" : "\(s)s"
-    }
-    private var generatedScheme: String { "\(timeSets)x\(formatDur(timeDuration))" }
-    private var isEditing: Bool { existing != nil }
-    private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
-    private var isDuplicate: Bool {
-        guard !isEditing, !trimmedName.isEmpty else { return false }
-        return existingNames.contains { $0.lowercased() == trimmedName.lowercased() }
-    }
-    private var canSave: Bool { !trimmedName.isEmpty && !isDuplicate && !muscleGroup.isEmpty && !weightType.isEmpty && !movementPattern.isEmpty && restSecs != nil }
-
-    private var availableSpecifics: [String] {
-        let muscles = kMusclesByGroup.first(where: { $0.group == muscleGroup })?.specifics ?? []
-        guard ["mobility", "cardio", "interval", "protocol"].contains(trackingType) else { return muscles }
-        let regions = ["Dos": "Thoracique", "Hanches": "Hanches", "Autre": "Système cardiovasculaire"]
-        return muscles + (regions[muscleGroup].map { [$0] } ?? [])
-    }
-
-    private var effectiveTrackingType: String {
-        weightType == "endurance" && ["reps", "time"].contains(trackingType) ? "time" : trackingType
-    }
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.appBg.ignoresSafeArea()
-                Form {
-                    identitySection
-                    muscleSection
-                    movementPatternSection
-                    weightTypeSection
-                    trackingSection
-                    progressionSection
-                    loadProfileSection
-                    levelSection
-                    notesSection
-                    restSection
-                }
-                .scrollContentBackground(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .foregroundColor(.appTextPrimary)
-            }
-            .navigationTitle(isEditing ? "Modifier" : "Nouvel exercice")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }.foregroundColor(.gray)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? "Sauvegarder" : "Créer l'exercice") {
-                        guard canSave else { return }
-                        saveItem()
-                    }
-                    .foregroundColor(canSave ? Color.forge : .gray)
-                    .disabled(!canSave)
-                }
-            }
-        }
-        .onAppear { loadExisting() }
-        .sheet(isPresented: $showSecondarySheet) {
-            SecondaryMusclesSheet(
-                selected: $secondaryMuscles,
-                excludedPrimary: muscleSpecific.isEmpty ? nil : muscleSpecific
-            )
-        }
-    }
-
-    // MARK: – Save / Load
-
-    private func saveItem() {
-        var item = InventoryItem(name: trimmedName, [:])
-        item.catalogueId      = existing?.catalogueId
-        item.muscleGroup      = muscleGroup
-        item.muscleSpecific   = muscleSpecific.isEmpty ? nil : muscleSpecific
-        item.secondaryMuscles = secondaryMuscles.sorted()
-        item.movementPattern  = movementPattern
-        item.weightType       = weightType
-        item.equipment        = equipmentSet.sorted()
-        item.alternateName    = alternateName.trimmingCharacters(in: .whitespaces).isEmpty ? nil : alternateName.trimmingCharacters(in: .whitespaces)
-        item.type             = weightTypeToLegacy(weightType)
-        item.category         = trackingType == "mobility" ? "mobility" : categoryFromMovementPattern(movementPattern)
-        item.pattern          = movementPatternToLegacy(movementPattern)
-        item.level            = level
-        item.muscles          = muscleGroup.isEmpty ? [] : [muscleGroupToEnglish(muscleGroup)]
-        item.defaultScheme    = effectiveTrackingType == "time" ? generatedScheme : defaultScheme
-        item.increment        = Double(increment) ?? 5
-        item.barWeight        = Double(barWeight) ?? 0
-        item.trackingType     = effectiveTrackingType
-        item.restSeconds      = restSecs
-        item.loadProfile      = loadProfile
-        let n = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        item.notes            = n.isEmpty ? nil : n
-        onSave(item)
-        dismiss()
-    }
-
-    private func loadExisting() {
-        if let e = existing {
-            name             = e.name
-            alternateName    = e.alternateName ?? ""
-            muscleGroup      = CatalogueTaxonomy.group(e.muscleGroup.isEmpty ? englishToMuscleGroup(e.muscles.first ?? "") : e.muscleGroup)
-            muscleSpecific   = CatalogueTaxonomy.muscle(e.muscleSpecific ?? "")
-            secondaryMuscles = Set(e.secondaryMuscles.map(CatalogueTaxonomy.muscle))
-            movementPattern  = CatalogueTaxonomy.pattern(e.movementPattern, group: muscleGroup)
-            weightType       = e.weightType.isEmpty ? legacyTypeToWeightType(e.type, tracking: e.trackingType) : e.weightType
-            equipmentSet     = Set(e.equipment)
-            barWeight        = String(e.barWeight)
-            trackingType     = e.trackingType
-            defaultScheme    = e.defaultScheme
-            increment        = String(e.increment)
-            level            = e.level
-            loadProfile      = e.loadProfile
-            restSecs         = e.restSeconds
-            notes            = e.notes ?? ""
-            if e.trackingType == "time" {
-                let parts = e.defaultScheme.lowercased().split(separator: "x")
-                if parts.count == 2, let s = Int(parts[0]) {
-                    timeSets = s
-                    let durStr = String(parts[1])
-                    if durStr.hasSuffix("min"), let m = Int(durStr.dropLast(3)) {
-                        timeDuration = m * 60
-                    } else if let sec = Int(durStr.filter { $0.isNumber }) {
-                        timeDuration = sec
-                    }
-                }
-            }
-        } else if let pn = prefillName {
-            name = pn
-        }
-    }
-
-    private func legacyTypeToWeightType(_ t: String, tracking: String) -> String {
-        if tracking == "time" { return "endurance" }
-        switch t {
-        case "landmine": return "landmine"
-        case "barbell", "ez-bar": return "barbell"
-        case "dumbbell":          return "dumbbell"
-        case "cable":             return "cable_single"
-        case "cable_double":      return "cable_double"
-        case "bodyweight":        return "bodyweight"
-        case "press":             return "press"
-        case "fixed_weight":      return "fixed_weight"
-        default:                  return "machine"
-        }
-    }
-
-    private func englishToMuscleGroup(_ eng: String) -> String {
-        switch eng {
-        case "chest":                          return "Pectoraux"
-        case "back", "lats", "traps":          return "Dos"
-        case "shoulders", "delts", "rear delts": return "Épaules"
-        case "biceps", "forearms":             return "Biceps+Avant-bras"
-        case "triceps":                        return "Triceps"
-        case "quads", "quadriceps":            return "Quadriceps"
-        case "hamstrings":                     return "Ischio-jambiers"
-        case "fessiers", "glutes":             return "Fessiers"
-        case "calves":                         return "Mollets"
-        case "core", "abs":                    return "Core"
-        case "adductors":                      return "Hanches"
-        default:                               return ""
-        }
-    }
-
-    // MARK: – Section helpers
-
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text)
-            .font(.appCaption.weight(.semibold))
-            .foregroundColor(.gray)
-            .textCase(nil)
-    }
-
-    private func requiredBadge(_ missing: Bool) -> some View {
-        Group {
-            if missing {
-                Text("REQUIS")
-                    .font(.appMicro.weight(.bold))
-                    .foregroundColor(Color.statusRed.opacity(0.7))
-            }
-        }
-    }
-
-    // MARK: – Sections
-
-    @ViewBuilder
-    private var identitySection: some View {
-        Section {
-            TextField("Nom de l'exercice", text: $name)
-                .foregroundColor(.appTextPrimary)
-            if isDuplicate {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.appCaption).foregroundColor(.statusYellow)
-                    Text("Un exercice avec ce nom existe déjà.")
-                        .font(.appCaption).foregroundColor(.statusYellow)
-                }
-            }
-            TextField("Nom alternatif (ex: Bench Press)", text: $alternateName)
-                .foregroundColor(Color.appOnSurface.opacity(0.6))
-                .font(.appLabel.weight(.regular))
-        } header: {
-            sectionHeader("Nom *")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var muscleSection: some View {
-        Section {
-            Picker("Groupe principal *", selection: $muscleGroup) {
-                Text("Choisir…").tag("")
-                ForEach(kMusclesByGroup, id: \.group) { entry in
-                    Text(entry.group).tag(entry.group)
-                }
-            }
-            .pickerStyle(.menu)
-            .tint(muscleGroup.isEmpty ? .gray : Color.forge)
-
-            if !availableSpecifics.isEmpty {
-                Picker("Muscle spécifique", selection: $muscleSpecific) {
-                    Text("Aucun (optionnel)").tag("")
-                    ForEach(availableSpecifics, id: \.self) { m in
-                        Text(m).tag(m)
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(Color.forge.opacity(0.8))
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Muscles secondaires")
-                        .font(.appLabel.weight(.regular))
-                        .foregroundColor(.gray)
-                    Spacer()
-                    if secondaryMuscles.count < 3 {
-                        Button {
-                            showSecondarySheet = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "plus.circle.fill")
-                                Text("Ajouter").font(.appCaption.weight(.medium))
-                            }
-                            .foregroundColor(Color.forge)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                if !secondaryMuscles.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(secondaryMuscles.sorted(), id: \.self) { muscle in
-                                HStack(spacing: 4) {
-                                    Text(muscle)
-                                        .font(.appMicro.weight(.medium))
-                                        .lineLimit(1)
-                                    Button {
-                                        secondaryMuscles.remove(muscle)
-                                    } label: {
-                                        Image(systemName: "xmark").font(.appMicro)
-                                    }
-                                }
-                                .foregroundColor(.appTextPrimary)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(Color.forge.opacity(0.2))
-                                .cornerRadius(8)
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.forge.opacity(0.3), lineWidth: 1))
-                            }
-                        }
-                    }
-                } else {
-                    Text("Optionnel — max 3, comptés comme travail indirect dans Stats Charge")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.55))
-                }
-            }
-        } header: {
-            HStack {
-                sectionHeader("Classification musculaire")
-                Spacer()
-                requiredBadge(muscleGroup.isEmpty)
-            }
-        }
-        .listRowBackground(Color.appCard)
-        .onChange(of: muscleGroup) { _, _ in
-            if !availableSpecifics.contains(muscleSpecific) { muscleSpecific = "" }
-        }
-        .onChange(of: muscleSpecific) { _, primary in
-            secondaryMuscles = Set(secondaryMuscles.filter {
-                CatalogueTaxonomy.muscle($0) != CatalogueTaxonomy.muscle(primary)
-            })
-        }
-    }
-
-    @ViewBuilder
-    private var movementPatternSection: some View {
-        Section {
-            let columns = [GridItem(.adaptive(minimum: 100), spacing: 8)]
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(kMovementPatterns, id: \.0) { key, label in
-                    let sel = movementPattern == key
-                    Button { movementPattern = (movementPattern == key ? "" : key) } label: {
-                        Text(label)
-                            .font(.appCaption.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .foregroundColor(sel ? .black : Color.appTextSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
-                            .background(sel ? Color.forge : Color.appSurfaceInset)
-                            .cornerRadius(10)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(sel ? .clear : Color.appSurfaceInset, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            HStack(spacing: 4) {
-                sectionHeader("Pattern de mouvement")
-                Text("·  requis")
-                    .font(.appMicro)
-                    .foregroundColor(movementPattern.isEmpty ? Color.forge.opacity(0.7) : .gray.opacity(0.5))
-                    .textCase(nil)
-            }
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var weightTypeSection: some View {
-        Section {
-            let cols3 = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
-            LazyVGrid(columns: cols3, spacing: 8) {
-                ForEach(kWeightTypes, id: \.key) { opt in
-                    let sel = weightType == opt.key
-                    Button { weightType = opt.key } label: {
-                        VStack(spacing: 3) {
-                            Text(opt.label)
-                                .font(.appCaption.weight(.semibold))
-                                .foregroundColor(sel ? .black : opt.color)
-                            Text(opt.note)
-                                .font(.appMicro)
-                                .foregroundColor(sel ? .black.opacity(0.65) : .gray)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(sel ? opt.color : opt.color.opacity(0.1))
-                        .cornerRadius(10)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(sel ? .clear : opt.color.opacity(0.25), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-
-            if weightType == "press" {
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle").foregroundColor(.statusPurple)
-                    Text("Le poids du sled n'est pas inclus. Logguez la charge totale chargée.")
-                        .font(.appCaption).foregroundColor(.gray)
-                }
-            }
-            if weightType == "fixed_weight" {
-                HStack(spacing: 8) {
-                    Image(systemName: "info.circle").foregroundColor(.statusYellow)
-                    Text("Logguez uniquement le poids utilisé. Les reps sont optionnelles.")
-                        .font(.appCaption).foregroundColor(.gray)
-                }
-            }
-            if weightType == "barbell" || weightType == "landmine" {
-                HStack {
-                    Text("Poids barre (lbs)").foregroundColor(.gray)
-                    Spacer()
-                    TextField("45", text: $barWeight)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .foregroundColor(.appTextPrimary)
-                        .frame(width: 60)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Équipement (optionnel)")
-                    .font(.appCaption).foregroundColor(.gray)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(kEquipmentOptions, id: \.self) { eq in
-                            let sel = equipmentSet.contains(eq)
-                            Button {
-                                if sel { equipmentSet.remove(eq) } else { equipmentSet.insert(eq) }
-                            } label: {
-                                Text(eq)
-                                    .font(.appCaption.weight(.medium))
-                                    .foregroundColor(sel ? .black : Color.appTextSecondary)
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(sel ? Color.forge : Color.appSurfaceInset)
-                                    .cornerRadius(16)
-                                    .overlay(Capsule().stroke(sel ? .clear : Color.appOnSurface.opacity(0.15), lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-        } header: {
-            HStack {
-                sectionHeader("Type de poids")
-                Spacer()
-                requiredBadge(weightType.isEmpty)
-            }
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var trackingSection: some View {
-        Section {
-            Picker("Tracking", selection: $trackingType) {
-                Text("Reps / Poids").tag("reps")
-                Text("Temps").tag("time")
-                Text("Mobilité").tag("mobility")
-                Text("Cardio").tag("cardio")
-                Text("Intervalles").tag("interval")
-                Text("Protocole").tag("protocol")
-                Text("Pliométrie").tag("plyo")
-                Text("Transport").tag("carry")
-            }
-            .pickerStyle(.menu)
-        } header: {
-            sectionHeader("Type de tracking")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var progressionSection: some View {
-        if effectiveTrackingType == "time" {
-            Section {
-                HStack {
-                    Text("Séries").foregroundColor(.gray)
-                    Spacer()
-                    Stepper("\(timeSets)", value: $timeSets, in: 1...10).labelsHidden()
-                    Text("\(timeSets)").foregroundColor(.appTextPrimary).frame(width: 20)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Durée par série").font(.appCaption).foregroundColor(.gray)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(durationOptions, id: \.self) { d in
-                                Button { timeDuration = d } label: {
-                                    Text(formatDur(d))
-                                        .font(.appCaption.weight(.medium))
-                                        .padding(.horizontal, 10).padding(.vertical, 5)
-                                        .background(timeDuration == d ? Color.selectedControlBackground : Color.appSurfaceInset)
-                                        .foregroundColor(timeDuration == d ? Color.selectedControlForeground : Color.appTextSecondary)
-                                        .cornerRadius(16)
-                                }
-                            }
-                        }
-                    }
-                }
-                HStack {
-                    Text("Schéma").foregroundColor(.gray).font(.appLabel.weight(.regular))
-                    Spacer()
-                    Text(generatedScheme).font(.appLabel.weight(.semibold)).foregroundColor(.statusCyan)
-                }
-            } header: {
-                sectionHeader("Configuration temps")
-            }
-            .listRowBackground(Color.appCard)
-        } else {
-            Section {
-                TextField("ex: 4x6-8", text: $defaultScheme).foregroundColor(.appTextPrimary)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(schemes, id: \.self) { s in
-                            Button { defaultScheme = s } label: {
-                                Text(s)
-                                    .font(.appCaption.weight(.medium))
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(defaultScheme == s ? Color.forge : Color.appSurfaceInset)
-                                    .foregroundColor(defaultScheme == s ? Color.onAccent : Color.appTextSecondary)
-                                    .cornerRadius(16)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                sectionHeader("Schéma par défaut")
-            }
-            .listRowBackground(Color.appCard)
-        }
-
-        Section {
-            HStack {
-                Text("Incrément (lbs)").foregroundColor(.gray)
-                Spacer()
-                TextField("5", text: $increment)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .foregroundColor(.appTextPrimary)
-                    .frame(width: 60)
-            }
-        } header: {
-            sectionHeader("Progression")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var loadProfileSection: some View {
-        Section {
-            let opts: [(String, String, Color)] = [
-                ("compound_heavy",       "Composé lourd\n5–8 reps",  .statusRed),
-                ("compound_hypertrophy", "Composé hyper\n8–12 reps", Color.forge),
-                ("isolation",            "Isolation\n12–15 reps",     .statusYellow),
-            ]
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(opts, id: \.0) { value, label, color in
-                    let sel = loadProfile == value
-                    Button { loadProfile = (loadProfile == value ? "" : value) } label: {
-                        Text(label)
-                            .font(.appCaption.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .foregroundColor(sel ? .black : color)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(sel ? color : color.opacity(0.12))
-                            .cornerRadius(10)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(sel ? .clear : color.opacity(0.3), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            sectionHeader("Profil de charge")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var levelSection: some View {
-        Section {
-            let levels: [(String, String)] = [
-                ("beginner", "Débutant"), ("intermediate", "Intermédiaire"), ("advanced", "Avancé")
-            ]
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(levels, id: \.0) { key, label in
-                    let sel = level == key
-                    Button { level = (level == key ? "" : key) } label: {
-                        Text(label)
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(sel ? .black : Color.appTextSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(sel ? Color.forge : Color.appSurfaceInset)
-                            .cornerRadius(10)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(sel ? .clear : Color.appSurfaceInset, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-        } header: {
-            sectionHeader("Niveau")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var notesSection: some View {
-        Section {
-            TextField("Cues techniques, conseils, variantes…", text: $notes, axis: .vertical)
-                .foregroundColor(.appTextPrimary)
-                .lineLimit(3...6)
-        } header: {
-            sectionHeader("Notes personnelles")
-        }
-        .listRowBackground(Color.appCard)
-    }
-
-    @ViewBuilder
-    private var restSection: some View {
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    // Repos obligatoire (serveur : 400 sans repos) ; 0 = « pas de repos » explicite.
-                    ForEach([0, 30, 45, 60, 90, 120, 180], id: \.self) { s in
-                        Button { restSecs = s } label: {
-                            Text(s == 0 ? "Aucun" : formatDur(s))
-                                .font(.appLabel.weight(.semibold))
-                                .foregroundColor(restSecs == s ? .black : Color.appTextSecondary)
-                                .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(restSecs == s ? Color.forge : Color.appSurfaceInset)
-                                .clipShape(Capsule())
-                        }
-                    }
-                }
-            }
-            if let r = restSecs {
-                HStack {
-                    Text("Repos configuré").foregroundColor(.gray).font(.appLabel.weight(.regular))
-                    Spacer()
-                    Text(r == 0 ? "Aucun" : formatDur(r)).font(.appLabel.weight(.semibold)).foregroundColor(Color.forge)
-                }
-            } else {
-                Text("Repos obligatoire").font(.appCaption).foregroundColor(Color.appDanger)
-            }
-        } header: {
-            sectionHeader("Temps de repos par défaut")
-        }
-        .listRowBackground(Color.appCard)
-    }
-}
-
 // MARK: - Skeleton
 
 private struct CatalogueSkeletonView: View {
@@ -1521,408 +669,656 @@ struct FlowLayout: Layout {
     }
 }
 
-// MARK: - Exercise Detail View
+// MARK: - Fiche (C5) — GET /api/exercises/<id>, tous les textes rédigés par le serveur
 
-private struct ExerciseDetail {
-    var e1rmCurrent: Double?
-    var e1rmBest: Double?
-    var lastSession: LastSession?
-    var history: [HistoryEntry]
-    var trend30d: [TrendPoint]
-    var inSessions: [String]
+private let catalogueDecoder: JSONDecoder = {
+    let d = JSONDecoder()
+    d.keyDecodingStrategy = .convertFromSnakeCase
+    return d
+}()
 
-    struct LastSession { var date: String; var weight: Double?; var reps: String }
-    struct HistoryEntry {
-        var date: String; var weight: Double?; var reps: String
-        var sets: [[Double]]; var rpe: Double?; var e1rm: Double?
+struct CatalogueCardRoute: Identifiable, Hashable { let id: String }
+
+struct ExerciseCardResponse: Decodable {
+    struct Attribute: Decodable, Hashable { let label: String; let value: String }
+    struct Session: Decodable, Hashable { let name: String; let prescription: String? }
+    struct Program: Decodable, Hashable { let name: String?; let active: Bool; let sessions: [Session] }
+    struct Merged: Decodable { let text: String }
+    struct Performance: Decodable {
+        let kind: String?; let label: String?; let unit: String?; let current: Double?; let best: Double?
     }
-    struct TrendPoint { var date: String; var e1rm: Double }
+    struct Point: Decodable, Hashable { let date: String; let value: Double }
+    struct LastSession: Decodable, Hashable { let date: String; let summary: String; let fromName: String? }
+    struct Alternative: Decodable, Hashable { let id: String?; let name: String; let subtitle: String }
+    let id: String?
+    let name: String
+    let attributes: [Attribute]
+    let programs: [Program]
+    let merged: Merged?
+    let performance: Performance
+    let progression: [Point]
+    let lastSessions: [LastSession]
+    let alternatives: [Alternative]
+
+    /// Archivé avec remplaçant : le serveur renvoie { redirect_id } (C3).
+    struct Redirect: Decodable { let redirectId: String }
+
+    enum Loaded { case card(ExerciseCardResponse), redirect(String) }
+
+    static func decode(_ data: Data) throws -> Loaded {
+        if let r = try? catalogueDecoder.decode(Redirect.self, from: data) { return .redirect(r.redirectId) }
+        return .card(try catalogueDecoder.decode(ExerciseCardResponse.self, from: data))
+    }
+
+    /// Valeur affichée telle quelle (lb, s, reps) : entier si rond, sinon une décimale.
+    static func number(_ v: Double) -> String {
+        v.rounded() == v ? String(Int(v)) : String(format: "%.1f", v)
+    }
 }
 
-struct CatalogueExerciseDetailView: View {
-    let item: InventoryItem
-    let isInProgram: Bool
-    let onEdit: () -> Void
-    let onArchive: () -> Void
-    let onAddToProgram: () -> Void
-    let onReload: () -> Void
+/// Actions de la fiche, exécutées par la liste après fermeture de la feuille.
+struct CatalogueCardActions {
+    let edit: (String) -> Void          // nom
+    let addToSession: (String) -> Void  // nom
+    let createVariant: (String, String) -> Void  // id, nom
+    let archive: (String) -> Void       // nom
+}
+
+struct CatalogueCardSheet: View {
+    let route: CatalogueCardRoute
+    let actions: CatalogueCardActions
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            CatalogueCardContent(exerciseId: route.id, actions: actions, close: { dismiss() })
+                .navigationDestination(for: CatalogueCardRoute.self) { alt in
+                    CatalogueCardContent(exerciseId: alt.id, actions: actions, close: { dismiss() })
+                }
+        }
+    }
+}
+
+private struct CatalogueCardContent: View {
+    let exerciseId: String
+    let actions: CatalogueCardActions
+    let close: () -> Void
+
+    @State private var card: ExerciseCardResponse?
+    @State private var loadError: String?
+
+    var body: some View {
+        ZStack {
+            Color.appBg.ignoresSafeArea()
+            if let card {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        attributesSection(card)
+                        performanceSection(card)
+                        if !card.lastSessions.isEmpty { lastSessionsSection(card.lastSessions) }
+                        if !card.programs.isEmpty { programsSection(card.programs) }
+                        if !card.alternatives.isEmpty { alternativesSection(card.alternatives) }
+                        actionsSection(card)
+                    }
+                    .padding(16)
+                }
+            } else if let loadError {
+                VStack(spacing: 12) {
+                    ErrorBannerView(error: loadError, onRetry: { Task { await load() } }, onDismiss: {})
+                }
+                .padding(16)
+            } else {
+                ProgressView().tint(Color.forge)
+            }
+        }
+        .navigationTitle(card?.name ?? "")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Fermer") { close() }
+                    .foregroundColor(.appTextPrimary)
+            }
+            if let card {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { run { actions.edit(card.name) } } label: {
+                        Image(systemName: "pencil")
+                            .font(.appBody.weight(.semibold))
+                            .foregroundColor(Color.forge)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel("Modifier l'exercice")
+                }
+            }
+        }
+        .task(id: exerciseId) { await load() }
+    }
+
+    private func run(_ action: @escaping () -> Void) {
+        close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+    }
+
+    // MARK: Sections
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased())
+                .font(.appCaption.weight(.black)).tracking(2)
+                .foregroundColor(.appTextSecondary)
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.appCard)
+        .cornerRadius(12)
+    }
+
+    private func attributesSection(_ c: ExerciseCardResponse) -> some View {
+        section("Attributs") {
+            ForEach(c.attributes, id: \.self) { a in StatRow(label: a.label, value: a.value) }
+        }
+    }
+
+    @ViewBuilder
+    private func performanceSection(_ c: ExerciseCardResponse) -> some View {
+        let p = c.performance
+        section("Progression") {
+            if let label = p.label, let cur = p.current, let best = p.best {
+                StatRow(label: "\(label) — dernière séance", value: "\(ExerciseCardResponse.number(cur)) \(p.unit ?? "")")
+                StatRow(label: "\(label) — record", value: "\(ExerciseCardResponse.number(best)) \(p.unit ?? "")",
+                        valueColor: Color.forge)
+                if c.progression.count > 1 {
+                    Chart(Array(c.progression.enumerated()), id: \.offset) { i, pt in
+                        LineMark(x: .value("Séance", i), y: .value(label, pt.value))
+                            .foregroundStyle(Color.forge)
+                            .interpolationMethod(.catmullRom)
+                    }
+                    .chartXAxis(.hidden)
+                    .chartYScale(domain: .automatic(includesZero: false))
+                    .frame(height: 90)
+                    .accessibilityLabel("Progression : \(label)")
+                }
+            } else {
+                Text("Aucune séance enregistrée")
+                    .font(.appCaption).foregroundColor(.appTextSecondary)
+            }
+            if let merged = c.merged {
+                Text(merged.text).font(.appCaption).foregroundColor(.appTextSecondary)
+            }
+        }
+    }
+
+    private func lastSessionsSection(_ sessions: [ExerciseCardResponse.LastSession]) -> some View {
+        section("Dernières séances") {
+            ForEach(sessions, id: \.self) { s in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(Self.shortDate(s.date))
+                            .font(.appCaption.weight(.semibold))
+                            .foregroundColor(.appTextSecondary)
+                            .frame(width: 56, alignment: .leading)
+                        Text(s.summary)
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(.appTextPrimary)
+                    }
+                    if let from = s.fromName {
+                        Text("sous le nom \(from)")
+                            .font(.appMicro).foregroundColor(.appTextSecondary)
+                            .padding(.leading, 64)
+                    }
+                }
+            }
+        }
+    }
+
+    private func programsSection(_ programs: [ExerciseCardResponse.Program]) -> some View {
+        section("Dans tes programmes") {
+            ForEach(programs, id: \.self) { p in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(p.name ?? "Programme")
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(.appTextPrimary)
+                        if p.active {
+                            Text("Actif")
+                                .font(.appMicro.weight(.bold))
+                                .foregroundColor(Color.forge)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.forge.opacity(0.15))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    ForEach(p.sessions, id: \.self) { s in
+                        StatRow(label: s.name, value: s.prescription ?? "—", compact: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func alternativesSection(_ alts: [ExerciseCardResponse.Alternative]) -> some View {
+        section("Alternatives") {
+            ForEach(alts, id: \.self) { a in
+                if let id = a.id {
+                    NavigationLink(value: CatalogueCardRoute(id: id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.name).font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
+                                Text(a.subtitle).font(.appCaption).foregroundColor(.appTextSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.appCaption).foregroundColor(.appTextSecondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func actionsSection(_ c: ExerciseCardResponse) -> some View {
+        VStack(spacing: 10) {
+            PrimaryButton(title: "Ajouter à une séance", icon: "plus.circle.fill") {
+                run { actions.addToSession(c.name) }
+            }
+            if let id = c.id {
+                PrimaryButton(title: "Créer une variante", icon: "arrow.triangle.branch", style: .outlined) {
+                    run { actions.createVariant(id, c.name) }
+                }
+            }
+            Button("Archiver l'exercice") { run { actions.archive(c.name) } }
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .frame(minHeight: 44)
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: Réseau
+
+    private func load(id: String? = nil) async {
+        let target = id ?? exerciseId
+        guard let url = URL(string: "\(kBaseURL)/api/exercises/\(target.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? target)") else { return }
+        do {
+            let (data, resp) = try await URLSession.authed.data(from: url)
+            if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+            switch try ExerciseCardResponse.decode(data) {
+            case .card(let c): card = c; loadError = nil
+            case .redirect(let newId) where id == nil: await load(id: newId)
+            case .redirect: throw URLError(.cannotParseResponse)   // une seule redirection
+            }
+        } catch {
+            loadError = LoadError.from(error)?.message ?? "Fiche indisponible — réessaie."
+            inventaireLogger.error("card load: \(error, privacy: .public)")
+        }
+    }
+
+    private static let isoFormatter: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f
+    }()
+    private static let shortFormatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "fr_CA"); f.dateFormat = "d MMM"; return f
+    }()
+    static func shortDate(_ iso: String) -> String {
+        isoFormatter.date(from: iso).map(shortFormatter.string(from:)) ?? iso
+    }
+}
+
+// MARK: - Formulaire (C5) — choix de GET /api/exercises/form_options, encadré POST /api/exercises/deduce
+
+struct ExerciseFormOptions: Decodable {
+    struct Option: Decodable, Hashable { let key: String; let label: String }
+    struct Family: Decodable, Hashable { let family: String; let options: [Option] }
+    struct MuscleGroup: Decodable, Hashable { let group: String; let muscles: [String] }
+    let movements: [Family]
+    let muscles: [MuscleGroup]
+    let equipment: [Option]
+    let tracking: [Option]
+    let barWeightEquipment: [String]
+    let secondaryMax: Int
+
+    static func decode(_ data: Data) throws -> ExerciseFormOptions {
+        try catalogueDecoder.decode(ExerciseFormOptions.self, from: data)
+    }
+}
+
+struct ExerciseDeduction: Decodable, Equatable {
+    struct Item: Decodable, Hashable { let label: String; let value: String }
+    let items: [Item]
+    let errors: [String]
+
+    static func decode(_ data: Data) throws -> ExerciseDeduction {
+        try catalogueDecoder.decode(ExerciseDeduction.self, from: data)
+    }
+}
+
+/// Valeurs saisies. Le serveur déduit groupe, catégorie, type, badge, pattern et muscles :
+/// l'app ne les envoie jamais (C5c/C5d).
+struct ExerciseFormValues: Equatable {
+    var id: String?
+    var name = ""
+    var alias = ""
+    var movement = ""
+    var muscle = ""
+    var secondary: [String] = []
+    var equipment = ""
+    var tracking = "reps"
+    var scheme = "3x8-12"
+    var rest: Int?
+    var increment = "5"
+    var barWeight = "45"
+    var unilateral = false
+    var notes = ""
+
+    init() {}
+    init(_ e: InventoryItem) {
+        id = e.catalogueId; name = e.name; alias = e.alternateName ?? ""
+        movement = e.movementPattern; muscle = e.muscleSpecific ?? ""; secondary = e.secondaryMuscles
+        equipment = e.weightType; tracking = e.trackingType; scheme = e.defaultScheme
+        rest = e.restSeconds; increment = ExerciseCardResponse.number(e.increment)
+        barWeight = ExerciseCardResponse.number(e.barWeight); unilateral = e.isUnilateral; notes = e.notes ?? ""
+    }
+
+    private static func trimmed(_ s: String) -> Any {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? NSNull() : t
+    }
+
+    /// Clé de relance de l'encadré : change quand un choix envoyé à /deduce change.
+    var deduceKey: String { [movement, muscle, secondary.joined(separator: ","), equipment, tracking, scheme].joined(separator: "|") }
+
+    var deduceBody: [String: Any] {
+        ["movement_pattern": movement, "muscle_specific": muscle, "secondary_muscles": secondary,
+         "weight_type": equipment, "tracking_type": tracking, "default_scheme": scheme]
+    }
+
+    /// Corps de /api/save_exercise. Modification = par id (C0a) ; sans id en modification → nil.
+    func saveBody(editing: Bool, barWeightEquipment: [String]) -> [String: Any]? {
+        var body: [String: Any] = [
+            "name": name.trimmingCharacters(in: .whitespaces),
+            "alternate_name": Self.trimmed(alias),
+            "movement_pattern": movement,
+            "muscle_specific": muscle,
+            "secondary_muscles": secondary,
+            "weight_type": equipment,
+            "tracking_type": tracking,
+            "default_scheme": scheme.trimmingCharacters(in: .whitespaces),
+            "rest_seconds": rest.map { $0 as Any } ?? NSNull(),
+            "increment": Double(increment.replacingOccurrences(of: ",", with: ".")) ?? 5,
+            "is_unilateral": unilateral,
+            "tips": Self.trimmed(notes),
+        ]
+        if barWeightEquipment.contains(equipment) {
+            body["bar_weight"] = Double(barWeight.replacingOccurrences(of: ",", with: ".")) ?? 0
+        }
+        if editing {
+            guard let id else { return nil }
+            body["id"] = id
+        }
+        return body
+    }
+}
+
+struct ExerciseFormSheet: View {
+    let existing: InventoryItem?
+    var prefillName: String? = nil
+    let onSaved: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var detail: ExerciseDetail?
-    @State private var isLoading = true
+    @State private var v = ExerciseFormValues()
+    @State private var options: ExerciseFormOptions?
+    @State private var deduction: ExerciseDeduction?
     @State private var loadError: String?
+    @State private var saveError: String?
+    @State private var isSaving = false
+
+    private var isEditing: Bool { existing != nil }
+    private var canSave: Bool {
+        !v.name.trimmingCharacters(in: .whitespaces).isEmpty && !v.movement.isEmpty && !v.equipment.isEmpty
+            && v.rest != nil && deduction?.errors.isEmpty == true && !isSaving
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBg.ignoresSafeArea()
-                if isLoading {
-                    ProgressView().tint(Color.forge)
+                if let options {
+                    form(options)
+                } else if let loadError {
+                    ErrorBannerView(error: loadError, onRetry: { Task { await loadOptions() } }, onDismiss: {})
+                        .padding(16)
                 } else {
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 20) {
-                            if let msg = loadError {
-                                ErrorBannerView(error: msg,
-                                    onRetry: { Task { await loadDetail() } },
-                                    onDismiss: { loadError = nil })
-                            }
-                            if let d = detail {
-                                if d.e1rmCurrent != nil || d.e1rmBest != nil {
-                                    statsSection(d)
-                                }
-                                if !d.trend30d.isEmpty {
-                                    trendSection(d.trend30d)
-                                }
-                                if !d.history.isEmpty {
-                                    historySection(d.history)
-                                }
-                                if !d.inSessions.isEmpty {
-                                    programmeSection(d.inSessions)
-                                }
-                            } else {
-                                EmptyStateView(icon: "chart.bar.xaxis", title: "Aucun historique pour cet exercice.", compact: true)
-                                    .padding(.top, 40)
-                            }
-                            actionsSection
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 16)
-                    }
+                    ProgressView().tint(Color.forge)
                 }
             }
-            .navigationTitle(item.name)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle(isEditing ? "Modifier" : "Nouvel exercice")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer") { dismiss() }.foregroundColor(.gray)
+                    Button("Annuler") { dismiss() }.foregroundColor(.appTextPrimary)
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        dismiss()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onEdit() }
-                    } label: {
-                        Image(systemName: "pencil")
-                            .font(.appBody.weight(.semibold))
-                            .foregroundColor(Color.forge)
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isEditing ? "Enregistrer" : "Créer") { Task { await save() } }
+                        .disabled(!canSave)
                 }
             }
         }
-        .task { await loadDetail() }
-    }
-
-    // MARK: – Sections
-
-    private func statsSection(_ d: ExerciseDetail) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("STATS")
-                .font(.appCaption.weight(.black)).tracking(2)
-                .foregroundColor(.gray)
-
-            HStack(spacing: 12) {
-                if let cur = d.e1rmCurrent {
-                    statCard(label: "e1RM actuel", value: String(format: "%.1f", cur), unit: "lbs", accent: Color.forge)
-                }
-                if let best = d.e1rmBest {
-                    statCard(label: "Meilleur e1RM", value: String(format: "%.1f", best), unit: "lbs", accent: .statusYellow)
-                }
-            }
-
-            if let last = d.lastSession {
-                HStack(spacing: 8) {
-                    Image(systemName: "calendar")
-                        .font(.appCaption)
-                        .foregroundColor(.gray)
-                    Text("Dernière séance")
-                        .font(.appCaption)
-                        .foregroundColor(.gray)
-                    Spacer()
-                    Text(frenchDate(last.date))
-                        .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.85))
-                    if let w = last.weight {
-                        Text("· \(Int(w))lbs × \(last.reps)")
-                            .font(.appCaption)
-                            .foregroundColor(.gray)
-                    }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Color.appCard)
-                .cornerRadius(10)
-            }
+        .onAppear {
+            if let existing { v = ExerciseFormValues(existing) } else if let prefillName { v.name = prefillName }
+        }
+        .task { await loadOptions() }
+        .task(id: v.deduceKey) {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            await deduce()
         }
     }
 
-    private func statCard(label: String, value: String, unit: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.appCaption)
-                .foregroundColor(.gray)
-            HStack(alignment: .lastTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundColor(accent)
-                Text(unit)
-                    .font(.appCaption)
-                    .foregroundColor(.gray)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(12)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(accent.opacity(0.2), lineWidth: 1))
+    private func label(_ key: String, in opts: [ExerciseFormOptions.Option]) -> String? {
+        opts.first { $0.key == key }?.label
     }
 
-    private func trendSection(_ trend: [ExerciseDetail.TrendPoint]) -> some View {
-        let vals = trend.map(\.e1rm)
-        let minV = (vals.min() ?? 0) * 0.97
-        let maxV = (vals.max() ?? 1) * 1.03
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("PROGRESSION 30J")
-                    .font(.appCaption.weight(.black)).tracking(2)
-                    .foregroundColor(.gray)
-                Spacer()
-                let delta = (vals.last ?? 0) - (vals.first ?? 0)
-                if delta != 0 {
-                    Text(delta > 0 ? "+\(String(format: "%.1f", delta))lbs" : "\(String(format: "%.1f", delta))lbs")
-                        .font(.appCaption.weight(.bold))
-                        .foregroundColor(delta > 0 ? .statusGreen : .statusRed)
-                }
+    private func form(_ o: ExerciseFormOptions) -> some View {
+        let movementLabel = o.movements.flatMap(\.options).first { $0.key == v.movement }?.label
+        return Form {
+            Section("Nom") {
+                TextField("Nom de l'exercice", text: $v.name)
+                TextField("Autre nom (optionnel)", text: $v.alias)
             }
-            Chart {
-                ForEach(Array(trend.enumerated()), id: \.offset) { i, pt in
-                    AreaMark(x: .value("", i), y: .value("", pt.e1rm))
-                        .foregroundStyle(LinearGradient(
-                            colors: [Color.forge.opacity(0.3), Color.forge.opacity(0.0)],
-                            startPoint: .top, endPoint: .bottom))
-                        .interpolationMethod(.catmullRom)
-                    LineMark(x: .value("", i), y: .value("", pt.e1rm))
-                        .foregroundStyle(Color.forge)
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                        .interpolationMethod(.catmullRom)
-                    if i == trend.count - 1 {
-                        PointMark(x: .value("", i), y: .value("", pt.e1rm))
-                            .foregroundStyle(Color.forge)
-                            .symbolSize(30)
+            .listRowBackground(Color.appCard)
+
+            Section("Mouvement") {
+                Menu {
+                    ForEach(o.movements, id: \.self) { f in
+                        Section(f.family) {
+                            ForEach(f.options, id: \.self) { opt in Button(opt.label) { v.movement = opt.key } }
+                        }
                     }
-                }
+                } label: { choiceRow("Mouvement", movementLabel) }
             }
-            .chartYScale(domain: minV...maxV)
-            .chartXAxis(.hidden).chartYAxis(.hidden)
-            .frame(height: 72)
-            .padding(.horizontal, 4)
-        }
-        .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(12)
-    }
+            .listRowBackground(Color.appCard)
 
-    private func historySection(_ history: [ExerciseDetail.HistoryEntry]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("HISTORIQUE")
-                .font(.appCaption.weight(.black)).tracking(2)
-                .foregroundColor(.gray)
-            ForEach(Array(history.enumerated()), id: \.offset) { _, entry in
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(frenchDateShort(entry.date))
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(Color.appOnSurface.opacity(0.8))
-                    }
-                    .frame(width: 56, alignment: .trailing)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        let setsSummary = setsSummaryText(entry)
-                        Text(setsSummary)
-                            .font(.appLabel.weight(.semibold))
-                            .foregroundColor(.appTextPrimary)
-                        HStack(spacing: 6) {
-                            if let e1rm = entry.e1rm {
-                                Text("e1RM \(String(format: "%.0f", e1rm))lbs")
-                                    .font(.appCaption)
-                                    .foregroundColor(Color.forge.opacity(0.8))
-                            }
-                            if let rpe = entry.rpe {
-                                Text("RPE \(String(format: "%.1f", rpe))")
-                                    .font(.appCaption)
-                                    .foregroundColor(.gray)
+            Section("Muscles") {
+                Menu {
+                    ForEach(o.muscles, id: \.self) { g in
+                        Section(g.group) {
+                            ForEach(g.muscles, id: \.self) { m in
+                                Button(m) { v.muscle = m; v.secondary.removeAll { $0 == m } }
                             }
                         }
                     }
+                } label: { choiceRow("Muscle principal", v.muscle.isEmpty ? nil : v.muscle) }
+                ForEach(v.secondary, id: \.self) { m in
+                    HStack {
+                        Text(m).font(.appLabel).foregroundColor(.appTextPrimary)
+                        Spacer()
+                        Button { v.secondary.removeAll { $0 == m } } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundColor(.appTextSecondary)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Retirer \(m)")
+                    }
+                }
+                if v.secondary.count < o.secondaryMax {
+                    Menu {
+                        ForEach(o.muscles, id: \.self) { g in
+                            Section(g.group) {
+                                ForEach(g.muscles.filter { $0 != v.muscle && !v.secondary.contains($0) }, id: \.self) { m in
+                                    Button(m) { v.secondary.append(m) }
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Ajouter un muscle secondaire", systemImage: "plus.circle")
+                            .font(.appLabel).foregroundColor(Color.forge)
+                    }
+                }
+            }
+            .listRowBackground(Color.appCard)
+
+            Section("Équipement") {
+                Picker("Équipement", selection: $v.equipment) {
+                    Text("Choisir…").tag("")
+                    ForEach(o.equipment, id: \.self) { e in Text(e.label).tag(e.key) }
+                }
+                .pickerStyle(.menu)
+                if o.barWeightEquipment.contains(v.equipment) {
+                    HStack {
+                        Text("Poids de la barre (lb)").foregroundColor(.appTextSecondary)
+                        Spacer()
+                        TextField("45", text: $v.barWeight)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                    }
+                }
+                Toggle("Unilatéral", isOn: $v.unilateral).tint(Color.forge)
+            }
+            .listRowBackground(Color.appCard)
+
+            Section("Mesure et prescription") {
+                Picker("Mesure", selection: $v.tracking) {
+                    ForEach(o.tracking, id: \.self) { t in Text(t.label).tag(t.key) }
+                }
+                .pickerStyle(.menu)
+                HStack {
+                    Text("Prescription").foregroundColor(.appTextSecondary)
                     Spacer()
+                    TextField("3x8-12", text: $v.scheme)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                .padding(.vertical, 6)
-                if history.last?.date != entry.date {
-                    Divider().background(Color.appSeparator)
-                }
-            }
-        }
-        .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(12)
-    }
-
-    private func programmeSection(_ sessions: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("PROGRAMME")
-                .font(.appCaption.weight(.black)).tracking(2)
-                .foregroundColor(.gray)
-            ForEach(sessions, id: \.self) { s in
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.statusGreen)
-                        .font(.appLabel)
-                    Text(s)
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(.appTextPrimary)
+                HStack {
+                    Text("Incrément (lb)").foregroundColor(.appTextSecondary)
                     Spacer()
+                    TextField("5", text: $v.increment)
+                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
                 }
-                .padding(.vertical, 4)
+                Picker("Repos", selection: $v.rest) {
+                    Text("Choisir…").tag(Int?.none)
+                    ForEach([0, 30, 45, 60, 90, 120, 180, 240], id: \.self) { s in
+                        Text(s == 0 ? "Aucun" : "\(s) s").tag(Int?.some(s))
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            .listRowBackground(Color.appCard)
+
+            Section("Notes") {
+                TextField("Repères techniques", text: $v.notes, axis: .vertical).lineLimit(2...6)
+            }
+            .listRowBackground(Color.appCard)
+
+            Section("Déduit automatiquement") {
+                if let d = deduction {
+                    ForEach(d.items, id: \.self) { StatRow(label: $0.label, value: $0.value) }
+                    ForEach(d.errors, id: \.self) { e in
+                        Label(e, systemImage: "exclamationmark.circle")
+                            .font(.appCaption).foregroundColor(.appDanger)
+                    }
+                } else {
+                    ProgressView().tint(Color.forge)
+                }
+            }
+            .listRowBackground(Color.appCard)
+
+            if let saveError {
+                Section {
+                    Text(saveError).font(.appCaption).foregroundColor(.appDanger)
+                }
+                .listRowBackground(Color.appCard)
             }
         }
-        .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(12)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .foregroundColor(.appTextPrimary)
     }
 
-    private var actionsSection: some View {
-        VStack(spacing: 10) {
-            if !isInProgram {
-                Button {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onAddToProgram() }
-                } label: {
-                    Label("Ajouter au programme", systemImage: "plus.circle.fill")
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.statusGreen.opacity(0.85))
-                        .cornerRadius(12)
-                }
-                .buttonStyle(.plain)
-            }
-            Button {
-                dismiss()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onArchive() }
-            } label: {
-                Label("Archiver cet exercice", systemImage: "archivebox")
-                    .font(.appLabel.weight(.semibold))
-                    .foregroundColor(Color.statusRed.opacity(0.8))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.statusRed.opacity(0.08))
-                    .cornerRadius(12)
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.statusRed.opacity(0.2), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
+    private func choiceRow(_ title: String, _ value: String?) -> some View {
+        HStack {
+            Text(title).foregroundColor(.appTextPrimary)
+            Spacer()
+            Text(value ?? "Choisir…").foregroundColor(value == nil ? .appTextSecondary : Color.forge)
+            Image(systemName: "chevron.up.chevron.down").font(.appCaption).foregroundColor(.appTextSecondary)
         }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
-    // MARK: – Network
+    // MARK: Réseau
 
-    private func loadDetail() async {
-        isLoading = true
-        defer { Task { @MainActor in isLoading = false } }
-        loadError = nil
-        guard let url = URL(string: "\(kBaseURL)/api/exercise_detail?name=\(item.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") else { return }
-        let json: [String: Any]
+    private func loadOptions() async {
+        guard let url = URL(string: "\(kBaseURL)/api/exercises/form_options") else { return }
         do {
-            let (d, _) = try await URLSession.authed.data(from: url)
-            guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any] else {
-                throw URLError(.cannotParseResponse)
-            }
-            json = j
+            let (data, resp) = try await URLSession.authed.data(from: url)
+            if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+            options = try ExerciseFormOptions.decode(data)
+            loadError = nil
         } catch {
-            await MainActor.run {
-                loadError = LoadError.from(error)?.message ?? "Détail indisponible — réessaie."
-            }
-            inventaireLogger.error("loadDetail: \(error, privacy: .public)")
+            loadError = LoadError.from(error)?.message ?? "Choix du formulaire indisponibles — réessaie."
+            inventaireLogger.error("form options: \(error, privacy: .public)")
+        }
+    }
+
+    private func deduce() async {
+        guard let url = URL(string: "\(kBaseURL)/api/exercises/deduce") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        do {
+            req.httpBody = try JSONSerialization.data(withJSONObject: v.deduceBody)
+            let (data, resp) = try await URLSession.authed.data(for: req)
+            if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+            deduction = try ExerciseDeduction.decode(data)
+        } catch {
+            // Pas de déduction = pas d'enregistrement (canSave exige un encadré sans erreur).
+            deduction = ExerciseDeduction(items: [], errors: ["Déduction indisponible — vérifie la connexion"])
+            inventaireLogger.error("deduce: \(error, privacy: .public)")
+        }
+    }
+
+    private func save() async {
+        guard let options,
+              let body = v.saveBody(editing: isEditing, barWeightEquipment: options.barWeightEquipment) else {
+            saveError = "Exercice sans identifiant — recharge le catalogue"
             return
         }
-
-        let e1rmCurrent = json["e1rm_current"] as? Double
-        let e1rmBest    = json["e1rm_best"]    as? Double
-
-        var lastSession: ExerciseDetail.LastSession? = nil
-        if let ls = json["last_session"] as? [String: Any], let d = ls["date"] as? String {
-            lastSession = ExerciseDetail.LastSession(
-                date: d,
-                weight: ls["weight"] as? Double,
-                reps: ls["reps"] as? String ?? ""
-            )
+        isSaving = true
+        saveError = nil
+        defer { isSaving = false }
+        do {
+            try await APIService.shared.saveExercise(body)
+            onSaved()
+            dismiss()
+        } catch APIError.serverError(_, let msg) {
+            saveError = msg.isEmpty ? "Erreur serveur" : msg
+        } catch {
+            saveError = "Erreur réseau — réessaie"
         }
-
-        let historyRaw = json["history"] as? [[String: Any]] ?? []
-        let history: [ExerciseDetail.HistoryEntry] = historyRaw.compactMap { h in
-            guard let date = h["date"] as? String else { return nil }
-            let rawSets = h["sets"] as? [[Any]] ?? []
-            let sets: [[Double]] = rawSets.compactMap { s in
-                guard s.count >= 2,
-                      let w = (s[0] as? Double) ?? (s[0] as? Int).map(Double.init),
-                      let r = (s[1] as? Double) ?? (s[1] as? Int).map(Double.init) else { return nil }
-                return [w, r]
-            }
-            return ExerciseDetail.HistoryEntry(
-                date: date,
-                weight: h["weight"] as? Double,
-                reps: h["reps"] as? String ?? "",
-                sets: sets,
-                rpe: h["rpe"] as? Double,
-                e1rm: h["e1rm"] as? Double
-            )
-        }
-
-        let trendRaw = json["trend_30d"] as? [[String: Any]] ?? []
-        let trend: [ExerciseDetail.TrendPoint] = trendRaw.compactMap { t in
-            guard let d = t["date"] as? String, let e = t["e1rm"] as? Double else { return nil }
-            return ExerciseDetail.TrendPoint(date: d, e1rm: e)
-        }.sorted { $0.date < $1.date }
-
-        let inSessions = json["in_sessions"] as? [String] ?? []
-
-        let built = ExerciseDetail(
-            e1rmCurrent: e1rmCurrent, e1rmBest: e1rmBest,
-            lastSession: lastSession, history: history,
-            trend30d: trend, inSessions: inSessions
-        )
-        await MainActor.run {
-            detail  = (e1rmCurrent != nil || !history.isEmpty || !inSessions.isEmpty) ? built : nil
-        }
-    }
-
-    // MARK: – Helpers
-
-    private func setsSummaryText(_ entry: ExerciseDetail.HistoryEntry) -> String {
-        if !entry.sets.isEmpty {
-            let grouped = Dictionary(grouping: entry.sets, by: { $0[0] })
-            if grouped.count == 1, let w = grouped.keys.first {
-                return "\(entry.sets.count) × \(Int(entry.sets[0][1])) reps @ \(Int(w))lbs"
-            }
-            return entry.sets.map { "\(Int($0[1]))@\(Int($0[0]))" }.joined(separator: " / ")
-        }
-        if let w = entry.weight {
-            return "\(Int(w))lbs × \(entry.reps) reps"
-        }
-        return "\(entry.reps) reps"
-    }
-
-    private func frenchDate(_ iso: String) -> String {
-        let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
-        guard let d = fmt.date(from: iso) else { return iso }
-        let out = DateFormatter(); out.locale = Locale(identifier: "fr_CA"); out.dateFormat = "d MMMM yyyy"
-        return out.string(from: d)
-    }
-
-    private func frenchDateShort(_ iso: String) -> String {
-        let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
-        guard let d = fmt.date(from: iso) else { return iso }
-        let out = DateFormatter(); out.locale = Locale(identifier: "fr_CA"); out.dateFormat = "d MMM"
-        return out.string(from: d)
     }
 }
+
 
 // MARK: - Add to Programme Sheet
 

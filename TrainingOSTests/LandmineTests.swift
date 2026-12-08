@@ -14,8 +14,6 @@ final class LandmineTests: XCTestCase {
         }
         XCTAssertEqual(ExerciseCalculator.inputHint(currentWeight: 120, equipmentType: "landmine"), 75)
         XCTAssertEqual(ExerciseCalculator.inputHint(currentWeight: 10, equipmentType: "landmine"), 0)
-        XCTAssertEqual(weightTypeToLegacy("landmine"), "landmine")
-        XCTAssertEqual(weightTypeToLegacy("barbell"), "barbell")
     }
 
     func testDraftLogPayloadVolumeRecoveryAllSourcesAndUnits() throws {
