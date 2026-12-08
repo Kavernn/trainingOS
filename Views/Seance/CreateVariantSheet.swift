@@ -2,6 +2,10 @@ import SwiftUI
 
 struct CreateVariantSheet: View {
     let originalName: String
+    /// exercises.id de la source (programme_data.inventory_ids). nil → création impossible, dit.
+    let sourceId: String?
+    /// Noms du catalogue : bouton désactivé si le nom est déjà pris (le serveur refuse aussi, 409).
+    let existingNames: [String]
     let originalMuscles: [String]
     let originalPattern: String
     let originalScheme: String
@@ -15,22 +19,33 @@ struct CreateVariantSheet: View {
     @State private var errorMessage: String? = nil
     @Environment(\.dismiss) private var dismiss
 
-    private let availableTypes = ["barbell", "dumbbell", "machine", "cable", "cable_double", "bodyweight", "ez-bar"]
+    /// Clés weight_type canoniques (champ d'équipement unique) ; le serveur en déduit `type`.
+    private let availableTypes = ["barbell", "dumbbell", "machine", "cable_single", "cable_double", "bodyweight"]
     private func typeLabel(_ t: String) -> String {
         switch t {
         case "barbell":      return "Barre"
-        case "ez-bar":       return "EZ-Bar"
         case "dumbbell":     return "Haltères"
         case "bodyweight":   return "Poids corps"
-        case "cable":        return "Câble"
+        case "cable_single": return "Câble"
         case "cable_double": return "Câble ×2"
         default:             return "Machine"
         }
     }
 
-    init(originalName: String, originalMuscles: [String], originalPattern: String,
+    static func isNameTaken(_ name: String, in names: [String]) -> Bool {
+        let key = name.trimmingCharacters(in: .whitespaces).lowercased()
+        return names.contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == key }
+    }
+    private var trimmedName: String { variantName.trimmingCharacters(in: .whitespaces) }
+    private var nameTaken: Bool { Self.isNameTaken(trimmedName, in: existingNames) }
+    private var canPreview: Bool { !trimmedName.isEmpty && !nameTaken && sourceId != nil }
+
+    init(originalName: String, sourceId: String?, existingNames: [String],
+         originalMuscles: [String], originalPattern: String,
          originalScheme: String, originalCategory: String, onCreated: @escaping (String) -> Void) {
         self.originalName     = originalName
+        self.sourceId         = sourceId
+        self.existingNames    = existingNames
         self.originalMuscles  = originalMuscles
         self.originalPattern  = originalPattern
         self.originalScheme   = originalScheme
@@ -78,6 +93,14 @@ struct CreateVariantSheet: View {
                         .foregroundColor(.appTextPrimary)
                         .font(.appBody)
                 }
+                if nameTaken {
+                    Text("Un exercice porte déjà ce nom — choisis-en un autre.")
+                        .font(.appLabel).foregroundColor(.statusRed)
+                }
+                if sourceId == nil {
+                    Text("Exercice source introuvable au catalogue — variante impossible.")
+                        .font(.appLabel).foregroundColor(.statusRed)
+                }
 
                 // Type picker
                 fieldBlock(label: "TYPE D'ÉQUIPEMENT") {
@@ -123,14 +146,14 @@ struct CreateVariantSheet: View {
                 } label: {
                     Text("Prévisualiser")
                         .font(.appBody.weight(.bold))
-                        .foregroundColor(variantName.isEmpty ? Color(white: 0.4) : Color.onAccent)
+                        .foregroundColor(canPreview ? Color.onAccent : Color(white: 0.4))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(variantName.isEmpty ? Color.gray : Color.forge)
+                        .background(canPreview ? Color.forge : Color.gray)
                         .cornerRadius(14)
                 }
                 .buttonStyle(.plain)
-                .disabled(variantName.isEmpty)
+                .disabled(!canPreview)
                 .padding(.top, 8)
             }
             .padding(20)
@@ -238,24 +261,24 @@ struct CreateVariantSheet: View {
     private func save() async {
         isSaving = true
         errorMessage = nil
+        guard let sourceId else {
+            isSaving = false
+            errorMessage = "Exercice source introuvable au catalogue — variante impossible."
+            return
+        }
         do {
-            try await APIService.shared.saveExercise(
-                name: variantName,
-                type: selectedType,
-                muscles: originalMuscles,
-                pattern: originalPattern,
-                scheme: originalScheme,
-                category: originalCategory
-            )
+            let saved = try await APIService.shared.createExerciseVariant(
+                sourceId: sourceId, name: trimmedName, equipment: selectedType)
             await MainActor.run {
                 isSaving = false
-                onCreated(variantName)
+                onCreated(saved)
                 dismiss()
             }
         } catch {
+            // 404 / 409 / 422 : message du serveur affiché tel quel (APIError.serverError).
             await MainActor.run {
                 isSaving = false
-                errorMessage = "Erreur : \(error.localizedDescription)"
+                errorMessage = error.localizedDescription
             }
         }
     }

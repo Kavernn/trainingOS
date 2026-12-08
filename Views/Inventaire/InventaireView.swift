@@ -32,9 +32,12 @@ struct InventoryItem: Identifiable {
     var weightType: String
     var equipment: [String]
     var alternateName: String?
+    /// UUID catalogue (exercises.id) : toute modification passe par lui, jamais par le nom.
+    var catalogueId: String?
 
     init(name: String, _ d: [String: Any]) {
         self.name             = name
+        self.catalogueId      = d["id"]               as? String
         self.type             = d["type"]             as? String ?? "machine"
         self.category         = d["category"]         as? String ?? ""
         self.pattern          = d["pattern"]          as? String ?? ""
@@ -220,7 +223,7 @@ struct CatalogueView: View {
             }
             .sheet(item: $editTarget) { target in
                 InventoryFormSheet(existing: target, existingNames: items.map(\.name)) { saved in
-                    Task { await postSave(saved, originalName: target.name) }
+                    Task { await postSave(saved, editing: true) }
                 }
             }
             .sheet(item: $addToProgramTarget) { target in
@@ -467,7 +470,9 @@ struct CatalogueView: View {
         }
     }
 
-    private func postSave(_ item: InventoryItem, originalName: String? = nil) async {
+    /// Corps de /api/save_exercise. Édition = par id (C0a) ; sans id en édition → nil
+    /// (jamais de repli par nom : le serveur ferait un upsert sur le nom).
+    static func saveBody(_ item: InventoryItem, editing: Bool) -> [String: Any]? {
         var body: [String: Any] = [
             "name":              item.name,
             "type":              item.type,
@@ -490,8 +495,17 @@ struct CatalogueView: View {
             "equipment":         item.equipment,
             "alternate_name":    item.alternateName ?? NSNull(),
         ]
-        if let orig = originalName, orig != item.name {
-            body["original_name"] = orig
+        if editing {
+            guard let id = item.catalogueId else { return nil }
+            body["id"] = id
+        }
+        return body
+    }
+
+    private func postSave(_ item: InventoryItem, editing: Bool = false) async {
+        guard let body = Self.saveBody(item, editing: editing) else {
+            mutationError = "Exercice sans identifiant — recharge le catalogue"
+            return
         }
         isSavePending = true
         mutationError = nil
@@ -932,6 +946,7 @@ struct InventoryFormSheet: View {
 
     private func saveItem() {
         var item = InventoryItem(name: trimmedName, [:])
+        item.catalogueId      = existing?.catalogueId
         item.muscleGroup      = muscleGroup
         item.muscleSpecific   = muscleSpecific.isEmpty ? nil : muscleSpecific
         item.secondaryMuscles = secondaryMuscles.sorted()

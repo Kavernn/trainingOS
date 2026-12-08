@@ -1527,3 +1527,39 @@ private let morningBriefReadinessJSON = #"""
 private let morningBriefWithoutLSSJSON = #"""
 {"adjustments":[],"breathwork_yesterday":false,"date":"2026-12-06","engagement_streak":0,"meditation_yesterday":false,"message":"Équilibre de vie 80/100 — récupération optimale. Legs B au programme.","recommendation":"go","session_intensity":"moderate","session_today":"Legs B"}
 """#
+
+// MARK: - Catalogue C0b : édition par id, variante par id de source
+
+final class CatalogueIdentityTests: XCTestCase {
+    private let row: [String: Any] = ["id": "5b2f6c1e-0000-4000-8000-000000000001", "type": "barbell",
+                                      "weight_type": "barbell", "rest_seconds": 120]
+
+    func testInventoryItemDecodesCatalogueId() {
+        XCTAssertEqual(InventoryItem(name: "Bench Press", row).catalogueId, "5b2f6c1e-0000-4000-8000-000000000001")
+        XCTAssertNil(InventoryItem(name: "X", [:]).catalogueId)
+    }
+
+    func testEditSendsIdNeverOriginalName() throws {
+        var item = InventoryItem(name: "Barbell Bench Press", row)   // renommage : même id
+        item.restSeconds = 120
+        let body = try XCTUnwrap(CatalogueView.saveBody(item, editing: true))
+        XCTAssertEqual(body["id"] as? String, "5b2f6c1e-0000-4000-8000-000000000001")
+        XCTAssertEqual(body["name"] as? String, "Barbell Bench Press")
+        XCTAssertNil(body["original_name"])
+    }
+
+    func testEditWithoutIdRefusedNoNameFallback() {
+        XCTAssertNil(CatalogueView.saveBody(InventoryItem(name: "Bench Press", [:]), editing: true))
+    }
+
+    func testCreationSendsNoId() throws {
+        let body = try XCTUnwrap(CatalogueView.saveBody(InventoryItem(name: "New", row), editing: false))
+        XCTAssertNil(body["id"])
+    }
+
+    func testVariantNameTakenIgnoresCaseAndSpaces() {
+        let names = ["Bench Press", "Back Squat"]
+        XCTAssertTrue(CreateVariantSheet.isNameTaken("  bench PRESS ", in: names))
+        XCTAssertFalse(CreateVariantSheet.isNameTaken("DB Bench Press", in: names))
+    }
+}

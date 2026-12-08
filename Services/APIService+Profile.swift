@@ -109,16 +109,6 @@ extension APIService {
         return dict[name]
     }
 
-    func saveExercise(name: String, type: String, muscles: [String],
-                      pattern: String, scheme: String, category: String) async throws {
-        let payload: [String: Any] = [
-            "name": name, "type": type, "muscles": muscles,
-            "pattern": pattern, "default_scheme": scheme, "category": category,
-        ]
-        _ = try await offlinePost(endpoint: "/api/save_exercise", payload: payload)
-        CacheInvalidation.exerciseSaved.invalidate()
-    }
-
     // MARK: - Wearable Sync
     func syncWearableData(_ snapshot: WearableSnapshot) async throws {
         var body: [String: Any] = ["date": snapshot.date]

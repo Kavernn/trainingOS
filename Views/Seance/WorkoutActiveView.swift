@@ -106,6 +106,8 @@ struct WorkoutSeanceView: View {
     @State private var inventory: [String] = []
     @State private var inventoryMuscles: [String: [String]] = [:]
     @State private var inventoryPatterns: [String: String] = [:]
+    /// exercises.id par nom (programme_data.inventory_ids) : source d'une variante.
+    @State private var inventoryIds: [String: String] = [:]
 
     // Swap d'exercice à la volée
     @State private var swappedExercises: [String: String] = [:]   // replacementName → originalName
@@ -1824,6 +1826,8 @@ struct WorkoutSeanceView: View {
         if let pending = swapPending {
             CreateVariantSheet(
                 originalName: pending,
+                sourceId: inventoryIds[pending],
+                existingNames: inventory,
                 originalMuscles: inventoryMuscles[pending] ?? [],
                 originalPattern: inventoryPatterns[pending] ?? "",
                 originalScheme: localProgram[pending] ?? "3x8-12",
@@ -2760,6 +2764,7 @@ struct WorkoutSeanceView: View {
         let rest     = (json["inventory_rest"] as? [String: Int]) ?? [:]
         let muscles  = (json["inventory_muscles"] as? [String: [String]]) ?? [:]
         let patterns = (json["inventory_patterns"] as? [String: String]) ?? [:]
+        let ids      = (json["inventory_ids"] as? [String: String]) ?? [:]
         let schemes  = (json["inventory_schemes"] as? [String: String]) ?? [:]
         let muscleGroups = (json["inventory_muscle_groups"] as? [String: String]) ?? [:]
         // full_program / exercise_order NE sont PAS lus ici : /api/programme_data
@@ -2780,6 +2785,7 @@ struct WorkoutSeanceView: View {
             self.inventoryRest = rest
             if !muscles.isEmpty  { self.inventoryMuscles  = muscles }
             if !patterns.isEmpty { self.inventoryPatterns = patterns }
+            self.inventoryIds = ids
             if !schemes.isEmpty  { self.inventorySchemes  = schemes }
             if !muscleGroups.isEmpty { self.inventoryMuscleGroups = muscleGroups }
             inventoryLoadError = nil

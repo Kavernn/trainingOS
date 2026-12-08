@@ -660,6 +660,20 @@ extension APIService {
         CacheInvalidation.inventaireMutated.invalidate()
     }
 
+    /// Variante d'un exercice du catalogue (C0b) : le serveur recopie la classification de la
+    /// source (id). POST direct + throw (création = STRUCTURE) : 404 / 409 / 422 remontent tels
+    /// quels via APIError.serverError. Retourne le nom enregistré par le serveur.
+    func createExerciseVariant(sourceId: String, name: String, equipment: String) async throws -> String {
+        let path = "/api/exercises/" + (sourceId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? sourceId) + "/variant"
+        let data = try await postProgrammeDirect(endpoint: path, payload: ["name": name, "equipment": equipment])
+        guard let saved = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["name"] as? String else {
+            throw APIError.decodingFailed(endpoint: path, error: URLError(.cannotParseResponse))
+        }
+        CacheInvalidation.inventaireMutated.invalidate()
+        CacheInvalidation.exerciseSaved.invalidate()
+        return saved
+    }
+
     func deleteExerciseItem(name: String) async throws {
         if try await offlinePost(endpoint: "/api/delete_exercise", payload: ["name": name]) == nil {
             throw APIError.queuedOffline
