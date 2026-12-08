@@ -184,6 +184,18 @@ def api_health_indicator(key):
                         "message": "Données santé illisibles — réessaie."}), 503
 
 
+@wellness_recovery_bp.route("/api/health/journal")
+def api_health_journal():
+    """Onglet Journal (lot 7) : ?days=1..90 (défaut 30). Sections tiles / days {data} ou
+    {error, reason} ; days invalide → 400."""
+    from health_journal import get_journal
+    try:
+        days = int(request.args.get("days", 30))
+        return jsonify(get_journal(days))
+    except ValueError:
+        return jsonify({"error": "days doit être compris entre 1 et 90"}), 400
+
+
 @wellness_recovery_bp.route("/api/health/weekly_summary")
 def api_health_weekly_summary():
     """
