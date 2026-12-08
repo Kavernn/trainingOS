@@ -5,9 +5,7 @@ Clé KV : "sleep_records" → list[dict] DESC par date
 
 Endpoints exposés dans index.py :
   POST /api/sleep/log
-  GET  /api/sleep/history
   GET  /api/sleep/today
-  GET  /api/sleep/stats
   POST /api/sleep/delete
 """
 from __future__ import annotations
@@ -191,22 +189,6 @@ def _get_all_records() -> list:
     )
 
 
-def get_history(limit: int = 20, offset: int = 0) -> dict:
-    all_records = _get_all_records()
-    total = len(all_records)
-    page  = all_records[offset: offset + limit]
-    return {
-        "items":       page,
-        "offset":      offset,
-        "limit":       limit,
-        "total":       total,
-        "has_more":    offset + limit < total,
-        "next_offset": offset + limit if offset + limit < total else None,
-    }
-
-
-
-
 def get_today() -> dict | None:
     today     = _today_local()
     yesterday = (date_cls.fromisoformat(today) - timedelta(days=1)).isoformat()
@@ -217,32 +199,6 @@ def get_today() -> dict | None:
         None,
     )
     return _recovery_to_sleep(entry) if entry else None
-
-
-def get_stats() -> dict:
-    records = _get_all_records()
-    if not records:
-        return {"avg_duration": None, "avg_quality": None, "total": 0, "streak": 0}
-
-    recent7  = [r for r in records[:7] if r.get("duration_hours") is not None]
-    recent7q = [r for r in records[:7] if r.get("quality")]
-
-    avg_duration = round(sum(r["duration_hours"] for r in recent7) / len(recent7), 1) if recent7 else None
-    avg_quality  = round(sum(r["quality"] for r in recent7q) / len(recent7q), 1) if recent7q else None
-
-    streak = 0
-    day    = date_cls.fromisoformat(_today_local())
-    dates  = {r["date"] for r in records}
-    while day.isoformat() in dates:
-        streak += 1
-        day -= timedelta(days=1)
-
-    return {
-        "avg_duration": avg_duration,
-        "avg_quality":  avg_quality,
-        "total":        len(records),
-        "streak":       streak,
-    }
 
 
 def delete_entry(record_id: str) -> bool:

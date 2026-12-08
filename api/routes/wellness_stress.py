@@ -219,26 +219,11 @@ def api_sleep_log():
     except Exception:
         raise
 
-@wellness_stress_bp.route("/api/sleep/history")
-def api_sleep_history():
-    from sleep import get_history as sleep_get_history
-    try:
-        limit  = int(request.args.get("limit", 20))
-        offset = int(request.args.get("offset", 0))
-    except ValueError:
-        limit, offset = 20, 0
-    return jsonify(sleep_get_history(limit, offset))
-
 @wellness_stress_bp.route("/api/sleep/today")
 def api_sleep_today():
     from sleep import get_today as sleep_get_today
     entry = sleep_get_today()
     return jsonify(entry if entry else {})
-
-@wellness_stress_bp.route("/api/sleep/stats")
-def api_sleep_stats():
-    from sleep import get_stats as sleep_get_stats
-    return jsonify(sleep_get_stats())
 
 @wellness_stress_bp.route("/api/sleep/delete", methods=["POST"])
 def api_sleep_delete():
