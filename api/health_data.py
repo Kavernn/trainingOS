@@ -9,9 +9,7 @@ Sources supportées :
 Les données sont stockées dans les clés KV existantes via db.py.
 Ce module fusionne ces sources en un objet quotidien unifié sans créer de
 nouvelles clés de stockage (agrégation à la volée).
-
-Endpoints exposés dans index.py :
-  GET /api/health/weekly_summary?days=7
+Plus de route depuis le lot 7 : lu par le coach (coach_insights, analytics_coach).
 """
 from __future__ import annotations
 

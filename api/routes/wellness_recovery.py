@@ -194,18 +194,3 @@ def api_health_journal():
     except ValueError as e:
         msg = str(e) if "unit" in str(e) else "days doit être compris entre 1 et 90"
         return jsonify({"error": msg}), 400
-
-
-@wellness_recovery_bp.route("/api/health/weekly_summary")
-def api_health_weekly_summary():
-    """
-    Résumés des N derniers jours (du plus récent au plus ancien).
-    ?days=7  (défaut : 7)
-    """
-    from health_data import get_weekly_health_summary
-    try:
-        days = int(request.args.get("days", 7))
-        days = max(1, min(days, 90))
-    except ValueError:
-        days = 7
-    return jsonify(get_weekly_health_summary(days))
