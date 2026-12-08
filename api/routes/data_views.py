@@ -532,33 +532,6 @@ def api_programme_data():
     })
 
 
-@data_views_bp.route("/api/inventaire_data")
-def api_inventaire_data():
-    import db as _db
-    from inventory import load_inventory
-    from planner import load_program
-    from blocks import get_strength_exercises
-    from db_exercises import get_exercise_use_counts
-
-    inventory = load_inventory()
-    if inventory is None:
-        return jsonify({"inventory": {}, "in_program": []})
-
-    use_counts = get_exercise_use_counts()
-    enriched = {}
-    for name, data in inventory.items():
-        d = dict(data)
-        d["use_count"] = use_counts.get(d.get("id", ""), 0)
-        enriched[name] = d
-
-    full_program = _db.get_full_program(None) or load_program()
-    in_program: set = set()
-    for session_def in full_program.values():
-        exos = get_strength_exercises(session_def) if isinstance(session_def, dict) and "blocks" in session_def else (session_def if isinstance(session_def, dict) else {})
-        in_program.update(exos.keys())
-    return jsonify({"inventory": enriched, "in_program": sorted(in_program)})
-
-
 @data_views_bp.route("/api/historique_data")
 def api_historique_data():
     import db as _db

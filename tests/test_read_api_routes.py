@@ -7,7 +7,6 @@ Routes covered:
   GET  /api/mood/rpe
   GET  /api/nutrition_data
   GET  /api/programme_data
-  GET  /api/inventaire_data
   GET  /api/notes_data
   GET  /api/objectifs_data
   GET  /api/profil_data
@@ -217,19 +216,6 @@ class TestProgrammeData(BaseRouteTest):
         data = self.json(self.get("/api/programme_data"))
         for name, scheme in data["inventory_schemes"].items():
             self.assertIsInstance(scheme, str, f"scheme for {name} is not a string")
-
-
-# ── /api/inventaire_data ──────────────────────────────────────────────────────
-
-class TestInventaireData(BaseRouteTest):
-
-    def test_status_200(self):
-        self.assertEqual(200, self.get("/api/inventaire_data").status_code)
-
-    def test_returns_inventory(self):
-        data = self.json(self.get("/api/inventaire_data"))
-        self.assertIn("inventory", data)
-        self.assertIn("Bench Press", data["inventory"])
 
 
 # ── /api/notes_data ───────────────────────────────────────────────────────────
