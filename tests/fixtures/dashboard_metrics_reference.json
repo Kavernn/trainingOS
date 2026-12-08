@@ -303,7 +303,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -536,7 +537,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": null,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -841,7 +843,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -1146,7 +1149,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -1448,7 +1452,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -1753,7 +1758,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -2496,7 +2502,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": null,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -2820,7 +2827,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": null,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     },
@@ -3124,7 +3132,8 @@
         "today": "Upper A",
         "today_date": "2026-09-28",
         "total_workout_min_today": 50,
-        "week": 30
+        "week": 30,
+        "today_session_type": "moderate"
       },
       "status": 200
     }

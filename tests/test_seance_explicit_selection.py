@@ -18,9 +18,12 @@ class TestSeanceExplicitSelection(BaseRouteTest):
         references.start()
         self.addCleanup(references.stop)
         self.db = sys.modules["db"]
-        self.program = {"A": {"A1": "3x10", "A2": "3x10"},
-                        "B": {"B1": "3x10", "B2": "3x10", "B3": "3x10"},
-                        "PM": {"P1": "3x10"}}
+        # Format réel de get_full_program : blocs + type de séance (migration 120).
+        from planner import _migrate_session
+        self.program = {name: {**_migrate_session(exs), "session_type": "moderate"} for name, exs in
+                        {"A": {"A1": "3x10", "A2": "3x10"},
+                         "B": {"B1": "3x10", "B2": "3x10", "B3": "3x10"},
+                         "PM": {"P1": "3x10"}}.items()}
         for name, value in {
             "get_full_program": self.program,
             "get_relational_week_schedule": {"Dim": "B"},

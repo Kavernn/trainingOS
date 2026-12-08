@@ -208,6 +208,19 @@ class TestMessagingHonest(_ReadinessBaseTest):
             self.assertEqual(expected, why, kw)
             self.assertNotIn("priorise", why, kw)
 
+    def test_hrv_red_banner_message_follows_verdict(self):
+        # Bandeau critique iOS = phrase serveur : Modéré / Repos → « priorise », Prêt → jamais.
+        import readiness as _r
+        for verdict in ("moderate", "rest"):
+            self.assertEqual("HRV 16 % sous ta moyenne 7 j : priorise la récupération aujourd'hui.",
+                             _r._hrv_red_message(16, verdict, False, True))
+        for done, training in ((False, True), (True, True), (False, False), (False, None)):
+            msg = _r._hrv_red_message(16, "go", done, training)
+            self.assertNotIn("priorise", msg)
+            why, _, _ = _r._build_messaging("go", self._HEALTHY, self._RED, {},
+                                            session_done=done, training_today=training)
+            self.assertEqual(why, msg)          # why « Prêt » et bandeau : une seule phrase
+
     def test_training_today_unreadable_is_none(self):
         import readiness as _r
         from unittest.mock import patch

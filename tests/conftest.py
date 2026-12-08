@@ -75,7 +75,8 @@ PROGRAM = {
                 "Barbell Row":    "4x6-8",
                 "Overhead Press": "3x6-8",
             },
-        }]
+        }],
+        "session_type": "moderate",   # migration 120
     },
     "Lower": {
         "blocks": [{
@@ -85,7 +86,8 @@ PROGRAM = {
                 "Romanian Deadlift": "3x8-10",
                 "Bench Press":       "3x8-10",
             },
-        }]
+        }],
+        "session_type": "heavy",
     },
 }
 

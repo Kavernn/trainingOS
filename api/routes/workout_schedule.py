@@ -163,8 +163,11 @@ def api_seance_data():
 
     overlay_coaching_weights(weights, suggestions, refs)
 
+    from planner import planned_session_type
     return jsonify({
         "today": today_str,
+        # Type choisi dans l'éditeur (migration 120) : écran spécial récupération côté iOS.
+        "today_session_type": planned_session_type(today_str, full_program),
         "session_type": source,
         "today_date": today_date,
         "already_logged": already_logged,
@@ -224,7 +227,7 @@ def api_seance_soir_data():
     full_program = load_program()
     inventory    = load_inventory()
     today_date   = _workout_date()
-    from planner import sessions_for_date
+    from planner import sessions_for_date, planned_session_type
     today_soir = sessions_for_date(today_date, full_program)[1]
     schedule     = get_evening_schedule()
 
@@ -328,6 +331,7 @@ def api_seance_soir_data():
         # SeanceSoirData.asSeanceData() sans rename dans WorkoutSeanceView.
         "today": today_soir,
         "today_soir": today_soir,
+        "today_session_type": planned_session_type(today_soir, full_program),
         "today_date": today_date,
         "already_logged": already_logged,
         "schedule": schedule,

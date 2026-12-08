@@ -185,6 +185,13 @@ def program_session_type(name: str, program: dict) -> str | None:
     return session_type
 
 
+def planned_session_type(name: str | None, program: dict | None) -> str | None:
+    """Type de la séance prévue (payloads dashboard / séance) ; None si repos ou hors programme."""
+    if not name or name == "Repos" or not program:
+        return None
+    return program_session_type(name, program)
+
+
 def logged_session_type(name: str, planned: list[str], program: dict) -> str:
     """Type d'une séance LOGGÉE : celui du programme ; hors programme (bonus) → type de la
     séance prévue ce jour-là (matin puis soir), sinon moderate. Une séance loggée n'est

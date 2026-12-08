@@ -639,6 +639,24 @@ def _hrv_drop_pct(h_det: dict) -> int | None:
     return int((base - today) / base * 100)
 
 
+def _hrv_red_message(drop: int | None, verdict: str | None, session_done: bool,
+                     training_today: bool | None) -> str:
+    """Phrase HRV en zone rouge, cohérente avec le verdict (une source : why « Prêt » et bandeau
+    critique iOS). « Prêt » ne dit jamais « priorise la récupération » ; Modéré / Repos, si.
+    training_today = planner.day_kind (None = planning illisible → phrase neutre)."""
+    pct = f" {drop} %" if drop and drop > 0 else ""
+    hrv = f"HRV{pct} sous ta moyenne 7 j"
+    if verdict != "go":
+        return f"{hrv} : priorise la récupération aujourd'hui."
+    if session_done:
+        return f"Séance faite — {hrv} : soigne ta récupération ce soir."
+    if training_today is None:
+        return f"{hrv} : surveille tes sensations aujourd'hui."
+    if training_today:
+        return f"{hrv} : surveille tes sensations pendant la séance."
+    return f"{hrv} : profite de ton jour de repos pour récupérer."
+
+
 def _build_messaging(
     verdict: str,
     modules: dict,
@@ -674,15 +692,7 @@ def _build_messaging(
         zone  = h_det.get("zone")
         drop  = _hrv_drop_pct(h_det)
         if zone == "red":
-            pct = f" {drop} %" if drop and drop > 0 else ""
-            hrv = f"HRV{pct} sous ta moyenne 7 j"
-            if session_done:
-                return f"Séance faite — {hrv} : soigne ta récupération ce soir.", None, 1.0
-            if training_today is None:
-                return f"{hrv} : surveille tes sensations aujourd'hui.", None, 1.0
-            if training_today:
-                return f"{hrv} : surveille tes sensations pendant la séance.", None, 1.0
-            return f"{hrv} : profite de ton jour de repos pour récupérer.", None, 1.0
+            return _hrv_red_message(drop, verdict, session_done, training_today), None, 1.0
         if zone == "orange":
             if session_done:
                 return "Séance faite — HRV dans ta moyenne 7 j, sans marge : place à la récupération.", None, 1.0
@@ -1055,14 +1065,16 @@ def compute() -> dict:
             "pattern":        p_det,
         }
 
+        session_done, training = False, None
         if insufficient:
             why, adjustment, prog_mod = _INSUFFICIENT_WHY, None, None
         else:
             # day_kind lu seulement quand la phrase en dépend (go + zone HRV rouge).
             training = (_training_today() if verdict == "go" and hrv_det.get("zone") == "red"
                         else None)
+            session_done = _session_done_today()
             why, adjustment, prog_mod = _build_messaging(verdict, modules, all_details, breakdown,
-                                                         session_done=_session_done_today(),
+                                                         session_done=session_done,
                                                          training_today=training)
 
         today_session = None
@@ -1080,6 +1092,10 @@ def compute() -> dict:
             "zone":        hrv_det.get("zone"),        # "green" | "orange" | "red"
             "today_rmssd": hrv_det.get("today_hrv"),
             "baseline_7d": hrv_det.get("baseline"),
+            # Phrase du bandeau critique iOS (zone rouge seulement) : rédigée ici, même règle
+            # de cohérence avec le verdict que why (jamais « Prêt » + « priorise la récupération »).
+            "message":     (_hrv_red_message(_hrv_drop_pct(hrv_det), verdict, session_done, training)
+                            if hrv_det.get("zone") == "red" else None),
         }
 
         data = {

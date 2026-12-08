@@ -13,8 +13,12 @@ class TestWorkoutDayContext(BaseRouteTest):
         references.start()
         self.addCleanup(references.stop)
         self.store["active_program_id"] = "program-a"
-        self.program = {"Jambes B": {"Squat": "3x5"}, "Thursday AM": {"Bench": "3x5"},
-                        "Sunday PM": {"Carry": "3x10"}}
+        # Format réel de get_full_program : blocs + type de séance (migration 120).
+        from planner import _migrate_session
+        self.program = {name: {**_migrate_session(exs), "session_type": "heavy" if name == "Jambes B" else "moderate"}
+                        for name, exs in
+                        {"Jambes B": {"Squat": "3x5"}, "Thursday AM": {"Bench": "3x5"},
+                         "Sunday PM": {"Carry": "3x10"}}.items()}
         self.patches = [
             patch.object(sys.modules["db"], "get_full_program", return_value=self.program),
             patch.object(sys.modules["db"], "get_relational_week_schedule",
@@ -28,6 +32,7 @@ class TestWorkoutDayContext(BaseRouteTest):
 
     def test_sunday_dashboard_matches_schedule_and_execution(self):
         dashboard = self.json(self.get("/api/dashboard?date=2026-09-27"))
+        self.assertEqual("heavy", dashboard["today_session_type"])     # type choisi, pas le nom
         morning = self.json(self.get("/api/seance_data?date=2026-09-27"))
         evening = self.json(self.get("/api/seance_soir_data?date=2026-09-27"))
         self.assertEqual("Jambes B", dashboard["today"])
