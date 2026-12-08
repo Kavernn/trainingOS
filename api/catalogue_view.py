@@ -102,11 +102,10 @@ _PERF = {
 def performance_kind(row: dict) -> str:
     """e1rm (reps + charge) | best_load (explosif chargé, carry, durée chargée) |
     best_duration (durée sans charge) | best_reps (poids du corps en reps)."""
-    import re
+    from utils import scheme_has_unit
     loaded = row.get("weight_type") not in _UNLOADED_EQUIPMENT
     tracking = row.get("tracking_type")
-    timed = tracking in _TIMED_TRACKING or bool(
-        re.fullmatch(r"\d+x\d+(?:-\d+)?\s*(?:s|sec|min)", (row.get("default_scheme") or "").strip()))
+    timed = tracking in _TIMED_TRACKING or scheme_has_unit(row.get("default_scheme"))
     if timed:
         return "best_load" if loaded else "best_duration"
     if tracking in ("plyo", "carry"):

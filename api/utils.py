@@ -380,6 +380,14 @@ def _parse_scheme(scheme: str) -> tuple[int, int, int]:
     return 3, 8, 12
 
 
+_UNIT_SCHEME = _re.compile(r'\s*\d+\s*[xX×]\s*\d+(?:\s*-\s*\d+)?\s*(?:s|sec|min|m|km)\s*', _re.I)
+
+
+def scheme_has_unit(scheme: str | None) -> bool:
+    """« 3x30s », « 1x30min », « 2x30-40m », « 1x2km » : prescription en durée ou distance, pas en reps."""
+    return bool(_UNIT_SCHEME.fullmatch(scheme or ""))
+
+
 def parse_scheme_strict(scheme: str) -> tuple[int, int, int] | None:
     """Comme _parse_scheme, mais None si le schéma est illisible (« 1xmax ») :
     jamais de 3×8-12 inventé."""

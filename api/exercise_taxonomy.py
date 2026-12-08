@@ -134,16 +134,17 @@ ISOLATION_PATTERNS = frozenset(('isolation_arm', 'isolation_shoulder', 'isolatio
 
 
 def deduce_load_profile(row):
-    """Badge déduit : durée/mobilité/cardio, ou prescription chronométrée (« 3x30s »,
-    « 1x30min »), → endurance ; explosif non chargé → None (« Explosif »
+    """Badge déduit : durée/mobilité/cardio, ou prescription en durée / distance (« 3x30s »,
+    « 1x30min », « 2x30-40m »), → endurance ; explosif non chargé → None (« Explosif »
     à l'affichage) ; mouvement d'isolation → isolation ; sinon milieu de la plage de reps du
     default_scheme ≤ 7 → compound_heavy, > 7 → compound_hypertrophy.
     Schéma illisible sur un exercice de charge → ValueError (l'appelant renvoie 422).
     """
     import re
     tracking = row.get('tracking_type')
+    from utils import scheme_has_unit
     scheme = (row.get('default_scheme') or '').strip()
-    if tracking in _NO_LOAD_TRACKING or re.fullmatch(r'\d+x\d+(?:-\d+)?\s*(?:s|sec|min)', scheme):
+    if tracking in _NO_LOAD_TRACKING or scheme_has_unit(scheme):
         return 'endurance'
     if tracking == 'plyo' and (row.get('weight_type') or 'bodyweight') in _UNLOADED:
         return None
