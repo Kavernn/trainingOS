@@ -455,3 +455,14 @@ class TestEzBar(_Base):
         self.assertEqual(200, r.status_code, self.json(r))
         row = self.store["inventory"]["EZ Curl"]
         self.assertEqual(("ez_bar", "ez-bar"), (row["weight_type"], row["type"]))
+
+
+class TestEzBarIncrement(_Base):
+    def test_new_ez_bar_exercise_increment_5(self):
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "EZ Inc", "weight_type": "ez_bar",
+                                             "movement_pattern": "isolation_arm", "muscle_specific": "Biceps"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        self.assertEqual(5.0, self.store["inventory"]["EZ Inc"]["increment"])
+        from progression import _get_increment
+        inv = {"EZ Inc": {"type": "ez-bar", "load_profile": "isolation"}}    # incrément absent → défaut équipement
+        self.assertEqual(5.0, _get_increment("EZ Inc", inv))

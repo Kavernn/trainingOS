@@ -66,6 +66,9 @@ _INCREMENT_MATRIX: dict[tuple[str, str], float] = {
     ("endurance_strength",   "cable"):    2.5,
     ("endurance_strength",   "cable_double"):  2.5,
 }
+# Barre EZ fixe préchargée : sauts de 5 lb entre barres, quel que soit le profil.
+_INCREMENT_MATRIX.update({(lp, "ez-bar"): 5.0 for lp in
+                          ("compound_heavy", "compound_hypertrophy", "isolation", "endurance_strength")})
 _DEFAULT_INCREMENT = 2.5
 
 
