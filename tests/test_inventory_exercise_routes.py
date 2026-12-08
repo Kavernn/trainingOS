@@ -53,7 +53,8 @@ class TestSaveExerciseCreate(BaseRouteTest):
 
     def test_archived_name_409(self):
         self.store["archived_exercises"] = {"Old Press": {"id": "a1", "deleted_at": "2026-11-01"}}
-        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "old press", "weight_type": "barbell"})
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "old press", "weight_type": "barbell",
+                                             "bar_weight": 45})
         self.assertEqual(409, r.status_code)
         self.assertIn("archivé", self.json(r)["error"])
 

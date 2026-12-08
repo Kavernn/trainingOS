@@ -397,7 +397,7 @@ def form_options() -> dict:
                     for g, ms in GROUPS.items() if ms or regions.get(g)],
         "equipment": [{"key": k, "label": v} for k, v in EQUIPMENT_LABELS.items()],
         "tracking": [{"key": k, "label": v} for k, v in TRACKING_LABELS.items()],
-        "bar_weight_equipment": ["barbell", "landmine"],
+        "bar_weight_equipment": ["barbell", "landmine"],   # = routes.workout_exercises.BAR_WEIGHT_EQUIPMENT
         "secondary_max": SECONDARY_MAX,
         "rest": [{"seconds": s, "label": rest_text(s)} for s in (0, 30, 45, 60, 90, 120, 150, 180, 240)],
     }

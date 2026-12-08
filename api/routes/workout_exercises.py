@@ -61,6 +61,11 @@ def api_save_exercise():
     # sources est envoyée (une modification du seul nom ne reclasse rien).
     def sent(*keys):
         return current is None or any(k in given for k in keys)
+
+    # Barre : le poids de la barre est requis (calcul par côté, planificateur).
+    if sent("weight_type", "bar_weight") and merged.get("weight_type") in BAR_WEIGHT_EQUIPMENT \
+            and not (merged.get("bar_weight") or 0) > 0:
+        return jsonify({"error": "Indique le poids de la barre"}), 422
     try:
         if sent("weight_type"):
             given["type"] = legacy_type(merged.get("weight_type"))
@@ -95,6 +100,11 @@ def api_save_exercise():
         return _name_taken(conflict)
     created = _db.insert_exercise({**given, "name": name})
     return jsonify({"success": True, "id": created.get("id")})
+
+
+# Landmine exclu en attendant la décision de Vince : bar_weight = 0 y est une configuration
+# voulue (tests/test_landmine.py, inventory.attach_load_metadata, planner « 0 ≠ absent »).
+BAR_WEIGHT_EQUIPMENT = ("barbell",)
 
 
 def _is_uuid(value) -> bool:

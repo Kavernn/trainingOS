@@ -379,3 +379,29 @@ class TestC6a(_Base):
         r = self.json(self.get("/api/exercise_picker?context=bonus"))
         items = {i["name"]: i for sec in r["sections"] for i in sec["items"]}
         self.assertEqual(self.store["inventory"]["Bench Press"].get("default_scheme"), items["Bench Press"]["scheme"])
+
+
+class TestBarWeightRequired(_Base):
+    BODY = {"rest_seconds": 120, "movement_pattern": "hinge", "muscle_specific": "Ischio-jambiers",
+            "default_scheme": "3x6-10"}
+
+    def test_barbell_and_landmine_need_positive_bar_weight(self):
+        for wt in ("barbell",):
+            r = self.post("/api/save_exercise", {**self.BODY, "name": f"New {wt}", "weight_type": wt})
+            self.assertEqual(422, r.status_code, wt)                        # défaut 0 à la création
+            self.assertEqual("Indique le poids de la barre", self.json(r)["error"])
+            r = self.post("/api/save_exercise", {**self.BODY, "name": f"New {wt}", "weight_type": wt, "bar_weight": 0})
+            self.assertEqual(422, r.status_code, wt)
+            r = self.post("/api/save_exercise", {**self.BODY, "name": f"New {wt}", "weight_type": wt, "bar_weight": 45})
+            self.assertEqual(200, r.status_code, self.json(r))
+        r = self.post("/api/save_exercise", {**self.BODY, "name": "New LM", "weight_type": "landmine", "bar_weight": 0})
+        self.assertEqual(200, r.status_code, self.json(r))                  # landmine 0 : voulu (en attente)
+        r = self.post("/api/save_exercise", {**self.BODY, "name": "New DB", "weight_type": "dumbbell"})
+        self.assertEqual(200, r.status_code, self.json(r))                  # haltères : pas de barre
+
+    def test_edit_without_bar_fields_is_not_blocked(self):
+        self.store["inventory"]["Bench Press"]["bar_weight"] = 0.0
+        r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press"})
+        self.assertEqual(200, r.status_code)                                # rien de la barre envoyé
+        r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "weight_type": "barbell"})
+        self.assertEqual(422, r.status_code)                                # équipement envoyé → règle
