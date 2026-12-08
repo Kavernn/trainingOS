@@ -131,5 +131,22 @@ class ManualFieldsTests(unittest.TestCase):
         self.assertNotIn("manual_fields", self.row)
 
 
+class ReadIncludesManualFieldsTests(unittest.TestCase):
+    """La lecture réelle (pas le magasin en mémoire ci-dessus) doit rapporter manual_fields :
+    sans lui, la synchro ne protège rien et chaque check-in remet la liste à []."""
+
+    def test_select_reads_manual_fields(self):
+        from unittest.mock import MagicMock
+        import db_core
+        client = MagicMock()
+        q = client.table.return_value.select.return_value.order.return_value.limit.return_value
+        q.execute.return_value.data = [{"date": DAY, "hrv": 45, "manual_fields": ["hrv"]}]
+        with patch.object(db_core, "_client", client), patch.object(db_core, "MODE", "ONLINE"):
+            rows = db_body.get_recovery_logs(limit=5)
+        cols = [c.strip() for c in client.table.return_value.select.call_args.args[0].split(",")]
+        self.assertIn("manual_fields", cols)
+        self.assertEqual(rows[0]["manual_fields"], ["hrv"])
+
+
 if __name__ == "__main__":
     unittest.main()

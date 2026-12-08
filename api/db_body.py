@@ -230,7 +230,7 @@ def get_recovery_logs(limit: int = 100, *, strict: bool = False) -> List[dict]:
     def _fetch():
         return (
             db_core._client.table("recovery_logs")
-            .select("date, sleep_hours, sleep_quality, resting_hr, hrv, steps, soreness, fatigue_perceived, active_energy, hr_morning, hr_post_workout, hr_evening, energy_pre, bedtime, wake_time, spo2, wrist_temp, source, notes")
+            .select("date, sleep_hours, sleep_quality, resting_hr, hrv, steps, soreness, fatigue_perceived, active_energy, hr_morning, hr_post_workout, hr_evening, energy_pre, bedtime, wake_time, spo2, wrist_temp, source, notes, manual_fields")
             .order("date", desc=True)
             .limit(limit)
             .execute()
