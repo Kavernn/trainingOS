@@ -40,7 +40,7 @@ class TestVariant(_Base):
             self.assertEqual(SOURCE[k], row[k], k)
         self.assertEqual("dumbbell", row["weight_type"])
         self.assertEqual("dumbbell", row["type"])       # déduit, jamais saisi
-        self.assertNotIn("load_profile", row)           # déduit en C2
+        self.assertEqual("compound_heavy", row["load_profile"])   # déduit (C2) : 3x5-8, jamais copié
         self.assertNotIn("equipment", row)
 
     def test_type_derived_from_equipment(self):
@@ -121,3 +121,36 @@ class TestProgrammeDataIds(_Base):
         d = self.json(self.get("/api/programme_data"))
         self.assertEqual(SRC_ID, d["inventory_ids"]["Bench Press"])
         self.assertNotIn("Back Squat", d["inventory_ids"])   # fixture sans id → absent, rien d'inventé
+
+
+class TestLoadProfileDeduced(_Base):
+    """C2 : badge déduit par deduce_load_profile, jamais lu dans la requête."""
+    def test_request_badge_ignored(self):
+        self.post("/api/save_exercise", {"name": "Cable Fly X", "weight_type": "cable_double", "rest_seconds": 60,
+                                         "movement_pattern": "isolation_chest", "default_scheme": "3x5",
+                                         "load_profile": "compound_heavy"})
+        self.assertEqual("isolation", self.store["inventory"]["Cable Fly X"]["load_profile"])
+
+    def test_unreadable_scheme_422_nothing_created(self):
+        r = self.post("/api/save_exercise", {"name": "Odd Row", "weight_type": "barbell", "rest_seconds": 60,
+                                             "movement_pattern": "pull_horizontal", "default_scheme": "AMRAP"})
+        self.assertEqual(422, r.status_code)
+        self.assertNotIn("Odd Row", self.store["inventory"])
+
+    def test_rule(self):
+        from exercise_taxonomy import deduce_load_profile as d
+        base = {"tracking_type": "reps", "weight_type": "barbell", "movement_pattern": "squat"}
+        cases = [
+            ({"default_scheme": "3x5"}, "compound_heavy"),
+            ({"default_scheme": "3x6-8"}, "compound_heavy"),            # milieu 7
+            ({"default_scheme": "3x8-10"}, "compound_hypertrophy"),     # milieu 9
+            ({"movement_pattern": "core", "default_scheme": "3x5"}, "isolation"),
+            ({"movement_pattern": "isolation_back", "default_scheme": "3x5"}, "isolation"),
+            ({"tracking_type": "time", "default_scheme": "1xmax"}, "endurance"),
+            ({"tracking_type": "mobility", "default_scheme": ""}, "endurance"),
+            ({"tracking_type": "plyo", "weight_type": "bodyweight", "default_scheme": "3x5"}, None),
+            ({"tracking_type": "plyo", "weight_type": "endurance", "default_scheme": "4x5"}, None),
+            ({"tracking_type": "plyo", "weight_type": "barbell", "default_scheme": "4x3"}, "compound_heavy"),
+        ]
+        for patch, want in cases:
+            self.assertEqual(want, d({**base, **patch}), patch)

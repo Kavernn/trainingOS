@@ -124,3 +124,31 @@ def validate_catalogue(rows):
             value=r.get(f)
             if value not in values and (value or (not archived and strength)):err(code,f,value)
     return findings
+
+
+# ── Badge de charge (load_profile) — C2 : seule source, jamais saisi ──────────────────
+_NO_LOAD_TRACKING = frozenset(('time', 'mobility', 'protocol', 'cardio', 'interval'))
+_UNLOADED = frozenset(('bodyweight', 'endurance'))
+ISOLATION_PATTERNS = frozenset(('isolation_arm', 'isolation_shoulder', 'isolation_leg', 'isolation_chest',
+                                'isolation_back', 'accessory_wrist', 'core', 'rotation', 'other'))
+
+
+def deduce_load_profile(row):
+    """Badge déduit : durée/mobilité/cardio → endurance ; explosif non chargé → None (« Explosif »
+    à l'affichage) ; mouvement d'isolation → isolation ; sinon milieu de la plage de reps du
+    default_scheme ≤ 7 → compound_heavy, > 7 → compound_hypertrophy.
+    Schéma illisible sur un exercice de charge → ValueError (l'appelant renvoie 422).
+    """
+    import re
+    tracking = row.get('tracking_type')
+    if tracking in _NO_LOAD_TRACKING:
+        return 'endurance'
+    if tracking == 'plyo' and (row.get('weight_type') or 'bodyweight') in _UNLOADED:
+        return None
+    if row.get('movement_pattern') in ISOLATION_PATTERNS:
+        return 'isolation'
+    m = re.fullmatch(r'\d+x(\d+)(?:-(\d+))?', (row.get('default_scheme') or '').strip())
+    if not m:
+        raise ValueError(f"Prescription illisible : {row.get('default_scheme')!r}")
+    lo, hi = int(m[1]), int(m[2] or m[1])
+    return 'compound_heavy' if (lo + hi) / 2 <= 7 else 'compound_hypertrophy'

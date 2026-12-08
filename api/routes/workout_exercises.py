@@ -8,7 +8,7 @@ workout_exercises_bp = Blueprint("workout_exercises", __name__)
 @workout_exercises_bp.route("/api/save_exercise", methods=["POST"])
 def api_save_exercise():
     import db as _db
-    from exercise_taxonomy import legacy_type
+    from exercise_taxonomy import legacy_type, deduce_load_profile
     data = (request.get_json(silent=True) or {})
     name = data.get("name", "").strip()
 
@@ -25,7 +25,6 @@ def api_save_exercise():
     if isinstance(rest, bool) or not isinstance(rest, int) or rest < 0:
         return jsonify({"error": "rest_seconds requis (entier ≥ 0)"}), 400
 
-    raw_load_profile = data.get("load_profile")
     entry = {
         "increment":         float(data.get("increment", 5)),
         "bar_weight":        float(data.get("bar_weight", 0)),
@@ -36,7 +35,6 @@ def api_save_exercise():
         "pattern":           data.get("pattern", ""),
         "tracking_type":     "time" if data.get("weight_type") == "endurance" and data.get("tracking_type", "reps") in ("reps", "time") else data.get("tracking_type", "reps"),
         "rest_seconds":      data.get("rest_seconds"),
-        "load_profile":      raw_load_profile if raw_load_profile else None,
         "tips":              data.get("tips") or None,
         # classification anatomique + fonctionnelle (migration 063)
         "muscle_group":      data.get("muscle_group") or None,
@@ -53,6 +51,11 @@ def api_save_exercise():
         entry["type"] = legacy_type(data.get("weight_type"))
     except ValueError:
         return jsonify({"error": "Équipement inconnu"}), 422
+    # Badge déduit (C2), jamais lu dans la requête.
+    try:
+        entry["load_profile"] = deduce_load_profile(entry)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 422
     conflict = _db.find_exercise_name_conflict(name)
 
     exercise_id = data.get("id")
@@ -91,7 +94,7 @@ def _name_taken(conflict: dict):
     return jsonify({"error": "Un exercice porte déjà ce nom"}), 409
 
 
-# Classification copiée de la source. load_profile exclu (déduit en C2) ; `type` déduit
+# Classification copiée de la source. load_profile déduit (C2), jamais copié ; `type` déduit
 # de l'équipement choisi ; category / pattern / muscles legacy copiés tant que leurs
 # lecteurs ne sont pas migrés (C2), sinon la variante disparaîtrait des filtres.
 _VARIANT_COPIED = ("muscle_group", "muscle_specific", "secondary_muscles", "movement_pattern",
@@ -106,7 +109,7 @@ def api_create_variant(exercise_id):
     Insertion stricte : 404 source absente ou archivée, 409 nom pris, 422 équipement inconnu.
     """
     import db as _db
-    from exercise_taxonomy import legacy_type
+    from exercise_taxonomy import legacy_type, deduce_load_profile
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     if not name:
@@ -124,6 +127,10 @@ def api_create_variant(exercise_id):
         return _name_taken(conflict)
     row = {k: source.get(k) for k in _VARIANT_COPIED if source.get(k) is not None}
     row.update(name=name, weight_type=weight_type, type=type_)
+    try:
+        row["load_profile"] = deduce_load_profile(row)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 422
     created = _db.insert_exercise(row)
     return jsonify({"success": True, "id": created.get("id"), "name": created.get("name")}), 201
 

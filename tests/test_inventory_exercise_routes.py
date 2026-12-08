@@ -115,13 +115,15 @@ class TestCatalogueTrackingPreservation(BaseRouteTest):
     def test_non_strength_and_plyo_tracking_survive_endurance_metadata(self):
         for modality in ('cardio', 'interval', 'mobility', 'protocol', 'plyo', 'carry'):
             name = 'Catalogue modality ' + modality
+            # C2 : un carry est un exercice de charge — son badge vient d'un schéma en reps.
+            scheme = '3x8-12' if modality == 'carry' else '8x30s'
             response = self.post('/api/save_exercise', {'rest_seconds': 90, 
                 'name': name, 'type': 'machine', 'weight_type': 'endurance',
-                'tracking_type': modality, 'default_scheme': '8x30s',
+                'tracking_type': modality, 'default_scheme': scheme,
             })
             self.assertEqual(response.status_code, 200)
             self.assertEqual(self.store['inventory'][name]['tracking_type'], modality)
-            self.assertEqual(self.store['inventory'][name]['default_scheme'], '8x30s')
+            self.assertEqual(self.store['inventory'][name]['default_scheme'], scheme)
 
     def test_legacy_endurance_without_modality_still_means_time(self):
         self.post('/api/save_exercise', {'rest_seconds': 90, 'name': 'Legacy timer', 'weight_type': 'endurance'})
