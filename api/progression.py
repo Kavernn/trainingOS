@@ -26,40 +26,18 @@ from datetime import date as _date_cls, datetime
 
 logger = logging.getLogger("trainingos.progression")
 
-REPS_RULES: dict[str, dict] = {
-    "Bench Press":       {"min": 5,  "max": 7},
-    "Back Squat":        {"min": 5,  "max": 7},
-    "Barbell Row":       {"min": 6,  "max": 8},
-    "Overhead Press":    {"min": 6,  "max": 8},
-    "Incline DB Press":  {"min": 8,  "max": 10},
-    "Romanian Deadlift": {"min": 8,  "max": 10},
-    "Leg Press":         {"min": 10, "max": 12},
-}
+def rep_range(scheme: str | None) -> dict | None:
+    """Plage de reps de la PRESCRIPTION réelle (scheme de la séance, sinon default_scheme).
 
-DEFAULT_REP_RANGE: dict = {"min": 8, "max": 12}
-
-# Rep ranges par load_profile — utilisées en fallback dans get_rep_range()
-_REP_RANGE_BY_PROFILE: dict[str, dict] = {
-    "compound_heavy":       {"min": 5,  "max": 7},
-    "compound_hypertrophy": {"min": 8,  "max": 12},
-    "isolation":            {"min": 12, "max": 15},
-    "endurance_strength":   {"min": 15, "max": 20},
-}
-
-
-def get_rep_range(exercise: str, load_profile: str | None = None) -> dict:
-    """Source unique pour les plages de reps.
-
-    Priorité :
-      1. Override par exercice dans REPS_RULES
-      2. Fallback par load_profile (_REP_RANGE_BY_PROFILE)
-      3. DEFAULT_REP_RANGE (8-12)
+    Source unique (C2) : plus de plages codées en dur par exercice ni par profil.
+    Schéma illisible (« 1xmax », vide) → None : l'appelant n'invente aucune plage.
     """
-    if exercise in REPS_RULES:
-        return REPS_RULES[exercise]
-    if load_profile:
-        return _REP_RANGE_BY_PROFILE.get(load_profile.lower(), DEFAULT_REP_RANGE)
-    return DEFAULT_REP_RANGE
+    from utils import parse_scheme_strict
+    parsed = parse_scheme_strict(scheme or "")
+    if not parsed:
+        return None
+    _, rmin, rmax = parsed
+    return {"min": rmin, "max": rmax}
 
 
 # Unified increment matrix: (load_profile, equipment_type) → lbs
@@ -210,6 +188,7 @@ def _suggest_uncapped(
     inc: float,
     history: list[dict] | None,
     avg_rir: float | None,
+    scheme: str | None,
 ) -> tuple[float, str]:
     """Core suggestion logic — no fatigue cap applied here."""
     # RIR → approximate RPE fallback
@@ -241,9 +220,9 @@ def _suggest_uncapped(
         else:
             return (round(max(0.0, current_weight - inc), 1), "decrease")
 
-    # Reps-based fallback
-    rule = REPS_RULES.get(exercise, DEFAULT_REP_RANGE)
-    if not last_reps or last_reps.isspace():
+    # Reps-based fallback — plage de la prescription ; illisible → maintien (rien d'inventé)
+    rule = rep_range(scheme)
+    if rule is None or not last_reps or last_reps.isspace():
         return (current_weight, "maintain")
     try:
         reps = parse_reps(last_reps)
@@ -259,6 +238,8 @@ def suggest_next_weight(
     current_weight: float,
     last_reps: str,
     rpe: float | None = None,
+    *,
+    scheme: str | None,
     inventory: dict | None = None,
     history: list[dict] | None = None,
     avg_rir: float | None = None,
@@ -274,7 +255,7 @@ def suggest_next_weight(
       3. fatigue_score >= 50 → cap to half increment
     """
     inc = _get_increment(exercise, inventory)
-    new_w, action = _suggest_uncapped(exercise, current_weight, last_reps, rpe, inc, history, avg_rir)
+    new_w, action = _suggest_uncapped(exercise, current_weight, last_reps, rpe, inc, history, avg_rir, scheme)
 
     # HRV red zone — block weight increase regardless of RPE
     if hrv_zone == "red" and action == "increase":
@@ -345,16 +326,6 @@ def prescribe_volume(
 
 # ── Legacy helpers ─────────────────────────────────────────────────────────
 
-def should_increase(reps_str: str, exercise: str) -> bool:
-    rule = REPS_RULES.get(exercise, DEFAULT_REP_RANGE)
-    try:
-        reps = parse_reps(reps_str)
-        return bool(reps) and all(r >= rule["min"] for r in reps)
-    except Exception as e:
-        logger.exception("should_increase failed: %s", e)
-        return False
-
-
 def next_weight(exercise: str, current_weight: float) -> float:
     return round(current_weight + _get_increment(exercise), 1)
 
@@ -394,8 +365,11 @@ def estimate_1rm_confidence(reps: float) -> str:
     return "medium"
 
 
-def progression_status(reps_str: str, exercise: str) -> str:
-    rule = REPS_RULES.get(exercise, DEFAULT_REP_RANGE)
+def progression_status(reps_str: str, scheme: str | None) -> str | None:
+    """Séries au niveau de la prescription. Prescription illisible → None (pas de cible inventée)."""
+    rule = rep_range(scheme)
+    if rule is None:
+        return None
     try:
         reps = parse_reps(reps_str)
         hit = sum(1 for r in reps if r >= rule["min"])

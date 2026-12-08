@@ -45,7 +45,7 @@ def test_1_barbell_row_reps_in_range_no_ceiling(monkeypatch):
         (14, 135, 6), (12, 135, 7), (10, 135, 8),
         (7,  135, 6), (5,  135, 7), (3,  135, 8),
     ])
-    info = plateau._score(sessions, "Barbell Row", "compound_heavy", "Dos")
+    info = plateau._score(sessions, "Barbell Row", "compound_heavy", "Dos", "4x6-8")
     assert info["score"] < 40, f"faux positif reps dans le range : {info}"
     assert "rep_ceiling" not in info.get("flags", [])
 
@@ -60,7 +60,7 @@ def test_2_bench_repeated_sets_neutralized(monkeypatch):
         (16, 155, 5), (15, 155, 5), (14, 155, 5),
         (13, 160, 5), (8, 160, 5), (3, 160, 5),
     ])
-    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux")
+    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux", "3x5-7")
     assert info["score"] < 40, f"faux positif compound_heavy straight sets : {info}"
     assert "repeated_sets" not in info.get("flags", []), \
         "S3 doit être neutralisé pour compound_heavy"
@@ -76,7 +76,7 @@ def test_3_wave_moderate_no_alert(monkeypatch):
         (14, 155, 5), (12, 165, 3), (10, 145, 8),
         (7,  155, 5), (5,  165, 3), (3,  145, 8),
     ])
-    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux")
+    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux", "3x5-7")
     assert info["score"] < 40, f"faux positif wave : {info}"
 
 
@@ -90,7 +90,7 @@ def test_4_isolation_true_plateau_detected(monkeypatch):
         (14, 30, 10), (10, 30, 10), (7, 30, 10),
         (5, 30, 10), (3, 30, 10),
     ])
-    info = plateau._score(sessions, "DB Curl", "isolation", "Biceps")
+    info = plateau._score(sessions, "DB Curl", "isolation", "Biceps", "3x12-15")
     assert info["score"] >= 60, f"vrai plateau isolation raté : {info}"
     assert "repeated_sets" in info.get("flags", []), \
         "S3 doit rester actif pour isolation"
@@ -106,7 +106,7 @@ def test_5_squat_quadriceps_true_plateau(monkeypatch):
         (14, 200, 5), (12, 200, 5), (10, 200, 5),
         (7,  200, 5), (5,  200, 5), (3,  200, 5),
     ])
-    info = plateau._score(sessions, "Back Squat", "compound_heavy", "Quadriceps")
+    info = plateau._score(sessions, "Back Squat", "compound_heavy", "Quadriceps", "3x5-7")
     assert info["score"] >= 40, f"vrai plateau lower raté : {info}"
 
 
@@ -118,8 +118,8 @@ def test_fessiers_and_legacy_glutes_share_lower_body_classification(monkeypatch)
 
     assert "Fessiers" in plateau._LOWER_MUSCLE_GROUPS
     assert "glutes" in plateau._LOWER_MUSCLE_GROUPS
-    assert plateau._score(sessions, "Hip Thrust", "compound_heavy", "Fessiers") == \
-        plateau._score(sessions, "Hip Thrust", "compound_heavy", "glutes")
+    assert plateau._score(sessions, "Hip Thrust", "compound_heavy", "Fessiers", "3x5-7") == \
+        plateau._score(sessions, "Hip Thrust", "compound_heavy", "glutes", "3x5-7")
 
 
 # ── 6. cas frontière : Bench figé 21j, doit déclencher à 40 pile ──────────────
@@ -133,5 +133,13 @@ def test_6_bench_frozen_hits_advisory_threshold(monkeypatch):
         (14, 155, 5), (12, 155, 5), (10, 155, 5),
         (7,  155, 5), (5,  155, 5), (3,  155, 5),
     ])
-    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux")
+    info = plateau._score(sessions, "Bench Press", "compound_heavy", "Pectoraux", "3x5-7")
     assert info["score"] == 40, f"seuil frontière raté : {info}"
+
+
+def test_unreadable_prescription_disables_rep_ceiling(monkeypatch):
+    """C2 : plage = prescription réelle ; illisible → S4 désactivé (aucune plage inventée)."""
+    _freeze(monkeypatch)
+    sessions = _sessions([(21, 100, 12), (14, 100, 12), (7, 100, 12), (3, 100, 12)])
+    assert "rep_ceiling" in plateau._score(sessions, "X", "isolation", "Biceps", "3x10-12")["flags"]
+    assert "rep_ceiling" not in plateau._score(sessions, "X", "isolation", "Biceps", "1xmax")["flags"]

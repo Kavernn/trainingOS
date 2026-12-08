@@ -10,7 +10,7 @@ from collections import defaultdict, Counter
 from typing import Optional
 
 import db
-from progression import get_rep_range
+from progression import rep_range as _rep_range
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,7 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
 
     metas_by_ex[name] = {"load_profile": ..., "muscle_group": ...} — propagé
     à _score pour rendre la détection consciente des tiers (rep ranges via
-    get_rep_range) et des caps de progression par groupe musculaire.
+    de la prescription réelle, C2) et des caps de progression par groupe musculaire.
     """
     today_d       = date.fromisoformat(_today_mtl())
     cutoff        = (today_d - timedelta(days=days)).isoformat()
@@ -115,6 +115,7 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
 
     history       = db.get_all_exercise_history(cutoff_days=28)     # {name: [{date, weight, reps}]} newest-first
     exercises_meta = db.get_exercises() or {}
+    schemes        = _prescribed_schemes(exercises_meta)
 
     best_by_date: dict[str, dict[str, dict]] = defaultdict(dict)
 
@@ -163,8 +164,26 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
             metas[ex_name] = {
                 "load_profile": m.get("load_profile"),
                 "muscle_group": m.get("muscle_group"),
+                "scheme":       schemes.get(ex_name),
             }
     return result, metas
+
+
+def _prescribed_schemes(exercises_meta: dict) -> dict:
+    """{exercice: scheme} de la prescription réelle : séance(s) du programme actif, sinon
+    default_scheme. ponytail: un exercice prescrit différemment selon la séance garde le
+    scheme au rep max le plus haut (le plus tolérant pour S4) ; plateau par séance si besoin."""
+    from deload import active_program_session_schemes
+    from utils import parse_scheme_strict
+    out = {n: (m or {}).get("default_scheme") for n, m in exercises_meta.items()}
+    by_ex: dict[str, list[str]] = defaultdict(list)
+    for session in (active_program_session_schemes() or {}).values():
+        for ex, sc in session.items():
+            if parse_scheme_strict(sc or ""):
+                by_ex[ex].append(sc)
+    for ex, scs in by_ex.items():
+        out[ex] = max(scs, key=lambda sc: parse_scheme_strict(sc)[2])
+    return out
 
 
 def _pss_context() -> dict:
@@ -248,11 +267,12 @@ def _body_weight_lbs() -> Optional[float]:
 def _score(sessions: list[dict],
            exercise_name: str,
            load_profile: Optional[str],
-           muscle_group: Optional[str]) -> dict:
+           muscle_group: Optional[str],
+           scheme: Optional[str]) -> dict:
     """Compute plateau score 0–100 for one exercise over the last 3 weeks.
 
     Doctrines consultées :
-      - rep range du tier (get_rep_range) → seuil S4 rep_ceiling
+      - plage de la prescription réelle (rep_range(scheme)) → seuil S4 rep_ceiling
       - straight sets prescrits en compound_heavy → S3 neutralisé sur ce tier
       - caps de progression (+2.5 lbs/sem haut / +5 lbs/sem bas) → seuil S1
     """
@@ -265,13 +285,9 @@ def _score(sessions: list[dict],
     weights  = [s["weight_lbs"] for s in window]
     e1rms    = [s["e1rm_lbs"]   for s in window]
 
-    # Résolution rep range (tier-aware). Warn-once si load_profile absent —
-    # get_rep_range retombe sur DEFAULT_REP_RANGE (8-12), pas de fantôme silencieux.
-    if not load_profile and (exercise_name, "load_profile") not in _seen_warnings:
-        logger.warning("plateau: no load_profile for %s → default rep range 8-12", exercise_name)
-        _seen_warnings.add((exercise_name, "load_profile"))
-    rep_range = get_rep_range(exercise_name, load_profile)
-    rep_max   = rep_range["max"]
+    # Plage de la prescription réelle (C2). Illisible → S4 désactivé, jamais de plage inventée.
+    rng     = _rep_range(scheme)
+    rep_max = rng["max"] if rng else None
 
     # Cap de progression (lbs/sem) selon groupe musculaire. Fallback upper
     # conservateur (seuil plus bas = détection plus sensible) sur toute valeur
@@ -347,7 +363,7 @@ def _score(sessions: list[dict],
 
     # Signal 4 — rep ceiling au sommet de la fourchette du tier (rep_max),
     # pas au seuil universel "6" hardcodé qui ignorait la doctrine.
-    for i in range(len(window) - 1):
+    for i in range(len(window) - 1 if rep_max is not None else 0):
         if (window[i]["reps"] >= rep_max and window[i + 1]["reps"] >= rep_max
                 and abs(window[i]["weight_lbs"] - window[i + 1]["weight_lbs"]) < 10):
             flags.append("rep_ceiling")
@@ -529,7 +545,7 @@ def detect(force: bool = False) -> dict:
         meta          = metas.get(exercise_name, {})
         load_profile  = meta.get("load_profile")
         muscle_group  = meta.get("muscle_group")
-        info  = _score(sessions, exercise_name, load_profile, muscle_group)
+        info  = _score(sessions, exercise_name, load_profile, muscle_group, meta.get("scheme"))
         score = info.get("score", 0)
         if score < 40:
             continue

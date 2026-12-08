@@ -127,7 +127,13 @@ def api_log():
 
         reps_list = parse_reps(reps_str)
         reps      = ",".join(map(str, reps_list))
-        status    = progression_status(reps, exercise)
+        # Prescription réelle (C2) : scheme de la séance du programme actif, sinon default_scheme.
+        _scheme = None
+        if session_name:
+            from deload import active_program_session_schemes
+            _scheme = ((active_program_session_schemes() or {}).get(session_name) or {}).get(exercise)
+        _scheme = _scheme or _exo_row.get("default_scheme")
+        status    = progression_status(reps, _scheme)
         if rpe is None and not _is_mobility:
             last_entry = weights.get(exercise, {}).get("history", [{}])[0] if weights.get(exercise, {}).get("history") else {}
             rpe = last_entry.get("rpe")
@@ -147,7 +153,7 @@ def api_log():
             new_w, action = weight, "maintain"
         else:
             new_w, action = suggest_next_weight(
-                exercise, weight, reps, rpe,
+                exercise, weight, reps, rpe, scheme=_scheme,
                 history=existing_history, avg_rir=avg_rir,
                 fatigue_score=fatigue_score,
             )

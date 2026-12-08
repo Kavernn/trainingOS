@@ -299,7 +299,9 @@ def get_suggested_weights_for_today(weights: dict, program: dict | None = None, 
                 except (TypeError, ValueError):
                     pass
 
-        suggested, _ = suggest_next_weight(exercise, current, last_reps, last_rpe, inventory=inventory)
+        scheme = exercises.get(exercise) if isinstance(exercises, dict) else None
+        suggested, _ = suggest_next_weight(exercise, current, last_reps, last_rpe, inventory=inventory,
+                                           scheme=scheme or inv_entry.get("default_scheme"))
         if input_type == "landmine":
             bar = inv_entry.get("bar_weight")
             bar = 45.0 if bar is None else float(bar)
