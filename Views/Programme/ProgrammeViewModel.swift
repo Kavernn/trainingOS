@@ -1028,12 +1028,19 @@ extension ProgramRow {
 struct SessionRows: Equatable {
     let sessionId: String
     let rows: [ProgramRow]
+    /// heavy|moderate|light|recovery (migration 120) ; nil = payload sans type.
+    var sessionType: String? = nil
+
+    /// Valeurs acceptées par session_edit.SESSION_TYPES, libellé affiché.
+    static let types: [(id: String, label: String)] =
+        [("heavy", "Lourde"), ("moderate", "Modérée"), ("light", "Légère"), ("recovery", "Récupération")]
 }
 
 extension SessionRows {
     init?(json: [String: Any]) {
         guard let id = json["session_id"] as? String else { return nil }
-        self.init(sessionId: id, rows: ((json["rows"] as? [[String: Any]]) ?? []).compactMap(ProgramRow.init(json:)))
+        self.init(sessionId: id, rows: ((json["rows"] as? [[String: Any]]) ?? []).compactMap(ProgramRow.init(json:)),
+                  sessionType: json["session_type"] as? String)
     }
 }
 
@@ -1340,6 +1347,17 @@ extension ProgrammeViewModel {
                                 failure: "Séance non renommée") else { return false }
         if wasActive { writer.planningChanged() }
         showSaveSuccess("Séance renommée")
+        return true
+    }
+
+    @discardableResult
+    func setSessionType(_ seance: String, _ type: String) async -> Bool {
+        guard type != sessionRows[seance]?.sessionType else { return false }
+        let wasActive = !loadedProgramId.isEmpty && loadedProgramId == activeProgramId
+        guard await sessionEdit(seance, ["action": "session_set_type", "session_type": type],
+                                failure: "Type non enregistré") else { return false }
+        if wasActive { writer.planningChanged() }   // repos/entraînement et nutrition du jour en dépendent
+        showSaveSuccess("Type enregistré")
         return true
     }
 

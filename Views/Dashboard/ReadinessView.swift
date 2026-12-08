@@ -18,7 +18,7 @@ struct ReadinessBadge: View {
 
     private var a11yLabel: String {
         guard let r = readiness else { return "Readiness indisponible" }
-        return "Readiness : \(label(r)), score \(r.score.map { "\($0)" } ?? "indisponible"). \(r.why)"
+        return "Readiness : \(label(r)), score \(r.score.map { "\($0)" } ?? "indisponible"). \(r.why ?? "")"
     }
 
     // Label a11y = mention explicite du cap quand il downgrade (info accessible non

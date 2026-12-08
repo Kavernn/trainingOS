@@ -71,6 +71,10 @@ struct ExerciseMuscleMetadata: Codable, Equatable {
 // MARK: - Dashboard
 struct DashboardData: Codable {
     let today: String
+    /// Type choisi dans l'éditeur (heavy|moderate|light|recovery) ; nil = repos ou hors programme.
+    let todaySessionType: String?
+    /// Badge Séance : repos = aucune séance prévue ou type récupération (jamais deviné par le nom).
+    var isRestToday: Bool { todaySessionType == nil || todaySessionType == "recovery" }
     let week: Int
     let todayDate: String
 
@@ -117,6 +121,7 @@ struct DashboardData: Codable {
 
     enum CodingKeys: String, CodingKey {
         case today, week
+        case todaySessionType = "today_session_type"
         case todayDate = "today_date"
         case alreadyLoggedToday = "already_logged_today"
         case hasPartialLogs = "has_partial_logs"
@@ -144,6 +149,7 @@ struct DashboardData: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         today               = try c.decode(String.self, forKey: .today)
+        todaySessionType    = try c.decodeIfPresent(String.self, forKey: .todaySessionType)
         week                = try c.decode(Int.self, forKey: .week)
         todayDate           = try c.decode(String.self, forKey: .todayDate)
         alreadyLoggedToday  = (try? c.decode(Bool.self, forKey: .alreadyLoggedToday)) ?? false
@@ -403,6 +409,12 @@ struct MesocycleInfo: Codable {
 
 struct SeanceData: Codable {
     let today: String
+    /// Type choisi dans l'éditeur (heavy|moderate|light|recovery) ; nil = repos ou hors programme.
+    let todaySessionType: String?
+    /// Écran spécial (RPE + commentaire) : séance récupération sans exercice à logger.
+    var isRecoveryWithoutExercises: Bool {
+        todaySessionType == "recovery" && (fullProgram[today] ?? [:]).isEmpty
+    }
     let todayDate: String
     let alreadyLogged: Bool
 
@@ -443,6 +455,7 @@ struct SeanceData: Codable {
 
     enum CodingKeys: String, CodingKey {
         case today
+        case todaySessionType = "today_session_type"
         case todayDate = "today_date"
         case alreadyLogged = "already_logged"
         case schedule
@@ -468,6 +481,7 @@ struct SeanceData: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         today              = try c.decode(String.self, forKey: .today)
+        todaySessionType   = try c.decodeIfPresent(String.self, forKey: .todaySessionType)
         todayDate          = try c.decode(String.self, forKey: .todayDate)
         alreadyLogged      = try c.decode(Bool.self, forKey: .alreadyLogged)
         schedule           = try c.decode([String: String].self, forKey: .schedule)
@@ -499,7 +513,7 @@ struct SeanceData: Codable {
         eveningSessionName = try? c.decode(String.self, forKey: .eveningSessionName)
     }
 
-    init(today: String, todayDate: String, alreadyLogged: Bool,
+    init(today: String, todaySessionType: String? = nil, todayDate: String, alreadyLogged: Bool,
          schedule: [String: String], fullProgram: [String: [String: SafeString]],
          weights: [String: WeightData], week: Int, mesocycle: MesocycleInfo? = nil,
          inventoryTypes: [String: String], inventoryTracking: [String: String] = [:],
@@ -517,6 +531,7 @@ struct SeanceData: Codable {
          pushedToBonus: Set<String> = [],
          exerciseIds: [String: String] = [:]) {
         self.today               = today
+        self.todaySessionType    = todaySessionType
         self.todayDate           = todayDate
         self.alreadyLogged       = alreadyLogged
         self.schedule            = schedule
@@ -548,6 +563,7 @@ struct SeanceSoirData: Codable {
     let hasEveningSession: Bool
     let today: String                 // alias backend de today_soir — évite rename côté WorkoutSeanceView (.today)
     let todaySoir: String?
+    let todaySessionType: String?
     let todayDate: String
     let alreadyLogged: Bool
     let schedule: [String: String]
@@ -580,6 +596,7 @@ struct SeanceSoirData: Codable {
         case hasEveningSession = "has_evening_session"
         case today
         case todaySoir         = "today_soir"
+        case todaySessionType  = "today_session_type"
         case todayDate         = "today_date"
         case alreadyLogged     = "already_logged"
         case schedule
@@ -606,6 +623,7 @@ struct SeanceSoirData: Codable {
         hasEveningSession = (try? c.decode(Bool.self,               forKey: .hasEveningSession)) ?? false
         today             = (try? c.decode(String.self,             forKey: .today))             ?? ""
         todaySoir         =  try? c.decode(String.self,             forKey: .todaySoir)
+        todaySessionType  = try c.decodeIfPresent(String.self, forKey: .todaySessionType)
         todayDate         = (try? c.decode(String.self,             forKey: .todayDate))         ?? ""
         alreadyLogged     = (try? c.decode(Bool.self,               forKey: .alreadyLogged))     ?? false
         schedule          = (try? c.decode([String: String].self,   forKey: .schedule))          ?? [:]
@@ -641,7 +659,8 @@ struct SeanceSoirData: Codable {
     /// (has_evening_session=false → today="") pour que la vue affiche l'état "Pas de séance".
     func asSeanceData() -> SeanceData? {
         guard hasEveningSession, !today.isEmpty else { return nil }
-        return SeanceData(today: today, todayDate: todayDate, alreadyLogged: alreadyLogged,
+        return SeanceData(today: today, todaySessionType: todaySessionType, todayDate: todayDate,
+                         alreadyLogged: alreadyLogged,
                          schedule: schedule, fullProgram: fullProgram, weights: weights,
                          week: week, mesocycle: mesocycle,
                          inventoryTypes: inventoryTypes, inventoryTracking: inventoryTracking,

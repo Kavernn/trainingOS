@@ -46,7 +46,7 @@ struct SeanceView: View {
     private func seanceContent(data: SeanceData) -> some View {
         if data.alreadyLogged {
             AlreadyLoggedSeanceView(data: data, vm: vm)
-        } else if data.today == "Yoga / Tai Chi" || data.today == "Recovery" {
+        } else if data.isRecoveryWithoutExercises {
             SpecialSeanceView(sessionType: data.today, vm: vm)
         } else if (data.fullProgram[data.today] ?? [:]).isEmpty {
             NoProgramEmptyState()
@@ -635,8 +635,6 @@ struct ExtraSessionSheet: View {
     /// Lot 1 bug 1 : « Retour » avec logs → fin par la porte unique de WorkoutSeanceView (récap rempli).
     @State private var finishRequested = false
 
-    private func isSpecial(_ session: String) -> Bool { session == "Yoga / Tai Chi" || session == "Recovery" }
-
     private var sessionList: [String] {
         let known  = TrainingDoctrine.canonicalSeanceOrder.filter { data.fullProgram[$0] != nil }
         let custom = data.fullProgram.keys.filter { !TrainingDoctrine.canonicalSeanceOrder.contains($0) }.sorted()
@@ -691,7 +689,7 @@ struct ExtraSessionSheet: View {
                 Color.appBg.ignoresSafeArea()
                 if let bonus = bonusData, let session = selectedSession {
                     Group {
-                        if isSpecial(session) {
+                        if bonus.isRecoveryWithoutExercises {
                             SpecialSeanceView(sessionType: session, vm: extraVM)
                         } else {
                             WorkoutSeanceView(data: bonus, vm: extraVM, isBonusSession: true, onDidFinish: { dismiss() },
@@ -717,7 +715,7 @@ struct ExtraSessionSheet: View {
                         if bonusData != nil {
                             // SpecialSeanceView n'écrit pas logResults et n'écoute pas finishRequested.
                             if !extraVM.showSuccess && !extraVM.logResults.isEmpty,
-                               let session = selectedSession, !isSpecial(session) {
+                               bonusData?.isRecoveryWithoutExercises == false {
                                 finishRequested = true
                             } else {
                                 bonusData = nil

@@ -71,9 +71,7 @@ private struct iOSContentView: View {
 
     private var seanceBadge: Int {
         guard let dash = api.dashboard else { return 0 }
-        let low = dash.today.lowercased()
-        let isRest = low.contains("repos") || low.contains("rest") || low.contains("recovery")
-        return (!dash.alreadyLoggedToday && !isRest) ? 1 : 0
+        return (!dash.alreadyLoggedToday && !dash.isRestToday) ? 1 : 0
     }
 
     var body: some View {

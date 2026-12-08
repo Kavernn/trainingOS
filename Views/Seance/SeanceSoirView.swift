@@ -249,7 +249,7 @@ struct SeanceSoirView: View {
         // Séance 2 : on n'affiche JAMAIS AlreadyLoggedSeanceView — ce récap appartient
         // à séance 1. data.alreadyLogged reflète le statut matin (backend ne distingue
         // pas séance 2). Les exos déjà loggués sont filtrés via loggedTodayNames.
-        if data.today == "Yoga / Tai Chi" || data.today == "Recovery" {
+        if data.isRecoveryWithoutExercises {
             SpecialSeanceView(sessionType: data.today, vm: vm)
         } else {
             // isOverride bypass le filtre split (assignments) côté WorkoutSeanceView :

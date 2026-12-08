@@ -5,7 +5,7 @@ struct ReadinessResponse: Codable {
     // jamais de score ni de verdict inventés (build 1a, contrat du build 1b).
     let score: Int?
     let verdict: String?         // "go" | "moderate" | "rest" | nil
-    let why: String
+    let why: String?             // nil = phrase absente ; jamais de texte inventé côté iOS
     let todaySession: String?
     // Commit 4 — baseline HRV unifiée : source unique = backend.
     let hrvStatus: HRVStatus?
@@ -26,9 +26,11 @@ struct HRVStatus: Codable {
     let zone:       String?      // "green" | "orange" | "red"
     let todayRmssd: Double?
     let baseline7d: Double?
+    /// Phrase du bandeau critique (zone rouge), rédigée par le serveur selon le verdict.
+    let message:    String?
 
     enum CodingKeys: String, CodingKey {
-        case score, zone
+        case score, zone, message
         case todayRmssd = "today_rmssd"
         case baseline7d = "baseline_7d"
     }

@@ -1394,6 +1394,7 @@ struct SessionEditView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
+            typeMenu(seance)
             Button {
                 renameText = SessionNameFormat.display(seance)
                 showRename = true
@@ -1409,6 +1410,31 @@ struct SessionEditView: View {
             .buttonStyle(.borderless)
         }
         .padding(.top, 8)
+    }
+
+    /// Type de séance (repos / entraînement, nutrition du jour) : choisi ici, jamais deviné par le nom.
+    private func typeMenu(_ seance: String) -> some View {
+        let current = vm.sessionRows[seance]?.sessionType
+        let label = SessionRows.types.first { $0.id == current }?.label ?? "Type"
+        return Menu {
+            ForEach(SessionRows.types, id: \.id) { t in
+                Button {
+                    Task { await vm.setSessionType(seance, t.id) }
+                } label: {
+                    if t.id == current { Label(t.label, systemImage: "checkmark") } else { Text(t.label) }
+                }
+            }
+        } label: {
+            Text(label)
+                .font(.appLabel.weight(.semibold))
+                .foregroundColor(.appTextPrimary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.appCard))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.appSeparator, lineWidth: 1))
+        }
+        .disabled(vm.sessionRows[seance] == nil)
+        .accessibilityLabel("Type de séance : \(label)")
     }
 
     private func sectionTitle(_ text: String) -> some View {

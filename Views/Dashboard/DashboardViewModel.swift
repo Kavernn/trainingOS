@@ -121,12 +121,10 @@ struct DashboardSignalEngine {
         // Plus de recalcul iOS — seuils + sensitivity user_profile vivent côté
         // hrv_engine.py. Futurs consommateurs à migrer (backlog commit 5) :
         // RecoveryPerformanceBanner.swift:43, RecoveryView.swift:1185.
-        if let hrv = readiness?.hrvStatus,
-           hrv.zone == "red",
-           let today = hrv.todayRmssd, let baseline = hrv.baseline7d, baseline > 0 {
-            let pct = Int(((baseline - today) / baseline) * 100)
+        // Phrase serveur (readiness._hrv_red_message) : cohérente avec le verdict, jamais en dur.
+        if let hrv = readiness?.hrvStatus, hrv.zone == "red", let message = hrv.message {
             return CriticalSignal(
-                message: "HRV \(pct) % sous ta moyenne 7 j — priorise la récupération aujourd'hui.",
+                message: message,
                 actionLabel: "Voir HRV",
                 destination: .hrv,
                 icon: "heart.fill"

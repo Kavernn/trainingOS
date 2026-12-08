@@ -407,6 +407,44 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertNotNil(vm.sessionRows["Push A"])
         XCTAssertTrue(vm.mutationError?.contains("existe déjà") == true)
     }
+    // MARK: - Type de séance (migration 120)
+
+    func test_setSessionType_byId_andWarnsOtherScreens() async {
+        let calls = Counter()
+        var warned = 0
+        let writer = ProgrammeWriter(
+            programme: { body in calls.programme += 1; calls.bodies.append(body) },
+            morning: { _, _ in }, evening: { _, _ in },
+            planningChanged: { warned += 1 })
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        var json = Self.lot6JSON()
+        json["session_rows"] = ["Push A": ["session_id": "s1", "session_type": "moderate", "rows": []]]
+        vm.applyJSON(json)
+        XCTAssertEqual(vm.sessionRows["Push A"]?.sessionType, "moderate")
+
+        let same = await vm.setSessionType("Push A", "moderate")
+        XCTAssertFalse(same)
+        XCTAssertEqual(calls.programme, 0, "même type : rien n'est envoyé")
+
+        let ok = await vm.setSessionType("Push A", "recovery")
+        XCTAssertTrue(ok)
+        XCTAssertEqual(calls.bodies.first?["action"] as? String, "session_set_type")
+        XCTAssertEqual(calls.bodies.first?["session_id"] as? String, "s1")
+        XCTAssertEqual(calls.bodies.first?["session_type"] as? String, "recovery")
+        XCTAssertEqual(warned, 1)
+        XCTAssertEqual(SessionRows.types.map(\.id), ["heavy", "moderate", "light", "recovery"],
+                       "mêmes valeurs que session_edit.SESSION_TYPES")
+    }
+    func test_setSessionType_refusedByServer_explains() async {
+        let writer = ProgrammeWriter(
+            programme: { _ in throw APIError.serverError(500, "type de séance non enregistré") },
+            morning: { _, _ in }, evening: { _, _ in })
+        let vm = ProgrammeViewModel(transport: { _ in throw URLError(.cannotFindHost) }, writer: writer)
+        vm.applyJSON(Self.lot6JSON())
+        let ok = await vm.setSessionType("Push A", "heavy")
+        XCTAssertFalse(ok)
+        XCTAssertNotNil(vm.mutationError)
+    }
     func test_renameSession_emptyOrSameName_sendsNothing() async {
         let calls = Counter()
         let vm = lot6VM(calls: calls)
@@ -1273,5 +1311,50 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(VolumeBarLayout.legendItems, ["Zone utile (MEV → MAV)", "Prévu", "Fait"])
         XCTAssertEqual(VolumeBarLayout.legendNote,
                        "1 série pour le muscle principal, ½ pour les secondaires, mêmes seuils que Stats.")
+    }
+}
+
+// MARK: - Type de séance : badge, écran spécial, bandeau HRV (sous-lot 4b)
+
+final class SessionTypeDisplayTests: XCTestCase {
+    private func dashboard(_ type: String?) throws -> DashboardData {
+        let field = type.map { #""today_session_type": "\#($0)","# } ?? ""
+        return try JSONDecoder().decode(DashboardData.self, from: Data("""
+        {"today": "Push A", "week": 1, "today_date": "2026-12-07", "schedule": {}, "sessions": {},
+         "goals": {}, "full_program": {}, \(field) "nutrition_totals": {}, "profile": {}}
+        """.utf8))
+    }
+
+    func testBadgeRestFollowsSessionTypeNotName() throws {
+        XCTAssertEqual(try dashboard("heavy").todaySessionType, "heavy")
+        XCTAssertFalse(try dashboard("heavy").isRestToday)
+        XCTAssertTrue(try dashboard("recovery").isRestToday)
+        XCTAssertTrue(try dashboard(nil).isRestToday, "aucune séance prévue")
+    }
+
+    func testSpecialScreenOnlyForRecoveryWithoutExercises() {
+        func data(_ type: String?, _ program: [String: [String: SafeString]]) -> SeanceData {
+            SeanceData(today: "Mobilité", todaySessionType: type, todayDate: "2026-12-07", alreadyLogged: false,
+                       schedule: [:], fullProgram: program, weights: [:], week: 1,
+                       inventoryTypes: [:], exerciseOrder: [:])
+        }
+        XCTAssertTrue(data("recovery", [:]).isRecoveryWithoutExercises)
+        XCTAssertFalse(data("recovery", ["Mobilité": ["Cat-Cow": SafeString("2x10")]]).isRecoveryWithoutExercises,
+                       "des exercices à logger → écran de séance normal")
+        XCTAssertFalse(data("moderate", [:]).isRecoveryWithoutExercises)
+        XCTAssertFalse(data(nil, [:]).isRecoveryWithoutExercises)
+    }
+
+    func testHRVBannerShowsServerMessage() throws {
+        let r = try JSONDecoder().decode(ReadinessResponse.self, from: Data("""
+        {"score":80,"verdict":"go","why":null,"today_session":null,
+         "hrv_status":{"score":84,"zone":"red","today_rmssd":42,"baseline_7d":50,
+                       "message":"HRV 16 % sous ta moyenne 7 j : surveille tes sensations pendant la séance."}}
+        """.utf8))
+        XCTAssertNil(r.why, "why absent toléré, jamais de texte inventé")
+        let dash = try dashboard("heavy")
+        let signal = DashboardSignalEngine().criticalSignal(dash: dash, deload: nil, readiness: r, streakData: nil)
+        XCTAssertEqual(signal?.message, "HRV 16 % sous ta moyenne 7 j : surveille tes sensations pendant la séance.")
+        XCTAssertFalse(signal?.message.contains("priorise") ?? true)
     }
 }
