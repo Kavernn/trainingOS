@@ -161,7 +161,8 @@ def log_value(kind: str, log: dict) -> float | None:
 
 
 def _fmt(v: float) -> str:
-    return f"{v:g}"
+    """Nombre en français : virgule décimale (« 82,5 »), comme Santé (« 46,4 ms »)."""
+    return f"{v:g}".replace(".", ",")
 
 
 _MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
@@ -184,7 +185,7 @@ def rest_text(seconds: int) -> str:
 
 
 def perf_text(kind: str, value: float, unit: str) -> str:
-    """« 389 lb » (e1RM arrondi à la livre), « 82.5 lb », « 60 s », « 12 reps »."""
+    """« 389 lb » (e1RM arrondi à la livre), « 82,5 lb », « 60 s », « 12 reps »."""
     return f"{_fmt(round(value) if kind == 'e1rm' else value)} {unit}"
 
 
@@ -332,10 +333,6 @@ CATEGORY_LABELS = {"push": "Poussée", "pull": "Tirage", "legs": "Jambes", "core
 SECONDARY_MAX = 3
 
 
-def _coef(v: float) -> str:
-    return f"{v:g}".replace(".", ",")
-
-
 def build_deduction(choices: dict) -> dict:
     """Textes déduits des choix du formulaire, sans écriture. errors = choix à corriger."""
     from exercise_taxonomy import deduce_group, deduce_category, deduce_load_profile
@@ -366,7 +363,7 @@ def build_deduction(choices: dict) -> dict:
     except ValueError as e:
         errors.append(str(e))
     if primary:
-        split = [f"{primary} : 1"] + [f"{m} : {_coef(INDIRECT_SET_COEFFICIENT)}" for m in secondary]
+        split = [f"{primary} : 1"] + [f"{m} : {_fmt(INDIRECT_SET_COEFFICIENT)}" for m in secondary]
         items.append({"label": "Volume par série", "value": " · ".join(split)})
     return {"items": items, "errors": errors}
 

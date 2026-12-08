@@ -359,7 +359,10 @@ class TestCardTexts(BaseRouteTest):
         self.assertEqual(["Aucun", "45 s", "1 min", "1 min 30", "2 min", "4 min"],
                          [rest_text(x) for x in (0, 45, 60, 90, 120, 240)])
         self.assertEqual("389 lb", perf_text("e1rm", 389.33, "lb"))
-        self.assertEqual("82.5 lb", perf_text("best_load", 82.5, "lb"))
+        self.assertEqual("82,5 lb", perf_text("best_load", 82.5, "lb"))
+        from catalogue_view import log_summary
+        self.assertEqual("82,5 lb × 8, 6", log_summary("e1rm", {"sets_json": [{"weight": 82.5, "reps": 8}, {"weight": 82.5, "reps": 6}]}))
+        self.assertEqual("22,5 s", log_summary("best_duration", {"sets_json": [{"weight": 0, "reps": 22.5}]}))
         self.assertEqual("21 nov.", short_date("2026-11-21"))
         opts = self.json(self.get("/api/exercises/form_options"))["rest"]
         self.assertIn({"seconds": 120, "label": "2 min"}, opts)
