@@ -250,7 +250,15 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
         "last_sessions": [{"date": log["date"], "date_text": short_date(log["date"]), "summary": log_summary(kind, log),
                            "from_name": from_names.get(log.get("exercise_id"))} for log in logs[:last_n]],
         "alternatives": alternatives,
+        "form_values": {k: row.get(k) for k in FORM_FIELDS},
     }
+
+
+# Valeurs brutes pré-remplies par le formulaire en modification (C6a) : exactement les
+# champs qu'il envoie à /api/save_exercise.
+FORM_FIELDS = ("id", "alternate_name", "movement_pattern", "muscle_specific", "secondary_muscles",
+               "weight_type", "tracking_type", "default_scheme", "rest_seconds", "increment",
+               "bar_weight", "is_unilateral", "tips")
 
 
 # ── Sélecteur unique (C3c) ──────────────────────────────────────────────────
@@ -288,7 +296,9 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
 
     def item(n: str, reason: str | None = None) -> dict:
         r = catalogue[n]
-        return {"id": r.get("id"), "name": n, "subtitle": subtitle(r, n, active), "reason": reason, "present": n in present}
+        # scheme = prescription posée à l'ajout (défaut catalogue, comme l'ancien sélecteur).
+        return {"id": r.get("id"), "name": n, "subtitle": subtitle(r, n, active), "reason": reason,
+                "present": n in present, "scheme": r.get("default_scheme")}
 
     targets = Counter(catalogue[n].get("muscle_specific") for n in session_exercises if n in catalogue)
     muscles = [m for m, _ in targets.most_common() if m]

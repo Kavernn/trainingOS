@@ -366,3 +366,16 @@ class TestCardTexts(BaseRouteTest):
         self.assertEqual("21 nov.", short_date("2026-11-21"))
         opts = self.json(self.get("/api/exercises/form_options"))["rest"]
         self.assertIn({"seconds": 120, "label": "2 min"}, opts)
+
+
+class TestC6a(_Base):
+    def test_card_form_values_and_picker_scheme(self):
+        from catalogue_view import FORM_FIELDS
+        self.store["exercise_logs_by_id"] = []
+        d = self.json(self.get(f"/api/exercises/{BENCH_ID}"))
+        fv = d["form_values"]
+        self.assertEqual(set(FORM_FIELDS), set(fv))
+        self.assertEqual((BENCH_ID, "barbell", "push_horizontal"), (fv["id"], fv["weight_type"], fv["movement_pattern"]))
+        r = self.json(self.get("/api/exercise_picker?context=bonus"))
+        items = {i["name"]: i for sec in r["sections"] for i in sec["items"]}
+        self.assertEqual(self.store["inventory"]["Bench Press"].get("default_scheme"), items["Bench Press"]["scheme"])
