@@ -410,6 +410,51 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(main([], day: "2026-10-10"))
     }
 
+    // MARK: - Onglet Journal (lot 7) : /api/health/journal (extrait de la réponse réelle du 2026-12-07)
+
+    func testHealthJournalDecodesServerTexts() throws {
+        let json = #"""
+        {"schema":1,"date":"2026-12-07",
+         "tiles":{"data":{"title":"30 derniers jours vs les 30 précédents","items":[
+           {"key":"sleep_hours","indicator_key":"sleep_hours","name":"Sommeil moyen","value_text":"6 h 37","delta_text":"−22 min","tone":"unfavorable","reason":null,"reason_text":null},
+           {"key":"hrv","indicator_key":"hrv","name":"HRV moyenne","value_text":null,"delta_text":null,"tone":"neutral","reason":"insufficient_data","reason_text":"Pas assez de mesures (10/14 jours)"}]}},
+         "days":{"data":{"items":[
+           {"date":"2026-12-06","date_text":"Dim. 6 déc.","summary_text":"8 h 06 · HRV 63 · FC 68 · 20 498 pas",
+            "badges":[{"key":"healthkit","text":"Apple Santé","tone":"neutral"},{"key":"nutrition_estimated","text":"Nutrition estimée","tone":"neutral"}],
+            "editable":true}]}},
+         "body":{"data":{"title":"Composition corporelle","items":[
+           {"key":"weight","name":"Poids","value_text":"175,9 lbs","date_text":"Mesuré le 10 nov.","delta_text":null,"reason":"insufficient_data","reason_text":"Pas assez de mesures sur 30 jours (1/2)"}]}},
+         "note":"Les jours incomplets de la dernière semaine se complètent seuls."}
+        """#
+        let j = try APIService.decoder.decode(HealthJournal.self, from: Data(json.utf8))
+        let tiles = try XCTUnwrap(j.tiles.value)
+        XCTAssertEqual(tiles.items[0].valueText, "6 h 37")
+        XCTAssertEqual(tiles.items[0].deltaText, "−22 min")
+        XCTAssertEqual(tiles.items[0].indicatorKey, "sleep_hours")
+        XCTAssertNil(tiles.items[1].valueText)
+        XCTAssertEqual(tiles.items[1].reasonText, "Pas assez de mesures (10/14 jours)")
+        let day = try XCTUnwrap(j.days.value?.items.first)
+        XCTAssertEqual(day.summaryText, "8 h 06 · HRV 63 · FC 68 · 20 498 pas")
+        XCTAssertEqual(day.badges.map(\.text), ["Apple Santé", "Nutrition estimée"])
+        XCTAssertTrue(day.editable)
+        XCTAssertEqual(j.body.value?.items.first?.reasonText, "Pas assez de mesures sur 30 jours (1/2)")
+        XCTAssertEqual(j.note, "Les jours incomplets de la dernière semaine se complètent seuls.")
+    }
+
+    func testHealthJournalSectionFailureSparesOthers() throws {
+        let json = #"""
+        {"date":"2026-12-07","tiles":{"error":"tiles_unavailable","reason":"down"},
+         "days":{"data":{"items":[]}},"body":{"error":"body_unavailable","reason":"down"}}
+        """#
+        let j = try APIService.decoder.decode(HealthJournal.self, from: Data(json.utf8))
+        guard case .unavailable(let error, let reason) = j.tiles else { return XCTFail("tiles devrait être indisponible") }
+        XCTAssertEqual(error, "tiles_unavailable")
+        XCTAssertEqual(reason, "down")
+        XCTAssertNotNil(j.days.value)
+        XCTAssertNil(j.body.value)
+        XCTAssertNil(j.note)
+    }
+
     // MARK: - Fiche récupération ouverte depuis le Journal (lot 7) : relit le jour demandé
 
     @MainActor

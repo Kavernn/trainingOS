@@ -346,3 +346,105 @@ struct HealthTodayEnergy: Decodable {
     let reason: String?
     let balance: Int?          // nil sans repas : aucun score, aucun bilan inventé
 }
+
+// MARK: - Onglet Journal (lot 7) — /api/health/journal?days=30&unit=kg|lbs
+//
+// Sections indépendantes {data} ou {error, reason}. Textes du serveur affichés tels quels ;
+// l'app traduit seulement tone → couleur.
+
+struct HealthJournal: Decodable {
+    let schema: Int?
+    let date: String
+    let tiles: HealthSection<HealthJournalTiles>
+    let days: HealthSection<HealthJournalDays>
+    let body: HealthSection<HealthJournalBody>
+    let note: String?
+
+    private enum CodingKeys: String, CodingKey { case schema, date, tiles, days, body, note }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schema = try? c.decodeIfPresent(Int.self, forKey: .schema)
+        date = try c.decode(String.self, forKey: .date)
+        func section<T: Decodable>(_ key: CodingKeys) -> HealthSection<T> {
+            (try? c.decode(HealthSection<T>.self, forKey: key)) ?? .unavailable(error: "missing_section", reason: nil)
+        }
+        tiles = section(.tiles)
+        days  = section(.days)
+        body  = section(.body)
+        note  = try? c.decodeIfPresent(String.self, forKey: .note)
+    }
+}
+
+struct HealthJournalTiles: Decodable {
+    let title: String
+    let items: [HealthJournalTile]
+}
+
+struct HealthJournalTile: Decodable, Identifiable {
+    let key: String
+    let indicatorKey: String
+    let name: String
+    let valueText: String?
+    let deltaText: String?
+    let tone: String?
+    let reasonText: String?
+    var id: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, name, tone
+        case indicatorKey = "indicator_key"
+        case valueText    = "value_text"
+        case deltaText    = "delta_text"
+        case reasonText   = "reason_text"
+    }
+}
+
+struct HealthJournalDays: Decodable {
+    let items: [HealthJournalDay]
+}
+
+struct HealthJournalDay: Decodable, Identifiable {
+    let date: String
+    let dateText: String
+    let summaryText: String
+    let badges: [HealthJournalBadge]
+    let editable: Bool
+    var id: String { date }
+
+    enum CodingKeys: String, CodingKey {
+        case date, badges, editable
+        case dateText    = "date_text"
+        case summaryText = "summary_text"
+    }
+}
+
+struct HealthJournalBadge: Decodable, Identifiable {
+    let key: String
+    let text: String
+    let tone: String?
+    var id: String { key }
+}
+
+struct HealthJournalBody: Decodable {
+    let title: String
+    let items: [HealthJournalBodyItem]
+}
+
+struct HealthJournalBodyItem: Decodable, Identifiable {
+    let key: String
+    let name: String
+    let valueText: String?
+    let dateText: String?
+    let deltaText: String?
+    let reasonText: String?
+    var id: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, name
+        case valueText  = "value_text"
+        case dateText   = "date_text"
+        case deltaText  = "delta_text"
+        case reasonText = "reason_text"
+    }
+}

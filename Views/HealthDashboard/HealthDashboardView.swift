@@ -1,28 +1,6 @@
 import SwiftUI
 import Charts
 
-// MARK: - Dates (fr_CA)
-
-/// « 2026-11-30 » → « 30/11 » — étiquettes d'axe des graphes Santé.
-private func healthAxisDate(_ iso: String) -> String {
-    let p = iso.prefix(10).split(separator: "-")
-    return p.count == 3 ? "\(p[2])/\(p[1])" : iso
-}
-
-private let healthLongDateFmt: DateFormatter = {
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "fr_CA")
-    f.timeZone = DateFormatter.isoDate.timeZone
-    f.dateFormat = "EEEE d MMMM"
-    return f
-}()
-
-/// « 2026-11-30 » → « lundi 30 novembre ».
-private func healthLongDate(_ iso: String) -> String {
-    guard let d = DateFormatter.isoDate.date(from: String(iso.prefix(10))) else { return iso }
-    return healthLongDateFmt.string(from: d)
-}
-
 // MARK: - Main View
 
 struct HealthDashboardView: View {
@@ -46,36 +24,25 @@ struct HealthDashboardView: View {
     @State private var correlationsState = Loadable<CorrelationsData>()
     @State private var correlationsRequested = false
     @State private var correlationFilter: String? = nil     // nil = Toutes
-    // Onglets Énergie / Historique (inchangés jusqu'à 5f) : chargés à leur première ouverture.
-    // Seed synchrone depuis APIService.cachedSeed, puis réseau (forceRefresh: true).
-    @State private var othersRequested: Bool = false
-    @State private var weekState             = Loadable<[DailyHealthSummary]>()
-    @State private var recoveryLogState      = Loadable<[RecoveryEntry]>()
-    @State private var readinessHistoryState = Loadable<[ReadinessHistoryPoint]>()
-    @State private var editTarget: RecoveryEntry?
+    // Onglet Journal (lot 7) : /api/health/journal, chargé à sa première ouverture.
+    @State private var journalState = Loadable<HealthJournal>()
+    @State private var journalRequested = false
+    @State private var journalEdit: JournalEditTarget?
+    // Récup du jour (« Compléter ma récupération », onglet Aujourd'hui).
+    @State private var recoveryLogState = Loadable<[RecoveryEntry]>()
 
-    // Accessors : garde le body intact. SwiftUI observe les Loadable via
-    // Observation → chaque lecture `xxxState.value` est tracée automatiquement.
-    private var week: [DailyHealthSummary]           { weekState.value ?? [] }
-    private var recoveryLog: [RecoveryEntry]         { recoveryLogState.value ?? [] }
-    private var readinessHistory: [ReadinessHistoryPoint] { readinessHistoryState.value ?? [] }
+    private var recoveryLog: [RecoveryEntry] { recoveryLogState.value ?? [] }
+    private var journalUnit: String { units.isKg ? "kg" : "lbs" }
 
     // Sync + sheet
     @State private var syncError: String? = nil
     @State private var isSyncing: Bool = false
     @State private var showLogSheet: Bool = false
 
-    private var today: DailyHealthSummary? { week.first }
     private var todayRecovery: RecoveryEntry? { recoveryLog.first }
 
     /// Bandeau d'erreur de l'onglet affiché. Aujourd'hui : l'appel agrégé (+ la relecture
-    /// de la récup avant « Compléter ma récupération »). Autres onglets : leurs Loadable.
-    private var otherLoadableStates: [any LoadableStateView] {
-        [
-            weekState, recoveryLogState, readinessHistoryState,
-        ]
-    }
-
+    /// de la récup avant « Compléter ma récupération »). Autres onglets : leur Loadable.
     private var topFailureAggregator: LoadableAggregator {
         switch activeTab {
         case 0:
@@ -89,7 +56,7 @@ struct HealthDashboardView: View {
             ])
         default:
             return LoadableAggregator(groups: [
-                LoadableRetryGroup(states: otherLoadableStates, retry: { await loadOthers() })
+                LoadableRetryGroup(states: [journalState], retry: { await loadJournal() })
             ])
         }
     }
@@ -99,7 +66,7 @@ struct HealthDashboardView: View {
         switch activeTab {
         case 0:  return todayState.isInitialLoad
         case 1:  return correlationsState.isInitialLoad
-        default: return otherLoadableStates.allSatisfy { !$0.hasValue } && otherLoadableStates.contains { $0.isLoading }
+        default: return journalState.isInitialLoad
         }
     }
 
@@ -127,7 +94,7 @@ struct HealthDashboardView: View {
                                 switch activeTab {
                                 case 0: todayTab
                                 case 1: correlationsTab
-                                default: historyTab
+                                default: journalTab
                                 }
                                 Spacer(minLength: 40)
                             }
@@ -139,7 +106,7 @@ struct HealthDashboardView: View {
                             switch activeTab {
                             case 0:  await loadToday()
                             case 1:  await loadCorrelations()
-                            default: await loadOthers()
+                            default: await loadJournal()
                             }
                         }
                     }
@@ -171,9 +138,12 @@ struct HealthDashboardView: View {
                 await loadCorrelations()
                 return
             }
-            guard activeTab == 2, !othersRequested else { return }
-            othersRequested = true
-            await loadOthers()
+            guard activeTab == 2, !journalRequested else { return }
+            journalRequested = true
+            await loadJournal()
+        }
+        .onChange(of: units.isKg) { _, _ in
+            if journalRequested { Task { await loadJournal() } }   // poids rédigé dans l'unité de l'app
         }
     }
 
@@ -261,57 +231,24 @@ struct HealthDashboardView: View {
         }
     }
 
-    // MARK: - Tab 2 — Historique
+    // MARK: - Tab 2 — Journal (lot 7) — source unique /api/health/journal
 
     @ViewBuilder
-    private var historyTab: some View {
-        VStack(spacing: 16) {
-            // Déplacée de l'onglet Aujourd'hui (lot 5e), en attendant le Journal (5f).
-            if let t = today, t.bodyWeight != nil || t.bodyFatPct != nil {
-                BodyMetricsCard(summary: t)
-                    .padding(.horizontal, 16)
-            }
-
-            if !readinessHistory.isEmpty {
-                Recovery14dChart(history: readinessHistory)
-                    .padding(14)
-                    .glassCard()
-                    .padding(.horizontal, 16)
-            }
-
-            let entries30 = Array(recoveryLog.prefix(30))
-            let sleepPts  = Array(entries30.filter { $0.sleepHours != nil }.prefix(30).reversed())   // chronologique, gauche → droite
-            if sleepPts.count >= 2 {
-                RecoverySleepBarChart(entries: sleepPts, goalHours: 8.0)
-                    .padding(.horizontal, 16)
-            }
-
-            if week.filter({ $0.steps != nil }).count >= 2 {
-                WeeklyStepsChart(week: week)
-                    .padding(.horizontal, 16)
-            }
-
-            if !entries30.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(entries30) { entry in
-                        AccordionRow(entry: entry, onEdit: { editTarget = entry })
-                        if entry.id != entries30.last?.id {
-                            Divider().padding(.leading, 14)
-                        }
-                    }
-                }
-                .background(Color.appCard)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+    private var journalTab: some View {
+        if let j = journalState.value {
+            JournalTilesCard(section: j.tiles)
                 .padding(.horizontal, 16)
-            } else {
-                Text("Aucun log de récupération pour le moment.")
-                    .font(.appCaption)
-                    .foregroundColor(.gray)
-                    .padding(.top, 40)
-            }
-        }
-        .sheet(item: $editTarget) { entry in
-            LogRecoverySheet(prefillEntry: entry, onSaved: { await reloadAfterRecovery() })
+                .appearAnimation(delay: 0.02)
+            JournalBodyCard(section: j.body)
+                .padding(.horizontal, 16)
+                .appearAnimation(delay: 0.04)
+            JournalDaysCard(section: j.days, note: j.note,
+                            onEdit: { journalEdit = JournalEditTarget(id: $0) })
+                .padding(.horizontal, 16)
+                .appearAnimation(delay: 0.06)
+                .sheet(item: $journalEdit) { target in
+                    LogRecoverySheet(date: target.id, onSaved: { await reloadAfterRecovery() })
+                }
         }
     }
 
@@ -352,37 +289,22 @@ struct HealthDashboardView: View {
         }
     }
 
-    /// Après une saisie de récup : l'agrégat, et les autres onglets s'ils ont déjà été ouverts.
+    /// Après une saisie de récup : l'agrégat, et le Journal s'il a déjà été ouvert.
     private func reloadAfterRecovery() async {
         await loadToday()
-        if othersRequested { await loadOthers() }
+        if journalRequested { await loadJournal() }
     }
 
-    private func loadOthers() async {
+    private func loadJournal() async {
         let api = APIService.shared
-
-        // 1) Seeds synchrones depuis le cache local (frais OU stale).
-        let weekSeed            = api.cachedSeed(for: APIService.weeklyHealthSummaryCacheKey(days: 7), as: [DailyHealthSummary].self)
-        let recoveryRawSeed     = api.cachedSeed(for: APIService.recoveryDataCacheKey, as: RecoveryDataResponse.self)
-        let readinessHistoryRawSeed = api.cachedSeed(for: APIService.readinessHistoryCacheKey(days: 14), as: ReadinessHistoryResponse.self)
-
-        // 2) 3 async let indépendants — déclaration et await dans le MÊME
-        // ordre pour éviter le LIFO async-let crash iOS 26 beta. Chaque load
-        // affecte seed+savedAt AVANT le await réseau → la vue est rendue
-        // instantanément dès qu'un cache local existe.
-        async let weekLoad: Void = weekState.load(seed: weekSeed.0, savedAt: weekSeed.1) {
-            try await api.fetchWeeklyHealthSummary(days: 7, forceRefresh: true)
+        let unit = journalUnit
+        // Seed disque seulement s'il est d'aujourd'hui (dates et pastilles d'un autre jour = décalées).
+        let cached = api.cachedSeed(for: APIService.healthJournalCacheKey(unit: unit), as: HealthJournal.self)
+        let today = DateFormatter.isoDate.string(from: .now)
+        let seed = cached.0?.date == today ? cached : (nil, nil)
+        await journalState.load(seed: seed.0, savedAt: seed.1) {
+            try await api.fetchHealthJournal(unit: unit, forceRefresh: true)
         }
-        async let recoveryLogLoad: Void = recoveryLogState.load(seed: recoveryRawSeed.0?.recoveryLog, savedAt: recoveryRawSeed.1) {
-            try await api.fetchRecoveryData(forceRefresh: true)
-        }
-        async let readinessHistoryLoad: Void = readinessHistoryState.load(seed: readinessHistoryRawSeed.0?.history, savedAt: readinessHistoryRawSeed.1) {
-            try await api.fetchReadinessHistory(days: 14, forceRefresh: true)
-        }
-
-        _ = await weekLoad
-        _ = await recoveryLogLoad
-        _ = await readinessHistoryLoad
     }
 
     // MARK: - HK sync
@@ -1141,7 +1063,7 @@ private struct IndicatorDriversCard: View {
 
 private struct HealthTabPicker: View {
     @Binding var activeTab: Int
-    private let titles = ["Aujourd'hui", "Corrélations", "Historique"]
+    private let titles = ["Aujourd'hui", "Corrélations", "Journal"]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -1164,189 +1086,6 @@ private struct HealthTabPicker: View {
         }
         .background(Color.appCard)
         .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-}
-
-// MARK: - Body Metrics
-
-struct BodyMetricsCard: View {
-    let summary: DailyHealthSummary
-    @ObservedObject private var units = UnitSettings.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("COMPOSITION CORPORELLE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
-            HStack(spacing: 20) {
-                if let w = summary.bodyWeight {
-                    VStack(spacing: 2) {
-                        Text(units.format(w, decimals: 1))
-                            .font(.appTitle.weight(.black)).foregroundColor(Color.forge)
-                        Text("Poids").font(.appCaption).foregroundColor(.gray)
-                    }
-                }
-                if let bf = summary.bodyFatPct {
-                    VStack(spacing: 2) {
-                        Text(String(format: "%.1f%%", bf))
-                            .font(.appTitle.weight(.black)).foregroundColor(.statusBlue)
-                        Text("Masse grasse").font(.appCaption).foregroundColor(.gray)
-                    }
-                }
-                if let wc = summary.waistCm {
-                    VStack(spacing: 2) {
-                        Text(String(format: "%.0f cm", wc))
-                            .font(.appTitle.weight(.black)).foregroundColor(.statusPurple)
-                        Text("Tour taille").font(.appCaption).foregroundColor(.gray)
-                    }
-                }
-                Spacer()
-            }
-        }
-        .padding(14).glassCard(color: Color.forge, intensity: 0.05)
-    }
-}
-
-// MARK: - Weekly Steps Chart (interactive)
-
-struct WeeklyStepsChart: View {
-    let week: [DailyHealthSummary]
-    @State private var selectedDay: DailyHealthSummary?
-
-    private var data: [(String, Int, DailyHealthSummary)] {
-        week.compactMap { d in
-            guard let s = d.steps else { return nil }
-            return (healthAxisDate(d.date), s, d)
-        }.reversed()
-    }
-
-    var maxSteps: Int { max(data.map(\.1).max() ?? 1, 10000) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("PAS — 7 DERNIERS JOURS")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
-                Spacer()
-                Text("Tap pour détails")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.6))
-            }
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(Array(data.enumerated()), id: \.0) { i, item in
-                    let pct = Double(item.1) / Double(maxSteps)
-                    let color: Color = item.1 >= 10000 ? .statusGreen : (item.1 >= 6000 ? .statusOrange : .statusRed)
-                    let isLast = i == data.count - 1
-                    VStack(spacing: 3) {
-                        Text(item.1 >= 1000 ? "\(item.1 / 1000)k" : "\(item.1)")
-                            .font(.system(size: 10)).foregroundColor(color.opacity(0.8))
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(color.opacity(isLast ? 1 : 0.5))
-                            .frame(height: max(CGFloat(pct) * 60, 4))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .stroke(color, lineWidth: selectedDay?.date == item.2.date ? 2 : 0)
-                            )
-                        Text(item.0).font(.system(size: 10)).foregroundColor(.gray).lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: 80, alignment: .bottom)
-                    .onTapGesture { selectedDay = item.2 }
-                }
-            }
-            .frame(height: 80)
-        }
-        .padding(14).glassCard(color: .statusGreen, intensity: 0.05)
-        .sheet(item: $selectedDay) { day in
-            HealthDayDetailSheet(day: day)
-        }
-    }
-}
-
-// MARK: - Health Day Detail Sheet (Fix 5: tap on bar)
-
-struct HealthDayDetailSheet: View {
-    let day: DailyHealthSummary
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var units = UnitSettings.shared
-    @AppStorage("steps_daily_goal") private var stepsGoal: Int = 10000
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let sleep = day.sleepDuration {
-                    Section("Sommeil") {
-                        DetailMetricRow(icon: "moon.fill", color: .statusBlue, label: "Durée",
-                                        value: String(format: "%.1fh", sleep))
-                        if let q = day.sleepQuality {
-                            DetailMetricRow(icon: "star.fill", color: .statusYellow, label: "Qualité",
-                                            value: String(format: "%.0f%%", q))
-                        }
-                    }
-                }
-                Section("Activité") {
-                    if let steps = day.steps {
-                        DetailMetricRow(icon: "figure.walk", color: .statusGreen, label: "Pas",
-                                        value: "\(steps)" + (steps >= stepsGoal ? " ✓" : ""))
-                    }
-                    if let active = day.activeMinutes {
-                        DetailMetricRow(icon: "timer", color: Color.forge, label: "Minutes actives",
-                                        value: String(format: "%.0f min", active))
-                    }
-                }
-                Section("Cardio") {
-                    if let hr = day.restingHeartRate {
-                        DetailMetricRow(icon: "heart.fill", color: .statusRed, label: "FC repos",
-                                        value: String(format: "%.0f bpm", hr))
-                    }
-                    if let hrv = day.hrv {
-                        DetailMetricRow(icon: "waveform.path.ecg", color: .statusCyan, label: "HRV",
-                                        value: String(format: "%.0f ms", hrv))
-                    }
-                }
-                if let soreness = day.soreness {
-                    Section("Récupération") {
-                        DetailMetricRow(icon: "figure.strengthtraining.traditional", color: Color.forge,
-                                        label: "Courbatures", value: "\(Int(soreness)) / 10")
-                    }
-                }
-                if let w = day.bodyWeight {
-                    Section("Corps") {
-                        DetailMetricRow(icon: "scalemass.fill", color: Color.forge, label: "Poids",
-                                        value: units.format(w, decimals: 1))
-                        if let bf = day.bodyFatPct {
-                            DetailMetricRow(icon: "chart.pie.fill", color: .statusBlue, label: "Masse grasse",
-                                            value: String(format: "%.1f%%", bf))
-                        }
-                    }
-                }
-            }
-            .navigationTitle(healthLongDate(day.date))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fermer") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
-private struct DetailMetricRow: View {
-    let icon: String
-    let color: Color
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Image(systemName: icon)
-                .foregroundColor(color)
-                .frame(width: 24)
-            Text(label)
-                .foregroundColor(.primary)
-            Spacer()
-            Text(value)
-                .fontWeight(.semibold)
-                .foregroundColor(color)
-        }
     }
 }
 
@@ -1415,305 +1154,207 @@ private struct HKSyncHeader: View {
     }
 }
 
-// MARK: - Accordion Row (copié de RecoveryView.AccordionRow L422)
+// MARK: - Journal (lot 7) — /api/health/journal, textes serveur tels quels
 
-private struct AccordionRow: View {
-    let entry: RecoveryEntry
-    var onEdit: () -> Void
+/// Jour à modifier depuis le Journal (sheet(item:)).
+struct JournalEditTarget: Identifiable {
+    let id: String     // yyyy-MM-dd
+}
 
-    private static let isoFmt: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f
-    }()
-    private static let displayFmt: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_CA")
-        f.dateFormat = "EEE d MMM"
-        return f
-    }()
-
-    private var formattedDate: String {
-        guard let d = entry.date,
-              let date = Self.isoFmt.date(from: d) else { return entry.date ?? "—" }
-        return Self.displayFmt.string(from: date).capitalized
-    }
+/// « 30 derniers jours vs les 30 précédents » : 4 tuiles, chacune ouvre l'écran Indicateur.
+private struct JournalTilesCard: View {
+    let section: HealthSection<HealthJournalTiles>
 
     var body: some View {
-        Button(action: onEdit) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(formattedDate)
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.9))
-                    if let src = entry.source {
-                        Text(src == "manual" ? "Manuel" : "Apple Santé")
-                            .font(.appMicro)
-                            .foregroundColor(.gray.opacity(0.55))
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "30 derniers jours", reason: reason ?? error)
+        case .data(let t):
+            VStack(alignment: .leading, spacing: 10) {
+                AppSectionHeader(t.title)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(t.items) { tile in
+                        NavigationLink(value: HealthIndicatorRoute(key: tile.indicatorKey, name: tile.name)) {
+                            JournalTile(tile: tile)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                Spacer()
-                Group {
-                    metricChip(icon: "moon.zzz.fill",
-                               value: entry.sleepHours.map { String(format: "%.1fh", $0) },
-                               color: Color.statusBlue)
-                    metricChip(icon: "waveform.path.ecg",
-                               value: entry.hrv.map { String(format: "%.0f", $0) },
-                               color: Color.appSuccess)
-                    metricChip(icon: "heart.fill",
-                               value: entry.restingHr.map { String(format: "%.0f", $0) },
-                               color: Color.appDanger)
-                }
-                Image(systemName: "pencil")
-                    .font(.appMicro)
-                    .foregroundColor(.gray.opacity(0.35))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func metricChip(icon: String, value: String?, color: Color) -> some View {
-        HStack(spacing: 2) {
-            Image(systemName: icon)
-                .font(.appMicro)
-                .foregroundColor(value != nil ? color : .gray.opacity(0.3))
-            Text(value ?? "—")
-                .font(.appCaption.weight(.semibold))
-                .foregroundColor(value != nil ? Color.appOnSurface.opacity(0.85) : .gray.opacity(0.35))
+            .padding(14)
+            .glassCard()
         }
     }
 }
 
-// MARK: - Recovery Sleep Bar Chart (copié de RecoveryView.RecoverySleepBarChart L331)
-
-private struct RecoverySleepBarChart: View {
-    let entries: [RecoveryEntry]
-    let goalHours: Double
-
-    private func barColor(_ h: Double) -> Color {
-        if h < 5 { return Color.appDanger }
-        if h < goalHours * 0.85 { return Color.statusOrange }
-        if h <= goalHours * 1.15 { return Color.appSuccess }
-        return Color.statusBlue
-    }
-
+private struct JournalTile: View {
+    let tile: HealthJournalTile
 
     var body: some View {
-        let yMax = max((entries.compactMap(\.sleepHours).max() ?? 9) + 0.5, goalHours + 0.5)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: "moon.zzz.fill").font(.appMicro).foregroundColor(Color.statusBlue)
-                Text("SOMMEIL — \(entries.count) JOURS").font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
-                Spacer()
-                Text(String(format: "Obj. %.0fh", goalHours))
-                    .font(.appMicro.weight(.semibold)).foregroundColor(Color.appSuccess.opacity(0.7))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(tile.name)
+                .font(.appCaption)
+                .foregroundColor(.appTextMuted)
+                .lineLimit(1)
+            if let v = tile.valueText {
+                Text(v)
+                    .font(.appTitle.weight(.bold))
+                    .foregroundColor(.appTextPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
-            GeometryReader { geo in
-                let w = geo.size.width
-                let h = geo.size.height
-                let barW = w / CGFloat(entries.count) - 4
-                let goalY = h - CGFloat(goalHours / yMax) * h
-
-                ZStack(alignment: .topLeading) {
-                    Path { p in
-                        p.move(to: CGPoint(x: 0, y: goalY))
-                        p.addLine(to: CGPoint(x: w, y: goalY))
-                    }
-                    .stroke(Color.appSuccess.opacity(0.35),
-                            style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-
-                    ForEach(Array(entries.enumerated()), id: \.1.id) { i, entry in
-                        let x = CGFloat(i) * (w / CGFloat(entries.count)) + 2
-                        let bh = entry.sleepHours.map { CGFloat($0 / yMax) * h } ?? 0
-                        let color = barColor(entry.sleepHours ?? 0)
-
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(color.opacity(0.75))
-                            .frame(width: barW, height: bh)
-                            .position(x: x + barW / 2, y: h - bh / 2)
-
-                        if let q = entry.sleepQuality {
-                            let qColor: Color = q >= 7 ? Color.appSuccess : (q >= 4 ? Color.statusYellow : Color.appDanger)
-                            Circle()
-                                .fill(qColor)
-                                .frame(width: 5, height: 5)
-                                .position(x: x + barW / 2, y: h - bh - 6)
-                        }
-                    }
-                }
+            if let d = tile.deltaText {
+                Text(d)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(HealthTone.color(tile.tone))
+            } else if let r = tile.reasonText {
+                Text(r)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(height: 90)
-
-            // Une étiquette sur 5 (la plus récente toujours), centrée sous sa barre.
-            GeometryReader { geo in
-                let slot = geo.size.width / CGFloat(max(entries.count, 1))
-                ZStack(alignment: .topLeading) {
-                    ForEach(Array(entries.enumerated()), id: \.1.id) { i, entry in
-                        if (entries.count - 1 - i) % 5 == 0 {
-                            Text(healthAxisDate(entry.date ?? ""))
-                                .font(.appMicro)
-                                .foregroundColor(.gray)
-                                .fixedSize()
-                                .position(x: slot * (CGFloat(i) + 0.5), y: 6)
-                        }
-                    }
-                }
-            }
-            .frame(height: 12)
         }
-        .padding(14)
-        .glassCard()
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+        .padding(12)
+        .background(Color.appCard)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([tile.name, tile.valueText, tile.deltaText ?? tile.reasonText].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint("Ouvre le détail")
     }
 }
 
-// MARK: - Recovery 14d Chart
-
-private struct Recovery14dChart: View {
-    let history: [ReadinessHistoryPoint]
-
-    private struct ChartPoint: Identifiable {
-        let id: String
-        let label: String
-        let score: Double
-        let color: Color
-    }
-
-    private static let mtl = TimeZone(identifier: "America/Toronto")!
-    private static let ymd: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar   = Calendar(identifier: .iso8601)
-        f.locale     = Locale(identifier: "en_US_POSIX")
-        f.timeZone   = mtl
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private var chartPoints: [ChartPoint] {
-        var cal = Calendar(identifier: .iso8601)
-        cal.timeZone = Self.mtl
-        let today = cal.startOfDay(for: Date())
-        let byDate: [String: Int] = Dictionary(uniqueKeysWithValues: history.map { ($0.date, $0.score) })
-        return (0..<14).reversed().compactMap { offset in
-            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let key = Self.ymd.string(from: day)
-            guard let s = byDate[key] else { return nil }
-            let score = Double(s)
-            let parts = key.split(separator: "-")
-            let label = parts.count == 3 ? "\(parts[2])/\(parts[1])" : key
-            let color: Color = score >= 75 ? .statusGreen : score >= 50 ? .statusOrange : .statusRed
-            return ChartPoint(id: key, label: label, score: score, color: color)
-        }
-    }
-
-    private var trend: (slope: Double, intercept: Double)? {
-        let pts = chartPoints.enumerated().map { (x: Double($0.offset), y: $0.element.score) }
-        guard pts.count >= 2 else { return nil }
-        let n    = Double(pts.count)
-        let sumX = pts.reduce(0) { $0 + $1.x }
-        let sumY = pts.reduce(0) { $0 + $1.y }
-        let sumXY = pts.reduce(0) { $0 + $1.x * $1.y }
-        let sumX2 = pts.reduce(0) { $0 + $1.x * $1.x }
-        let denom = n * sumX2 - sumX * sumX
-        guard denom != 0 else { return nil }
-        let slope     = (n * sumXY - sumX * sumY) / denom
-        let intercept = (sumY - slope * sumX) / n
-        return (slope, intercept)
-    }
+/// Poids / masse grasse / tour de taille : dernière mesure + tendance 30 j. Masquée sans aucune mesure.
+private struct JournalBodyCard: View {
+    let section: HealthSection<HealthJournalBody>
 
     var body: some View {
-        let points      = chartPoints
-        let trendResult = trend
-        let trendLabel: String = {
-            guard let t = trendResult else { return "Stable" }
-            if t.slope > 0.5  { return "En hausse" }
-            if t.slope < -0.5 { return "En baisse" }
-            return "Stable"
-        }()
-        let trendColor: Color = {
-            guard let t = trendResult else { return .statusOrange }
-            if t.slope > 0.5  { return .statusGreen }
-            if t.slope < -0.5 { return .statusRed }
-            return .statusOrange
-        }()
-        let trendIcon: String = {
-            guard let t = trendResult else { return "arrow.right" }
-            if t.slope > 0.5  { return "arrow.up.right" }
-            if t.slope < -0.5 { return "arrow.down.right" }
-            return "arrow.right"
-        }()
-
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("READINESS 14J")
-                    .font(.appCaption.weight(.black))
-                    .tracking(2)
-                    .foregroundColor(.gray)
-                Spacer()
-                HStack(spacing: 4) {
-                    Image(systemName: trendIcon)
-                        .font(.appMicro.weight(.bold))
-                        .foregroundColor(trendColor)
-                    Text(trendLabel)
-                        .font(.appCaption.weight(.semibold))
-                        .foregroundColor(trendColor)
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Composition corporelle", reason: reason ?? error)
+        case .data(let b):
+            let measured = b.items.filter { $0.valueText != nil }
+            if !measured.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    AppSectionHeader(b.title)
+                    ForEach(Array(measured.enumerated()), id: \.element.id) { idx, item in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name)
+                                    .font(.appLabel)
+                                    .foregroundColor(.appTextPrimary)
+                                if let d = item.dateText {
+                                    Text(d)
+                                        .font(.appCaption)
+                                        .foregroundColor(.appTextMuted)
+                                }
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(item.valueText ?? "")
+                                    .font(.appBody.weight(.semibold))
+                                    .foregroundColor(.appTextPrimary)
+                                if let t = item.deltaText ?? item.reasonText {
+                                    Text(t)
+                                        .font(.appCaption)
+                                        .foregroundColor(.appTextMuted)
+                                        .multilineTextAlignment(.trailing)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
+                        if idx < measured.count - 1 { Divider() }
+                    }
                 }
+                .padding(14)
+                .glassCard()
+            }
+        }
+    }
+}
+
+/// « Jour par jour » : résumé, pastilles d'état, bouton Modifier ; mention du serveur en pied.
+private struct JournalDaysCard: View {
+    let section: HealthSection<HealthJournalDays>
+    let note: String?
+    let onEdit: (String) -> Void
+
+    var body: some View {
+        switch section {
+        case .unavailable(let error, let reason):
+            HealthSectionUnavailable(title: "Jour par jour", reason: reason ?? error)
+        case .data(let d):
+            VStack(alignment: .leading, spacing: 0) {
+                AppSectionHeader("Jour par jour")
+                ForEach(Array(d.items.enumerated()), id: \.element.id) { idx, day in
+                    JournalDayRow(day: day, onEdit: { onEdit(day.date) })
+                        .padding(.vertical, 10)
+                    if idx < d.items.count - 1 { Divider() }
+                }
+                if let note {
+                    Text(note)
+                        .font(.appCaption)
+                        .foregroundColor(.appTextMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 12)
+                }
+            }
+            .padding(14)
+            .glassCard()
+        }
+    }
+}
+
+private struct JournalDayRow: View {
+    let day: HealthJournalDay
+    let onEdit: () -> Void
+
+    private var badges: some View {
+        ForEach(day.badges) { b in
+            Text(b.text)
+                .font(.appMicro.weight(.semibold))
+                .foregroundColor(HealthTone.color(b.tone))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(trendColor.opacity(0.12))
+                .background(HealthTone.color(b.tone).opacity(0.12))
                 .clipShape(Capsule())
-            }
+                .fixedSize()
+        }
+    }
 
-            Chart {
-                ForEach(points) { p in
-                    BarMark(
-                        x: .value("Date", p.label),
-                        y: .value("Score", p.score)
-                    )
-                    .foregroundStyle(p.color.opacity(0.75))
-                    .cornerRadius(3)
-                }
-
-                if let t = trendResult, let first = points.first, let last = points.last {
-                    let y0 = t.intercept
-                    let yN = t.slope * Double(points.count - 1) + t.intercept
-                    LineMark(
-                        x: .value("Date", first.label),
-                        y: .value("Tendance", max(0, min(100, y0))),
-                        series: .value("S", "Tendance")
-                    )
-                    .foregroundStyle(Color.appOnSurface.opacity(0.45))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4]))
-                    LineMark(
-                        x: .value("Date", last.label),
-                        y: .value("Tendance", max(0, min(100, yN))),
-                        series: .value("S", "Tendance")
-                    )
-                    .foregroundStyle(Color.appOnSurface.opacity(0.45))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4]))
-                }
-            }
-            .chartYScale(domain: 0.0...100.0)
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 5)) {
-                    AxisValueLabel()
-                        .font(.appMicro)
-                        .foregroundStyle(Color.gray)
-                }
-            }
-            .chartYAxis {
-                AxisMarks(values: [0.0, 50.0, 75.0, 100.0]) { val in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.4))
-                        .foregroundStyle(Color.appSurfaceInset)
-                    AxisValueLabel {
-                        if let v = val.as(Double.self) {
-                            Text("\(Int(v))")
-                                .font(.appMicro)
-                                .foregroundColor(.gray)
-                        }
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(day.dateText)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                Text(day.summaryText)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !day.badges.isEmpty {
+                    // Petit écran : les pastilles passent sur plusieurs lignes plutôt que d'être coupées.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { badges }
+                        VStack(alignment: .leading, spacing: 4) { badges }
                     }
                 }
             }
-            .frame(height: 130)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            if day.editable {
+                Button(action: onEdit) {
+                    Text("Modifier")
+                        .font(.appCaption.weight(.semibold))
+                        .foregroundColor(.forge)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Modifier le \(day.dateText)")
+            }
         }
     }
 }

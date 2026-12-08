@@ -113,6 +113,18 @@ extension APIService {
         return try APIService.decoder.decode(HealthIndicator.self, from: data)
     }
 
+    static func healthJournalCacheKey(unit: String) -> String { "health_journal_\(unit)" }
+
+    /// Onglet Journal (lot 7). Lève sur erreur ; poids rédigé par le serveur dans `unit` (kg | lbs).
+    func fetchHealthJournal(unit: String, forceRefresh: Bool = false) async throws -> HealthJournal {
+        let url  = try buildURL(path: "/api/health/journal",
+                                queryItems: [URLQueryItem(name: "days", value: "30"),
+                                             URLQueryItem(name: "unit", value: unit)])
+        let data = try await fetchWithCache(url: url, key: Self.healthJournalCacheKey(unit: unit),
+                                            forceRefresh: forceRefresh)
+        return try APIService.decoder.decode(HealthJournal.self, from: data)
+    }
+
     /// Carte Bonsoir (lot 5f C5) : otherDay = date du résultat quand il vient d'un autre jour (réseau KO).
     func fetchHealthTodayDated(forceRefresh: Bool = false) async throws -> (today: HealthToday, otherDay: Date?) {
         let url = try buildURL(path: "/api/health/today")
