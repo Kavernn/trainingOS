@@ -258,6 +258,19 @@ def get_exercise_usage_logs() -> list[dict]:
         start += page
 
 
+def get_logged_exercise_names(date: str) -> list[str]:
+    """Noms des exercices loggés dans les séances de ce jour (toutes). Lève si illisible —
+    get_session_exercise_logs avale ses erreurs en [] (db_sessions.py:1141), d'où cette lecture."""
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError("Supabase indisponible")
+    resp = (db_core._client.table("exercise_logs")
+            .select("exercises(name), workout_sessions!inner(date)")
+            .eq("workout_sessions.date", date).execute())
+    if resp.data is None:
+        raise RuntimeError("exercise_logs illisible")
+    return sorted({r["exercises"]["name"] for r in resp.data if r.get("exercises")})
+
+
 def insert_exercise(data: dict) -> dict:
     """Insertion stricte (jamais d'upsert). Lève si la base ne renvoie pas la ligne."""
     resp = db_core._client.table("exercises").insert(data).execute()

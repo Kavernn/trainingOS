@@ -243,6 +243,9 @@ def make_store():
     def get_exercise_usage_logs():
         return [{"exercise_id": l["exercise_id"], "date": l["date"]} for l in store.get("exercise_logs_by_id", [])]
 
+    def get_logged_exercise_names(date):
+        return list(store.get("logged_today", []))
+
     def find_exercise_name_conflict(name):
         key = name.strip().casefold()
         for n, info, deleted in _rows_with_ids():
@@ -1054,6 +1057,7 @@ def make_store():
         get_replaced_exercises=get_replaced_exercises,
         get_exercise_logs_by_ids=get_exercise_logs_by_ids,
         get_exercise_usage_logs=get_exercise_usage_logs,
+        get_logged_exercise_names=get_logged_exercise_names,
         insert_exercise=insert_exercise,
         update_exercise_by_id=update_exercise_by_id,
         rename_exercise_table=rename_exercise_table,

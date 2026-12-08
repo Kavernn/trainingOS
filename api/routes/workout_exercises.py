@@ -187,9 +187,12 @@ def api_exercise_picker():
         if row is None or row.get("deleted_at"):
             return jsonify({"error": "Exercice à remplacer introuvable"}), 404
         replace_name = row["name"]
+    today = _now_mtl().date()
+    logged_today = _db.get_logged_exercise_names(today.isoformat()) if context != "programme" else []
     usage = usage_by_name(catalogue, _db.get_replaced_exercises(), _db.get_exercise_usage_logs())
-    return jsonify(build_picker(context, catalogue, usage, _now_mtl().date(), session_name=session_name,
-                                session_exercises=session_exercises, replace_name=replace_name))
+    return jsonify(build_picker(context, catalogue, usage, today, session_name=session_name,
+                                session_exercises=session_exercises, logged_today=logged_today,
+                                replace_name=replace_name))
 
 
 @workout_exercises_bp.route("/api/exercises/<exercise_id>", methods=["GET"])

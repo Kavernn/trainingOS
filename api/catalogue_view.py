@@ -216,7 +216,8 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
 
 _MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 SUGGESTED_MAX = 8
-RECENT_DAYS = 30
+RECENT_DAYS = 14
+RECENT_MAX = 8
 
 
 def usage_by_name(catalogue: dict, replaced: list[dict], logs: list[dict]) -> dict:
@@ -236,19 +237,21 @@ def usage_by_name(catalogue: dict, replaced: list[dict], logs: list[dict]) -> di
 
 
 def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_name: str | None = None,
-                 session_exercises: list[str] = (), replace_name: str | None = None) -> dict:
-    """Sections : alternatives (remplacement, en tête), suggested (muscles de la séance cible, absente
-    sans muscles cibles), recent (30 j), all. Les présents sont marqués, jamais masqués."""
+                 session_exercises: list[str] = (), logged_today: list[str] = (),
+                 replace_name: str | None = None) -> dict:
+    """Sections : alternatives (remplacement, en tête), suggested (muscles précis de la séance cible,
+    absente sans muscles cibles), recent (14 j, 8 max), all. Présents = lignes de la séance (programme)
+    ou exercices loggés aujourd'hui (bonus / active) : marqués, jamais masqués."""
     from collections import Counter
     from datetime import date, timedelta
-    present = set(session_exercises)
+    present = set(session_exercises) if context == "programme" else set(logged_today)
 
     def item(n: str, reason: str | None = None) -> dict:
         r = catalogue[n]
         return {"id": r.get("id"), "name": n, "subtitle": subtitle(r), "reason": reason, "present": n in present}
 
-    groups = Counter(catalogue[n].get("muscle_group") for n in session_exercises if n in catalogue)
-    muscles = [g for g, _ in groups.most_common() if g]
+    targets = Counter(catalogue[n].get("muscle_specific") for n in session_exercises if n in catalogue)
+    muscles = [m for m, _ in targets.most_common() if m]
     if replace_name:
         title = f"Remplacer {replace_name}"
     elif context == "bonus":
@@ -263,15 +266,16 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
         sections.append({"key": "alternatives", "title": "Alternatives",
                          "items": [item(n, "Même mouvement, même muscle") for n in alts]})
     if muscles:
+        in_session = present | set(session_exercises)
         cands = [n for n, r in catalogue.items()
-                 if r.get("muscle_group") in muscles and n not in present and n != replace_name]
+                 if r.get("muscle_specific") in muscles and n not in in_session and n != replace_name]
         cands.sort(key=lambda n: (-usage.get(n, {}).get("count", 0), n.casefold()))
         sections.append({"key": "suggested", "title": "Suggestions", "items": [
-            item(n, f"{catalogue[n]['muscle_group']} · " + (f"fait {usage[n]['count']} fois" if n in usage else "jamais fait"))
+            item(n, f"{catalogue[n]['muscle_specific']} · " + (f"fait {usage[n]['count']} fois" if n in usage else "jamais fait"))
             for n in cands[:SUGGESTED_MAX]]})
     since = (today - timedelta(days=RECENT_DAYS)).isoformat()
     recent = sorted((n for n, u in usage.items() if u["last"] >= since and n in catalogue),
-                    key=lambda n: usage[n]["last"], reverse=True)
+                    key=lambda n: usage[n]["last"], reverse=True)[:RECENT_MAX]
 
     def last_label(n: str) -> str:
         d = date.fromisoformat(usage[n]["last"][:10])

@@ -43,6 +43,7 @@ from db_exercises import (
     get_replaced_exercises,
     get_exercise_logs_by_ids,
     get_exercise_usage_logs,
+    get_logged_exercise_names,
     find_exercise_name_conflict,
     insert_exercise,
     update_exercise_by_id,

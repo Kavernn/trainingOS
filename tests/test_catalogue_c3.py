@@ -148,16 +148,19 @@ class TestExercisePicker(_Base):
     def setUp(self):
         super().setUp()
         inv = self.store["inventory"]
+        inv["Bench Press"]["muscle_specific"] = "Pectoral moyen"
         inv["DB Bench"] = {"id": "db-id", "weight_type": "dumbbell", "movement_pattern": "push_horizontal",
-                           "muscle_group": "Pectoraux", "default_scheme": "3x8-12"}
+                           "muscle_group": "Pectoraux", "muscle_specific": "Pectoral moyen", "default_scheme": "3x8-12"}
         inv["Cable Fly"] = {"id": "fly-id", "weight_type": "cable_double", "movement_pattern": "isolation_chest",
-                            "muscle_group": "Pectoraux", "default_scheme": "3x12-15"}
+                            "muscle_group": "Pectoraux", "muscle_specific": "Pectoral moyen", "default_scheme": "3x12-15"}
+        inv["Rear Pull"] = {"id": "rear-id", "weight_type": "cable_single", "movement_pattern": "isolation_shoulder",
+                            "muscle_group": "Pectoraux", "muscle_specific": "Deltoïde postérieur", "default_scheme": "3x12-15"}
         old_id = self.store["archived_exercises"]["Old Bench"]["id"]
         self.store["exercise_logs_by_id"] = [
             {"exercise_id": "db-id", "date": "2026-12-01"},
             {"exercise_id": "fly-id", "date": "2026-11-30"}, {"exercise_id": "fly-id", "date": "2026-11-20"},
             {"exercise_id": old_id, "date": "2026-01-10"},          # compte pour Bench Press, trop vieux pour Récents
-        ]
+        ] + [{"exercise_id": "rear-id", "date": "2026-11-23"}] * 5  # le plus fait, même groupe, autre muscle précis
 
     def pick(self, query, session=("s1", "Upper A"), rows=("Bench Press",)):
         db = sys.modules["db"]
@@ -175,16 +178,17 @@ class TestExercisePicker(_Base):
         r, d = self.pick("context=programme&session_id=s1")
         self.assertEqual(200, r.status_code, d)
         self.assertEqual("Ajouter à Upper A", d["target"]["title"])
-        self.assertEqual(["Pectoraux"], d["target"]["muscles"])
+        self.assertEqual(["Pectoral moyen"], d["target"]["muscles"])
         s = self.sections(d)
         self.assertEqual(["suggested", "recent", "all"], [x["key"] for x in d["sections"]])
         sug = s["suggested"]["items"]
         self.assertEqual(["Cable Fly", "DB Bench"], [i["name"] for i in sug][:2])   # 2 fois > 1 fois
-        self.assertEqual("Pectoraux · fait 2 fois", sug[0]["reason"])
+        self.assertEqual("Pectoral moyen · fait 2 fois", sug[0]["reason"])
+        self.assertNotIn("Rear Pull", [i["name"] for i in sug])                 # muscle précis différent
         self.assertNotIn("Bench Press", [i["name"] for i in sug])               # présent → pas suggéré
         bench = next(i for i in s["all"]["items"] if i["name"] == "Bench Press")
         self.assertTrue(bench["present"])                                       # marqué, pas masqué
-        self.assertEqual(["DB Bench", "Cable Fly"], [i["name"] for i in s["recent"]["items"]])
+        self.assertEqual(["DB Bench", "Cable Fly"], [i["name"] for i in s["recent"]["items"]])  # Rear Pull : 15 j
         self.assertEqual("Dernière fois : 1 déc.", s["recent"]["items"][0]["reason"])
 
     def test_replace_puts_alternatives_first(self):
@@ -194,8 +198,27 @@ class TestExercisePicker(_Base):
         self.assertEqual(["DB Bench"], [i["name"] for i in d["sections"][0]["items"]])
 
     def test_bonus_without_muscles_has_no_suggested(self):
+        self.store["logged_today"] = ["DB Bench"]
         _, d = self.pick("context=bonus")
         self.assertEqual(["recent", "all"], [x["key"] for x in d["sections"]])
+        present = [i["name"] for i in d["sections"][-1]["items"] if i["present"]]
+        self.assertEqual(["DB Bench"], present)                                  # loggé aujourd'hui
+
+    def test_active_present_is_logged_today_not_plan(self):
+        self.store["logged_today"] = ["Cable Fly"]
+        _, d = self.pick("context=active&session_id=s1")
+        s = self.sections(d)
+        self.assertEqual(["Cable Fly"], [i["name"] for i in s["all"]["items"] if i["present"]])
+        self.assertEqual(["DB Bench"], [i["name"] for i in s["suggested"]["items"] if "Pectoral" in i["reason"]])
+
+    def test_recent_capped_at_8(self):
+        from catalogue_view import build_picker
+        from datetime import date
+        cat = {f"E{i}": {"id": str(i)} for i in range(12)}
+        usage = {f"E{i}": {"count": 1, "last": f"2026-12-{i + 1:02d}"} for i in range(12)}
+        d = build_picker("bonus", cat, usage, date(2026, 12, 13))
+        recent = d["sections"][0]["items"]
+        self.assertEqual([f"E{i}" for i in range(11, 3, -1)], [i["name"] for i in recent])
         self.assertEqual("Ajouter à la séance bonus", d["target"]["title"])
 
     def test_merged_usage_counts_for_replacement(self):
