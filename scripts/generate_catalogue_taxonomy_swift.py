@@ -41,6 +41,8 @@ enum CatalogueTaxonomy {
             case "Avant-bras": return "accessory_wrist"
             case "Épaules", "Trapèzes": return "isolation_shoulder"
             case "Quadriceps", "Ischio-jambiers", "Fessiers", "Mollets", "Hanches": return "isolation_leg"
+            case "Pectoraux": return "isolation_chest"
+            case "Dos": return "isolation_back"
             default: break
             }
         }

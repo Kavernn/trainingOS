@@ -33,6 +33,8 @@ def canonical_pattern(value, group=None):
         if group=='Avant-bras':return 'accessory_wrist'
         if group in ('Épaules','Trapèzes'):return 'isolation_shoulder'
         if group in ('Quadriceps','Ischio-jambiers','Fessiers','Mollets','Hanches'):return 'isolation_leg'
+        if group=='Pectoraux':return 'isolation_chest'
+        if group=='Dos':return 'isolation_back'
     return None
 
 _LEGACY_TYPE = {'cable_single': 'cable', 'endurance': 'bodyweight'}

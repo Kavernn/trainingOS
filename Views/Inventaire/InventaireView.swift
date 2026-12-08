@@ -760,8 +760,8 @@ private func movementPatternToLegacy(_ mp: String) -> String {
 
 private func categoryFromMovementPattern(_ mp: String) -> String {
     switch mp {
-    case "push_horizontal", "push_vertical":                   return "push"
-    case "pull_horizontal", "pull_vertical":                   return "pull"
+    case "push_horizontal", "push_vertical", "isolation_chest": return "push"
+    case "pull_horizontal", "pull_vertical", "isolation_back":  return "pull"
     case "squat", "hinge", "unilateral_leg", "press_machine",
          "isolation_leg":                                      return "legs"
     case "core", "rotation":                                   return "core"

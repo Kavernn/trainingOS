@@ -718,7 +718,8 @@ def _compute_movement_patterns(history: dict, ex_info: dict, period_days: int = 
     if push_v > 0:
         ratios["push_horiz_vert"] = round(push_h / push_v, 2)
 
-    diversity = round(len(pattern_sets) / 17 * 100)  # % des 17 patterns canoniques présents
+    from exercise_taxonomy import PATTERNS
+    diversity = round(len(pattern_sets) / len(PATTERNS) * 100)  # % des patterns canoniques présents
 
     return {
         "has_data":            True,

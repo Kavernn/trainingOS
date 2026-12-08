@@ -31,7 +31,7 @@ def test_canonical_vocabulary_is_closed_and_aliases_resolve():
     for m in MUSCLES:assert canonical_muscle(m)==m,m
     for alias,target in TAXONOMY['muscle_aliases'].items():assert canonical_muscle(alias)==target,(alias,target)
     assert set(TAXONOMY['pattern_aliases'].values()) <= set(PATTERNS)
-    assert len(PATTERNS)==17
+    assert len(PATTERNS)==19 and {'isolation_chest','isolation_back'} <= set(PATTERNS)  # C2
     assert 'legs' not in GROUPS and 'arms' not in GROUPS
     assert 'Hanches' in GROUPS # existing editor group, not a new adductors group
 
@@ -164,3 +164,14 @@ def test_excluded_secondary_is_dropped_but_direct_survives():
     a = _muscle_assignment(normalized)
     assert a.direct_muscles == ("Abdominaux",)
     assert a.indirect_muscles == ()  # Fléchisseurs de hanche exclu
+
+
+def test_isolation_families_chest_and_back():
+    """C2 : familles d'isolation Pectoraux / Dos, validateur et alias « isolation » par groupe."""
+    from exercise_taxonomy import canonical_pattern
+    assert canonical_pattern('isolation', 'Pectoraux') == 'isolation_chest'
+    assert canonical_pattern('isolation', 'Dos') == 'isolation_back'
+    row = dict(id='x', name='Cable Crossover', deleted_at=None, tracking_type='reps', muscle_group='Pectoraux',
+               muscle_specific='Pectoral inférieur', secondary_muscles=[], equipment=['Câble'],
+               movement_pattern='isolation_chest', weight_type='cable_double')
+    assert validate_catalogue([row]) == []
