@@ -1563,3 +1563,63 @@ final class CatalogueIdentityTests: XCTestCase {
         XCTAssertFalse(CreateVariantSheet.isNameTaken("DB Bench Press", in: names))
     }
 }
+
+// MARK: - Catalogue C4 : liste sur GET /api/catalogue (textes serveur)
+
+final class CatalogueListTests: XCTestCase {
+    /// Forme réelle de /api/catalogue (extrait prod 2026-12-08).
+    private let json = """
+    {"active_program": {"id": "6aa52a55", "name": "Hiver 2027"},
+     "filters": {"muscles": [{"key": "Ischios", "label": "Ischios"}, {"key": "Quadriceps", "label": "Quadriceps"}],
+                 "equipment": [{"key": "barbell", "label": "Barre"}, {"key": "bodyweight", "label": "Poids du corps"}],
+                 "movements": [{"key": "hinge", "label": "Charnière / Hanche", "family": "Polyarticulaire"},
+                               {"key": "squat", "label": "Squat / Quad", "family": "Polyarticulaire"}]},
+     "exercises": [
+       {"id": "rdl-id", "name": "Romanian Deadlift", "aliases": ["Barbell Romanian Deadlift"],
+        "muscle_group": "Ischios", "equipment": "barbell", "movement": "hinge",
+        "subtitle": "Barre · Charnière / Hanche · 3×4-6", "profile": {"key": "compound_heavy", "label": "Lourd"},
+        "active_sessions": ["Legs A"]},
+       {"id": "bj-id", "name": "Box Jump", "aliases": [], "muscle_group": "Quadriceps", "equipment": "bodyweight",
+        "movement": "squat", "subtitle": "Poids du corps · Squat / Quad · 3×5",
+        "profile": {"key": "explosive", "label": "Explosif"}, "active_sessions": []},
+       {"id": null, "name": "Sans profil", "aliases": [], "muscle_group": null, "equipment": null,
+        "movement": null, "subtitle": "", "profile": null, "active_sessions": []}
+     ]}
+    """.data(using: .utf8)!
+
+    private func decode() throws -> CatalogueListResponse {
+        try JSONDecoder().decode(CatalogueListResponse.self, from: json)
+    }
+
+    func testDecodesServerTexts() throws {
+        let d = try decode()
+        XCTAssertEqual(d.activeProgram?.name, "Hiver 2027")
+        let rdl = d.exercises[0]
+        XCTAssertEqual(rdl.catalogueId, "rdl-id")
+        XCTAssertEqual(rdl.subtitle, "Barre · Charnière / Hanche · 3×4-6")
+        XCTAssertEqual(rdl.profile?.label, "Lourd")
+        XCTAssertEqual(rdl.activeSessions, ["Legs A"])
+        XCTAssertEqual(d.filters.movements.first?.family, "Polyarticulaire")
+        XCTAssertNil(d.exercises[2].profile)
+    }
+
+    func testSearchMatchesAliases() throws {
+        let e = try decode().exercises
+        let r = CatalogueListResponse.filter(e, search: "barbell romanian", muscle: nil, equipment: nil,
+                                             movement: nil, inActiveProgram: false)
+        XCTAssertEqual(r.map(\.name), ["Romanian Deadlift"])
+    }
+
+    func testFiltersCombine() throws {
+        let e = try decode().exercises
+        func names(_ m: String?, _ eq: String?, _ mv: String?, _ prog: Bool) -> [String] {
+            CatalogueListResponse.filter(e, search: "", muscle: m, equipment: eq, movement: mv, inActiveProgram: prog).map(\.name)
+        }
+        XCTAssertEqual(names("Quadriceps", nil, nil, false), ["Box Jump"])
+        XCTAssertEqual(names(nil, "barbell", nil, false), ["Romanian Deadlift"])
+        XCTAssertEqual(names(nil, nil, "squat", false), ["Box Jump"])
+        XCTAssertEqual(names(nil, nil, nil, true), ["Romanian Deadlift"])
+        XCTAssertEqual(names(nil, nil, nil, false).count, 3)          // ordre serveur conservé
+        XCTAssertEqual(names("Ischios", "bodyweight", nil, false), [])
+    }
+}

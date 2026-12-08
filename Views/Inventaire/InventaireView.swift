@@ -61,16 +61,61 @@ struct InventoryItem: Identifiable {
     }
 }
 
+// MARK: - Catalogue serveur (C4) — tous les textes viennent de GET /api/catalogue
+
+struct CatalogueListResponse: Decodable {
+    struct Program: Decodable { let id: String; let name: String? }
+    struct Option: Decodable, Hashable { let key: String; let label: String; let family: String? }
+    struct Filters: Decodable { let muscles: [Option]; let equipment: [Option]; let movements: [Option] }
+    struct Profile: Decodable, Hashable { let key: String; let label: String }
+    struct Entry: Decodable, Identifiable, Hashable {
+        var id: String { name }
+        let catalogueId: String?
+        let name: String
+        let aliases: [String]
+        let muscleGroup: String?
+        let equipment: String?
+        let movement: String?
+        let subtitle: String
+        let profile: Profile?
+        let activeSessions: [String]
+        enum CodingKeys: String, CodingKey {
+            case catalogueId = "id", name, aliases, muscleGroup = "muscle_group", equipment, movement,
+                 subtitle, profile, activeSessions = "active_sessions"
+        }
+    }
+    let activeProgram: Program?
+    let filters: Filters
+    let exercises: [Entry]
+    enum CodingKeys: String, CodingKey { case activeProgram = "active_program", filters, exercises }
+
+    /// Recherche nom + alias, filtres muscle / équipement / mouvement / programme actif. Ordre serveur conservé.
+    static func filter(_ entries: [Entry], search: String, muscle: String?, equipment: String?,
+                       movement: String?, inActiveProgram: Bool) -> [Entry] {
+        entries.filter { e in
+            (muscle == nil || e.muscleGroup == muscle) &&
+            (equipment == nil || e.equipment == equipment) &&
+            (movement == nil || e.movement == movement) &&
+            (!inActiveProgram || !e.activeSessions.isEmpty) &&
+            (search.isEmpty || e.name.localizedCaseInsensitiveContains(search)
+             || e.aliases.contains { $0.localizedCaseInsensitiveContains(search) })
+        }
+    }
+}
+
 // MARK: - View
 
 struct CatalogueView: View {
+    @State private var catalogue: CatalogueListResponse?
+    /// Lignes complètes, seulement pour la fiche / le formulaire / l'ajout au programme actuels
+    /// (ils prennent un InventoryItem) — retiré quand C5/C6 passent par l'id.
     @State private var items: [InventoryItem] = []
-    @State private var inProgram: Set<String> = []
     @State private var isLoading = true
     @State private var searchText = ""
     @State private var debouncedSearch = ""
-    @State private var selectedType = "Tous"
-    @State private var selectedCategory = "Tous"
+    @State private var selectedMuscle: String?
+    @State private var selectedEquipment: String?
+    @State private var selectedMovement: String?
     @State private var filterProgram = false
     @State private var editTarget: InventoryItem?
     @State private var showAdd = false
@@ -86,28 +131,12 @@ struct CatalogueView: View {
     @State private var addToProgramTarget: InventoryItem?
     @State private var detailTarget: InventoryItem?
 
-    private enum SortOrder: String, CaseIterable {
-        case alpha     = "A–Z"
-        case frequency = "Fréquence"
-        var icon: String { self == .alpha ? "textformat.abc" : "chart.bar.fill" }
-    }
-    @State private var sortOrder: SortOrder = .alpha
+    private var entries: [CatalogueListResponse.Entry] { catalogue?.exercises ?? [] }
 
-    let types      = ["Tous", "barbell", "landmine", "ez-bar", "dumbbell", "cable", "cable_double", "machine", "bodyweight", "endurance"]
-    let categories = ["Tous", "push", "pull", "legs", "core", "mobility", "cardio"]
-
-    var filtered: [InventoryItem] {
-        let base = items.filter { item in
-            (selectedType == "Tous" ||
-             (selectedType == "endurance" ? ["time", "cardio", "interval"].contains(item.trackingType) : item.type == selectedType)) &&
-            (selectedCategory == "Tous" || item.category == selectedCategory) &&
-            (!filterProgram || inProgram.contains(item.name)) &&
-            (debouncedSearch.isEmpty || item.name.localizedCaseInsensitiveContains(debouncedSearch) || (item.alternateName?.localizedCaseInsensitiveContains(debouncedSearch) == true))
-        }
-        switch sortOrder {
-        case .alpha:     return base.sorted { $0.name < $1.name }
-        case .frequency: return base.sorted { $0.useCount > $1.useCount }
-        }
+    var filtered: [CatalogueListResponse.Entry] {
+        CatalogueListResponse.filter(entries, search: debouncedSearch, muscle: selectedMuscle,
+                                     equipment: selectedEquipment, movement: selectedMovement,
+                                     inActiveProgram: filterProgram)
     }
 
     var body: some View {
@@ -116,7 +145,7 @@ struct CatalogueView: View {
                 Color.appBg.ignoresSafeArea()
                 if isLoading {
                     CatalogueSkeletonView()
-                } else if let err = loadError, items.isEmpty {
+                } else if let err = loadError, catalogue == nil {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 52)).foregroundColor(.forge)
@@ -137,8 +166,8 @@ struct CatalogueView: View {
                         }
                         mutationBanner
                         searchBar
-                        typeFilter
-                        categoryFilter
+                        muscleFilter
+                        secondaryFilters
                         countLabel
                         if filtered.isEmpty {
                             emptyState
@@ -147,29 +176,6 @@ struct CatalogueView: View {
                         }
                     }
                 }
-                // FAB
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button {
-                            prefillName = ""
-                            showAdd = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.title2.weight(.semibold))
-                                .foregroundColor(Color.onAccent)
-                                .frame(width: 56, height: 56)
-                                .background(Color.forge)
-                                .clipShape(Circle())
-                                .shadow(color: Color.forge.opacity(0.4), radius: 10, y: 4)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.trailing, 20)
-                        .padding(.bottom, fabBottomPadding + 16)
-                    }
-                }
-                .zIndex(5)
             }
             .navigationTitle("Catalogue")
             .navigationBarTitleDisplayMode(.large)
@@ -195,19 +201,16 @@ struct CatalogueView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        ForEach(SortOrder.allCases, id: \.self) { order in
-                            Button {
-                                sortOrder = order
-                            } label: {
-                                Label(order.rawValue, systemImage: sortOrder == order ? "checkmark" : order.icon)
-                            }
-                        }
+                    Button {
+                        prefillName = ""
+                        showAdd = true
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        Image(systemName: "plus")
                             .font(.appBody.weight(.semibold))
-                            .foregroundColor(sortOrder == .frequency ? Color.forge : .gray)
+                            .foregroundColor(Color.forge)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Créer un exercice")
                 }
             }
             .sheet(isPresented: $showGaps) {
@@ -231,7 +234,7 @@ struct CatalogueView: View {
                 }
             }
             .sheet(item: $detailTarget) { target in
-                CatalogueExerciseDetailView(item: target, isInProgram: inProgram.contains(target.name)) {
+                CatalogueExerciseDetailView(item: target, isInProgram: entries.contains { $0.name == target.name && !$0.activeSessions.isEmpty }) {
                     editTarget = target
                 } onArchive: {
                     pendingDelete = target.name
@@ -299,16 +302,14 @@ struct CatalogueView: View {
         .padding(.bottom, 8)
     }
 
-    private var typeFilter: some View {
+    private var muscleFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(types, id: \.self) { t in
-                    ChipButton(label: typeLabel(t), isSelected: selectedType == t, size: .small) {
-                        selectedType = t
+                ChipButton(label: "Tous", isSelected: selectedMuscle == nil, size: .small) { selectedMuscle = nil }
+                ForEach(catalogue?.filters.muscles ?? [], id: \.key) { m in
+                    ChipButton(label: m.label, isSelected: selectedMuscle == m.key, size: .small) {
+                        selectedMuscle = selectedMuscle == m.key ? nil : m.key
                     }
-                }
-                ChipButton(label: "⭐ En programme", isSelected: filterProgram, size: .small) {
-                    filterProgram.toggle()
                 }
             }
             .padding(.horizontal, 16)
@@ -316,12 +317,14 @@ struct CatalogueView: View {
         .padding(.bottom, 6)
     }
 
-    private var categoryFilter: some View {
+    private var secondaryFilters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(categories, id: \.self) { c in
-                    ChipButton(label: catLabel(c), isSelected: selectedCategory == c, size: .small) {
-                        selectedCategory = c
+                filterMenu(title: "Équipement", options: catalogue?.filters.equipment ?? [], selection: $selectedEquipment)
+                movementMenu
+                if let program = catalogue?.activeProgram?.name {
+                    ChipButton(label: "Dans \(program)", isSelected: filterProgram, size: .small) {
+                        filterProgram.toggle()
                     }
                 }
             }
@@ -330,11 +333,64 @@ struct CatalogueView: View {
         .padding(.bottom, 8)
     }
 
+    private func filterMenu(title: String, options: [CatalogueListResponse.Option],
+                            selection: Binding<String?>) -> some View {
+        Menu {
+            Button("Tous") { selection.wrappedValue = nil }
+            ForEach(options, id: \.key) { o in
+                Button { selection.wrappedValue = o.key } label: {
+                    if selection.wrappedValue == o.key { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                }
+            }
+        } label: {
+            menuChip(options.first { $0.key == selection.wrappedValue }?.label ?? title,
+                     isSelected: selection.wrappedValue != nil)
+        }
+    }
+
+    /// Mouvements groupés par famille (libellés serveur).
+    private var movementMenu: some View {
+        let options = catalogue?.filters.movements ?? []
+        let families = options.reduce(into: [String]()) { acc, o in
+            if let f = o.family, !acc.contains(f) { acc.append(f) }
+        }
+        return Menu {
+            Button("Tous") { selectedMovement = nil }
+            ForEach(families, id: \.self) { family in
+                Section(family) {
+                    ForEach(options.filter { $0.family == family }, id: \.key) { o in
+                        Button { selectedMovement = o.key } label: {
+                            if selectedMovement == o.key { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                        }
+                    }
+                }
+            }
+        } label: {
+            menuChip(options.first { $0.key == selectedMovement }?.label ?? "Mouvement",
+                     isSelected: selectedMovement != nil)
+        }
+    }
+
+    /// Même rendu que ChipButton(.small) avec un chevron : un Menu ne peut pas contenir de Button.
+    private func menuChip(_ text: String, isSelected: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(text)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(isSelected ? Color.forge.opacity(0.2) : Color.appSurfaceInset)
+        .foregroundColor(isSelected ? Color.forge : Color.appTextSecondary)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(isSelected ? Color.forge.opacity(0.5) : Color.clear, lineWidth: 1))
+    }
+
     private var countLabel: some View {
         HStack {
             Text("\(filtered.count) exercice\(filtered.count != 1 ? "s" : "")")
                 .font(.appCaption.weight(.medium))
-                .foregroundColor(.gray)
+                .foregroundColor(.appTextSecondary)
             Spacer()
         }
         .padding(.horizontal, 16)
@@ -371,33 +427,13 @@ struct CatalogueView: View {
 
     private var itemList: some View {
         List {
-            ForEach(filtered, id: \.name) { item in
-                CatalogueRow(item: item, isInProgram: inProgram.contains(item.name))
+            ForEach(filtered) { entry in
+                CatalogueRow(entry: entry)
                     .listRowBackground(Color.appCard)
                     .listRowSeparatorTint(Color.appSeparator)
                     .contentShape(Rectangle())
-                    .onTapGesture { detailTarget = item }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) {
-                            pendingDelete = item.name
-                        } label: {
-                            Label("Archiver", systemImage: "archivebox")
-                        }
-                        Button {
-                            editTarget = item
-                        } label: {
-                            Label("Modifier", systemImage: "pencil")
-                        }
-                        .tint(.statusBlue)
-                    }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        Button {
-                            addToProgramTarget = item
-                        } label: {
-                            Label("Programme", systemImage: "plus.circle.fill")
-                        }
-                        .tint(.statusGreen)
-                    }
+                    .onTapGesture { detailTarget = items.first { $0.name == entry.name } }
+                    .accessibilityAddTraits(.isButton)
             }
         }
         .listStyle(.plain)
@@ -410,18 +446,23 @@ struct CatalogueView: View {
     private func loadData() async {
         isLoading = true
         defer { Task { @MainActor in isLoading = false } }
-        guard let url = URL(string: "\(kBaseURL)/api/inventaire_data") else { return }
         do {
-            let (data, _) = try await URLSession.authed.data(from: url)
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            guard let listURL = URL(string: "\(kBaseURL)/api/catalogue"),
+                  let invURL  = URL(string: "\(kBaseURL)/api/inventaire_data") else { return }
+            let (listData, listResp) = try await URLSession.authed.data(from: listURL)
+            if let http = listResp as? HTTPURLResponse, http.statusCode != 200 {
+                throw URLError(.badServerResponse)
+            }
+            let list = try JSONDecoder().decode(CatalogueListResponse.self, from: listData)
+            let (invData, _) = try await URLSession.authed.data(from: invURL)
+            guard let json = try JSONSerialization.jsonObject(with: invData) as? [String: Any],
                   let inv  = json["inventory"] as? [String: [String: Any]] else {
                 throw URLError(.cannotParseResponse)
             }
-            let loaded   = inv.map { InventoryItem(name: $0.key, $0.value) }
-            let prog     = Set(json["in_program"] as? [String] ?? [])
-            await MainActor.run { items = loaded; inProgram = prog; loadError = nil }
+            let loaded = inv.map { InventoryItem(name: $0.key, $0.value) }
+            await MainActor.run { catalogue = list; items = loaded; loadError = nil }
         } catch {
-            let msg = LoadError.from(error)?.message ?? "Impossible de charger l'inventaire — réessaie."
+            let msg = LoadError.from(error)?.message ?? "Impossible de charger le catalogue — réessaie."
             await MainActor.run { loadError = msg }
         }
         await loadGapsCount()
@@ -529,7 +570,7 @@ struct CatalogueView: View {
             try await APIService.shared.deleteExerciseItem(name: name)
             // Succès serveur UNIQUEMENT : retrait de la liste APRÈS confirmation
             // (règle anti-optimiste : pas de disparition qui réapparaît si rejet).
-            await MainActor.run { items.removeAll { $0.name == name } }
+            await loadData()
         } catch APIError.queuedOffline {
             queuedDeletes.insert(name)
         } catch APIError.serverError(_, let msg) {
@@ -538,145 +579,77 @@ struct CatalogueView: View {
             mutationError = "Erreur réseau — réessaie"
         }
     }
-
-    // MARK: – Helpers
-
-    private func typeLabel(_ t: String) -> String {
-        switch t {
-        case "landmine": return "Landmine"
-        case "barbell": return "Barre"; case "ez-bar": return "EZ-Bar"
-        case "dumbbell": return "Haltère"; case "cable": return "Câble"
-        case "cable_double": return "Câble ×2"
-        case "machine": return "Machine"; case "bodyweight": return "Corps"
-        case "endurance": return "⏱ Endurance"
-        default: return "Tous"
-        }
-    }
-
-    private func catLabel(_ c: String) -> String {
-        switch c {
-        case "push": return "Push"; case "pull": return "Pull"; case "legs": return "Jambes"
-        case "core": return "Core"; case "mobility": return "Mobilité"; default: return "Tous"
-        }
-    }
-
-    private func typeColor(_ t: String) -> Color {
-        switch t {
-        case "barbell": return .statusOrange; case "ez-bar": return .statusYellow
-        case "dumbbell": return .statusBlue; case "cable": return .teal
-        case "cable_double": return .teal
-        case "machine": return .statusPurple; case "bodyweight": return .statusGreen
-        default: return .gray
-        }
-    }
-
-    private func catColor(_ c: String) -> Color {
-        switch c {
-        case "push": return .statusRed; case "pull": return .statusBlue
-        case "legs": return .statusGreen; case "core": return .statusOrange
-        case "mobility": return .statusPurple; default: return .gray
-        }
-    }
 }
 
 // MARK: - Row
 
 struct CatalogueRow: View {
-    let item: InventoryItem
-    var isInProgram: Bool = false
+    let entry: CatalogueListResponse.Entry
 
-    func loadProfileInfo(_ lp: String) -> (String, Color) {
-        switch lp {
-        case "compound_heavy":        return ("LOURD", .statusRed)
-        case "compound_hypertrophy":  return ("HYPER", .statusOrange)
-        case "isolation":             return ("ISO", .statusYellow)
-        default:                      return ("", .gray)
+    /// Couleur de présentation seulement ; le libellé vient du serveur.
+    static func profileColor(_ key: String) -> Color {
+        switch key {
+        case "compound_heavy":       return .statusRed
+        case "compound_hypertrophy": return .statusOrange
+        case "isolation":            return .statusYellow
+        case "endurance":            return .statusCyan
+        default:                     return .statusPurple   // explosive
         }
     }
 
-    var typeIcon: String {
-        switch item.type {
-        case "barbell":      return "chart.bar.fill"
-        case "ez-bar":       return "chart.bar.fill"
-        case "dumbbell":     return "dumbbell.fill"
-        case "cable":        return "link"
-        case "cable_double": return "arrow.left.and.right.circle"
-        case "bodyweight":   return "figure.walk"
-        default:             return "figure.strengthtraining.traditional"
-        }
-    }
-
-    var typeColor: Color {
-        switch item.type {
-        case "barbell": return .statusOrange; case "ez-bar": return .statusYellow
-        case "dumbbell": return .statusBlue; case "cable", "cable_double": return .teal
-        case "bodyweight": return .statusGreen; default: return .statusPurple
+    var icon: String {
+        switch entry.equipment {
+        case "barbell", "landmine": return "chart.bar.fill"
+        case "dumbbell":            return "dumbbell.fill"
+        case "cable_single":        return "link"
+        case "cable_double":        return "arrow.left.and.right.circle"
+        case "bodyweight":          return "figure.walk"
+        case "endurance":           return "timer"
+        default:                    return "figure.strengthtraining.traditional"
         }
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(typeColor.opacity(0.15))
-                    .frame(width: 36, height: 36)
-                Image(systemName: typeIcon)
-                    .font(.appBody)
-                    .foregroundColor(typeColor)
-            }
+            Image(systemName: icon)
+                .font(.appBody)
+                .foregroundColor(Color.forge)
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.forge.opacity(0.12)))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(item.name)
+                    Text(entry.name)
                         .font(.appLabel.weight(.semibold))
                         .foregroundColor(.appTextPrimary)
-                    if isInProgram {
-                        Text("⭐")
-                            .font(.appCaption)
-                    }
-                    if item.trackingType == "time" {
-                        Text("TEMPS")
+                    if let p = entry.profile {
+                        let color = Self.profileColor(p.key)
+                        Text(p.label)
                             .font(.appMicro.weight(.bold))
-                            .foregroundColor(.statusCyan)
+                            .foregroundColor(color)
                             .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(Color.statusCyan.opacity(0.15))
+                            .background(color.opacity(0.15))
                             .cornerRadius(4)
                     }
                 }
-                if let alias = item.alternateName, !alias.isEmpty {
-                    Text(alias)
-                        .font(.appCaption)
-                        .foregroundColor(.gray.opacity(0.6))
-                }
-                HStack(spacing: 6) {
-                    Text(item.type.capitalized)
-                        .font(.appCaption).foregroundColor(.gray)
-                    if !item.category.isEmpty {
-                        Text("·").foregroundColor(.gray.opacity(0.4)).font(.appCaption)
-                        Text(item.category.capitalized)
-                            .font(.appCaption).foregroundColor(.gray)
-                    }
-                    if !item.defaultScheme.isEmpty {
-                        Text("·").foregroundColor(.gray.opacity(0.4)).font(.appCaption)
-                        Text(item.defaultScheme)
-                            .font(.appCaption.weight(.medium)).foregroundColor(Color.forge.opacity(0.8))
-                    }
-                    if !item.loadProfile.isEmpty {
-                        let (lpLabel, lpColor) = loadProfileInfo(item.loadProfile)
-                        Text(lpLabel)
-                            .font(.appMicro.weight(.bold))
-                            .foregroundColor(lpColor)
-                            .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(lpColor.opacity(0.15))
-                            .cornerRadius(4)
-                    }
+                Text(entry.subtitle)
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+                if !entry.activeSessions.isEmpty {
+                    Label(entry.activeSessions.joined(separator: " · "), systemImage: "calendar")
+                        .font(.appCaption.weight(.medium))
+                        .foregroundColor(Color.forge)
+                        .labelStyle(.titleAndIcon)
                 }
             }
             Spacer()
             Image(systemName: "chevron.right")
                 .font(.appCaption)
-                .foregroundColor(.gray.opacity(0.4))
+                .foregroundColor(.appTextTertiary)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 }
 
