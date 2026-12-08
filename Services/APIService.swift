@@ -13,9 +13,41 @@ extension URLSession {
         // qui charge 12 endpoints en parallèle. Bumped à 12 pour libérer le
         // parallélisme réel côté client (gain mesuré : 2.17s → 1.69s).
         config.httpMaximumConnectionsPerHost = 12
+        #if DEBUG
+        if AppEnvironment.isRunningUnitTests {
+            config.protocolClasses = [UnitTestURLProtocol.self] + (config.protocolClasses ?? [])
+        }
+        #endif
         return URLSession(configuration: config)
     }()
 }
+
+#if DEBUG
+/// Point d'injection réseau des tests unitaires — DEBUG + XCTest uniquement, absent du build Release.
+/// Branché sur `URLSession.authed` (session déjà créée au lancement de l'hôte : un
+/// `URLProtocol.registerClass` côté test ne l'atteint pas). Sans `handler`, `canInit` répond
+/// false : la requête suit le chemin actuel (hôte tests.invalid → échec), comportement inchangé.
+final class UnitTestURLProtocol: URLProtocol {
+    /// Défini par un test, remis à nil en fin de test. Lu depuis le thread de chargement d'URLSession.
+    nonisolated(unsafe) static var handler: ((URLRequest) -> (status: Int, body: Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { handler != nil }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let handler = Self.handler, let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        let reply = handler(request)
+        let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: reply.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+#endif
 
 // MARK: - API Errors
 extension APIError {
