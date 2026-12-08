@@ -124,12 +124,44 @@ class DaysTests(unittest.TestCase):
         self.assertTrue(item["editable"])
 
 
+class BodyTests(unittest.TestCase):
+    def item(self, out, key):
+        return next(i for i in out["items"] if i["key"] == key)
+
+    def test_trend_over_30_days_in_lbs(self):
+        logs = [{"date": _d(25), "poids": 177.1, "body_fat": 18.5, "waist_cm": 91.0},
+                {"date": _d(2), "poids": 175.9, "body_fat": 18.5, "waist_cm": 90.5},
+                {"date": _d(40), "poids": 180.0}]                       # hors fenêtre : ignoré pour la tendance
+        out = hj.compute_body(TODAY, logs)
+        self.assertEqual(out["title"], "Composition corporelle")
+        w = self.item(out, "weight")
+        self.assertEqual((w["value_text"], w["date_text"], w["delta_text"]), ("175,9 lbs", "Mesuré le 5 déc.", "−1,2 lbs en 30 jours"))
+        self.assertEqual(self.item(out, "body_fat")["delta_text"], "stable")
+        self.assertEqual(self.item(out, "waist_cm")["value_text"], "90,5 cm")
+        self.assertEqual(self.item(out, "waist_cm")["delta_text"], "−0,5 cm en 30 jours")
+
+    def test_kg(self):
+        w = self.item(hj.compute_body(TODAY, [{"date": _d(1), "poids": 175.9}], "kg"), "weight")
+        self.assertEqual(w["value_text"], "79,8 kg")
+
+    def test_single_measure_no_trend_never_invented(self):
+        out = hj.compute_body(TODAY, [{"date": "2026-11-10", "poids": 175.9, "body_fat": 18.5, "waist_cm": 91.0}])
+        w = self.item(out, "weight")
+        self.assertEqual((w["value_text"], w["delta_text"], w["reason"]), ("175,9 lbs", None, "insufficient_data"))
+        self.assertEqual(w["reason_text"], "Pas assez de mesures sur 30 jours (1/2)")
+
+    def test_no_measure(self):
+        w = self.item(hj.compute_body(TODAY, []), "weight")
+        self.assertEqual((w["value_text"], w["reason"], w["reason_text"]), (None, "no_measure", "Aucune mesure"))
+
+
 class RouteTests(unittest.TestCase):
     def setUp(self):
         app = Flask(__name__)
         app.register_blueprint(wellness_recovery_bp)
         self.client = app.test_client()
-        self.p = [patch.object(hj, "_today_mtl", return_value=TODAY)]
+        self.p = [patch.object(hj, "_today_mtl", return_value=TODAY),
+                  patch.object(db, "get_body_weight_logs", return_value=[{"date": _d(1), "weight": 175.9}])]
         for p in self.p:
             p.start()
 
@@ -159,9 +191,24 @@ class RouteTests(unittest.TestCase):
             body = self.client.get("/api/health/journal").get_json()
         self.assertEqual((body["tiles"]["error"], body["days"]["error"]), ("tiles_unavailable", "days_unavailable"))
 
-    def test_bad_days(self):
-        for q in ("0", "91", "abc"):
-            self.assertEqual(self.client.get(f"/api/health/journal?days={q}").status_code, 400)
+    def test_bad_params(self):
+        for q in ("days=0", "days=91", "days=abc", "unit=st"):
+            self.assertEqual(self.client.get(f"/api/health/journal?{q}").status_code, 400)
+
+    def test_body_section_and_unit(self):
+        with patch.object(db, "get_recovery_logs", return_value=[]), \
+             patch.object(db, "get_nutrition_daily_full", return_value=[]):
+            body = self.client.get("/api/health/journal?unit=kg").get_json()
+        self.assertEqual(body["body"]["data"]["items"][0]["value_text"], "79,8 kg")   # weight → poids normalisé
+
+    def test_body_failure_spares_others(self):
+        with patch.object(db, "get_recovery_logs", return_value=rows(hrv=40.0)), \
+             patch.object(db, "get_nutrition_daily_full", return_value=[]), \
+             patch.object(db, "get_body_weight_logs", side_effect=RuntimeError("down")):
+            body = self.client.get("/api/health/journal").get_json()
+        self.assertEqual(body["body"]["error"], "body_unavailable")
+        self.assertIn("data", body["tiles"])
+        self.assertIn("data", body["days"])
 
 
 if __name__ == "__main__":

@@ -8,6 +8,10 @@ Réponse (textes rédigés ici, l'app les affiche tels quels) :
   - days  : section — une ligne par jour (du plus récent au plus ancien) : date_text, summary_text,
             badges (Apple Santé / Corrigé à la main / Données incomplètes / Nutrition estimée /
             Repas non saisis), editable.
+  - body  : section (lot 7b) — poids / masse grasse / tour de taille : dernière mesure (et sa date),
+            tendance 30 j = dernière − première mesure des 30 derniers jours (≥ 2 mesures, sinon
+            delta_text None + reason). Poids rédigé dans l'unité demandée (?unit=kg|lbs, stockage lbs).
+            Ton toujours neutre : le sens souhaité dépend d'un objectif que le serveur ne connaît pas.
   - note  : mention sur la mise à jour automatique.
 Sections {data} ou {error, reason} : une panne n'efface pas l'autre.
 Mêmes formateurs que /api/health/today (_fmt, _p) ; mêmes exclusions que personal_normals
@@ -139,9 +143,57 @@ def compute_days(today: str, n: int, recovery: list[dict], nutrition: list[dict]
     return {"items": items}
 
 
-def get_journal(days: int = WINDOW) -> dict:
+# (clé, libellé, colonne body_weight_logs) ; unité : poids selon ?unit, sinon fixe.
+BODY = (("weight", "Poids", "poids"), ("body_fat", "Masse grasse", "body_fat"), ("waist_cm", "Tour de taille", "waist_cm"))
+BODY_TITLE = "Composition corporelle"
+LBS_TO_KG = 0.453592
+
+
+def _dec1(v: float) -> str:
+    s = f"{v:.1f}".replace(".", ",")
+    return s[:-2] if s.endswith(",0") else s
+
+
+def compute_body(today: str, logs: list[dict], unit: str = "lbs") -> dict:
+    """logs = body_weight_logs normalisés (poids en lbs), n'importe quel ordre."""
+    t = date_cls.fromisoformat(today)
+    start = (t - timedelta(days=WINDOW - 1)).isoformat()
+    items = []
+    for key, name, col in BODY:
+        u = unit if key == "weight" else ("%" if key == "body_fat" else "cm")
+        conv = LBS_TO_KG if key == "weight" and unit == "kg" else 1.0
+        pts = sorted((str(r.get("date"))[:10], round(float(r[col]) * conv, 1))
+                     for r in logs if r.get(col) is not None and str(r.get("date"))[:10] <= today)
+        item = {"key": key, "name": name, "value_text": None, "date_text": None,
+                "delta_text": None, "reason": None, "reason_text": None}
+        if not pts:
+            items.append(dict(item, reason="no_measure", reason_text="Aucune mesure"))
+            continue
+        last_d, last_v = pts[-1]
+        item.update(value_text=f"{_dec1(last_v)} {u}",
+                    date_text=f"Mesuré le {_date_text(date_cls.fromisoformat(last_d)).split(' ', 1)[1]}")
+        window = [v for d, v in pts if d >= start]
+        if len(window) < 2:
+            item.update(reason="insufficient_data",
+                        reason_text=f"Pas assez de mesures sur 30 jours ({len(window)}/2)")
+        else:
+            diff = round(window[-1] - window[0], 1)
+            item["delta_text"] = ("stable" if diff == 0 else
+                                  f"{'+' if diff > 0 else '−'}{_dec1(abs(diff))} {u} en 30 jours")
+        items.append(item)
+    return {"title": BODY_TITLE, "items": items}
+
+
+def _body_logs() -> list[dict]:
+    # Lecture stricte ; même normalisation weight → poids que body_weight.load_body_weight.
+    return [dict(r, poids=r.get("poids", r.get("weight"))) for r in db.get_body_weight_logs(limit=100, strict=True)]
+
+
+def get_journal(days: int = WINDOW, unit: str = "lbs") -> dict:
     if not 1 <= days <= 90:
         raise ValueError("days doit être compris entre 1 et 90")
+    if unit not in ("kg", "lbs"):
+        raise ValueError("unit doit valoir kg ou lbs")
     today = _today_mtl()
     recovery_cache: list = []
 
@@ -156,5 +208,6 @@ def get_journal(days: int = WINDOW) -> dict:
         "tiles": _section("tiles", lambda: compute_tiles(today, recovery())),
         "days": _section("days", lambda: compute_days(
             today, days, recovery(), db.get_nutrition_daily_full(days=days, strict=True))),
+        "body": _section("body", lambda: compute_body(today, _body_logs(), unit)),
         "note": NOTE,
     }

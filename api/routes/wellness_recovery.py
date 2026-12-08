@@ -186,14 +186,14 @@ def api_health_indicator(key):
 
 @wellness_recovery_bp.route("/api/health/journal")
 def api_health_journal():
-    """Onglet Journal (lot 7) : ?days=1..90 (défaut 30). Sections tiles / days {data} ou
-    {error, reason} ; days invalide → 400."""
+    """Onglet Journal (lot 7) : ?days=1..90 (défaut 30), ?unit=kg|lbs (défaut lbs). Sections
+    tiles / days / body {data} ou {error, reason} ; paramètre invalide → 400."""
     from health_journal import get_journal
     try:
-        days = int(request.args.get("days", 30))
-        return jsonify(get_journal(days))
-    except ValueError:
-        return jsonify({"error": "days doit être compris entre 1 et 90"}), 400
+        return jsonify(get_journal(int(request.args.get("days", 30)), request.args.get("unit", "lbs")))
+    except ValueError as e:
+        msg = str(e) if "unit" in str(e) else "days doit être compris entre 1 et 90"
+        return jsonify({"error": msg}), 400
 
 
 @wellness_recovery_bp.route("/api/health/weekly_summary")

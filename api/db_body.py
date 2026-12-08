@@ -7,11 +7,14 @@ from db_exercises import get_or_create_exercise_id
 from utils import _today_mtl
 
 
-def get_body_weight_logs(limit: int = 100) -> List[dict]:
+def get_body_weight_logs(limit: int = 100, *, strict: bool = False) -> List[dict]:
     """Return body weight log entries, newest first.
     weight field is in lbs (not kg).
+    strict=True : base indisponible ou erreur → exception (jamais [] confondu avec « aucune pesée »).
     """
     if db_core._client is None or db_core.MODE == "OFFLINE":
+        if strict:
+            raise RuntimeError("body_weight_logs unavailable")
         return []
 
     def _do() -> List[dict]:
@@ -32,8 +35,12 @@ def get_body_weight_logs(limit: int = 100) -> List[dict]:
                 return _do()
             except Exception as e2:
                 db_core.logger.error("get_body_weight_logs retry error: %s", e2)
+                if strict:
+                    raise
                 return []
         db_core.logger.error("get_body_weight_logs error: %s", e)
+        if strict:
+            raise
         return []
 
 
