@@ -191,6 +191,31 @@ class TestMessagingHonest(_ReadinessBaseTest):
                                             session_done=True)
             self.assertNotIn("pousser", why, zone)
 
+    _RED = {"hrv": {"zone": "red", "today_hrv": 42.0, "baseline": 50.0}}
+
+    def test_go_red_hrv_phrase_by_day(self):
+        # « Prêt » ne dit jamais « priorise la récupération » ; la suite dépend du jour (day_kind).
+        import readiness as _r
+        cases = [
+            ({"training_today": True},  "HRV 16 % sous ta moyenne 7 j : surveille tes sensations pendant la séance."),
+            ({"session_done": True, "training_today": True},
+             "Séance faite — HRV 16 % sous ta moyenne 7 j : soigne ta récupération ce soir."),
+            ({"training_today": False}, "HRV 16 % sous ta moyenne 7 j : profite de ton jour de repos pour récupérer."),
+            ({"training_today": None},  "HRV 16 % sous ta moyenne 7 j : surveille tes sensations aujourd'hui."),
+        ]
+        for kw, expected in cases:
+            why, _, _ = _r._build_messaging("go", self._HEALTHY, self._RED, {}, **kw)
+            self.assertEqual(expected, why, kw)
+            self.assertNotIn("priorise", why, kw)
+
+    def test_training_today_unreadable_is_none(self):
+        import readiness as _r
+        from unittest.mock import patch
+        with patch("planner.day_kind", side_effect=RuntimeError("Programme actif indisponible")):
+            self.assertIsNone(_r._training_today())
+        with patch("planner.day_kind", return_value={"is_training_day": False}):
+            self.assertIs(False, _r._training_today())
+
 
 if __name__ == "__main__":
     import unittest

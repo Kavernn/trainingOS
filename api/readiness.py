@@ -645,12 +645,15 @@ def _build_messaging(
     details: dict,
     breakdown: dict,
     session_done: bool = False,
+    training_today: bool | None = None,
 ) -> tuple[str, str | None, float]:
     """Returns (why, adjustment, progression_modifier).
 
     Verdict go : « au vert » seulement si aucun module critique ET zone HRV verte
     (ou absente) — même zone hrv_engine que l'alerte et le Coach. Séance du jour
-    faite : jamais d'incitation à « pousser »."""
+    faite : jamais d'incitation à « pousser ». Go + zone HRV rouge : jamais « priorise
+    la récupération » (contredirait « Prêt ») ; la suite dépend du jour
+    (training_today = planner.day_kind, None = planning illisible → phrase neutre)."""
 
     scored = {k: modules[k]["score"] for k in modules if modules[k].get("score") is not None}
     if not scored:
@@ -672,8 +675,14 @@ def _build_messaging(
         drop  = _hrv_drop_pct(h_det)
         if zone == "red":
             pct = f" {drop} %" if drop and drop > 0 else ""
-            tail = "séance faite, priorise la récupération." if session_done else "priorise la récupération aujourd'hui."
-            return f"HRV{pct} sous ta moyenne 7 j — {tail}", None, 1.0
+            hrv = f"HRV{pct} sous ta moyenne 7 j"
+            if session_done:
+                return f"Séance faite — {hrv} : soigne ta récupération ce soir.", None, 1.0
+            if training_today is None:
+                return f"{hrv} : surveille tes sensations aujourd'hui.", None, 1.0
+            if training_today:
+                return f"{hrv} : surveille tes sensations pendant la séance.", None, 1.0
+            return f"{hrv} : profite de ton jour de repos pour récupérer.", None, 1.0
         if zone == "orange":
             if session_done:
                 return "Séance faite — HRV dans ta moyenne 7 j, sans marge : place à la récupération.", None, 1.0
@@ -796,6 +805,17 @@ def _session_done_today() -> bool:
     except Exception as e:
         logger.warning("readiness: session du jour illisible: %s", e)
         return False
+
+
+def _training_today() -> bool | None:
+    """Jour d'entraînement selon planner.day_kind (seule décision). Lecture en échec → None :
+    le message prend la phrase neutre, jamais un type de jour inventé."""
+    try:
+        from planner import day_kind
+        return day_kind(_today_mtl())["is_training_day"]
+    except Exception as e:
+        logger.warning("readiness: type de jour illisible: %s", e)
+        return None
 
 
 # ── Active energy modifier (repos uniquement) ─────────────────────────────────
@@ -1038,8 +1058,12 @@ def compute() -> dict:
         if insufficient:
             why, adjustment, prog_mod = _INSUFFICIENT_WHY, None, None
         else:
+            # day_kind lu seulement quand la phrase en dépend (go + zone HRV rouge).
+            training = (_training_today() if verdict == "go" and hrv_det.get("zone") == "red"
+                        else None)
             why, adjustment, prog_mod = _build_messaging(verdict, modules, all_details, breakdown,
-                                                         session_done=_session_done_today())
+                                                         session_done=_session_done_today(),
+                                                         training_today=training)
 
         today_session = None
         try:
