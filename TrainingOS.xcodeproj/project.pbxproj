@@ -209,7 +209,6 @@
 		STNA0005STNA0005STNA0005 /* DisplaySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = STNR0005STNR0005STNR0005 /* DisplaySettingsView.swift */; };
 		STNA0006STNA0006STNA0006 /* HealthDataSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = STNR0006STNR0006STNR0006 /* HealthDataSettingsView.swift */; };
 		STV0002STV0002STV0002ST2 /* SessionTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = STV0001STV0001STV0001ST1 /* SessionTimerView.swift */; };
-		SWAP0002SWAP0002SWAP0002 /* ExerciseSwapSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWAP0001SWAP0001SWAP0001 /* ExerciseSwapSheet.swift */; };
 		TDYW002TDYW002TDYW002002 /* TodayWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = TDYW001TDYW001TDYW001001 /* TodayWidgets.swift */; };
 		VAR00002VAR00002VAR00002 /* CreateVariantSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = VAR00001VAR00001VAR00001 /* CreateVariantSheet.swift */; };
 		VDB00002VDB00002VDB00002 /* VoiceDictationButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = VDB00001VDB00001VDB00001 /* VoiceDictationButton.swift */; };
@@ -491,7 +490,6 @@
 		STNR0005STNR0005STNR0005 /* DisplaySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySettingsView.swift; sourceTree = "<group>"; };
 		STNR0006STNR0006STNR0006 /* HealthDataSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDataSettingsView.swift; sourceTree = "<group>"; };
 		STV0001STV0001STV0001ST1 /* SessionTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionTimerView.swift; sourceTree = "<group>"; };
-		SWAP0001SWAP0001SWAP0001 /* ExerciseSwapSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseSwapSheet.swift; sourceTree = "<group>"; };
 		TDYW001TDYW001TDYW001001 /* TodayWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWidgets.swift; sourceTree = "<group>"; };
 		VAR00001VAR00001VAR00001 /* CreateVariantSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateVariantSheet.swift; sourceTree = "<group>"; };
 		VDB00001VDB00001VDB00001 /* VoiceDictationButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDictationButton.swift; sourceTree = "<group>"; };
@@ -980,7 +978,6 @@
 				EF0004EF0004EF0004EF0004 /* ExerciseEditorPreparation.swift */,
 				EF0002EF0002EF0002EF0002 /* HoldToLogButton.swift */,
 				EF0003EF0003EF0003EF0003 /* FloatingRestTimerCard.swift */,
-				SWAP0001SWAP0001SWAP0001 /* ExerciseSwapSheet.swift */,
 				VAR00001VAR00001VAR00001 /* CreateVariantSheet.swift */,
 				A3BCB1E93F594E8EB37A9985 /* PRCelebrationView.swift */,
 				334E94AE7F3343C483E11FAC /* PlateCalculatorSheet.swift */,
@@ -1489,7 +1486,6 @@
 				EC0004EC0004EC0004EC0004 /* ExerciseEditorPreparation.swift in Sources */,
 				EC0002EC0002EC0002EC0002 /* HoldToLogButton.swift in Sources */,
 				EC0003EC0003EC0003EC0003 /* FloatingRestTimerCard.swift in Sources */,
-				SWAP0002SWAP0002SWAP0002 /* ExerciseSwapSheet.swift in Sources */,
 				VAR00002VAR00002VAR00002 /* CreateVariantSheet.swift in Sources */,
 				848288DCA8A442D283353361 /* PRCelebrationView.swift in Sources */,
 				DA26223185CE48C094B9CA75 /* PlateCalculatorSheet.swift in Sources */,

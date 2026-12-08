@@ -259,7 +259,7 @@ struct BonusSeanceView: View {
     @State private var lastScrollY: CGFloat? = nil
     // Étape 4b-iii — exos poussés depuis matin/soir (SOURCE UNIQUE
     // /api/seance_bonus_data.pushedToBonus). Distincts des exos ajoutés
-    // manuellement via AddExerciseSheet → contextMenu retour dispo seulement
+    // manuellement via ExercisePickerSheet → contextMenu retour dispo seulement
     // sur ce sous-ensemble.
     @State private var pushedNames: Set<String> = []
     @State private var exerciseIdsMap: [String: String] = [:]
@@ -316,7 +316,7 @@ struct BonusSeanceView: View {
     private func trustedScheme(for name: String, configuration: BonusRecoveryConfiguration?) -> String? {
         if let historical = vm.logResults[name]?.scheme { return historical }
         if pushedNames.contains(name) { return pushedSchemes[name] }
-        // AddExerciseSheet also supplies "3x8-12" when the catalogue is absent.
+        // ExercisePickerSheet also supplies "3x8-12" when the catalogue is absent.
         // Its returned local value alone is therefore not provenance.
         if let catalogue = inventorySchemes[name], catalogue == localExercises[name] { return catalogue }
         if let configuration,
@@ -527,12 +527,7 @@ struct BonusSeanceView: View {
     }
 
     private var addExerciseSheet: some View {
-        AddExerciseSheet(
-            seance: "Bonus",
-            inventory: inventory,
-            inventorySchemes: inventorySchemes,
-            inventoryMuscleGroups: inventoryMuscleGroups
-        ) { list in
+        ExercisePickerSheet(context: .bonus, sessionId: nil) { list in
             for (name, scheme) in list {
                 if localExercises[name] == nil {
                     exerciseOrder.append(name)
@@ -824,7 +819,7 @@ struct BonusSeanceView: View {
     }
 
     /// Étape 4b-iii — GET /api/seance_bonus_data → merge pushedToBonus dans
-    /// localExercises/exerciseOrder. Les ajouts MANUELS (via AddExerciseSheet)
+    /// localExercises/exerciseOrder. Les ajouts MANUELS (via ExercisePickerSheet)
     /// sont préservés. Distingués via pushedNames Set (contextMenu retour dispo
     /// seulement sur les pushed).
     private func loadBonusPlan() async {

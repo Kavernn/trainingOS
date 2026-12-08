@@ -1270,12 +1270,6 @@ struct SessionEditView: View {
         }
     }
 
-    /// Catalogue proposé : sans les exercices déjà dans la séance.
-    private func available(_ seance: String) -> [String] {
-        let present = Set((vm.sessionRows[seance]?.rows ?? []).map(\.exercise))
-        return vm.inventory.filter { !present.contains($0) }
-    }
-
     var body: some View {
         Group {
             if let seance {
@@ -1298,24 +1292,15 @@ struct SessionEditView: View {
         }
         .sheet(isPresented: $showAdd) {
             if let seance {
-                AddExerciseSheet(seance: SessionNameFormat.display(seance), inventory: available(seance),
-                                 inventorySchemes: vm.inventorySchemes, inventoryMuscleGroups: vm.inventoryMuscleGroups,
-                                 recentExercises: vm.recentExercises(for: seance)) { list in
+                ExercisePickerSheet(context: .programme, sessionId: vm.sessionRows[seance]?.sessionId) { list in
                     Task { await vm.addRows(seance, list) }
                 }
             }
         }
-        // Catalogue relu à l'ouverture du sélecteur : un exercice créé ailleurs y figure.
-        .onChange(of: showAdd || replaceTarget != nil) { _, open in
-            guard open else { return }
-            Task { await vm.loadData(programId: vm.loadedProgramId.isEmpty ? nil : vm.loadedProgramId, mode: .refresh) }
-        }
         .sheet(item: $replaceTarget) { row in
             if let seance {
-                AddExerciseSheet(seance: SessionNameFormat.display(seance), inventory: available(seance),
-                                 inventorySchemes: vm.inventorySchemes, inventoryMuscleGroups: vm.inventoryMuscleGroups,
-                                 recentExercises: vm.recentExercises(for: seance),
-                                 singleSelection: true, title: "Remplacer \(row.exercise)") { list in
+                ExercisePickerSheet(context: .programme, sessionId: vm.sessionRows[seance]?.sessionId,
+                                    replaceId: vm.inventoryIds[row.exercise], singleSelection: true) { list in
                     guard let name = list.first?.0 else { return }
                     Task { await vm.replaceRow(seance, row, with: name) }
                 }
@@ -1843,52 +1828,57 @@ struct ExerciseTarget: Identifiable {
     var lastDate: String? = nil
 }
 
-// MARK: - Add Exercise Sheet
+// MARK: - Sélecteur unique (C6) — GET /api/exercise_picker, textes rédigés par le serveur
 
-struct AddExerciseSheet: View {
-    let seance: String
-    let inventory: [String]
-    let inventorySchemes: [String: String]
-    let inventoryMuscleGroups: [String: String]
-    var recentExercises: [String] = []
-    /// Remplacer (lot 6) : un seul exercice, titre propre.
+struct ExercisePickerResponse: Decodable {
+    struct Target: Decodable { let title: String; let muscles: [String] }
+    struct Item: Decodable, Hashable {
+        let id: String?; let name: String; let subtitle: String; let reason: String?
+        let present: Bool; let scheme: String?
+    }
+    struct Section: Decodable, Hashable { let key: String; let title: String; let items: [Item] }
+    let target: Target
+    let sections: [Section]
+
+    static func decode(_ data: Data) throws -> ExercisePickerResponse {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return try d.decode(ExercisePickerResponse.self, from: data)
+    }
+
+    /// Recherche : nom dans « Tout le catalogue », insensible à la casse et aux accents.
+    func search(_ query: String) -> [Item] {
+        (sections.first { $0.key == "all" }?.items ?? []).filter { $0.name.localizedStandardContains(query) }
+    }
+
+    /// Prescription posée à l'ajout, par nom (la même pour toutes les sections).
+    func scheme(for name: String) -> String? {
+        sections.lazy.flatMap(\.items).first { $0.name == name }?.scheme
+    }
+}
+
+/// Seul sélecteur d'exercices de l'app : ajouter (programme, séance en cours, bonus) et remplacer.
+/// La sémantique de chaque appelant (programme vs séance seule) reste dans son callback.
+struct ExercisePickerSheet: View {
+    enum Context: String { case programme, active, bonus }
+    let context: Context
+    /// Id de la séance du programme ; requis hors bonus (le serveur renvoie 400 sinon).
+    let sessionId: String?
+    var replaceId: String? = nil
     var singleSelection = false
-    var title: String? = nil
-    /// Callback multi : la sheet collecte la sélection, le VM boucle séquentiellement
-    /// (une intention côté VM, cf. addExercises). Schemes = défauts inventaire,
-    /// ajustables ensuite via EditSchemeSheet (tap row en carte).
-    let onAddMultiple: ([(String, String)]) -> Void
+    var onCreateVariant: (() -> Void)? = nil
+    /// [(nom, prescription)] dans l'ordre alphabétique.
+    let onPick: ([(String, String)]) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    // query = recherche pure (ex-name qui servait double rôle recherche/valeur).
-    // selected = Set → dédup naturel (récents ∪ liste = 1 seule entrée).
+    @State private var response: ExercisePickerResponse?
+    @State private var loadError: String?
     @State private var query = ""
     @State private var selected: Set<String> = []
-    @State private var selectedGroup: String? = nil
     @State private var confirmDiscard = false
 
     private var isDirty: Bool { !selected.isEmpty }
 
-    // Ordre canonique + append trié des nouveaux groupes (Cou, Hanches, etc.)
-    // que le catalogue peut porter — évite un sorted() alphabétique pur qui
-    // casserait l'ergonomie du picker.
-    private let canonicalMuscleOrder = ["Pecs", "Dos", "Jambes", "Épaules", "Biceps", "Triceps", "Fessiers", "Core"]
-    private var muscleGroupOrder: [String] {
-        let present = Set(inventoryMuscleGroups.values)
-        let canonical = canonicalMuscleOrder.filter { present.contains($0) }
-        let extras = present.subtracting(canonicalMuscleOrder).sorted()
-        return canonical + extras
-    }
-
-    private var filtered: [String] {
-        var result = query.isEmpty ? inventory : inventory.filter { $0.localizedCaseInsensitiveContains(query) }
-        if let grp = selectedGroup {
-            result = result.filter { (inventoryMuscleGroups[$0] ?? "Autre") == grp }
-        }
-        return result
-    }
-
-    /// Label CTA bas : pluriel géré, "Ajouter des exercices" en état vide (disabled).
     private var ctaLabel: String {
         if singleSelection { return selected.first.map { "Remplacer par \($0)" } ?? "Choisis un exercice" }
         switch selected.count {
@@ -1898,195 +1888,34 @@ struct AddExerciseSheet: View {
         }
     }
 
-    private func toggle(_ ex: String) {
-        if singleSelection { selected = selected.contains(ex) ? [] : [ex]; return }
-        if selected.contains(ex) { selected.remove(ex) } else { selected.insert(ex) }
-    }
-
-    // Sections extraites en @ViewBuilder pour dénouer le type-check du body.
-    // Le module avait franchi le seuil du solver Swift (cf. lessons.md /
-    // feedback_swiftui_typechecker) — chaque section type-check en isolation.
-
-    @ViewBuilder private var searchBar: some View {
-        HStack {
-            Image(systemName: "magnifyingglass").foregroundColor(.gray)
-            TextField("Rechercher un exercice...", text: $query)
-                .foregroundColor(.appTextPrimary)
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
-                }
-            }
-        }
-        .padding(10)
-        .background(Color.appCard)
-        .cornerRadius(10)
-        .padding(.horizontal, .appPagePadding)
-        .padding(.top, 8)
-    }
-
-    @ViewBuilder private var muscleChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                Button {
-                    selectedGroup = nil
-                } label: {
-                    Text("Tous")
-                        .font(.appCaption.weight(.semibold))
-                        .foregroundColor(selectedGroup == nil ? .onAccent : Color.appOnSurface.opacity(0.7))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(selectedGroup == nil ? Color.forge : Color.appSurfaceInset)
-                        .cornerRadius(.appCardRadius)
-                }
-                .buttonStyle(.plain)
-                ForEach(muscleGroupOrder, id: \.self) { grp in
-                    let active = selectedGroup == grp
-                    Button {
-                        selectedGroup = active ? nil : grp
-                    } label: {
-                        Text(grp)
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(active ? .onAccent : Color.appOnSurface.opacity(0.7))
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(active ? Color.forge : Color.appSurfaceInset)
-                            .cornerRadius(.appCardRadius)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, .appPagePadding)
-            .padding(.vertical, 8)
-        }
-    }
-
-    @ViewBuilder private var recentsSection: some View {
-        if !recentExercises.isEmpty && query.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("RÉCENTS")
-                    .font(.appCaption.weight(.bold))
-                    .tracking(1.5)
-                    .foregroundColor(.gray.opacity(0.55))
-                    .padding(.horizontal, .appPagePadding)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(recentExercises, id: \.self) { ex in
-                            recentChip(ex)
-                        }
-                    }
-                    .padding(.horizontal, .appPagePadding)
-                }
-                Divider()
-                    .background(Color.appSeparatorSubtle)
-                    .padding(.horizontal, .appPagePadding)
-                    .padding(.top, 2)
-            }
-            .padding(.bottom, 6)
-        }
-    }
-
-    @ViewBuilder private func recentChip(_ ex: String) -> some View {
-        let isSelected = selected.contains(ex)
-        let iconName: String = isSelected ? "checkmark.circle.fill" : "clock.arrow.circlepath"
-        let iconColor: Color = isSelected ? Color.forge : Color.forge.opacity(0.7)
-        let bgColor: Color = isSelected ? Color.forge.opacity(0.25) : Color.forge.opacity(0.1)
-        let strokeColor: Color = isSelected ? Color.forge : Color.forge.opacity(0.22)
-        let strokeWidth: CGFloat = isSelected ? 1.5 : 1
-        Button {
-            toggle(ex)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: iconName)
-                    .font(.appCaption)
-                    .foregroundColor(iconColor)
-                Text(ex)
-                    .font(.appLabel)
-                    .foregroundColor(.appTextPrimary)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(bgColor)
-            .cornerRadius(10)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(strokeColor, lineWidth: strokeWidth))
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var inventoryList: some View {
-        if !filtered.isEmpty {
-            List(filtered, id: \.self) { ex in
-                let isSelected = selected.contains(ex)
-                Button {
-                    toggle(ex)
-                } label: {
-                    HStack {
-                        Text(ex)
-                            .foregroundColor(.appTextPrimary)
-                            .font(.appLabel.weight(.regular))
-                        Spacer()
-                        Text(inventoryMuscleGroups[ex] ?? "Autre")
-                            .font(.appCaption)
-                            .foregroundColor(.gray.opacity(0.6))
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .foregroundColor(isSelected ? Color.forge : .gray.opacity(0.4))
-                    }
-                    .padding(.vertical, 4)
-                }
-                .listRowBackground(Color.appCard)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-        }
-    }
-
-    @ViewBuilder private var bottomCTA: some View {
-        let isEmpty = selected.isEmpty
-        let ctaFg: Color = isEmpty ? .gray : .onAccent
-        let ctaBg: Color = isEmpty ? Color.appSurfaceInset : Color.forge
-        VStack(spacing: 0) {
-            Divider().background(Color.appSeparatorSubtle)
-            Button {
-                // Ordre alphabétique stable (Set → sorted). Ordre visuel final
-                // dans la séance = ordre d'append côté VM ; ré-ordonnançable
-                // via handle ≡ après ajout.
-                let list = selected.sorted().map { ($0, inventorySchemes[$0] ?? "3x8-12") }
-                onAddMultiple(list)
-                dismiss()
-            } label: {
-                Text(ctaLabel)
-                    .font(.appLabel.weight(.semibold))
-                    .foregroundColor(ctaFg)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 48)
-                    .background(ctaBg)
-                    .cornerRadius(10)
-            }
-            .buttonStyle(.plain)
-            .disabled(isEmpty)
-            .padding(.horizontal, .appPagePadding)
-            .padding(.vertical, 10)
-        }
-        .background(Color.appCard)
+    private func toggle(_ name: String) {
+        if singleSelection { selected = selected.contains(name) ? [] : [name]; return }
+        if selected.contains(name) { selected.remove(name) } else { selected.insert(name) }
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBg.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    searchBar
-                    muscleChips
-                    recentsSection
-                    inventoryList
+                if let response {
+                    VStack(spacing: 0) {
+                        searchBar
+                        list(response)
+                    }
+                } else if let loadError {
+                    ErrorBannerView(error: loadError, onRetry: { Task { await load() } }, onDismiss: {})
+                        .padding(16)
+                } else {
+                    ProgressView().tint(Color.forge)
                 }
             }
-            .navigationTitle(title ?? "Ajouter à \(seance)")
+            .navigationTitle(response?.target.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") {
-                        if isDirty { confirmDiscard = true } else { dismiss() }
-                    }.foregroundColor(.gray)
+                    Button { if isDirty { confirmDiscard = true } else { dismiss() } } label: {
+                        Text("Annuler").fixedSize()
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomCTA }
@@ -2097,6 +1926,121 @@ struct AddExerciseSheet: View {
             } message: {
                 Text("Les exercices cochés seront perdus.")
             }
+        }
+        .task { await load() }
+    }
+
+    private var searchBar: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundColor(.appTextSecondary)
+            TextField("Rechercher un exercice…", text: $query).foregroundColor(.appTextPrimary)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundColor(.appTextSecondary)
+                }
+                .accessibilityLabel("Effacer la recherche")
+            }
+        }
+        .padding(10)
+        .background(Color.appCard)
+        .cornerRadius(10)
+        .padding(.horizontal, .appPagePadding)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func list(_ r: ExercisePickerResponse) -> some View {
+        List {
+            if query.isEmpty {
+                ForEach(r.sections.filter { !$0.items.isEmpty }, id: \.key) { section in
+                    Section {
+                        ForEach(section.items, id: \.self) { row($0) }
+                    } header: {
+                        Text(section.title).font(.appCaption.weight(.bold)).foregroundColor(.appTextSecondary)
+                    }
+                }
+            } else {
+                ForEach(r.search(query), id: \.self) { row($0) }
+            }
+            if let onCreateVariant {
+                Button {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: onCreateVariant)
+                } label: {
+                    Label("Créer une variante", systemImage: "arrow.triangle.branch")
+                        .font(.appLabel.weight(.semibold)).foregroundColor(Color.forge)
+                        .frame(minHeight: 44)
+                }
+                .listRowBackground(Color.appCard)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func row(_ item: ExercisePickerResponse.Item) -> some View {
+        let isSelected = selected.contains(item.name)
+        return Button { toggle(item.name) } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
+                    Text(item.reason ?? item.subtitle).font(.appCaption).foregroundColor(.appTextSecondary)
+                    if item.present {
+                        Text("Déjà dans la séance").font(.appMicro.weight(.bold)).foregroundColor(Color.forge)
+                    }
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(isSelected ? Color.forge : .appTextSecondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.appCard)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var bottomCTA: some View {
+        if let response {
+            VStack(spacing: 0) {
+                Divider().background(Color.appSeparatorSubtle)
+                PrimaryButton(title: ctaLabel, isDisabled: selected.isEmpty) {
+                    // Prescription = celle du serveur (défaut catalogue) ; repli identique à l'ancien
+                    // sélecteur quand le catalogue n'en a pas.
+                    let list = selected.sorted().map { ($0, response.scheme(for: $0) ?? "3x8-12") }
+                    onPick(list)
+                    dismiss()
+                }
+                .padding(.horizontal, .appPagePadding)
+                .padding(.vertical, 10)
+            }
+            .background(Color.appCard)
+        }
+    }
+
+    static func url(context: Context, sessionId: String?, replaceId: String?) -> URL? {
+        var c = URLComponents(string: "\(APIConfig.base)/api/exercise_picker")
+        c?.queryItems = [URLQueryItem(name: "context", value: context.rawValue)]
+            + (sessionId.map { [URLQueryItem(name: "session_id", value: $0)] } ?? [])
+            + (replaceId.map { [URLQueryItem(name: "replace_id", value: $0)] } ?? [])
+        return c?.url
+    }
+
+    private func load() async {
+        guard let url = Self.url(context: context, sessionId: sessionId, replaceId: replaceId) else { return }
+        do {
+            let (data, resp) = try await URLSession.authed.data(from: url)
+            if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
+                let msg = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+                loadError = msg ?? "Sélecteur indisponible — réessaie."
+                return
+            }
+            response = try ExercisePickerResponse.decode(data)
+            loadError = nil
+        } catch {
+            loadError = LoadError.from(error)?.message ?? "Sélecteur indisponible — réessaie."
         }
     }
 }

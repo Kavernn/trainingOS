@@ -1534,27 +1534,27 @@ final class CatalogueIdentityTests: XCTestCase {
     private let row: [String: Any] = ["id": "5b2f6c1e-0000-4000-8000-000000000001", "type": "barbell",
                                       "weight_type": "barbell", "rest_seconds": 120]
 
-    func testInventoryItemDecodesCatalogueId() {
-        XCTAssertEqual(InventoryItem(name: "Bench Press", row).catalogueId, "5b2f6c1e-0000-4000-8000-000000000001")
-        XCTAssertNil(InventoryItem(name: "X", [:]).catalogueId)
+    private func formValues(id: String?) throws -> ExerciseCardResponse.FormValues {
+        let json = id.map { #"{"id":"\#($0)","weight_type":"barbell","rest_seconds":120}"# } ?? #"{"weight_type":"barbell"}"#
+        return try JSONDecoder.snake.decode(ExerciseCardResponse.FormValues.self, from: Data(json.utf8))
     }
 
     func testEditSendsIdNeverOriginalName() throws {
-        var item = InventoryItem(name: "Barbell Bench Press", row)   // renommage : même id
-        item.restSeconds = 120
-        let body = try XCTUnwrap(ExerciseFormValues(item).saveBody(editing: true, barWeightEquipment: ["barbell"]))
+        let v = ExerciseFormValues(name: "Barbell Bench Press", try formValues(id: "5b2f6c1e-0000-4000-8000-000000000001"))
+        let body = try XCTUnwrap(v.saveBody(editing: true, barWeightEquipment: ["barbell"]))
         XCTAssertEqual(body["id"] as? String, "5b2f6c1e-0000-4000-8000-000000000001")
         XCTAssertEqual(body["name"] as? String, "Barbell Bench Press")
+        XCTAssertEqual(body["rest_seconds"] as? Int, 120)
         XCTAssertNil(body["original_name"])
     }
 
-    func testEditWithoutIdRefusedNoNameFallback() {
-        XCTAssertNil(ExerciseFormValues(InventoryItem(name: "Bench Press", [:])).saveBody(editing: true, barWeightEquipment: []))
+    func testEditWithoutIdRefusedNoNameFallback() throws {
+        XCTAssertNil(ExerciseFormValues(name: "Bench Press", try formValues(id: nil)).saveBody(editing: true, barWeightEquipment: []))
     }
 
     func testCreationSendsNoId() throws {
-        let body = try XCTUnwrap(ExerciseFormValues(InventoryItem(name: "New", row)).saveBody(editing: false, barWeightEquipment: []))
-        XCTAssertNil(body["id"])
+        var v = ExerciseFormValues(); v.name = "New"
+        XCTAssertNil(try XCTUnwrap(v.saveBody(editing: false, barWeightEquipment: []))["id"])
     }
 
     /// C5 : l'app n'envoie que les choix ; groupe, catégorie, type, badge, pattern, muscles = serveur.
@@ -1666,7 +1666,7 @@ final class CatalogueCardTests: XCTestCase {
          "performance":{"kind":"best_load","label":"Meilleure charge","unit":"lb","current":70.0,"best":82.5,"current_text":"70 lb","best_text":"82.5 lb"},
          "progression":[{"date":"2026-11-01","value":70.0}],
          "last_sessions":[{"date":"2026-12-01","date_text":"1 déc.","summary":"70 lb × 12","from_name":null},{"date":"2026-06-01","date_text":"1 juin","summary":"60 lb × 15","from_name":"Old Crunch"}],
-         "alternatives":[{"id":"b2","name":"Cable Crunch","subtitle":"Câble · Core / Gainage · 3×12"}]}
+         "alternatives":[{"id":"b2","name":"Cable Crunch","subtitle":"Câble · Core / Gainage · 3×12"}],"form_values":{"id":"a1"}}
         """#
         guard case .card(let c) = try ExerciseCardResponse.decode(Data(json.utf8)) else { return XCTFail("fiche attendue") }
         XCTAssertEqual(c.programs.first?.sessions.map(\.prescription), ["3×10-15", "2×10-15"])
@@ -1678,7 +1678,7 @@ final class CatalogueCardTests: XCTestCase {
     }
 
     func testEmptyPerformanceAndRedirect() throws {
-        let empty = #"{"id":"a","name":"X","attributes":[],"programs":[],"merged":null,"performance":{"kind":null,"label":null,"unit":null,"current":null,"best":null,"current_text":null,"best_text":null},"progression":[],"last_sessions":[],"alternatives":[]}"#
+        let empty = #"{"id":"a","name":"X","attributes":[],"programs":[],"merged":null,"performance":{"kind":null,"label":null,"unit":null,"current":null,"best":null,"current_text":null,"best_text":null},"progression":[],"last_sessions":[],"alternatives":[],"form_values":{}}"#
         guard case .card(let c) = try ExerciseCardResponse.decode(Data(empty.utf8)) else { return XCTFail() }
         XCTAssertNil(c.performance.current)
         guard case .redirect(let id) = try ExerciseCardResponse.decode(Data(#"{"redirect_id":"b2"}"#.utf8)) else { return XCTFail() }
@@ -1706,5 +1706,49 @@ final class CatalogueCardTests: XCTestCase {
         XCTAssertFalse(v.canSave(deduction: ExerciseDeduction(items: [], errors: ["Choisis le muscle principal"])))
         v.rest = nil
         XCTAssertFalse(v.canSave(deduction: ok))
+    }
+}
+
+
+extension JSONDecoder {
+    static var snake: JSONDecoder { let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase; return d }
+}
+
+// MARK: - Catalogue C6 : sélecteur unique (GET /api/exercise_picker)
+
+final class ExercisePickerTests: XCTestCase {
+    private let json = #"""
+    {"target":{"title":"Ajouter à Push A","muscles":["Pectoral moyen"]},
+     "sections":[{"key":"suggested","title":"Suggestions","items":[{"id":"a","name":"Dips","subtitle":"Poids du corps · Poussée","reason":"Pectoral moyen · fait 3 fois","present":false,"scheme":"3x8-10"}]},
+                 {"key":"recent","title":"Récents","items":[]},
+                 {"key":"all","title":"Tout le catalogue","items":[
+                    {"id":"a","name":"Dips","subtitle":"x","reason":null,"present":false,"scheme":"3x8-10"},
+                    {"id":"b","name":"Élévations latérales","subtitle":"x","reason":null,"present":true,"scheme":null}]}]}
+    """#
+
+    func testDecodeSearchAndScheme() throws {
+        let r = try ExercisePickerResponse.decode(Data(json.utf8))
+        XCTAssertEqual(r.target.title, "Ajouter à Push A")
+        XCTAssertEqual(r.search("elevations").map(\.name), ["Élévations latérales"])   // casse + accents
+        XCTAssertEqual(r.scheme(for: "Dips"), "3x8-10")
+        XCTAssertNil(r.scheme(for: "Élévations latérales"))
+        XCTAssertTrue(r.sections[2].items[1].present)
+    }
+
+    func testURLCarriesContextSessionAndReplace() throws {
+        let url = try XCTUnwrap(ExercisePickerSheet.url(context: .active, sessionId: "s1", replaceId: "e 2"))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(items.map(\.name), ["context", "session_id", "replace_id"])
+        XCTAssertEqual(items.map(\.value), ["active", "s1", "e 2"])
+        let bonus = try XCTUnwrap(ExercisePickerSheet.url(context: .bonus, sessionId: nil, replaceId: nil))
+        XCTAssertEqual(URLComponents(url: bonus, resolvingAgainstBaseURL: false)?.queryItems?.count, 1)
+    }
+
+    func testCardFormValuesPrefillForm() throws {
+        let fv = try JSONDecoder.snake.decode(ExerciseCardResponse.FormValues.self, from: Data(#"{"id":"x","alternate_name":"RDL","movement_pattern":"hinge","muscle_specific":"Ischio-jambiers","secondary_muscles":["Fessiers"],"weight_type":"barbell","tracking_type":"reps","default_scheme":"3x6-10","rest_seconds":180,"increment":5.0,"bar_weight":45.0,"is_unilateral":false,"tips":"Hanches en arrière"}"#.utf8))
+        let v = ExerciseFormValues(name: "Romanian Deadlift", fv)
+        XCTAssertEqual([v.alias, v.movement, v.muscle, v.equipment, v.scheme, v.increment, v.barWeight, v.notes],
+                       ["RDL", "hinge", "Ischio-jambiers", "barbell", "3x6-10", "5", "45", "Hanches en arrière"])
+        XCTAssertEqual(v.rest, 180)
     }
 }

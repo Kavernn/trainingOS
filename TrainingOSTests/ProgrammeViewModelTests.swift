@@ -1139,14 +1139,6 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.mutationError, "« Bench » n'a pas pu être retiré : affichage périmé — rechargé.")
     }
 
-    func test_recentExercises_lastLoggedFirst_notInSession() {
-        let vm = ProgrammeViewModel()
-        vm.applyJSON(Self.lot6JSON())
-        vm.exerciseWeights = ["Curl": (20, "10", "2026-11-29"), "Bench": (100, "5", "2026-11-30"),
-                              "Ghost": (10, "8", "2026-11-30"), "Dips": (0, "8", "2026-11-28")]
-        XCTAssertEqual(vm.recentExercises(for: "Push A"), ["Curl"], "Bench et Dips déjà dans la séance, Ghost hors catalogue")
-    }
-
     // MARK: - Lot 6 : repos de fin de tour du superset réglable, lu par la Séance
 
     func test_supersetRest_decoded_writtenByIdOnWholeSuperset() async throws {

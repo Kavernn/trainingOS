@@ -32,7 +32,6 @@ struct InventoryItem: Identifiable {
     var weightType: String
     var equipment: [String]
     var alternateName: String?
-    var isUnilateral: Bool
     /// UUID catalogue (exercises.id) : toute modification passe par lui, jamais par le nom.
     var catalogueId: String?
 
@@ -59,7 +58,6 @@ struct InventoryItem: Identifiable {
         self.weightType       = d["weight_type"]      as? String ?? ""
         self.equipment        = d["equipment"]        as? [String] ?? []
         self.alternateName    = d["alternate_name"]   as? String
-        self.isUnilateral     = d["is_unilateral"]    as? Bool ?? false
     }
 }
 
@@ -109,9 +107,6 @@ struct CatalogueListResponse: Decodable {
 
 struct CatalogueView: View {
     @State private var catalogue: CatalogueListResponse?
-    /// Lignes complètes, seulement pour la fiche / le formulaire / l'ajout au programme actuels
-    /// (ils prennent un InventoryItem) — retiré quand C5/C6 passent par l'id.
-    @State private var items: [InventoryItem] = []
     @State private var isLoading = true
     @State private var searchText = ""
     @State private var debouncedSearch = ""
@@ -119,7 +114,7 @@ struct CatalogueView: View {
     @State private var selectedEquipment: String?
     @State private var selectedMovement: String?
     @State private var filterProgram = false
-    @State private var editTarget: InventoryItem?
+    @State private var editTarget: CatalogueEditTarget?
     @State private var showAdd = false
     @State private var prefillName = ""
     @State private var showGaps = false
@@ -129,9 +124,9 @@ struct CatalogueView: View {
     @State private var queuedDeletes:  Set<String> = []  // names enfilés hors ligne
     @State private var loadError: String?
     @State private var pendingDelete: String?
-    @State private var addToProgramTarget: InventoryItem?
+    @State private var addToProgramTarget: ExerciseCardResponse?
     @State private var cardTarget: CatalogueCardRoute?
-    @State private var variantSource: (id: String, name: String)?
+    @State private var variantSource: ExerciseCardResponse?
 
     private var entries: [CatalogueListResponse.Entry] { catalogue?.exercises ?? [] }
 
@@ -227,26 +222,27 @@ struct CatalogueView: View {
                 }
             }
             .sheet(item: $editTarget) { target in
-                ExerciseFormSheet(existing: target) { Task { await loadData() } }
+                ExerciseFormSheet(existing: target.values) { Task { await loadData() } }
             }
             .sheet(item: $addToProgramTarget) { target in
-                AddExerciseToProgramSheet(exercise: target) {
+                AddExerciseToProgramSheet(exerciseName: target.name, scheme: target.formValues.defaultScheme) {
                     Task { await loadData() }
                 }
             }
             .sheet(item: $cardTarget) { route in
                 CatalogueCardSheet(route: route, actions: CatalogueCardActions(
-                    edit: { name in editTarget = items.first { $0.name == name } },
-                    addToSession: { name in addToProgramTarget = items.first { $0.name == name } },
-                    createVariant: { id, name in variantSource = (id, name) },
+                    edit: { card in editTarget = CatalogueEditTarget(values: ExerciseFormValues(name: card.name, card.formValues)) },
+                    addToSession: { card in addToProgramTarget = card },
+                    createVariant: { card in variantSource = card },
                     archive: { name in pendingDelete = name }))
             }
             .sheet(isPresented: Binding(get: { variantSource != nil }, set: { if !$0 { variantSource = nil } })) {
                 if let src = variantSource {
-                    let item = items.first { $0.name == src.name }
+                    let fv = src.formValues
                     CreateVariantSheet(originalName: src.name, sourceId: src.id, existingNames: entries.map(\.name),
-                                       originalMuscles: item?.muscles ?? [], originalPattern: item?.pattern ?? "",
-                                       originalScheme: item?.defaultScheme ?? "", originalCategory: item?.category ?? "",
+                                       originalMuscles: fv.muscleSpecific.map { [$0] } ?? [],
+                                       originalPattern: fv.movementPattern ?? "",
+                                       originalScheme: fv.defaultScheme ?? "", originalCategory: "",
                                        onCreated: { _ in Task { await loadData() } })
                 }
             }
@@ -453,20 +449,13 @@ struct CatalogueView: View {
         isLoading = true
         defer { Task { @MainActor in isLoading = false } }
         do {
-            guard let listURL = URL(string: "\(kBaseURL)/api/catalogue"),
-                  let invURL  = URL(string: "\(kBaseURL)/api/inventaire_data") else { return }
+            guard let listURL = URL(string: "\(kBaseURL)/api/catalogue") else { return }
             let (listData, listResp) = try await URLSession.authed.data(from: listURL)
             if let http = listResp as? HTTPURLResponse, http.statusCode != 200 {
                 throw URLError(.badServerResponse)
             }
             let list = try JSONDecoder().decode(CatalogueListResponse.self, from: listData)
-            let (invData, _) = try await URLSession.authed.data(from: invURL)
-            guard let json = try JSONSerialization.jsonObject(with: invData) as? [String: Any],
-                  let inv  = json["inventory"] as? [String: [String: Any]] else {
-                throw URLError(.cannotParseResponse)
-            }
-            let loaded = inv.map { InventoryItem(name: $0.key, $0.value) }
-            await MainActor.run { catalogue = list; items = loaded; loadError = nil }
+            await MainActor.run { catalogue = list; loadError = nil }
         } catch {
             let msg = LoadError.from(error)?.message ?? "Impossible de charger le catalogue — réessaie."
             await MainActor.run { loadError = msg }
@@ -679,7 +668,13 @@ private let catalogueDecoder: JSONDecoder = {
 
 struct CatalogueCardRoute: Identifiable, Hashable { let id: String }
 
-struct ExerciseCardResponse: Decodable {
+/// Modification depuis la fiche : valeurs pré-remplies du formulaire.
+struct CatalogueEditTarget: Identifiable {
+    let values: ExerciseFormValues
+    var id: String { values.id ?? values.name }
+}
+
+struct ExerciseCardResponse: Decodable, Identifiable {
     struct Attribute: Decodable, Hashable { let label: String; let value: String }
     struct Session: Decodable, Hashable { let name: String; let prescription: String? }
     struct Program: Decodable, Hashable { let name: String?; let active: Bool; let sessions: [Session] }
@@ -700,6 +695,14 @@ struct ExerciseCardResponse: Decodable {
     let progression: [Point]
     let lastSessions: [LastSession]
     let alternatives: [Alternative]
+    /// Valeurs brutes pour le formulaire en modification (C6a).
+    struct FormValues: Decodable {
+        let id: String?; let alternateName: String?; let movementPattern: String?; let muscleSpecific: String?
+        let secondaryMuscles: [String]?; let weightType: String?; let trackingType: String?
+        let defaultScheme: String?; let restSeconds: Int?; let increment: Double?; let barWeight: Double?
+        let isUnilateral: Bool?; let tips: String?
+    }
+    let formValues: FormValues
 
     /// Archivé avec remplaçant : le serveur renvoie { redirect_id } (C3).
     struct Redirect: Decodable { let redirectId: String }
@@ -714,9 +717,9 @@ struct ExerciseCardResponse: Decodable {
 
 /// Actions de la fiche, exécutées par la liste après fermeture de la feuille.
 struct CatalogueCardActions {
-    let edit: (String) -> Void          // nom
-    let addToSession: (String) -> Void  // nom
-    let createVariant: (String, String) -> Void  // id, nom
+    let edit: (ExerciseCardResponse) -> Void
+    let addToSession: (ExerciseCardResponse) -> Void
+    let createVariant: (ExerciseCardResponse) -> Void
     let archive: (String) -> Void       // nom
 }
 
@@ -781,7 +784,7 @@ private struct CatalogueCardContent: View {
             }
             if let card {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { run { actions.edit(card.name) } } label: {
+                    Button { run { actions.edit(card) } } label: {
                         Image(systemName: "pencil")
                             .font(.appBody.weight(.semibold))
                             .foregroundColor(Color.forge)
@@ -920,11 +923,11 @@ private struct CatalogueCardContent: View {
     private func actionsSection(_ c: ExerciseCardResponse) -> some View {
         VStack(spacing: 10) {
             PrimaryButton(title: "Ajouter à une séance", icon: "plus.circle.fill") {
-                run { actions.addToSession(c.name) }
+                run { actions.addToSession(c) }
             }
-            if let id = c.id {
+            if c.id != nil {
                 PrimaryButton(title: "Créer une variante", icon: "arrow.triangle.branch", style: .outlined) {
-                    run { actions.createVariant(id, c.name) }
+                    run { actions.createVariant(c) }
                 }
             }
             Button("Archiver l'exercice") { run { actions.archive(c.name) } }
@@ -1005,12 +1008,15 @@ struct ExerciseFormValues: Equatable {
     var notes = ""
 
     init() {}
-    init(_ e: InventoryItem) {
-        id = e.catalogueId; name = e.name; alias = e.alternateName ?? ""
-        movement = e.movementPattern; muscle = e.muscleSpecific ?? ""; secondary = e.secondaryMuscles
-        equipment = e.weightType; tracking = e.trackingType; scheme = e.defaultScheme
-        rest = e.restSeconds; increment = Self.plain(e.increment)
-        barWeight = Self.plain(e.barWeight); unilateral = e.isUnilateral; notes = e.notes ?? ""
+    /// Pré-remplissage en modification : valeurs brutes de la fiche (form_values), jamais
+    /// /api/inventaire_data. Champ absent → valeur du formulaire vide (le serveur garde la colonne
+    /// seulement si le champ n'est pas envoyé : ici tous les champs du formulaire sont envoyés).
+    init(name: String, _ f: ExerciseCardResponse.FormValues) {
+        id = f.id; self.name = name; alias = f.alternateName ?? ""
+        movement = f.movementPattern ?? ""; muscle = f.muscleSpecific ?? ""; secondary = f.secondaryMuscles ?? []
+        equipment = f.weightType ?? ""; tracking = f.trackingType ?? "reps"; scheme = f.defaultScheme ?? ""
+        rest = f.restSeconds; increment = f.increment.map(Self.plain) ?? "5"
+        barWeight = f.barWeight.map(Self.plain) ?? "45"; unilateral = f.isUnilateral ?? false; notes = f.tips ?? ""
     }
 
     /// Valeur pré-remplie d'un champ numérique (« 5 », « 2.5 »).
@@ -1063,7 +1069,7 @@ struct ExerciseFormValues: Equatable {
 }
 
 struct ExerciseFormSheet: View {
-    let existing: InventoryItem?
+    let existing: ExerciseFormValues?
     var prefillName: String? = nil
     let onSaved: () -> Void
 
@@ -1104,7 +1110,7 @@ struct ExerciseFormSheet: View {
             }
         }
         .onAppear {
-            if let existing { v = ExerciseFormValues(existing) } else if let prefillName { v.name = prefillName }
+            if let existing { v = existing } else if let prefillName { v.name = prefillName }
         }
         .task { await loadOptions() }
         .task(id: v.deduceKey) {
@@ -1319,7 +1325,8 @@ struct ExerciseFormSheet: View {
 // MARK: - Add to Programme Sheet
 
 struct AddExerciseToProgramSheet: View {
-    let exercise: InventoryItem
+    let exerciseName: String
+    let scheme: String?
     let onAdded: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -1404,7 +1411,7 @@ struct AddExerciseToProgramSheet: View {
                     }
                 }
             }
-            .navigationTitle(exercise.name)
+            .navigationTitle(exerciseName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1437,11 +1444,11 @@ struct AddExerciseToProgramSheet: View {
 
     private func addTo(seance seanceName: String) async {
         await MainActor.run { pendingSeance = seanceName; addError = nil }
-        let scheme = exercise.defaultScheme.isEmpty ? "3x8-12" : exercise.defaultScheme
+        let scheme = self.scheme.flatMap { $0.isEmpty ? nil : $0 } ?? "3x8-12"
         do {
             try await APIService.shared.postProgrammeMutation([
                 "action": "add", "jour": seanceName,
-                "exercise": exercise.name, "scheme": scheme
+                "exercise": exerciseName, "scheme": scheme
             ])
             // Succès serveur UNIQUEMENT : dismiss + onAdded (règle anti-optimiste).
             // postProgrammeMutation = POST direct, pas de queuedOffline par design

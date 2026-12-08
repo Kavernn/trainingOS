@@ -108,6 +108,8 @@ struct WorkoutSeanceView: View {
     @State private var inventoryPatterns: [String: String] = [:]
     /// exercises.id par nom (programme_data.inventory_ids) : source d'une variante.
     @State private var inventoryIds: [String: String] = [:]
+    /// Id de séance du programme par nom (programme_data.session_rows) : sélecteur unique (C6).
+    @State private var sessionIds: [String: String] = [:]
 
     // Swap d'exercice à la volée
     @State private var swappedExercises: [String: String] = [:]   // replacementName → originalName
@@ -202,7 +204,6 @@ struct WorkoutSeanceView: View {
 
     // Warmup guidance banner — shown pre-session, dismissable
     @State private var showWarmupBanner = true
-    @State private var recentAdHocExercises: [String] = []
 
     // Split de séance — exos envoyés vers la séance 2 (Set local UserDefaults)
     @State private var assignments: Set<String> = []
@@ -1724,8 +1725,18 @@ struct WorkoutSeanceView: View {
         }
     }
 
+    /// Séance du programme → contexte « séance en cours » ; séance hors programme (sans id) →
+    /// contexte bonus (mêmes présents : exercices loggés aujourd'hui).
+    private func pickerSheet(for seance: String, replaceId: String? = nil, single: Bool = false,
+                             onCreateVariant: (() -> Void)? = nil,
+                             onPick: @escaping ([(String, String)]) -> Void) -> ExercisePickerSheet {
+        let sid = sessionIds[seance]
+        return ExercisePickerSheet(context: sid == nil ? .bonus : .active, sessionId: sid, replaceId: replaceId,
+                                   singleSelection: single, onCreateVariant: onCreateVariant, onPick: onPick)
+    }
+
     private func addTargetSheet(for sn: SeanceName) -> some View {
-        AddExerciseSheet(seance: sn.id, inventory: inventory, inventorySchemes: inventorySchemes, inventoryMuscleGroups: inventoryMuscleGroups) { list in
+        pickerSheet(for: sn.id) { list in
             Task {
                 for (ex, scheme) in list {
                     await addExercise(ex, scheme: scheme)
@@ -1735,13 +1746,7 @@ struct WorkoutSeanceView: View {
     }
 
     private var addLocalSheet: some View {
-        AddExerciseSheet(
-            seance: data.today,
-            inventory: inventory,
-            inventorySchemes: inventorySchemes,
-            inventoryMuscleGroups: inventoryMuscleGroups,
-            recentExercises: recentAdHocExercises
-        ) { list in
+        pickerSheet(for: data.today) { list in
             // Local-only: adds to this session without modifying the programme.
             // Mirror pattern swap L2285 : fetch l'historique AVANT d'écrire
             // dans localProgram — ExerciseCard L61 lock weightData dans son
@@ -1801,22 +1806,11 @@ struct WorkoutSeanceView: View {
     @ViewBuilder
     private var swapSheet: some View {
         if let pending = swapPending {
-            ExerciseSwapSheet(
-                originalName: pending,
-                originalType: inventoryTypes[pending] ?? "machine",
-                originalMuscles: inventoryMuscles[pending] ?? [],
-                originalPattern: inventoryPatterns[pending] ?? "",
-                inventory: inventory,
-                inventoryTypes: inventoryTypes,
-                inventoryMuscles: inventoryMuscles,
-                inventoryPatterns: inventoryPatterns,
-                onSwap: { replacement in
-                    Task { await performSwap(original: pending, replacement: replacement) }
-                },
-                onCreateVariant: {
-                    showCreateVariant = true
-                }
-            )
+            pickerSheet(for: data.today, replaceId: inventoryIds[pending], single: true,
+                        onCreateVariant: { showCreateVariant = true }) { list in
+                guard let replacement = list.first?.0 else { return }
+                Task { await performSwap(original: pending, replacement: replacement) }
+            }
             .presentationDetents([.large])
         }
     }
@@ -2625,18 +2619,6 @@ struct WorkoutSeanceView: View {
             logger.error("fetchDeloadData: \(error.localizedDescription)")
             await MainActor.run { deloadStatusUnavailable = true }
         }
-
-        let weights = data.weights
-        let programExercises = Set(data.fullProgram.values.flatMap { $0.keys })
-        if let cutoff = Calendar.mtl.date(byAdding: .day, value: -30, to: Date()) {
-            let cutoffString = DateFormatter.isoDate.string(from: cutoff)
-            let recentExercises = await recentAdHocExercises(
-                in: weights,
-                excluding: programExercises,
-                since: cutoffString
-            )
-            await MainActor.run { recentAdHocExercises = recentExercises }
-        }
     }
 
     /// Ouvre le premier exercice non fait, sans jamais écraser un choix déjà fait
@@ -2663,22 +2645,6 @@ struct WorkoutSeanceView: View {
         inventorySchemes  = data.inventorySchemes
         inventoryMuscleGroups = data.inventoryMuscleGroups
         sessionSupersets  = data.exerciseSupersets[data.today] ?? [:]
-    }
-
-    private func recentAdHocExercises(
-        in weights: [String: WeightData],
-        excluding programExercises: Set<String>,
-        since cutoffString: String
-    ) async -> [String] {
-        await Task.detached(priority: .utility) {
-            let filtered = weights.filter { name, weightData in
-                !programExercises.contains(name) && (weightData.lastLogged ?? "") >= cutoffString
-            }
-            let sorted = filtered.sorted {
-                ($0.value.lastLogged ?? "") > ($1.value.lastLogged ?? "")
-            }
-            return sorted.prefix(5).map(\.key)
-        }.value
     }
 
     private func rpeColor(_ v: Double) -> Color { RPEHelper.color(for: v) }
@@ -2765,6 +2731,8 @@ struct WorkoutSeanceView: View {
         let muscles  = (json["inventory_muscles"] as? [String: [String]]) ?? [:]
         let patterns = (json["inventory_patterns"] as? [String: String]) ?? [:]
         let ids      = (json["inventory_ids"] as? [String: String]) ?? [:]
+        let sessIds  = ((json["session_rows"] as? [String: [String: Any]]) ?? [:])
+            .compactMapValues { $0["session_id"] as? String }
         let schemes  = (json["inventory_schemes"] as? [String: String]) ?? [:]
         let muscleGroups = (json["inventory_muscle_groups"] as? [String: String]) ?? [:]
         // full_program / exercise_order NE sont PAS lus ici : /api/programme_data
@@ -2786,6 +2754,7 @@ struct WorkoutSeanceView: View {
             if !muscles.isEmpty  { self.inventoryMuscles  = muscles }
             if !patterns.isEmpty { self.inventoryPatterns = patterns }
             self.inventoryIds = ids
+            self.sessionIds = sessIds
             if !schemes.isEmpty  { self.inventorySchemes  = schemes }
             if !muscleGroups.isEmpty { self.inventoryMuscleGroups = muscleGroups }
             inventoryLoadError = nil

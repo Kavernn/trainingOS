@@ -134,6 +134,8 @@ final class ProgrammeViewModel: ObservableObject {
     @Published var inventory: [String] = []
     @Published var inventorySchemes: [String: String] = [:]
     @Published var inventoryMuscleGroups: [String: String] = [:]
+    /// exercises.id par nom (programme_data.inventory_ids) : remplacement dans le sélecteur unique.
+    @Published var inventoryIds: [String: String] = [:]
     @Published var inventoryPatterns: [String: String] = [:]
     @Published var inventoryOneRM: [String: Double] = [:]
     /// Lot 7 : estimation partagée avec la Séance (effort ×2 unilatéral, mobilité = 1 série).
@@ -324,6 +326,7 @@ final class ProgrammeViewModel: ObservableObject {
         inventory             = (json["inventory"] as? [String]) ?? []
         inventorySchemes      = (json["inventory_schemes"]  as? [String: String]) ?? [:]
         inventoryMuscleGroups = (json["inventory_muscle_groups"] as? [String: String]) ?? [:]
+        inventoryIds          = (json["inventory_ids"] as? [String: String]) ?? [:]
         inventoryPatterns     = (json["inventory_patterns"] as? [String: String]) ?? [:]
         if let raw = json["inventory_1rm"] as? [String: Any] {
             inventoryOneRM = raw.compactMapValues { $0 as? Double }
@@ -1197,20 +1200,6 @@ extension ProgrammeViewModel {
         guard let rows = sessionRows[seance]?.rows, let i = rows.firstIndex(of: row), i + 1 < rows.count else { return false }
         let next = rows[i + 1]
         return row.supersetGroup == nil && next.supersetGroup == nil && row.isOptional == next.isOptional
-    }
-
-    /// Récents du sélecteur : derniers exercices loggés (date desc), au catalogue, pas déjà dans la séance.
-    func recentExercises(for seance: String, limit: Int = 8) -> [String] {
-        let present = Set((sessionRows[seance]?.rows ?? []).map(\.exercise))
-        let catalog = Set(inventory)
-        var dated: [(name: String, date: String)] = []
-        for (name, weight) in exerciseWeights {
-            guard let date = weight.date, !date.isEmpty,
-                  catalog.contains(name), !present.contains(name) else { continue }
-            dated.append((name, date))
-        }
-        dated.sort { a, b in a.date != b.date ? a.date > b.date : a.name < b.name }
-        return dated.prefix(limit).map { $0.name }
     }
 
     // MARK: Écritures par identifiant (POST puis relecture du programme, succès ou échec)
