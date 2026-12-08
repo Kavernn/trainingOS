@@ -169,6 +169,7 @@ from db_programs import (
     get_session_supersets,
     set_program_exercise_meta,
     get_program_session,
+    set_program_session_type,
     get_session_rows,
     update_program_row,
     delete_program_row,

@@ -242,7 +242,7 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
         # mêmes strings-clés que exercises {name: scheme}, invariant garanti par
         # construction. Aucune query séparée qui pourrait diverger.
         q = db_core._client.table("program_sessions").select(
-            "id, name, order_index, "
+            "id, name, order_index, session_type, "
             "program_blocks(id, type, order_index, hiit_config, "
             "program_block_exercises(id, scheme, order_index, rest_seconds, target_rir_min, "
             "target_rir_max, is_optional, superset_group, superset_position, rest_after_superset, "
@@ -311,7 +311,8 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                 else:
                     built_blocks.append({"type": btype, "order": border,
                                          "hiit_config": block.get("hiit_config") or {}})
-            program[sname] = {"blocks": built_blocks, "session_id": session.get("id")}
+            program[sname] = {"blocks": built_blocks, "session_id": session.get("id"),
+                              "session_type": session.get("session_type")}
         return program
 
     try:
@@ -889,6 +890,14 @@ def get_program_session(session_id: str) -> dict | None:
     if rows is None:
         raise RuntimeError("program_sessions illisible")
     return rows[0] if rows else None
+
+
+def set_program_session_type(session_id: str, session_type: str) -> None:
+    """Type de séance (migration 120). Exactement une ligne modifiée, sinon exception."""
+    rows = (_strict_client().table("program_sessions").update({"session_type": session_type})
+            .eq("id", session_id).execute().data)
+    if not rows or len(rows) != 1:
+        raise RuntimeError("type de séance non enregistré")
 
 
 def get_session_rows(session_id: str) -> list[dict]:

@@ -472,6 +472,7 @@ def api_programme_data():
     # Ordre d'affichage = blocs par ordre puis lignes par ordre (comme flat_program).
     session_rows = {
         seance: {"session_id": sdef.get("session_id"),
+                 "session_type": sdef.get("session_type"),
                  "rows": [{**row, "scheme": cap_scheme_sets(row["scheme"]), "block_type": b.get("type")}
                           for b in sorted(sdef.get("blocks", []), key=lambda b: b.get("order", 0))
                           for row in b.get("rows", [])]}

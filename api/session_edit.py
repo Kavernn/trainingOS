@@ -18,6 +18,7 @@ Actions (POST /api/programme) :
   session_superset_rest   {session_id, row_id, rest_seconds}  (repos après le tour, sur tout le
                         superset ; null = défaut de l'app ; 1 à MAX_SUPERSET_REST s)
   session_duplicate    {session_id, name?}
+  session_set_type     {session_id, session_type}  (heavy | moderate | light | recovery, migration 120)
 Délégués aux chemins existants (séance résolue par id) : session_row_add → add,
 session_rename → rename_seance, session_delete → delete_seance.
 """
@@ -28,7 +29,11 @@ from flask import jsonify
 ID_ACTIONS = frozenset({
     "session_row_update", "session_row_remove", "session_row_replace", "session_rows_reorder",
     "session_superset_link", "session_superset_unlink", "session_superset_rest", "session_duplicate",
+    "session_set_type",
 })
+# Type de séance (program_sessions.session_type, CHECK de la migration 120) : choisi par Vince,
+# jamais deviné par le nom. recovery = jour de repos (planner.day_kind).
+SESSION_TYPES = ("heavy", "moderate", "light", "recovery")
 LEGACY_BY_ID = {"session_row_add": "add", "session_rename": "rename_seance", "session_delete": "delete_seance"}
 
 MAX_SETS, MAX_REPS = 12, 50
@@ -72,7 +77,7 @@ def handle_by_id(action: str, data: dict):
         return jsonify({"error": "Séance illisible — rien n'a été modifié"}), 503
     by_id = {r["id"]: r for r in rows}
     row = by_id.get(data.get("row_id"))
-    if action not in ("session_rows_reorder", "session_duplicate") and row is None:
+    if action not in ("session_rows_reorder", "session_duplicate", "session_set_type") and row is None:
         return _not_found()
     try:
         return _apply(action, data, session, rows, row)
@@ -175,6 +180,13 @@ def _apply(action, data, session, rows, row):
         if not _db.set_superset_rest(row["block_id"], row["superset_group"], seconds):
             return _not_found()
         return jsonify({"success": True})
+
+    if action == "session_set_type":
+        session_type = data.get("session_type")
+        if session_type not in SESSION_TYPES:
+            return jsonify({"error": f"Type invalide : {', '.join(SESSION_TYPES)}"}), 400
+        _db.set_program_session_type(session["id"], session_type)
+        return jsonify({"success": True, "session_type": session_type})
 
     if action == "session_duplicate":
         from session_names import canonical_session_name

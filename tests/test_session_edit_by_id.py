@@ -12,8 +12,8 @@ from conftest import BaseRouteTest
 
 class FakeRows:
     def __init__(self):
-        self.sessions = {"s-push": {"id": "s-push", "name": "Push A", "program_id": "p1"},
-                         "s-pull": {"id": "s-pull", "name": "Pull A", "program_id": "p1"}}
+        self.sessions = {"s-push": {"id": "s-push", "name": "Push A", "program_id": "p1", "session_type": "moderate"},
+                         "s-pull": {"id": "s-pull", "name": "Pull A", "program_id": "p1", "session_type": "moderate"}}
         self.catalog = {"Bench Press": "e-bench", "Cable Fly": "e-fly", "Lateral Raise": "e-lat",
                         "Dumbbell Fly": "e-dbfly", "Row": "e-row"}
         meta = {"rest_seconds": 120, "target_rir_min": 1, "target_rir_max": 2, "is_optional": False}
@@ -93,6 +93,9 @@ class FakeRows:
     def get_exercise_id(self, name):
         return self.catalog.get(name)
 
+    def set_program_session_type(self, session_id, session_type):
+        self.sessions[session_id]["session_type"] = session_type
+
     def get_full_program(self, program_id=None, **_):
         return {s["name"]: {"blocks": []} for s in self.sessions.values() if s["program_id"] == program_id}
 
@@ -104,7 +107,8 @@ class SessionEditById(BaseRouteTest):
         db = sys.modules["db"]
         for name in ("get_program_session", "get_session_rows", "update_program_row", "delete_program_row",
                      "clear_superset", "reorder_program_rows", "set_superset_pair",
-                     "duplicate_program_session", "get_exercise_id", "get_full_program"):
+                     "duplicate_program_session", "get_exercise_id", "get_full_program",
+                     "set_program_session_type"):
             p = patch.object(db, name, getattr(self.fake, name)); p.start(); self.addCleanup(p.stop)
 
     def edit(self, action, **body):
@@ -186,6 +190,26 @@ class SessionEditById(BaseRouteTest):
         self.assertEqual(409, self.edit("session_duplicate", name="Pull A").status_code, "nom déjà pris")
         self.assertEqual(409, self.edit("session_duplicate", name="Lundi Pull A").status_code, "sens canonique")
 
+    def test_set_type_by_session_id(self):
+        r = self.edit("session_set_type", session_type="recovery")
+        self.assertEqual(200, r.status_code, r.get_data(as_text=True))
+        self.assertEqual("recovery", self.fake.sessions["s-push"]["session_type"])
+        self.assertEqual("moderate", self.fake.sessions["s-pull"]["session_type"])
+        for bad in ("rest", "Heavy", None, ""):
+            self.assertEqual(400, self.edit("session_set_type", session_type=bad).status_code, bad)
+        self.assertEqual("recovery", self.fake.sessions["s-push"]["session_type"])
+        self.assertEqual(404, self.post("/api/programme", {"action": "session_set_type", "session_id": "nope",
+                                                           "session_type": "heavy"}).status_code)
+
+    def test_set_type_write_failure_is_500(self):
+        with patch.object(sys.modules["db"], "set_program_session_type", side_effect=RuntimeError("down")):
+            self.assertEqual(500, self.edit("session_set_type", session_type="heavy").status_code)
+
+    def test_duplicate_keeps_session_type(self):
+        self.edit("session_set_type", session_type="heavy")
+        new_id = self.json(self.edit("session_duplicate"))["session_id"]
+        self.assertEqual("heavy", self.fake.sessions[new_id]["session_type"])
+
     def test_multi_row_writes_are_all_or_nothing(self):
         self.fake.fail_rpc = True
         before = copy.deepcopy(self.fake.rows)
@@ -214,7 +238,7 @@ class ProgrammeDataExposesIds(BaseRouteTest):
         row = lambda i, name, order: {"id": i, "exercise": name, "exercise_id": f"e-{i}", "scheme": "3x8",
                                       "rest_seconds": 90, "target_rir_min": None, "target_rir_max": None,
                                       "is_optional": False, "superset_group": None, "superset_position": None}
-        program = {"Push A": {"session_id": "s-push", "blocks": [
+        program = {"Push A": {"session_id": "s-push", "session_type": "heavy", "blocks": [
             {"type": "isolation", "order": 1, "exercises": {"Fly": "3x8"}, "rows": [row("r2", "Fly", 0)]},
             {"type": "strength", "order": 0, "exercises": {"Bench": "3x8"}, "rows": [row("r1", "Bench", 0)]},
         ]}}
@@ -222,6 +246,7 @@ class ProgrammeDataExposesIds(BaseRouteTest):
             data = self.json(self.get("/api/programme_data"))
         detail = data["session_rows"]["Push A"]
         self.assertEqual("s-push", detail["session_id"])
+        self.assertEqual("heavy", detail["session_type"])
         self.assertEqual(["r1", "r2"], [r["id"] for r in detail["rows"]])
         self.assertEqual(["strength", "isolation"], [r["block_type"] for r in detail["rows"]])
 
