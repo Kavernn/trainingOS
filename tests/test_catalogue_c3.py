@@ -274,10 +274,27 @@ class TestDeduceRoute(BaseRouteTest):
         self.assertIn("3 muscles secondaires au maximum", errors)
         self.assertTrue(any(e.startswith("Prescription illisible") for e in errors))
 
-    def test_category_rule_matches_former_ios_mapping(self):
-        from exercise_taxonomy import deduce_category
-        cases = {"push_horizontal": "push", "isolation_chest": "push", "isolation_back": "pull",
-                 "press_machine": "legs", "isolation_leg": "legs", "rotation": "core", "cardio": "cardio",
-                 "isolation_arm": "", "carry": "", "other": ""}
-        for mp, cat in cases.items():
-            self.assertEqual(cat, deduce_category(mp), mp)
+    def test_category_muscle_first(self):
+        from exercise_taxonomy import deduce_category, GROUPS
+        # Chaque muscle du groupe Épaules a une catégorie (aucun trou)
+        for m in GROUPS["Épaules"]:
+            self.assertIn(deduce_category("other", "reps", m), ("push", "pull"), m)
+        cases = [("isolation_arm", "Biceps", "pull"), ("isolation_arm", "Triceps", "push"),
+                 ("isolation_shoulder", "Deltoïde médial", "push"), ("rotation", "Coiffe des rotateurs", "pull"),
+                 ("other", "Sous-épineux", "pull"), ("other", "Deltoïdes", "push"),
+                 ("hinge", "Érecteurs du rachis", "pull"), ("core", "Adducteurs", "legs"),
+                 ("other", "Splénius", ""), ("cardio", "Pectoral moyen", "cardio")]
+        for mp, muscle, cat in cases:
+            self.assertEqual(cat, deduce_category(mp, "reps", muscle), (mp, muscle))
+        self.assertEqual("mobility", deduce_category("rotation", "mobility", "Thoracique"))
+
+    def test_save_ignores_app_group_and_category(self):
+        r = self.post("/api/save_exercise", {"name": "Test Curl", "rest_seconds": 60, "weight_type": "dumbbell",
+                                         "movement_pattern": "isolation_arm", "muscle_specific": "Biceps",
+                                         "muscle_group": "Quadriceps", "category": "legs", "default_scheme": "3x10-12"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        row = self.store["inventory"]["Test Curl"]
+        self.assertEqual(("Biceps", "pull"), (row["muscle_group"], row["category"]))
+        r = self.post("/api/save_exercise", {"name": "Bad", "rest_seconds": 60, "weight_type": "dumbbell",
+                                         "muscle_specific": "Inconnu"})
+        self.assertEqual(422, r.status_code)

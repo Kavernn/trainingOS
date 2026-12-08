@@ -8,7 +8,7 @@ workout_exercises_bp = Blueprint("workout_exercises", __name__)
 @workout_exercises_bp.route("/api/save_exercise", methods=["POST"])
 def api_save_exercise():
     import db as _db
-    from exercise_taxonomy import legacy_type, deduce_load_profile
+    from exercise_taxonomy import legacy_type, deduce_load_profile, deduce_group, deduce_category
     data = (request.get_json(silent=True) or {})
     name = data.get("name", "").strip()
 
@@ -30,14 +30,13 @@ def api_save_exercise():
         "bar_weight":        float(data.get("bar_weight", 0)),
         "default_scheme":    data.get("default_scheme", "3x8-12"),
         "muscles":           data.get("muscles", []),
-        "category":          data.get("category", ""),
+
         "level":             data.get("level", ""),
         "pattern":           data.get("pattern", ""),
         "tracking_type":     "time" if data.get("weight_type") == "endurance" and data.get("tracking_type", "reps") in ("reps", "time") else data.get("tracking_type", "reps"),
         "rest_seconds":      data.get("rest_seconds"),
         "tips":              data.get("tips") or None,
         # classification anatomique + fonctionnelle (migration 063)
-        "muscle_group":      data.get("muscle_group") or None,
         "muscle_specific":   data.get("muscle_specific") or None,
         "secondary_muscles": data.get("secondary_muscles") or [],
         "movement_pattern":  data.get("movement_pattern") or None,
@@ -51,6 +50,12 @@ def api_save_exercise():
         entry["type"] = legacy_type(data.get("weight_type"))
     except ValueError:
         return jsonify({"error": "Équipement inconnu"}), 422
+    # Groupe + catégorie déduits du muscle principal (C5, « muscle d'abord »), jamais lus dans la requête.
+    try:
+        entry["muscle_group"] = deduce_group(entry["muscle_specific"])
+        entry["category"] = deduce_category(entry["movement_pattern"], entry["tracking_type"], entry["muscle_specific"])
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 422
     # Badge déduit (C2), jamais lu dans la requête.
     try:
         entry["load_profile"] = deduce_load_profile(entry)

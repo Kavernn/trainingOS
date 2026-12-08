@@ -309,21 +309,24 @@ def _coef(v: float) -> str:
 
 def build_deduction(choices: dict) -> dict:
     """Textes déduits des choix du formulaire, sans écriture. errors = choix à corriger."""
-    from exercise_taxonomy import group_of, deduce_category, deduce_load_profile
+    from exercise_taxonomy import deduce_group, deduce_category, deduce_load_profile
     from muscle_workload_analytics import INDIRECT_SET_COEFFICIENT
     errors, items = [], []
     primary = choices.get("muscle_specific")
     secondary = [m for m in (choices.get("secondary_muscles") or []) if m and m != primary]
-    group = group_of(primary) if primary else None
+    group = cat = None
     if not primary:
         errors.append("Choisis le muscle principal")
-    elif not group:
-        errors.append(f"Muscle inconnu : {primary}")
+    else:
+        try:
+            group = deduce_group(primary)
+            cat = deduce_category(choices.get("movement_pattern"), choices.get("tracking_type"), primary)
+        except ValueError as e:
+            errors.append(str(e))
     if len(secondary) > SECONDARY_MAX:
         errors.append(f"{SECONDARY_MAX} muscles secondaires au maximum")
     if group:
         items.append({"label": "Groupe", "value": group})
-    cat = deduce_category(choices.get("movement_pattern"), choices.get("tracking_type"))
     if cat:
         items.append({"label": "Catégorie", "value": CATEGORY_LABELS[cat]})
     row = {k: choices.get(k) for k in ("tracking_type", "weight_type", "movement_pattern", "default_scheme")}

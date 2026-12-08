@@ -185,12 +185,18 @@ def effective_badge(name, row, active_schemes):
 
 # ── Classification déduite des choix du formulaire (C5) ─────────────────────────────
 
-_CATEGORY_BY_PATTERN = {
-    'push_horizontal': 'push', 'push_vertical': 'push', 'isolation_chest': 'push',
-    'pull_horizontal': 'pull', 'pull_vertical': 'pull', 'isolation_back': 'pull',
-    'squat': 'legs', 'hinge': 'legs', 'unilateral_leg': 'legs', 'press_machine': 'legs', 'isolation_leg': 'legs',
-    'core': 'core', 'rotation': 'core', 'cardio': 'cardio',
+# Régions (exercices de mobilité / cardio) → groupe stocké aujourd'hui (validé Vince 2026-12-08).
+_REGION_GROUP = {'Thoracique': 'Dos', 'Hanches': 'Hanches', 'Système cardiovasculaire': 'Autre'}
+# Catégorie « muscle d'abord » (validé Vince 2026-12-08). Épaules : par muscle précis.
+_CATEGORY_BY_GROUP = {
+    'Pectoraux': 'push', 'Triceps': 'push',
+    'Dos': 'pull', 'Trapèzes': 'pull', 'Biceps': 'pull', 'Avant-bras': 'pull',
+    'Quadriceps': 'legs', 'Ischio-jambiers': 'legs', 'Fessiers': 'legs', 'Mollets': 'legs', 'Hanches': 'legs',
+    'Core': 'core', 'Cou': '', 'Autre': '',
 }
+_SHOULDER_PULL = frozenset(('Deltoïde postérieur', 'Coiffe des rotateurs', 'Sous-épineux', 'Supra-épineux',
+                            'Sous-scapulaire', 'Petit rond'))
+_SHOULDER_PUSH = frozenset(('Deltoïde antérieur', 'Deltoïde médial', 'Deltoïdes', 'Épaules'))
 
 
 def group_of(muscle):
@@ -199,8 +205,26 @@ def group_of(muscle):
     return next((g for g, ms in GROUPS.items() if m in ms), None) if m else None
 
 
-def deduce_category(movement_pattern, tracking_type=None):
-    """Catégorie legacy (push/pull/legs/core/cardio/mobility) — ex-calcul iOS categoryFromMovementPattern."""
+def deduce_group(muscle_specific):
+    """Groupe déduit du muscle principal ; région → son groupe ; aucun muscle → « Autre ».
+    Muscle inconnu → ValueError (l'appelant renvoie 422)."""
+    if not muscle_specific:
+        return 'Autre'
+    group = group_of(muscle_specific) or _REGION_GROUP.get(muscle_specific)
+    if not group:
+        raise ValueError(f"Muscle inconnu : {muscle_specific}")
+    return group
+
+
+def deduce_category(movement_pattern, tracking_type, muscle_specific):
+    """Catégorie legacy, MUSCLE D'ABORD : mouvement cardio → cardio, mesure mobilité → mobility,
+    sinon groupe du muscle principal (Épaules : par muscle précis). ValueError si muscle inconnu."""
+    if movement_pattern == 'cardio':
+        return 'cardio'
     if tracking_type == 'mobility':
         return 'mobility'
-    return _CATEGORY_BY_PATTERN.get(movement_pattern, '')
+    group = deduce_group(muscle_specific)
+    if group == 'Épaules':
+        m = canonical_muscle(muscle_specific)
+        return 'pull' if m in _SHOULDER_PULL else 'push'
+    return _CATEGORY_BY_GROUP[group]
