@@ -137,6 +137,14 @@ class TestLoadProfileDeduced(_Base):
         self.assertEqual(422, r.status_code)
         self.assertNotIn("Odd Row", self.store["inventory"])
 
+    def test_timed_carry_is_endurance(self):
+        """Prescription chronométrée valide → endurance, jamais 422."""
+        r = self.post("/api/save_exercise", {"name": "Suitcase Carry", "weight_type": "dumbbell", "rest_seconds": 60,
+                                             "tracking_type": "carry", "movement_pattern": "carry",
+                                             "default_scheme": "3x30s"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        self.assertEqual("endurance", self.store["inventory"]["Suitcase Carry"]["load_profile"])
+
     def test_rule(self):
         from exercise_taxonomy import deduce_load_profile as d
         base = {"tracking_type": "reps", "weight_type": "barbell", "movement_pattern": "squat"}
@@ -151,6 +159,8 @@ class TestLoadProfileDeduced(_Base):
             ({"tracking_type": "plyo", "weight_type": "bodyweight", "default_scheme": "3x5"}, None),
             ({"tracking_type": "plyo", "weight_type": "endurance", "default_scheme": "4x5"}, None),
             ({"tracking_type": "plyo", "weight_type": "barbell", "default_scheme": "4x3"}, "compound_heavy"),
+            ({"tracking_type": "carry", "default_scheme": "3x30-45s"}, "endurance"),
+            ({"tracking_type": "reps", "default_scheme": "1x30min"}, "endurance"),
         ]
         for patch, want in cases:
             self.assertEqual(want, d({**base, **patch}), patch)
