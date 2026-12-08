@@ -35,7 +35,9 @@ class TestCatalogueList(_Base):
         d, by = self.get_catalogue()
         bench = by["Bench Press"]
         self.assertEqual(BENCH_ID, bench["id"])
-        self.assertEqual("Barre · Poussée horizontale · 4×5-7", bench["subtitle"])
+        # Prescription du badge effectif + séance (Upper A 4x5-7, Lower 3x8-10 → rep max le plus haut)
+        self.assertEqual("Barre · Poussée horizontale · 3×8-10 · Lower", bench["subtitle"])
+        self.assertEqual("Poids du corps · Squat / Quad · 3×5", by["Box Jump"]["subtitle"])  # hors programme : défaut
         # Badge EFFECTIF : programme actif Upper A 4x5-7 + Lower 3x8-10 → rep max le plus haut (8-10)
         # → Hypertrophie, alors que la colonne (défaut catalogue) vaut compound_heavy.
         self.assertEqual({"key": "compound_hypertrophy", "label": "Hypertrophie"}, bench["profile"])
@@ -101,11 +103,13 @@ class TestExerciseCard(_Base):
         self.assertEqual([None, "Old Bench"], [s["from_name"] for s in d["last_sessions"]])
         self.assertEqual("195 lb × 6, 185 lb × 6, 185 lb × 5", d["last_sessions"][0]["summary"])
         self.assertEqual("175 lb × 8, 8", d["last_sessions"][1]["summary"])
-        self.assertEqual([{"name": "Hiver 2027", "active": True, "sessions": ["Lower", "Upper A"]}], d["programs"])
+        self.assertEqual([{"name": "Hiver 2027", "active": True,
+                           "sessions": [{"name": "Lower", "prescription": "3×8-10"},
+                                        {"name": "Upper A", "prescription": "4×5-7"}]}], d["programs"])
         self.assertEqual(["DB Bench"], [a["name"] for a in d["alternatives"]])
         attrs = {a["label"]: a["value"] for a in d["attributes"]}
         self.assertEqual("Pectoraux — Pectoral moyen · secondaires : Triceps", attrs["Muscles"])
-        self.assertEqual("4×5-7 · repos 120 s", attrs["Prescription"])
+        self.assertEqual("3×8-10 · Lower · repos 120 s", attrs["Prescription"])
 
     def test_archived_replaced_redirects(self):
         r = self.card(self.old_id)

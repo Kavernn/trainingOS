@@ -161,13 +161,17 @@ def deduce_load_profile(row):
 # La colonne load_profile = badge par défaut du catalogue (deduce sur default_scheme).
 # Le badge EFFECTIF se calcule à la lecture sur la prescription du programme actif.
 
-def prescribed_scheme(name, default_scheme, active_schemes):
-    """Prescription réelle : séance(s) du programme actif (rep max le plus haut si plusieurs
-    séances), sinon default_scheme. active_schemes = {séance: {exercice: scheme}}."""
+def prescribed(name, default_scheme, active_schemes):
+    """(scheme, séance) de la prescription réelle : séance du programme actif (rep max le plus
+    haut si plusieurs séances), sinon (default_scheme, None). active_schemes = {séance: {exercice: scheme}}."""
     from utils import parse_scheme_strict
-    scs = [s[name] for s in (active_schemes or {}).values()
-           if name in s and parse_scheme_strict(s[name] or "")]
-    return max(scs, key=lambda sc: parse_scheme_strict(sc)[2]) if scs else default_scheme
+    found = [(s[name], session) for session, s in sorted((active_schemes or {}).items())
+             if name in s and parse_scheme_strict(s[name] or "")]
+    return max(found, key=lambda f: parse_scheme_strict(f[0])[2]) if found else (default_scheme, None)
+
+
+def prescribed_scheme(name, default_scheme, active_schemes):
+    return prescribed(name, default_scheme, active_schemes)[0]
 
 
 def effective_badge(name, row, active_schemes):

@@ -198,12 +198,13 @@ def api_exercise_picker():
         if row is None or row.get("deleted_at"):
             return jsonify({"error": "Exercice à remplacer introuvable"}), 404
         replace_name = row["name"]
+    from deload import active_program_session_schemes
     today = _now_mtl().date()
     logged_today = _db.get_logged_exercise_names(today.isoformat()) if context != "programme" else []
     usage = usage_by_name(catalogue, _db.get_replaced_exercises(), _db.get_exercise_usage_logs())
     return jsonify(build_picker(context, catalogue, usage, today, session_name=session_name,
                                 session_exercises=session_exercises, logged_today=logged_today,
-                                replace_name=replace_name))
+                                replace_name=replace_name, active=active_program_session_schemes() or {}))
 
 
 @workout_exercises_bp.route("/api/exercises/<exercise_id>", methods=["GET"])
@@ -226,20 +227,26 @@ def api_exercise_card(exercise_id):
     name = row["name"]
     replaced = [r for r in _db.get_replaced_exercises() if r.get("replaced_by") == exercise_id]
     logs = _db.get_exercise_logs_by_ids([exercise_id] + [r["id"] for r in replaced])
+    from catalogue_view import prescription
     active_id = _db.get_active_program_id()
-    programs = []
+    programs, active = [], {}
     for p in _db.get_all_programs():
         full = _db.get_full_program(p["id"])
         if full is None:
             return jsonify({"error": "Programme illisible"}), 503
-        sessions = sorted(s for s, d in full.items() if name in get_strength_exercises(d))
+        schemes = {s: get_strength_exercises(d) for s, d in full.items()}
+        if p["id"] == active_id:
+            active = schemes
+        # Chaque séance avec SA prescription (un exercice peut varier d'une séance à l'autre).
+        sessions = [{"name": s, "prescription": prescription(ex[name])}
+                    for s, ex in sorted(schemes.items()) if name in ex]
         if sessions:
             programs.append({"name": p.get("name"), "active": p["id"] == active_id, "sessions": sessions})
     programs.sort(key=lambda p: not p["active"])
     from deload import effective_load_profile
     card_row = catalogue.get(name, row)
     card_row = {**card_row, "load_profile": effective_load_profile(name, card_row.get("load_profile"))}
-    return jsonify(build_detail(name, card_row, replaced, logs, programs, catalogue))
+    return jsonify(build_detail(name, card_row, replaced, logs, programs, catalogue, active=active))
 
 
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])

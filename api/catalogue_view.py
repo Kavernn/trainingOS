@@ -41,17 +41,27 @@ def profile(row: dict) -> dict | None:
     return None
 
 
-def subtitle(row: dict) -> str:
+def prescription_text(name: str, row: dict, active: dict | None) -> str | None:
+    """Prescription utilisée par le badge effectif, avec sa séance (« 3×6-10 · Legs A ») ;
+    hors programme actif : default_scheme."""
+    from exercise_taxonomy import prescribed
+    scheme, session = prescribed(name, row.get("default_scheme"), active)
+    text = prescription(scheme)
+    return f"{text} · {session}" if text and session else text
+
+
+def subtitle(row: dict, name: str = "", active: dict | None = None) -> str:
     parts = [EQUIPMENT_LABELS.get(row.get("weight_type")), PATTERNS.get(row.get("movement_pattern")),
-             prescription(row.get("default_scheme"))]
+             prescription_text(name, row, active)]
     return " · ".join(p for p in parts if p)
 
 
-def catalogue_item(name: str, row: dict, aliases: list[str], active_sessions: list[str]) -> dict:
+def catalogue_item(name: str, row: dict, aliases: list[str], active_sessions: list[str],
+                   active: dict | None = None) -> dict:
     return {
         "id": row.get("id"), "name": name, "aliases": aliases,
         "muscle_group": row.get("muscle_group"), "equipment": row.get("weight_type"),
-        "movement": row.get("movement_pattern"), "subtitle": subtitle(row),
+        "movement": row.get("movement_pattern"), "subtitle": subtitle(row, name, active),
         "profile": profile(row), "active_sessions": active_sessions,
     }
 
@@ -72,7 +82,7 @@ def build_catalogue(exercises: dict, replaced: list[dict], active_program: dict 
     for session, exos in active_sessions.items():
         for ex in exos:
             sessions_of.setdefault(ex, []).append(session)
-    items = [catalogue_item(n, r, sorted(aliases[n]), sorted(sessions_of.get(n, [])))
+    items = [catalogue_item(n, r, sorted(aliases[n]), sorted(sessions_of.get(n, [])), active_sessions)
              for n, r in sorted(exercises.items(), key=lambda kv: kv[0].casefold())]
     used_groups = {r.get("muscle_group") for r in exercises.values()}
     used_eq = {r.get("weight_type") for r in exercises.values()}
@@ -162,12 +172,12 @@ def log_summary(kind: str, log: dict) -> str:
     return ", ".join(f"{_fmt(w or 0)} lb × {_fmt(r)}" for w, r in sets)
 
 
-def _attributes(row: dict) -> list[dict]:
+def _attributes(name: str, row: dict, active: dict | None) -> list[dict]:
     muscles = " — ".join(p for p in (row.get("muscle_group"), row.get("muscle_specific")) if p)
     secondary = row.get("secondary_muscles") or []
     if secondary:
         muscles += " · secondaires : " + ", ".join(secondary)
-    presc = prescription(row.get("default_scheme"))
+    presc = prescription_text(name, row, active)
     if presc and row.get("rest_seconds"):
         presc += f" · repos {row['rest_seconds']} s"
     prof = profile(row)
@@ -186,7 +196,7 @@ def alternative_names(name: str, row: dict, catalogue: dict) -> list[str]:
 
 
 def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
-                 programs: list[dict], catalogue: dict, last_n: int = 5) -> dict:
+                 programs: list[dict], catalogue: dict, last_n: int = 5, active: dict | None = None) -> dict:
     """replaced [{id, name}] fusionnés dans cette fiche ; logs [{exercise_id, date, weight, reps,
     sets_json}] plus récent d'abord ; programs [{name, active, sessions}] ; catalogue {nom: ligne}."""
     kind = performance_kind(row)
@@ -197,11 +207,11 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
     performance = ({"kind": kind, "label": label, "unit": unit,
                     "current": valued[0][1], "best": max(v for _, v in valued)}
                    if valued else {"kind": None, "label": None, "unit": None, "current": None, "best": None})
-    alternatives = [{"id": catalogue[n].get("id"), "name": n, "subtitle": subtitle(catalogue[n])}
+    alternatives = [{"id": catalogue[n].get("id"), "name": n, "subtitle": subtitle(catalogue[n], n, active)}
                     for n in alternative_names(name, row, catalogue)]
     merged_names = sorted(from_names.values())
     return {
-        "id": row.get("id"), "name": name, "attributes": _attributes(row), "programs": programs,
+        "id": row.get("id"), "name": name, "attributes": _attributes(name, row, active), "programs": programs,
         "merged": {"text": "Inclut l'historique de " + ", ".join(merged_names)} if merged_names else None,
         "performance": performance,
         "progression": [{"date": log["date"], "value": v} for log, v in reversed(valued)],
@@ -237,7 +247,7 @@ def usage_by_name(catalogue: dict, replaced: list[dict], logs: list[dict]) -> di
 
 def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_name: str | None = None,
                  session_exercises: list[str] = (), logged_today: list[str] = (),
-                 replace_name: str | None = None) -> dict:
+                 replace_name: str | None = None, active: dict | None = None) -> dict:
     """Sections : alternatives (remplacement, en tête), suggested (muscles précis de la séance cible,
     absente sans muscles cibles), recent (14 j, 8 max), all. Présents = lignes de la séance (programme)
     ou exercices loggés aujourd'hui (bonus / active) : marqués, jamais masqués."""
@@ -247,7 +257,7 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
 
     def item(n: str, reason: str | None = None) -> dict:
         r = catalogue[n]
-        return {"id": r.get("id"), "name": n, "subtitle": subtitle(r), "reason": reason, "present": n in present}
+        return {"id": r.get("id"), "name": n, "subtitle": subtitle(r, n, active), "reason": reason, "present": n in present}
 
     targets = Counter(catalogue[n].get("muscle_specific") for n in session_exercises if n in catalogue)
     muscles = [m for m, _ in targets.most_common() if m]
