@@ -651,12 +651,10 @@ extension APIService {
 
     // MARK: - Inventaire mutations
 
+    /// Création / modification du catalogue = STRUCTURE : POST direct + throw, jamais de file
+    /// hors ligne (un rejeu de création renverrait 409 après coup). 404/409/422 → serverError.
     func saveExercise(_ body: [String: Any]) async throws {
-        // Parité editSession/deleteSession/deleteHIIT : queuedOffline distinct
-        // d'un succès serveur.
-        if try await offlinePost(endpoint: "/api/save_exercise", payload: body) == nil {
-            throw APIError.queuedOffline
-        }
+        _ = try await postProgrammeDirect(endpoint: "/api/save_exercise", payload: body)
         CacheInvalidation.inventaireMutated.invalidate()
     }
 

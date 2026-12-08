@@ -81,7 +81,6 @@ struct CatalogueView: View {
     @State private var pendingDeletes: Set<String> = []  // names en vol
     @State private var queuedDeletes:  Set<String> = []  // names enfilés hors ligne
     @State private var isSavePending = false
-    @State private var isSaveQueued  = false
     @State private var loadError: String?
     @State private var pendingDelete: String?
     @State private var addToProgramTarget: InventoryItem?
@@ -247,9 +246,8 @@ struct CatalogueView: View {
         .onReceive(SyncManager.shared.$pendingCount) { count in
             // File vidée (succès OU rejet 4xx) : reload = état serveur réel,
             // les boutons désactivés redeviennent utilisables.
-            if count == 0 && (!queuedDeletes.isEmpty || isSaveQueued) {
+            if count == 0 && !queuedDeletes.isEmpty {
                 queuedDeletes.removeAll()
-                isSaveQueued = false
                 Task { await loadData() }
             }
         }
@@ -449,7 +447,7 @@ struct CatalogueView: View {
 
     @ViewBuilder
     private var mutationBanner: some View {
-        let total = queuedDeletes.count + (isSaveQueued ? 1 : 0)
+        let total = queuedDeletes.count
         if total > 0 {
             Text("\(total) mutation\(total > 1 ? "s" : "") en attente — hors ligne")
                 .font(.appCaption)
@@ -509,14 +507,11 @@ struct CatalogueView: View {
         }
         isSavePending = true
         mutationError = nil
-        isSaveQueued = false
         defer { isSavePending = false }
         do {
             try await APIService.shared.saveExercise(body)
             // Succès serveur : reload reflète l'état réel.
             await loadData()
-        } catch APIError.queuedOffline {
-            isSaveQueued = true
         } catch APIError.serverError(_, let msg) {
             mutationError = msg.isEmpty ? "Erreur serveur" : msg
         } catch {
