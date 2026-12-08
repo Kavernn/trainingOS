@@ -460,7 +460,7 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(ind.chart.series.count, 7)
         XCTAssertEqual(ind.stats.map(\.label), ["Ta normale", "Moyenne 7 j", "Jours sous ta normale (7 j)"])
         XCTAssertNotNil(ind.advice.value)
-        XCTAssertEqual(ind.drivers.value?.title, "Ce qui fait bouger ta HRV")
+        XCTAssertEqual(ind.drivers?.value?.title, "Ce qui fait bouger ta HRV")
 
         var broken = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(healthIndicatorJSON.utf8)) as? [String: Any])
         broken["drivers"] = ["error": "drivers_unavailable", "reason": "down"]
@@ -470,7 +470,7 @@ final class APIModelsTests: XCTestCase {
         let b = try APIService.decoder.decode(HealthIndicator.self,
                                               from: JSONSerialization.data(withJSONObject: broken))
         XCTAssertEqual(b.deltaText, "14 ms sous ta normale")
-        guard case .unavailable(let err, let reason) = b.drivers else { return XCTFail("drivers attendu en erreur") }
+        guard case .unavailable(let err, let reason)? = b.drivers else { return XCTFail("drivers attendu en erreur") }
         XCTAssertEqual(err, "drivers_unavailable"); XCTAssertEqual(reason, "down")
         XCTAssertNotNil(b.advice.value)                                // une panne n'efface pas le reste
     }
@@ -485,6 +485,12 @@ final class APIModelsTests: XCTestCase {
         XCTAssertEqual(items.count, 10)
         XCTAssertEqual(items.first?.side, "weighs")
         XCTAssertEqual(items.first?.text, "Ressenti 7/10, au-dessus de ta normale (2–5/10) : −4,8 pts")
+        XCTAssertNotNil(ind.drivers)                                      // payload d'avant : drivers présent
+        var noDrivers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(readinessIndicatorJSON.utf8)) as? [String: Any])
+        noDrivers.removeValue(forKey: "drivers")                          // serveur actuel (lot 6) : drivers absent
+        let r = try APIService.decoder.decode(HealthIndicator.self, from: JSONSerialization.data(withJSONObject: noDrivers))
+        XCTAssertNil(r.drivers)                                           // section masquée, pas « indisponible »
+        XCTAssertNotNil(r.components)
         let hrv = try APIService.decoder.decode(HealthIndicator.self, from: Data(healthIndicatorJSON.utf8))
         XCTAssertNil(hrv.components)
     }

@@ -950,7 +950,9 @@ struct HealthIndicatorView: View {
                             IndicatorComponentsCard(section: comps)
                         }
                         IndicatorAdviceCard(section: ind.advice)
-                        IndicatorDriversCard(section: ind.drivers)
+                        if let drivers = ind.drivers {
+                            IndicatorDriversCard(section: drivers)
+                        }
                     } else if state.isLoading {
                         AppLoadingView()
                     }

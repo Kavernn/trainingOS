@@ -515,7 +515,7 @@ struct DashboardView: View {
                 }
                 // Lot 6i : l'anneau ouvre l'écran Indicateur « readiness » (remplace la fiche Readiness Score).
                 .navigationDestination(isPresented: $showReadinessIndicator) {
-                    HealthIndicatorView(route: HealthIndicatorRoute(key: "readiness", name: "Readiness"))
+                    HealthIndicatorView(route: HealthIndicatorRoute(key: "readiness", name: "Récupération"))
                 }
                 .refreshable {
                     await vm.refreshFromUser()

@@ -314,7 +314,7 @@ struct HealthIndicator: Decodable {
     let chart: HealthIndicatorChart
     let stats: [HealthIndicatorStat]
     let advice: HealthSection<HealthIndicatorAdvice>
-    let drivers: HealthSection<HealthIndicatorDrivers>
+    let drivers: HealthSection<HealthIndicatorDrivers>?        // absent pour readiness (composants à la place)
     let components: HealthSection<HealthIndicatorComponents>?   // readiness seulement (lot 6i)
 
     private enum CodingKeys: String, CodingKey { case key, name, days, today, chart, stats, advice, drivers, components }
@@ -334,7 +334,7 @@ struct HealthIndicator: Decodable {
             (try? c.decode(HealthSection<T>.self, forKey: key)) ?? .unavailable(error: "missing_section", reason: nil)
         }
         advice = section(.advice)
-        drivers = section(.drivers)
+        drivers = c.contains(.drivers) ? section(.drivers) : nil
         components = c.contains(.components) ? section(.components) : nil
     }
 }
