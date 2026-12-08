@@ -35,6 +35,18 @@ def canonical_pattern(value, group=None):
         if group in ('Quadriceps','Ischio-jambiers','Fessiers','Mollets','Hanches'):return 'isolation_leg'
     return None
 
+_LEGACY_TYPE = {'cable_single': 'cable', 'endurance': 'bodyweight'}
+
+def legacy_type(weight_type):
+    """Seule déduction de la colonne legacy `type` (miroir de weightTypeToLegacy iOS).
+
+    weight_type est le champ d'équipement unique ; `type` n'est jamais saisi.
+    Valeur hors LOAD_TYPES → ValueError (l'appelant renvoie 422).
+    """
+    if weight_type not in LOAD_TYPES:
+        raise ValueError(f"weight_type inconnu : {weight_type!r}")
+    return _LEGACY_TYPE.get(weight_type, weight_type)
+
 def detailed_target(value):
     """Preserve unknowns visibly rather than silently dropping analytics rows."""
     return canonical_muscle(value) or canonical_group(value) or (value.strip() if isinstance(value,str) else None)

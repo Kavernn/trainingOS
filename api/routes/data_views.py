@@ -467,6 +467,8 @@ def api_programme_data():
     inventory_muscle_groups = {name: info["muscle_group"] for name, info in inv.items() if info.get("muscle_group")}
     inventory_muscles  = {name: info.get("muscles") or []             for name, info in inv.items()}
     inventory_patterns = {name: info.get("pattern") or ""             for name, info in inv.items()}
+    # C0a : id du catalogue (variante, modification par id). Exercice sans id = absent.
+    inventory_ids      = {name: info["id"] for name, info in inv.items() if info.get("id")}
     exercise_order     = {seance: list(exs.keys()) for seance, exs in flat_program.items()}
     # Lot 6 : séances et lignes d'exercice identifiées (édition par id, jamais par nom).
     # Ordre d'affichage = blocs par ordre puis lignes par ordre (comme flat_program).
@@ -507,6 +509,7 @@ def api_programme_data():
         "inventory_muscle_groups": inventory_muscle_groups,
         "inventory_muscles":   inventory_muscles,
         "inventory_patterns":  inventory_patterns,
+        "inventory_ids":       inventory_ids,
         "inventory_1rm":       inventory_1rm,
         "exercise_order":      exercise_order,
         # Valeurs propres par exercice de séance (repos, RIR cible, bonus — migration 111).

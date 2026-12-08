@@ -39,6 +39,10 @@ from db_exercises import (
     upsert_exercise,
     rename_exercise_table,
     delete_exercise_by_name,
+    get_exercise_row,
+    find_exercise_name_conflict,
+    insert_exercise,
+    update_exercise_by_id,
 )
 
 # ── Sessions & Exercise logs ──────────────────────────────────────────────────

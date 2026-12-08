@@ -217,6 +217,44 @@ def make_store():
         store["inventory"] = inv
         return data
 
+    # ── Accès par id (C0a) : store["inventory"] = actifs, store["archived_exercises"] = archivés
+    def _rows_with_ids():
+        for n, info in store.get("inventory", {}).items():
+            yield n, info, None
+        for n, info in store.get("archived_exercises", {}).items():
+            yield n, info, info.get("deleted_at") or "2026-01-01"
+
+    def get_exercise_row(exercise_id):
+        for n, info, deleted in _rows_with_ids():
+            if info.get("id") == exercise_id:
+                return {**info, "name": n, "deleted_at": deleted}
+        return None
+
+    def find_exercise_name_conflict(name):
+        key = name.strip().casefold()
+        for n, info, deleted in _rows_with_ids():
+            if n.strip().casefold() == key:
+                return {"id": info.get("id"), "name": n, "deleted_at": deleted}
+        return None
+
+    def insert_exercise(data):
+        import uuid as _uuid
+        if find_exercise_name_conflict(data["name"]):
+            raise RuntimeError("duplicate key value violates unique constraint exercises_name_key")
+        row = {k: v for k, v in data.items() if k != "name"}
+        row["id"] = str(_uuid.uuid4())
+        store.setdefault("inventory", {})[data["name"]] = row
+        return {**row, "name": data["name"]}
+
+    def update_exercise_by_id(exercise_id, fields):
+        inv = store.get("inventory", {})
+        old = next((n for n, info in inv.items() if info.get("id") == exercise_id), None)
+        if old is None:
+            return None
+        row = {**inv.pop(old), **{k: v for k, v in fields.items() if k != "name"}}
+        inv[fields.get("name", old)] = row
+        return {**row, "name": fields.get("name", old)}
+
     def rename_exercise_table(old_name, new_name):
         inv = store.get("inventory", {})
         if old_name in inv:
@@ -998,6 +1036,10 @@ def make_store():
         get_exercise_by_name=get_exercise_by_name,
         get_exercise_id=get_exercise_id,
         upsert_exercise=upsert_exercise,
+        get_exercise_row=get_exercise_row,
+        find_exercise_name_conflict=find_exercise_name_conflict,
+        insert_exercise=insert_exercise,
+        update_exercise_by_id=update_exercise_by_id,
         rename_exercise_table=rename_exercise_table,
         delete_exercise_by_name=delete_exercise_by_name,
         get_full_program=get_full_program,

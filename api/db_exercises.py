@@ -191,6 +191,42 @@ def upsert_exercise(data: dict) -> dict:
         return data
 
 
+# ── Accès par id (C0a) : aucune erreur avalée — une lecture/écriture ratée lève ──
+
+def get_exercise_row(exercise_id: str) -> Optional[dict]:
+    """Ligne complète (archivée comprise) ou None si l'id n'existe pas."""
+    resp = db_core._client.table("exercises").select("*").eq("id", exercise_id).limit(1).execute()
+    return resp.data[0] if resp.data else None
+
+
+def find_exercise_name_conflict(name: str) -> Optional[dict]:
+    """Ligne (active ou archivée) dont le nom est égal à `name`, casse ignorée.
+
+    UNIQUE(name) couvre aussi les archivés : un homonyme archivé bloque l'insertion.
+    """
+    # ponytail: scan des ~170 noms en Python (pas d'ilike à échapper) ; index si le catalogue grossit
+    resp = db_core._client.table("exercises").select("id, name, deleted_at").execute()
+    if resp.data is None:
+        raise RuntimeError("Catalogue illisible")
+    key = name.strip().casefold()
+    return next((r for r in resp.data if (r.get("name") or "").strip().casefold() == key), None)
+
+
+def insert_exercise(data: dict) -> dict:
+    """Insertion stricte (jamais d'upsert). Lève si la base ne renvoie pas la ligne."""
+    resp = db_core._client.table("exercises").insert(data).execute()
+    if not resp.data:
+        raise RuntimeError(f"Insertion de l'exercice {data.get('name')!r} sans ligne renvoyée")
+    return resp.data[0]
+
+
+def update_exercise_by_id(exercise_id: str, fields: dict) -> Optional[dict]:
+    """Met à jour un exercice ACTIF par id. None si aucun actif ne porte cet id."""
+    resp = (db_core._client.table("exercises").update(fields)
+            .eq("id", exercise_id).is_("deleted_at", "null").execute())
+    return resp.data[0] if resp.data else None
+
+
 def rename_exercise_table(old_name: str, new_name: str) -> bool:
     """Rename an exercise in the exercises table. Returns True on success."""
     if db_core._client is None or db_core.MODE == "OFFLINE":

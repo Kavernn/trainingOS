@@ -49,6 +49,26 @@ def api_save_exercise():
         "alternate_name":    data.get("alternate_name") or None,
     }
 
+    exercise_id = data.get("id")
+    if exercise_id:
+        # Modification par id (C0a) : jamais par le nom. `type` legacy déduit de weight_type,
+        # jamais lu dans la requête. Les lignes de programme suivent (jointure par id).
+        from exercise_taxonomy import legacy_type
+        try:
+            entry["type"] = legacy_type(data.get("weight_type"))
+        except ValueError:
+            return jsonify({"error": "Équipement inconnu"}), 422
+        import db as _db
+        current = _db.get_exercise_row(exercise_id) if _is_uuid(exercise_id) else None
+        if not current or current.get("deleted_at"):
+            return jsonify({"error": "Exercice introuvable"}), 404
+        conflict = _db.find_exercise_name_conflict(name)
+        if conflict and conflict["id"] != exercise_id:
+            return _name_taken(conflict)
+        if _db.update_exercise_by_id(exercise_id, {**entry, "name": name}) is None:
+            return jsonify({"error": "Exercice introuvable"}), 404
+        return jsonify({"success": True})
+
     if original_name and original_name != name:
         rename_inventory_exercise(original_name, name, entry)
         import db as _db
@@ -75,6 +95,58 @@ def api_save_exercise():
         add_exercise(name, entry)
 
     return jsonify({"success": True})
+
+
+def _is_uuid(value) -> bool:
+    import uuid
+    try:
+        uuid.UUID(str(value))
+        return True
+    except ValueError:
+        return False
+
+
+def _name_taken(conflict: dict):
+    if conflict.get("deleted_at"):
+        return jsonify({"error": f"Un exercice archivé porte déjà ce nom ({conflict['name']})"}), 409
+    return jsonify({"error": "Un exercice porte déjà ce nom"}), 409
+
+
+# Classification copiée de la source. load_profile exclu (déduit en C2) ; `type` déduit
+# de l'équipement choisi ; category / pattern / muscles legacy copiés tant que leurs
+# lecteurs ne sont pas migrés (C2), sinon la variante disparaîtrait des filtres.
+_VARIANT_COPIED = ("muscle_group", "muscle_specific", "secondary_muscles", "movement_pattern",
+                   "tracking_type", "rest_seconds", "default_scheme",
+                   "category", "pattern", "muscles")
+
+
+@workout_exercises_bp.route("/api/exercises/<exercise_id>/variant", methods=["POST"])
+def api_create_variant(exercise_id):
+    """Crée une variante d'un exercice actif : { name, equipment } (equipment = weight_type).
+
+    Insertion stricte : 404 source absente ou archivée, 409 nom pris, 422 équipement inconnu.
+    """
+    import db as _db
+    from exercise_taxonomy import legacy_type
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Nom manquant"}), 400
+    weight_type = data.get("equipment")
+    try:
+        type_ = legacy_type(weight_type)
+    except ValueError:
+        return jsonify({"error": "Équipement inconnu"}), 422
+    source = _db.get_exercise_row(exercise_id) if _is_uuid(exercise_id) else None
+    if not source or source.get("deleted_at"):
+        return jsonify({"error": "Exercice source introuvable"}), 404
+    conflict = _db.find_exercise_name_conflict(name)
+    if conflict:
+        return _name_taken(conflict)
+    row = {k: source.get(k) for k in _VARIANT_COPIED if source.get(k) is not None}
+    row.update(name=name, weight_type=weight_type, type=type_)
+    created = _db.insert_exercise(row)
+    return jsonify({"success": True, "id": created.get("id"), "name": created.get("name")}), 201
 
 
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])
