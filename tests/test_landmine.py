@@ -5,10 +5,15 @@ from conftest import BaseRouteTest
 
 class TestLandmine(BaseRouteTest):
     def test_catalog_create_and_edit_preserve_load_configuration(self):
+        ex_id = None   # 1er tour = création stricte ; ensuite modification par id (C0c)
         for bar in (45, 35, 0):
-            r = self.post('/api/save_exercise', dict(rest_seconds=90, name='Meadows Row', type='landmine',
-                weight_type='landmine', bar_weight=bar, default_scheme='3x8', load_profile='compound_hypertrophy'))
+            body = dict(rest_seconds=90, name='Meadows Row', weight_type='landmine', bar_weight=bar,
+                        default_scheme='3x8', load_profile='compound_hypertrophy')
+            if ex_id:
+                body['id'] = ex_id
+            r = self.post('/api/save_exercise', body)
             self.assertEqual(r.status_code, 200)
+            ex_id = ex_id or self.json(r)['id']
             entry = self.store['inventory']['Meadows Row']
             self.assertEqual(entry['type'], 'landmine')
             self.assertEqual(entry['weight_type'], 'landmine')
