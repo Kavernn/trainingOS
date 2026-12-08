@@ -7,17 +7,17 @@ workout_exercises_bp = Blueprint("workout_exercises", __name__)
 
 @workout_exercises_bp.route("/api/save_exercise", methods=["POST"])
 def api_save_exercise():
-    from inventory import load_inventory, add_exercise, rename_inventory_exercise
-    from planner import load_program, save_program
-    from blocks import get_strength_exercises, find_blocks_containing
-    data          = (request.get_json(silent=True) or {})
-    original_name = data.get("original_name", "").strip()
-    name          = data.get("name", "").strip()
+    import db as _db
+    from exercise_taxonomy import legacy_type
+    data = (request.get_json(silent=True) or {})
+    name = data.get("name", "").strip()
 
     if not name:
         return jsonify({"error": "Nom manquant"}), 400
-
-    inv = load_inventory() or {}
+    # C0c : renommage par nom retiré. Un ancien envoi (file hors ligne d'une build < C0b)
+    # échoue fort au lieu de créer un doublon sous le nouveau nom.
+    if "original_name" in data:
+        return jsonify({"error": "Modification par nom retirée : recharge le catalogue"}), 400
 
     # Règle build 3 : aucun exercice de la bibliothèque sans repos (création comme édition ;
     # un null effacerait le repos existant). 0 = « pas de repos » explicite (protocole, cardio).
@@ -27,7 +27,6 @@ def api_save_exercise():
 
     raw_load_profile = data.get("load_profile")
     entry = {
-        "type":              data.get("type", "machine"),
         "increment":         float(data.get("increment", 5)),
         "bar_weight":        float(data.get("bar_weight", 0)),
         "default_scheme":    data.get("default_scheme", "3x8-12"),
@@ -49,52 +48,32 @@ def api_save_exercise():
         "alternate_name":    data.get("alternate_name") or None,
     }
 
+    # `type` legacy déduit de weight_type, jamais lu dans la requête.
+    try:
+        entry["type"] = legacy_type(data.get("weight_type"))
+    except ValueError:
+        return jsonify({"error": "Équipement inconnu"}), 422
+    conflict = _db.find_exercise_name_conflict(name)
+
     exercise_id = data.get("id")
     if exercise_id:
-        # Modification par id (C0a) : jamais par le nom. `type` legacy déduit de weight_type,
-        # jamais lu dans la requête. Les lignes de programme suivent (jointure par id).
-        from exercise_taxonomy import legacy_type
-        try:
-            entry["type"] = legacy_type(data.get("weight_type"))
-        except ValueError:
-            return jsonify({"error": "Équipement inconnu"}), 422
-        import db as _db
+        # Modification par id (C0a) : jamais par le nom. Les lignes de programme suivent
+        # (jointure par id).
         current = _db.get_exercise_row(exercise_id) if _is_uuid(exercise_id) else None
         if not current or current.get("deleted_at"):
             return jsonify({"error": "Exercice introuvable"}), 404
-        conflict = _db.find_exercise_name_conflict(name)
         if conflict and conflict["id"] != exercise_id:
             return _name_taken(conflict)
         if _db.update_exercise_by_id(exercise_id, {**entry, "name": name}) is None:
             return jsonify({"error": "Exercice introuvable"}), 404
         return jsonify({"success": True})
 
-    if original_name and original_name != name:
-        rename_inventory_exercise(original_name, name, entry)
-        import db as _db
-        program = _db.get_full_program()
-        if program is not None:
-            # Dossier PERSISTANCE v3 : renomme dans TOUS les REPS_BLOCKS où
-            # l'exo apparaît, pas seulement "strength" (bug v4).
-            modified = {}
-            for sname, sdef in program.items():
-                matched = find_blocks_containing(sdef.get("blocks", []), original_name)
-                if not matched:
-                    continue
-                for block in matched:
-                    exos = block.get("exercises") or {}
-                    block["exercises"] = {
-                        (name if n == original_name else n): s for n, s in exos.items()
-                    }
-                modified[sname] = sdef
-            if modified:
-                save_program(modified)
-    else:
-        # La bibliothèque fournit des valeurs PAR DÉFAUT : modifier un exercice ne réécrit
-        # jamais un programme existant (chaque exercice de séance garde son scheme).
-        add_exercise(name, entry)
-
-    return jsonify({"success": True})
+    # Création stricte (C0c) : jamais d'upsert sur le nom. La bibliothèque fournit des
+    # valeurs PAR DÉFAUT ; aucun programme n'est réécrit.
+    if conflict:
+        return _name_taken(conflict)
+    created = _db.insert_exercise({**entry, "name": name})
+    return jsonify({"success": True, "id": created.get("id")})
 
 
 def _is_uuid(value) -> bool:

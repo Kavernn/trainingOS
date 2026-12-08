@@ -3,7 +3,7 @@ Tests: inventory and exercise CRUD routes.
 Also verifies the P1/P2 audit fixes (rename propagation, delete cleanup).
 
 Routes covered:
-  POST /api/save_exercise  (create, update, rename)
+  POST /api/save_exercise  (création stricte ; modification par id : test_exercise_variant_and_id)
   POST /api/delete_exercise
 """
 import sys, os
@@ -15,107 +15,55 @@ from conftest import BaseRouteTest
 # ── /api/save_exercise ────────────────────────────────────────────────────────
 
 class TestSaveExerciseCreate(BaseRouteTest):
+    """C0c : création stricte — jamais d'upsert sur le nom ; `type` déduit de weight_type."""
 
     def test_create_new_exercise(self):
-        r = self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "name": "Dumbbell Curl",
-            "type": "dumbbell",
-            "increment": 2.5,
+        r = self.post("/api/save_exercise", {"rest_seconds": 90,
+            "name": "Dumbbell Curl", "weight_type": "dumbbell", "increment": 2.5,
             "default_scheme": "3x10-12",
         })
         self.assertEqual(200, r.status_code)
         self.assertIn("Dumbbell Curl", self.store["inventory"])
+        self.assertEqual(self.json(r)["id"], self.store["inventory"]["Dumbbell Curl"]["id"])
 
-    def test_created_exercise_has_correct_type(self):
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "name": "Dumbbell Curl", "type": "dumbbell", "increment": 2.5,
+    def test_type_derived_never_read(self):
+        self.post("/api/save_exercise", {"rest_seconds": 90,
+            "name": "Rope Curl", "weight_type": "cable_single", "type": "machine",
         })
-        self.assertEqual("dumbbell", self.store["inventory"]["Dumbbell Curl"]["type"])
-
-    def test_create_returns_success(self):
-        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "Push-up", "type": "bodyweight"})
-        self.assertTrue(self.json(r).get("success"))
+        self.assertEqual("cable", self.store["inventory"]["Rope Curl"]["type"])
 
     def test_missing_name_returns_400(self):
-        r = self.post("/api/save_exercise", {"rest_seconds": 90, "type": "machine"})
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "weight_type": "machine"})
         self.assertEqual(400, r.status_code)
 
+    def test_unknown_or_missing_weight_type_422(self):
+        for wt in (None, "Haltères", "cable"):
+            r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "X Move", "weight_type": wt})
+            self.assertEqual(422, r.status_code, wt)
+        self.assertNotIn("X Move", self.store["inventory"])
 
-class TestSaveExerciseUpdate(BaseRouteTest):
-
-    def test_update_existing_exercise_type(self):
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "name": "Cable Fly", "type": "cable", "increment": 5,
-            "default_scheme": "3x15",
+    def test_existing_name_409_any_case_original_intact(self):
+        before = dict(self.store["inventory"]["Bench Press"])
+        r = self.post("/api/save_exercise", {"rest_seconds": 30,
+            "name": "bench press", "weight_type": "machine", "default_scheme": "9x9",
         })
-        self.assertEqual("cable", self.store["inventory"]["Cable Fly"]["type"])
+        self.assertEqual(409, r.status_code)
+        self.assertEqual("Un exercice porte déjà ce nom", self.json(r)["error"])
+        self.assertEqual(before, self.store["inventory"]["Bench Press"])
 
-    def test_update_default_scheme(self):
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "name": "Cable Fly", "type": "cable", "default_scheme": "4x12",
-        })
-        self.assertEqual("4x12", self.store["inventory"]["Cable Fly"]["default_scheme"])
+    def test_archived_name_409(self):
+        self.store["archived_exercises"] = {"Old Press": {"id": "a1", "deleted_at": "2026-11-01"}}
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "name": "old press", "weight_type": "barbell"})
+        self.assertEqual(409, r.status_code)
+        self.assertIn("archivé", self.json(r)["error"])
 
-
-class TestSaveExerciseRename(BaseRouteTest):
-    """P1 fix: rename must propagate to program using block-format traversal."""
-
-    def test_rename_updates_inventory_key(self):
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "original_name": "Bench Press",
-            "name": "Barbell Bench Press",
-            "type": "barbell",
-        })
-        self.assertIn("Barbell Bench Press", self.store["inventory"])
-        self.assertNotIn("Bench Press", self.store["inventory"])
-
-    def test_rename_propagates_to_program_strength_block(self):
-        """P1: rename from Inventaire must update exercise in program sessions."""
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "original_name": "Bench Press",
-            "name": "Barbell Bench Press",
-            "type": "barbell",
-        })
-        # Bench Press was in Upper A strength block — should now be Barbell Bench Press
-        strength = next(
-            b for b in self.store["program"]["Upper A"]["blocks"]
-            if b["type"] == "strength"
-        )
-        self.assertIn("Barbell Bench Press", strength["exercises"])
-        self.assertNotIn("Bench Press", strength["exercises"])
-
-    def test_rename_preserves_scheme_in_program(self):
-        old_scheme = next(
-            b for b in self.store["program"]["Upper A"]["blocks"]
-            if b["type"] == "strength"
-        )["exercises"]["Bench Press"]
-
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "original_name": "Bench Press",
-            "name": "Barbell Bench Press",
-            "type": "barbell",
-        })
-        strength = next(
-            b for b in self.store["program"]["Upper A"]["blocks"]
-            if b["type"] == "strength"
-        )
-        self.assertEqual(old_scheme, strength["exercises"]["Barbell Bench Press"])
-
-    def test_rename_preserves_other_exercises_in_session(self):
-        self.post("/api/save_exercise", {"rest_seconds": 90, 
-            "original_name": "Bench Press",
-            "name": "Barbell Bench Press",
-            "type": "barbell",
-        })
-        strength = next(
-            b for b in self.store["program"]["Upper A"]["blocks"]
-            if b["type"] == "strength"
-        )
-        self.assertIn("Barbell Row", strength["exercises"])
-        self.assertIn("Overhead Press", strength["exercises"])
-
-
-# ── /api/delete_exercise ─────────────────────────────────────────────────────
+    def test_original_name_rejected_nothing_created(self):
+        """Ancien envoi par nom (file hors ligne < C0b) : échec fort, ni renommage ni doublon."""
+        before = dict(self.store["inventory"])
+        r = self.post("/api/save_exercise", {"rest_seconds": 90, "original_name": "Bench Press",
+                                             "name": "Barbell Bench Press", "weight_type": "barbell"})
+        self.assertEqual(400, r.status_code)
+        self.assertEqual(before, self.store["inventory"])
 
 class TestDeleteExercise(BaseRouteTest):
 

@@ -158,7 +158,9 @@ class TestProgrammeMetaRoutes(BaseRouteTest):
 class TestLibraryNeverRewritesProgram(BaseRouteTest):
     def test_library_scheme_edit_leaves_programs_untouched(self):
         before = dict(self.store["program"]["Upper A"]["blocks"][0]["exercises"])
-        r = self.post("/api/save_exercise", {"name": "Bench Press", "type": "barbell",
+        self.store["inventory"]["Bench Press"]["id"] = "11111111-1111-4111-8111-111111111111"
+        r = self.post("/api/save_exercise", {"id": "11111111-1111-4111-8111-111111111111",
+                                             "name": "Bench Press", "weight_type": "barbell",
                                              "default_scheme": "5x5", "rest_seconds": 120})
         self.assertEqual(200, r.status_code)
         self.assertEqual("5x5", self.store["inventory"]["Bench Press"]["default_scheme"])
@@ -166,7 +168,7 @@ class TestLibraryNeverRewritesProgram(BaseRouteTest):
 
     def test_library_exercise_never_without_rest(self):
         for rest in (None, -1, "90", True):
-            body = {"name": "Z-Move", "type": "machine"}
+            body = {"name": "Z-Move", "weight_type": "machine"}
             if rest is not None:
                 body["rest_seconds"] = rest
             self.assertEqual(400, self.post("/api/save_exercise", body).status_code, rest)
@@ -176,7 +178,7 @@ class TestLibraryNeverRewritesProgram(BaseRouteTest):
 class TestZeroRestMeansNoRest(BaseRouteTest):
     """Décision A (2026-11-24) : 0 = « pas de repos » explicite ; seul le vide est refusé."""
     def test_library_accepts_zero_rest(self):
-        r = self.post("/api/save_exercise", {"name": "Zone-2", "type": "machine", "rest_seconds": 0})
+        r = self.post("/api/save_exercise", {"name": "Zone-2", "weight_type": "machine", "rest_seconds": 0})
         self.assertEqual(200, r.status_code)
         self.assertEqual(0, self.store["inventory"]["Zone-2"]["rest_seconds"])
 
