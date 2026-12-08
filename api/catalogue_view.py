@@ -87,3 +87,123 @@ def build_catalogue(exercises: dict, replaced: list[dict], active_program: dict 
         },
         "exercises": items,
     }
+
+
+# ── Fiche (C3b) ─────────────────────────────────────────────────────────────
+
+_TIMED_TRACKING = frozenset(("time", "mobility", "protocol", "cardio", "interval"))
+_UNLOADED_EQUIPMENT = frozenset(("bodyweight", "endurance"))
+_PERF = {
+    "e1rm": ("e1RM estimé", "lb"), "best_load": ("Meilleure charge", "lb"),
+    "best_duration": ("Meilleure durée", "s"), "best_reps": ("Meilleures reps", "reps"),
+}
+
+
+def performance_kind(row: dict) -> str:
+    """e1rm (reps + charge) | best_load (explosif chargé, carry, durée chargée) |
+    best_duration (durée sans charge) | best_reps (poids du corps en reps)."""
+    import re
+    loaded = row.get("weight_type") not in _UNLOADED_EQUIPMENT
+    tracking = row.get("tracking_type")
+    timed = tracking in _TIMED_TRACKING or bool(
+        re.fullmatch(r"\d+x\d+(?:-\d+)?\s*(?:s|sec|min)", (row.get("default_scheme") or "").strip()))
+    if timed:
+        return "best_load" if loaded else "best_duration"
+    if tracking in ("plyo", "carry"):
+        return "best_load" if loaded else "best_reps"
+    return "e1rm" if loaded else "best_reps"
+
+
+def _num(v) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def log_sets(log: dict) -> list[tuple[float | None, float | None]]:
+    """[(charge, reps|secondes)] par série. sets_json d'abord ; sinon colonnes weight/reps
+    (weight peut y être une moyenne : seule source restante pour ces anciens logs)."""
+    import json
+    raw = log.get("sets_json")
+    sets = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or [])
+    if isinstance(sets, list) and sets:
+        return [(_num(s.get("weight")), _num(s.get("reps"))) for s in sets if isinstance(s, dict)]
+    w = _num(log.get("weight"))
+    return [(w, _num(r)) for r in str(log.get("reps") or "").split(",") if r.strip()]
+
+
+def log_value(kind: str, log: dict) -> float | None:
+    """Valeur de la séance pour la mesure ; None si la séance ne la renseigne pas."""
+    sets = log_sets(log)
+    if kind == "e1rm":
+        from progression import estimate_1rm
+        vals = [estimate_1rm(w, str(int(r))) for w, r in sets if w and w > 0 and r and r > 0]
+        vals = [v for v in vals if v]
+    elif kind == "best_load":
+        vals = [w for w, _ in sets if w and w > 0]
+    else:  # best_duration / best_reps : la colonne reps porte les secondes en durée
+        vals = [r for _, r in sets if r and r > 0]
+    return max(vals) if vals else None
+
+
+def _fmt(v: float) -> str:
+    return f"{v:g}"
+
+
+def log_summary(kind: str, log: dict) -> str:
+    sets = [(w, r) for w, r in log_sets(log) if r]
+    if kind == "best_duration":
+        return ", ".join(f"{_fmt(r)} s" for _, r in sets)
+    if kind == "best_reps":
+        return ", ".join(_fmt(r) for _, r in sets) + " reps"
+    weights = {w for w, _ in sets}
+    if len(weights) == 1 and next(iter(weights)):
+        return f"{_fmt(next(iter(weights)))} lb × " + ", ".join(_fmt(r) for _, r in sets)
+    return ", ".join(f"{_fmt(w or 0)} lb × {_fmt(r)}" for w, r in sets)
+
+
+def _attributes(row: dict) -> list[dict]:
+    muscles = " — ".join(p for p in (row.get("muscle_group"), row.get("muscle_specific")) if p)
+    secondary = row.get("secondary_muscles") or []
+    if secondary:
+        muscles += " · secondaires : " + ", ".join(secondary)
+    presc = prescription(row.get("default_scheme"))
+    if presc and row.get("rest_seconds"):
+        presc += f" · repos {row['rest_seconds']} s"
+    prof = profile(row)
+    attrs = [("Muscles", muscles), ("Mouvement", PATTERNS.get(row.get("movement_pattern"))),
+             ("Équipement", EQUIPMENT_LABELS.get(row.get("weight_type"))), ("Prescription", presc),
+             ("Profil", prof and prof["label"])]
+    return [{"label": k, "value": v} for k, v in attrs if v]
+
+
+def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
+                 programs: list[dict], catalogue: dict, last_n: int = 5) -> dict:
+    """replaced [{id, name}] fusionnés dans cette fiche ; logs [{exercise_id, date, weight, reps,
+    sets_json}] plus récent d'abord ; programs [{name, active, sessions}] ; catalogue {nom: ligne}."""
+    kind = performance_kind(row)
+    from_names = {r["id"]: r["name"] for r in replaced}
+    points = [(log, log_value(kind, log)) for log in logs]
+    valued = [(log, v) for log, v in points if v is not None]
+    label, unit = _PERF[kind]
+    performance = ({"kind": kind, "label": label, "unit": unit,
+                    "current": valued[0][1], "best": max(v for _, v in valued)}
+                   if valued else {"kind": None, "label": None, "unit": None, "current": None, "best": None})
+    key = row.get("muscle_specific") or row.get("muscle_group")
+    alternatives = [
+        {"id": r.get("id"), "name": n, "subtitle": subtitle(r)}
+        for n, r in sorted(catalogue.items(), key=lambda kv: kv[0].casefold())
+        if n != name and r.get("movement_pattern") == row.get("movement_pattern")
+        and key and (r.get("muscle_specific") or r.get("muscle_group")) == key
+    ]
+    merged_names = sorted(from_names.values())
+    return {
+        "id": row.get("id"), "name": name, "attributes": _attributes(row), "programs": programs,
+        "merged": {"text": "Inclut l'historique de " + ", ".join(merged_names)} if merged_names else None,
+        "performance": performance,
+        "progression": [{"date": log["date"], "value": v} for log, v in reversed(valued)],
+        "last_sessions": [{"date": log["date"], "summary": log_summary(kind, log),
+                           "from_name": from_names.get(log.get("exercise_id"))} for log in logs[:last_n]],
+        "alternatives": alternatives,
+    }

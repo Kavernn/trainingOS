@@ -41,6 +41,7 @@ from db_exercises import (
     delete_exercise_by_name,
     get_exercise_row,
     get_replaced_exercises,
+    get_exercise_logs_by_ids,
     find_exercise_name_conflict,
     insert_exercise,
     update_exercise_by_id,

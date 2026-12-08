@@ -157,6 +157,39 @@ def api_catalogue():
     return jsonify(build_catalogue(exercises, _db.get_replaced_exercises(), active_program, active_sessions))
 
 
+@workout_exercises_bp.route("/api/exercises/<exercise_id>", methods=["GET"])
+def api_exercise_card(exercise_id):
+    """Fiche du Catalogue (C3b). Archivé remplacé → {redirect_id} ; archivé seul / inconnu → 404.
+    Historique = l'exercice + ceux qu'il remplace (migration 121)."""
+    import db as _db
+    from catalogue_view import build_detail
+    from blocks import get_strength_exercises
+    row = _db.get_exercise_row(exercise_id)
+    if row is None:
+        return jsonify({"error": "Exercice introuvable"}), 404
+    if row.get("deleted_at"):
+        if row.get("replaced_by"):
+            return jsonify({"redirect_id": row["replaced_by"]})
+        return jsonify({"error": "Exercice archivé"}), 404
+    catalogue = _db.get_exercises()
+    if catalogue is None:
+        return jsonify({"error": "Catalogue indisponible"}), 503
+    name = row["name"]
+    replaced = [r for r in _db.get_replaced_exercises() if r.get("replaced_by") == exercise_id]
+    logs = _db.get_exercise_logs_by_ids([exercise_id] + [r["id"] for r in replaced])
+    active_id = _db.get_active_program_id()
+    programs = []
+    for p in _db.get_all_programs():
+        full = _db.get_full_program(p["id"])
+        if full is None:
+            return jsonify({"error": "Programme illisible"}), 503
+        sessions = sorted(s for s, d in full.items() if name in get_strength_exercises(d))
+        if sessions:
+            programs.append({"name": p.get("name"), "active": p["id"] == active_id, "sessions": sessions})
+    programs.sort(key=lambda p: not p["active"])
+    return jsonify(build_detail(name, catalogue.get(name, row), replaced, logs, programs, catalogue))
+
+
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])
 def api_normalize_schemes():
     import db as _db

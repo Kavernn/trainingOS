@@ -60,3 +60,85 @@ class TestCatalogueList(_Base):
     def test_unreadable_catalogue_503(self):
         with patch.object(sys.modules["db"], "get_exercises", return_value=None):
             self.assertEqual(503, self.get("/api/catalogue").status_code)
+
+
+
+
+class TestExerciseCard(_Base):
+    def setUp(self):
+        super().setUp()
+        old_id = self.store["archived_exercises"]["Old Bench"]["id"]
+        self.old_id = old_id
+        self.store["archived_exercises"]["Gone"] = {"id": "gone-id", "deleted_at": "2026-12-01"}
+        self.store["inventory"]["Bench Press"].update(muscle_specific="Pectoral moyen",
+                                                      secondary_muscles=["Triceps"], rest_seconds=120)
+        self.store["inventory"]["DB Bench"] = {"id": "db-id", "weight_type": "dumbbell", "movement_pattern": "push_horizontal",
+                                               "muscle_group": "Pectoraux", "muscle_specific": "Pectoral moyen",
+                                               "default_scheme": "3x8-12", "tracking_type": "reps"}
+        self.store["exercise_logs_by_id"] = [
+            {"exercise_id": BENCH_ID, "date": "2026-12-01", "weight": 188.3, "reps": "6,6,5",
+             "sets_json": '[{"weight": 195, "reps": "6"}, {"weight": 185, "reps": "6"}, {"weight": 185, "reps": "5"}]'},
+            {"exercise_id": old_id, "date": "2026-06-01", "weight": 175.0, "reps": "8,8", "sets_json": "[]"},
+        ]
+
+    def card(self, ex_id):
+        with patch.object(sys.modules["db"], "get_all_programs",
+                          return_value=[{"id": "test-program-id", "name": "Hiver 2027"}]):
+            return self.get(f"/api/exercises/{ex_id}")
+
+    def test_card_e1rm_with_merged_history(self):
+        r = self.card(BENCH_ID)
+        self.assertEqual(200, r.status_code, self.json(r))
+        d = self.json(r)
+        perf = d["performance"]
+        self.assertEqual("e1rm", perf["kind"])
+        self.assertEqual(234.0, perf["current"])                 # 195 × (1 + 6/30), série réelle (pas la moyenne)
+        self.assertEqual(234.0, perf["best"])
+        self.assertEqual(["2026-06-01", "2026-12-01"], [p["date"] for p in d["progression"]])
+        self.assertEqual({"text": "Inclut l'historique de Old Bench"}, d["merged"])
+        self.assertEqual([None, "Old Bench"], [s["from_name"] for s in d["last_sessions"]])
+        self.assertEqual("195 lb × 6, 185 lb × 6, 185 lb × 5", d["last_sessions"][0]["summary"])
+        self.assertEqual("175 lb × 8, 8", d["last_sessions"][1]["summary"])
+        self.assertEqual([{"name": "Hiver 2027", "active": True, "sessions": ["Lower", "Upper A"]}], d["programs"])
+        self.assertEqual(["DB Bench"], [a["name"] for a in d["alternatives"]])
+        attrs = {a["label"]: a["value"] for a in d["attributes"]}
+        self.assertEqual("Pectoraux — Pectoral moyen · secondaires : Triceps", attrs["Muscles"])
+        self.assertEqual("4×5-7 · repos 120 s", attrs["Prescription"])
+
+    def test_archived_replaced_redirects(self):
+        r = self.card(self.old_id)
+        self.assertEqual(200, r.status_code)
+        self.assertEqual({"redirect_id": BENCH_ID}, self.json(r))
+
+    def test_archived_alone_and_unknown_404(self):
+        self.assertEqual(404, self.card("gone-id").status_code)
+        self.assertEqual(404, self.card("nope").status_code)
+
+    def test_no_data_performance_null(self):
+        d = self.json(self.card("db-id"))
+        self.assertIsNone(d["performance"]["kind"])
+        self.assertEqual([], d["progression"])
+        self.assertIsNone(d["merged"])
+
+
+class TestPerformanceKind(BaseRouteTest):
+    def test_kinds_and_values(self):
+        from catalogue_view import performance_kind, log_value
+        cases = [
+            ({"tracking_type": "reps", "weight_type": "barbell"}, "e1rm"),
+            ({"tracking_type": "plyo", "weight_type": "barbell"}, "best_load"),
+            ({"tracking_type": "carry", "weight_type": "dumbbell"}, "best_load"),
+            ({"tracking_type": "time", "weight_type": "dumbbell"}, "best_load"),
+            ({"tracking_type": "time", "weight_type": "endurance"}, "best_duration"),
+            ({"tracking_type": "reps", "weight_type": "bodyweight"}, "best_reps"),
+            ({"tracking_type": "plyo", "weight_type": "bodyweight"}, "best_reps"),
+            ({"tracking_type": "carry", "weight_type": "dumbbell", "default_scheme": "3x30s"}, "best_load"),
+        ]
+        for row, kind in cases:
+            with self.subTest(row=row):
+                self.assertEqual(kind, performance_kind(row))
+        hang = {"weight": 0, "reps": "30,60", "sets_json": None}
+        self.assertEqual(60, log_value("best_duration", hang))
+        self.assertEqual(12, log_value("best_reps", {"weight": 0, "reps": "10,12", "sets_json": "[]"}))
+        self.assertIsNone(log_value("best_load", hang))                      # aucune charge → rien d'inventé
+        self.assertIsNone(log_value("e1rm", {"weight": 135, "reps": "30s", "sets_json": None}))

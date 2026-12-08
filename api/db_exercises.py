@@ -223,6 +223,24 @@ def get_replaced_exercises() -> list[dict]:
     return resp.data
 
 
+def get_exercise_logs_by_ids(exercise_ids: list[str]) -> list[dict]:
+    """Tout l'historique de ces exercices, séance la plus récente d'abord :
+    [{exercise_id, date, weight, reps, sets_json}]. Lève si illisible (jamais [] inventé)."""
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        raise RuntimeError("Supabase indisponible")
+    # Tri sur la colonne de la séance jointe : vérifié en prod 2026-12-08 (5 plus récentes = SQL).
+    resp = (db_core._client.table("exercise_logs")
+            .select("exercise_id, weight, reps, sets_json, workout_sessions(date)")
+            .in_("exercise_id", exercise_ids)
+            .order("workout_sessions(date)", desc=True)
+            .limit(5000).execute())
+    if resp.data is None:
+        raise RuntimeError("exercise_logs illisible")
+    return [{"exercise_id": r["exercise_id"], "date": r["workout_sessions"]["date"], "weight": r.get("weight"),
+             "reps": r.get("reps"), "sets_json": r.get("sets_json")}
+            for r in resp.data if r.get("workout_sessions")]
+
+
 def insert_exercise(data: dict) -> dict:
     """Insertion stricte (jamais d'upsert). Lève si la base ne renvoie pas la ligne."""
     resp = db_core._client.table("exercises").insert(data).execute()
