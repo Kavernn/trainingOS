@@ -2,6 +2,10 @@ import SwiftUI
 
 struct LogRecoverySheet: View {
     var prefillEntry: RecoveryEntry? = nil
+    /// Journal (lot 7) : jour à modifier (yyyy-MM-dd). La feuille relit ce jour : ligne existante →
+    /// préremplie ; absente → feuille vide à cette date. Relecture impossible → « Logger » désactivé
+    /// (jamais d'écriture sur une ligne qu'on n'a pas pu lire).
+    var date: String? = nil
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var hk = HealthKitService.shared
@@ -37,8 +41,21 @@ struct LogRecoverySheet: View {
     /// Champs remplis par « Remplir depuis Apple Santé » : envoyés par « Logger », non déclarés manuels.
     @State private var hkFilled: Set<String> = []
     @State private var confirmDiscard = false
+    @State private var loadedEntry: RecoveryEntry? = nil
+    @State private var dayLoadFailed = false
 
-    private var isEditing: Bool { prefillEntry != nil }
+    private var isEditing: Bool { (loadedEntry ?? prefillEntry) != nil }
+
+    /// Ligne du jour `date` dans le journal relu (nil = aucune ligne ce jour-là).
+    static func entry(for date: String, in log: [RecoveryEntry]) -> RecoveryEntry? {
+        log.first { $0.date == date }
+    }
+
+    /// yyyy-MM-dd → date locale (nil si illisible).
+    static func day(_ iso: String) -> Date? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: iso)
+    }
 
     private var currentSnapshot: RecoverySnapshot {
         RecoverySnapshot(
@@ -273,6 +290,7 @@ struct LogRecoverySheet: View {
 
                         // Bouton Logger — toujours visible
                         PrimaryButton(title: "Logger", isLoading: isSaving, action: save)
+                            .disabled(dayLoadFailed)
 
                         // Lien mode complet — seulement en mode rapide
                         if !showFullMode {
@@ -316,16 +334,33 @@ struct LogRecoverySheet: View {
             } message: {
                 Text("Les valeurs saisies seront perdues.")
             }
-            .onAppear {
-                prefill()
+            .task {
+                guard initialSnapshot == nil else { return }
+                if let date {
+                    await loadDay(date)
+                } else {
+                    prefill(prefillEntry)
+                }
                 initialSnapshot = currentSnapshot
                 hkBaseline = hkFieldValues
             }
         }
     }
 
-    private func prefill() {
-        if let e = prefillEntry {
+    private func loadDay(_ date: String) async {
+        if let d = Self.day(date) { selectedDate = d }
+        do {
+            loadedEntry = Self.entry(for: date, in: try await APIService.shared.fetchRecoveryData(forceRefresh: true))
+        } catch {
+            dayLoadFailed = true
+            apiError = "Impossible de relire ce jour — réessaie"
+            return
+        }
+        if let e = loadedEntry { prefill(e) } else { showFullMode = true }   // jour sans ligne : feuille vide
+    }
+
+    private func prefill(_ entry: RecoveryEntry?) {
+        if let e = entry {
             showFullMode = true
             if let h   = e.sleepHours    { sleepHoursStr    = String(format: "%.1f", h) }
             if let q   = e.sleepQuality  { sleepQuality     = q }

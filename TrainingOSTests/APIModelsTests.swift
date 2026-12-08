@@ -410,6 +410,32 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(main([], day: "2026-10-10"))
     }
 
+    // MARK: - Fiche récupération ouverte depuis le Journal (lot 7) : relit le jour demandé
+
+    @MainActor
+    func testRecoverySheetEditsPastDayFromReloadedLog() throws {
+        let log = try JSONDecoder().decode([RecoveryEntry].self, from: Data(#"""
+        [{"date":"2026-12-07","hrv":40},{"date":"2026-12-05","hrv":37,"sleep_hours":6.0}]
+        """#.utf8))
+        // Jour passé avec ligne : c'est elle qui préremplit la feuille.
+        let e = try XCTUnwrap(LogRecoverySheet.entry(for: "2026-12-05", in: log))
+        XCTAssertEqual(e.hrv, 37)
+        XCTAssertEqual(e.sleepHours, 6.0)
+        // La feuille se place sur ce jour (jamais sur aujourd'hui par défaut).
+        let day = try XCTUnwrap(LogRecoverySheet.day("2026-12-05"))
+        XCTAssertEqual(Calendar.current.dateComponents([.year, .month, .day], from: day),
+                       DateComponents(year: 2026, month: 12, day: 5))
+    }
+
+    @MainActor
+    func testRecoverySheetDayWithoutRowIsEmpty() throws {
+        let log = try JSONDecoder().decode([RecoveryEntry].self, from: Data(#"[{"date":"2026-12-07","hrv":40}]"#.utf8))
+        // Aucune ligne ce jour-là : feuille vide (aucune autre journée ne la préremplit).
+        XCTAssertNil(LogRecoverySheet.entry(for: "2026-12-06", in: log))
+        XCTAssertNotNil(LogRecoverySheet.day("2026-12-06"))
+        XCTAssertNil(LogRecoverySheet.day("06/12/2026"))
+    }
+
     // MARK: - Fiche récupération : seuls les champs HealthKit modifiés sont déclarés (manual_fields)
 
     @MainActor
