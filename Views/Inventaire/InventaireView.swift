@@ -89,7 +89,7 @@ struct CatalogueListResponse: Decodable {
     let exercises: [Entry]
     enum CodingKeys: String, CodingKey { case activeProgram = "active_program", filters, exercises }
 
-    /// Recherche nom + alias, filtres muscle / équipement / mouvement / programme actif. Ordre serveur conservé.
+    /// Recherche nom + alias insensible à la casse et aux accents (localizedStandardContains), filtres muscle / équipement / mouvement / programme actif. Ordre serveur conservé.
     static func filter(_ entries: [Entry], search: String, muscle: String?, equipment: String?,
                        movement: String?, inActiveProgram: Bool) -> [Entry] {
         entries.filter { e in
@@ -97,8 +97,8 @@ struct CatalogueListResponse: Decodable {
             (equipment == nil || e.equipment == equipment) &&
             (movement == nil || e.movement == movement) &&
             (!inActiveProgram || !e.activeSessions.isEmpty) &&
-            (search.isEmpty || e.name.localizedCaseInsensitiveContains(search)
-             || e.aliases.contains { $0.localizedCaseInsensitiveContains(search) })
+            (search.isEmpty || e.name.localizedStandardContains(search)
+             || e.aliases.contains { $0.localizedStandardContains(search) })
         }
     }
 }
@@ -180,24 +180,25 @@ struct CatalogueView: View {
             .navigationTitle("Catalogue")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    HStack(spacing: 14) {
-                        if gapsCount > 0 {
-                            Button { showGaps = true } label: {
-                                ZStack(alignment: .topTrailing) {
-                                    Image(systemName: "tag.fill")
-                                        .font(.appBody.weight(.semibold))
-                                        .foregroundColor(Color.forge)
-                                    Text("\(gapsCount)")
-                                        .font(.appMicro.weight(.black))
-                                        .foregroundColor(.white)
-                                        .padding(2)
-                                        .background(Color.appDanger)
-                                        .clipShape(Circle())
-                                        .offset(x: 6, y: -6)
-                                }
+                // Item créé seulement s'il a un contenu : un ToolbarItem vide (HStack vide)
+                // s'affichait comme un bouton rond vide (iOS 26).
+                if gapsCount > 0 {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button { showGaps = true } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "tag.fill")
+                                    .font(.appBody.weight(.semibold))
+                                    .foregroundColor(Color.forge)
+                                Text("\(gapsCount)")
+                                    .font(.appMicro.weight(.black))
+                                    .foregroundColor(.white)
+                                    .padding(2)
+                                    .background(Color.appDanger)
+                                    .clipShape(Circle())
+                                    .offset(x: 6, y: -6)
                             }
                         }
+                        .accessibilityLabel("\(gapsCount) exercices à classer")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {

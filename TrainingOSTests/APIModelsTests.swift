@@ -1582,7 +1582,7 @@ final class CatalogueListTests: XCTestCase {
        {"id": "bj-id", "name": "Box Jump", "aliases": [], "muscle_group": "Quadriceps", "equipment": "bodyweight",
         "movement": "squat", "subtitle": "Poids du corps · Squat / Quad · 3×5",
         "profile": {"key": "explosive", "label": "Explosif"}, "active_sessions": []},
-       {"id": null, "name": "Sans profil", "aliases": [], "muscle_group": null, "equipment": null,
+       {"id": null, "name": "Sans profil", "aliases": ["Élévation latérale"], "muscle_group": null, "equipment": null,
         "movement": null, "subtitle": "", "profile": null, "active_sessions": []}
      ]}
     """.data(using: .utf8)!
@@ -1608,6 +1608,17 @@ final class CatalogueListTests: XCTestCase {
         let r = CatalogueListResponse.filter(e, search: "barbell romanian", muscle: nil, equipment: nil,
                                              movement: nil, inActiveProgram: false)
         XCTAssertEqual(r.map(\.name), ["Romanian Deadlift"])
+    }
+
+    func testSearchIgnoresCaseAndAccents() throws {
+        let e = try decode().exercises
+        func names(_ q: String) -> [String] {
+            CatalogueListResponse.filter(e, search: q, muscle: nil, equipment: nil, movement: nil, inActiveProgram: false).map(\.name)
+        }
+        XCTAssertEqual(names("ÉLÉVATION"), ["Sans profil"])
+        XCTAssertEqual(names("elevation"), ["Sans profil"])
+        XCTAssertEqual(names("ROMANIAN deadlift"), ["Romanian Deadlift"])
+        XCTAssertEqual(names("rdl"), [])                 // aucun alias « RDL » en base : normal
     }
 
     func testFiltersCombine() throws {
