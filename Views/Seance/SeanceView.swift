@@ -921,6 +921,8 @@ struct FinishRemainingSheet: View {
 
 struct NoProgramEmptyState: View {
     @State private var showFreePicker = false
+    @State private var freeNames: [String] = []
+    @State private var showFreeWorkout = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -978,193 +980,12 @@ struct NoProgramEmptyState: View {
             .padding(.bottom, 40)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $showFreePicker) {
-            FreeSessionPickerView()
+        // Séance libre : sélecteur unique (contexte bonus), puis la séance une fois le choix fait.
+        .sheet(isPresented: $showFreePicker, onDismiss: { showFreeWorkout = !freeNames.isEmpty }) {
+            ExercisePickerSheet(context: .bonus, sessionId: nil) { list in freeNames = list.map(\.0) }
         }
-    }
-}
-
-// MARK: - Free session exercise picker
-
-struct FreeSessionPickerView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var items: [InventoryItem] = []
-    @State private var isLoading = true
-    @State private var searchText = ""
-    @State private var selectedNames: Set<String> = []
-    @State private var showWorkout = false
-
-    private let categories = ["push", "pull", "legs", "core", "mobility"]
-    private let categoryLabels = [
-        "push": "Poussée",
-        "pull": "Tirage",
-        "legs": "Jambes",
-        "core": "Gainage",
-        "mobility": "Mobilité",
-    ]
-
-    private var filtered: [InventoryItem] {
-        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
-        if q.isEmpty { return items }
-        return items.filter { $0.name.lowercased().contains(q) }
-    }
-
-    private func exercises(for category: String) -> [InventoryItem] {
-        filtered.filter { $0.category == category }
-    }
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.appBg.ignoresSafeArea()
-
-                if isLoading {
-                    ProgressView().tint(Color.forge)
-                } else {
-                    exerciseList
-                }
-            }
-            .navigationTitle("Séance libre")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Annuler") { dismiss() }
-                        .foregroundColor(.gray)
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if !selectedNames.isEmpty {
-                        Button("Commencer (\(selectedNames.count))") { showWorkout = true }
-                            .font(.appBody.weight(.bold))
-                            .foregroundColor(Color.forge)
-                    }
-                }
-            }
-            .searchable(text: $searchText, prompt: "Chercher un exercice")
-            .navigationDestination(isPresented: $showWorkout) {
-                FreeWorkoutView(exerciseNames: Array(selectedNames).sorted())
-            }
-        }
-        .task { await loadInventory() }
-    }
-
-    private var exerciseList: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 20) {
-                if !selectedNames.isEmpty {
-                    selectedBar
-                }
-                ForEach(categories, id: \.self) { cat in
-                    let exos = exercises(for: cat)
-                    if !exos.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text((categoryLabels[cat] ?? cat).uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .tracking(1.5)
-                                .foregroundColor(.gray)
-                                .padding(.horizontal, 16)
-                            VStack(spacing: 0) {
-                                ForEach(exos) { item in
-                                    exerciseRow(item)
-                                    if item.id != exos.last?.id {
-                                        Divider()
-                                            .background(Color.appSurfaceInset)
-                                            .padding(.leading, 56)
-                                    }
-                                }
-                            }
-                            .background(Color.appCard)
-                            .cornerRadius(12)
-                            .padding(.horizontal, 16)
-                        }
-                    }
-                }
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 32)
-        }
-    }
-
-    private var selectedBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(selectedNames).sorted(), id: \.self) { name in
-                    HStack(spacing: 4) {
-                        Text(name)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(Color.forge)
-                            .lineLimit(1)
-                        Button {
-                            selectedNames.remove(name)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.appMicro.weight(.bold))
-                                .foregroundColor(Color.forge.opacity(0.7))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.forge.opacity(0.12))
-                    .cornerRadius(20)
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.forge.opacity(0.25), lineWidth: 1))
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-
-    private func exerciseRow(_ item: InventoryItem) -> some View {
-        let selected = selectedNames.contains(item.name)
-        return Button {
-            triggerImpact(style: .light)
-            if selected { selectedNames.remove(item.name) } else { selectedNames.insert(item.name) }
-        } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(selected ? Color.forge.opacity(0.15) : Color.appSurfaceInset)
-                        .frame(width: 32, height: 32)
-                    Image(systemName: selected ? "checkmark" : "plus")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(selected ? Color.forge : .gray)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.appTextPrimary)
-                    Text(item.defaultScheme)
-                        .font(.appCaption)
-                        .foregroundColor(.gray)
-                }
-                Spacer()
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 18))
-                        .foregroundColor(Color.forge)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func loadInventory() async {
-        guard let url = URL(string: "\(APIConfig.base)/api/inventory") else {
-            isLoading = false; return
-        }
-        do {
-            let (data, _) = try await URLSession.authed.data(from: url)
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let inv = json["inventory"] as? [String: [String: Any]] {
-                let parsed = inv.map { InventoryItem(name: $0.key, $0.value) }.sorted { $0.name < $1.name }
-                await MainActor.run { items = parsed; isLoading = false }
-            } else {
-                await MainActor.run { isLoading = false }
-            }
-        } catch {
-            await MainActor.run { isLoading = false }
+        .sheet(isPresented: $showFreeWorkout, onDismiss: { freeNames = [] }) {
+            NavigationStack { FreeWorkoutView(exerciseNames: freeNames) }
         }
     }
 }

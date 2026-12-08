@@ -6,61 +6,6 @@ import OSLog
 private let kBaseURL = APIConfig.base
 private let inventaireLogger = Logger(subsystem: "TrainingOS", category: "inventaire")
 
-// MARK: - Model
-
-struct InventoryItem: Identifiable {
-    var id: String { name }
-    var name: String
-    var type: String
-    var category: String
-    var pattern: String
-    var level: String
-    var barWeight: Double
-    var increment: Double
-    var defaultScheme: String
-    var muscles: [String]
-    var trackingType: String
-    var restSeconds: Int?
-    var loadProfile: String
-    var useCount: Int
-    var notes: String?
-    // classification anatomique + fonctionnelle (migration 063)
-    var muscleGroup: String
-    var muscleSpecific: String?
-    var secondaryMuscles: [String]
-    var movementPattern: String
-    var weightType: String
-    var equipment: [String]
-    var alternateName: String?
-    /// UUID catalogue (exercises.id) : toute modification passe par lui, jamais par le nom.
-    var catalogueId: String?
-
-    init(name: String, _ d: [String: Any]) {
-        self.name             = name
-        self.catalogueId      = d["id"]               as? String
-        self.type             = d["type"]             as? String ?? "machine"
-        self.category         = d["category"]         as? String ?? ""
-        self.pattern          = d["pattern"]          as? String ?? ""
-        self.level            = d["level"]            as? String ?? ""
-        self.barWeight        = d["bar_weight"]       as? Double ?? 0
-        self.increment        = d["increment"]        as? Double ?? 5
-        self.defaultScheme    = d["default_scheme"]   as? String ?? "3x8-12"
-        self.muscles          = d["muscles"]          as? [String] ?? []
-        self.trackingType     = d["tracking_type"]    as? String ?? "reps"
-        self.restSeconds      = d["rest_seconds"]     as? Int
-        self.loadProfile      = d["load_profile"]     as? String ?? ""
-        self.useCount         = d["use_count"]        as? Int ?? 0
-        self.notes            = d["tips"]             as? String
-        self.muscleGroup      = d["muscle_group"]     as? String ?? ""
-        self.muscleSpecific   = d["muscle_specific"]  as? String
-        self.secondaryMuscles = d["secondary_muscles"] as? [String] ?? []
-        self.movementPattern  = d["movement_pattern"] as? String ?? ""
-        self.weightType       = d["weight_type"]      as? String ?? ""
-        self.equipment        = d["equipment"]        as? [String] ?? []
-        self.alternateName    = d["alternate_name"]   as? String
-    }
-}
-
 // MARK: - Catalogue serveur (C4) — tous les textes viennent de GET /api/catalogue
 
 struct CatalogueListResponse: Decodable {
