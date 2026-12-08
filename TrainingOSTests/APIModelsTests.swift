@@ -1663,21 +1663,22 @@ final class CatalogueCardTests: XCTestCase {
         {"id":"a1","name":"Weighted Crunch","attributes":[{"label":"Prescription","value":"3×10-15 · Legs B · repos 120 s"}],
          "programs":[{"name":"Hiver 2027","active":true,"sessions":[{"name":"Legs B","prescription":"3×10-15"},{"name":"Push A","prescription":"2×10-15"}]}],
          "merged":{"text":"Inclut l'historique de Old Crunch"},
-         "performance":{"kind":"best_load","label":"Meilleure charge","unit":"lb","current":70.0,"best":82.5},
+         "performance":{"kind":"best_load","label":"Meilleure charge","unit":"lb","current":70.0,"best":82.5,"current_text":"70 lb","best_text":"82.5 lb"},
          "progression":[{"date":"2026-11-01","value":70.0}],
-         "last_sessions":[{"date":"2026-12-01","summary":"70 lb × 12","from_name":null},{"date":"2026-06-01","summary":"60 lb × 15","from_name":"Old Crunch"}],
+         "last_sessions":[{"date":"2026-12-01","date_text":"1 déc.","summary":"70 lb × 12","from_name":null},{"date":"2026-06-01","date_text":"1 juin","summary":"60 lb × 15","from_name":"Old Crunch"}],
          "alternatives":[{"id":"b2","name":"Cable Crunch","subtitle":"Câble · Core / Gainage · 3×12"}]}
         """#
         guard case .card(let c) = try ExerciseCardResponse.decode(Data(json.utf8)) else { return XCTFail("fiche attendue") }
         XCTAssertEqual(c.programs.first?.sessions.map(\.prescription), ["3×10-15", "2×10-15"])
         XCTAssertEqual(c.lastSessions.map(\.fromName), [nil, "Old Crunch"])
-        XCTAssertEqual(c.performance.label, "Meilleure charge")
-        XCTAssertEqual(ExerciseCardResponse.number(82.5), "82.5")
-        XCTAssertEqual(ExerciseCardResponse.number(70), "70")
+        XCTAssertEqual(c.performance.bestText, "82.5 lb")
+        XCTAssertEqual(c.lastSessions.map(\.dateText), ["1 déc.", "1 juin"])
+        XCTAssertEqual(ExerciseFormValues.plain(2.5), "2.5")
+        XCTAssertEqual(ExerciseFormValues.plain(5), "5")
     }
 
     func testEmptyPerformanceAndRedirect() throws {
-        let empty = #"{"id":"a","name":"X","attributes":[],"programs":[],"merged":null,"performance":{"kind":null,"label":null,"unit":null,"current":null,"best":null},"progression":[],"last_sessions":[],"alternatives":[]}"#
+        let empty = #"{"id":"a","name":"X","attributes":[],"programs":[],"merged":null,"performance":{"kind":null,"label":null,"unit":null,"current":null,"best":null,"current_text":null,"best_text":null},"progression":[],"last_sessions":[],"alternatives":[]}"#
         guard case .card(let c) = try ExerciseCardResponse.decode(Data(empty.utf8)) else { return XCTFail() }
         XCTAssertNil(c.performance.current)
         guard case .redirect(let id) = try ExerciseCardResponse.decode(Data(#"{"redirect_id":"b2"}"#.utf8)) else { return XCTFail() }
@@ -1685,12 +1686,25 @@ final class CatalogueCardTests: XCTestCase {
     }
 
     func testFormOptionsAndDeduction() throws {
-        let opts = #"{"movements":[{"family":"Isolation","options":[{"key":"isolation_arm","label":"Isolation bras"}]}],"muscles":[{"group":"Dos","muscles":["Grand dorsal","Thoracique"]}],"equipment":[{"key":"barbell","label":"Barre"}],"tracking":[{"key":"reps","label":"Reps / charge"}],"bar_weight_equipment":["barbell","landmine"],"secondary_max":3}"#
+        let opts = #"{"movements":[{"family":"Isolation","options":[{"key":"isolation_arm","label":"Isolation bras"}]}],"muscles":[{"group":"Dos","muscles":["Grand dorsal","Thoracique"]}],"equipment":[{"key":"barbell","label":"Barre"}],"tracking":[{"key":"reps","label":"Reps / charge"}],"bar_weight_equipment":["barbell","landmine"],"secondary_max":3,"rest":[{"seconds":120,"label":"2 min"}]}"#
         let o = try ExerciseFormOptions.decode(Data(opts.utf8))
         XCTAssertEqual(o.barWeightEquipment, ["barbell", "landmine"])
         XCTAssertEqual(o.secondaryMax, 3)
         let d = try ExerciseDeduction.decode(Data(#"{"items":[{"label":"Groupe","value":"Biceps"}],"errors":["Choisis le muscle principal"]}"#.utf8))
         XCTAssertEqual(d.items.first?.value, "Biceps")
         XCTAssertEqual(d.errors, ["Choisis le muscle principal"])
+        XCTAssertEqual(o.rest.first?.label, "2 min")
+    }
+
+    /// Enregistrer grisé tant que l'encadré déduit affiche une erreur (ou n'est pas encore chargé).
+    func testCanSaveRequiresDeductionWithoutError() {
+        var v = ExerciseFormValues()
+        v.name = "Curl"; v.movement = "isolation_arm"; v.equipment = "dumbbell"; v.rest = 60
+        let ok = ExerciseDeduction(items: [.init(label: "Groupe", value: "Biceps")], errors: [])
+        XCTAssertTrue(v.canSave(deduction: ok))
+        XCTAssertFalse(v.canSave(deduction: nil))
+        XCTAssertFalse(v.canSave(deduction: ExerciseDeduction(items: [], errors: ["Choisis le muscle principal"])))
+        v.rest = nil
+        XCTAssertFalse(v.canSave(deduction: ok))
     }
 }

@@ -686,9 +686,10 @@ struct ExerciseCardResponse: Decodable {
     struct Merged: Decodable { let text: String }
     struct Performance: Decodable {
         let kind: String?; let label: String?; let unit: String?; let current: Double?; let best: Double?
+        let currentText: String?; let bestText: String?
     }
     struct Point: Decodable, Hashable { let date: String; let value: Double }
-    struct LastSession: Decodable, Hashable { let date: String; let summary: String; let fromName: String? }
+    struct LastSession: Decodable, Hashable { let date: String; let dateText: String; let summary: String; let fromName: String? }
     struct Alternative: Decodable, Hashable { let id: String?; let name: String; let subtitle: String }
     let id: String?
     let name: String
@@ -708,11 +709,6 @@ struct ExerciseCardResponse: Decodable {
     static func decode(_ data: Data) throws -> Loaded {
         if let r = try? catalogueDecoder.decode(Redirect.self, from: data) { return .redirect(r.redirectId) }
         return .card(try catalogueDecoder.decode(ExerciseCardResponse.self, from: data))
-    }
-
-    /// Valeur affichée telle quelle (lb, s, reps) : entier si rond, sinon une décimale.
-    static func number(_ v: Double) -> String {
-        v.rounded() == v ? String(Int(v)) : String(format: "%.1f", v)
     }
 }
 
@@ -775,8 +771,13 @@ private struct CatalogueCardContent: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Fermer") { close() }
-                    .foregroundColor(.appTextPrimary)
+                Button { close() } label: {
+                    Image(systemName: "xmark")
+                        .font(.appBody.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("Fermer")
             }
             if let card {
                 ToolbarItem(placement: .primaryAction) {
@@ -823,15 +824,13 @@ private struct CatalogueCardContent: View {
     private func performanceSection(_ c: ExerciseCardResponse) -> some View {
         let p = c.performance
         section("Progression") {
-            if let label = p.label, let cur = p.current, let best = p.best {
-                StatRow(label: "\(label) — dernière séance", value: "\(ExerciseCardResponse.number(cur)) \(p.unit ?? "")")
-                StatRow(label: "\(label) — record", value: "\(ExerciseCardResponse.number(best)) \(p.unit ?? "")",
-                        valueColor: Color.forge)
+            if let label = p.label, let cur = p.currentText, let best = p.bestText {
+                StatRow(label: "\(label) — dernière séance", value: cur)
+                StatRow(label: "\(label) — record", value: best, valueColor: Color.forge)
                 if c.progression.count > 1 {
                     Chart(Array(c.progression.enumerated()), id: \.offset) { i, pt in
                         LineMark(x: .value("Séance", i), y: .value(label, pt.value))
-                            .foregroundStyle(Color.forge)
-                            .interpolationMethod(.catmullRom)
+                            .foregroundStyle(Color.forge)   // segments droits, comme l'écran Indicateur
                     }
                     .chartXAxis(.hidden)
                     .chartYScale(domain: .automatic(includesZero: false))
@@ -853,7 +852,7 @@ private struct CatalogueCardContent: View {
             ForEach(sessions, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(Self.shortDate(s.date))
+                        Text(s.dateText)
                             .font(.appCaption.weight(.semibold))
                             .foregroundColor(.appTextSecondary)
                             .frame(width: 56, alignment: .leading)
@@ -955,15 +954,6 @@ private struct CatalogueCardContent: View {
         }
     }
 
-    private static let isoFormatter: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f
-    }()
-    private static let shortFormatter: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "fr_CA"); f.dateFormat = "d MMM"; return f
-    }()
-    static func shortDate(_ iso: String) -> String {
-        isoFormatter.date(from: iso).map(shortFormatter.string(from:)) ?? iso
-    }
 }
 
 // MARK: - Formulaire (C5) — choix de GET /api/exercises/form_options, encadré POST /api/exercises/deduce
@@ -978,6 +968,8 @@ struct ExerciseFormOptions: Decodable {
     let tracking: [Option]
     let barWeightEquipment: [String]
     let secondaryMax: Int
+    struct Rest: Decodable, Hashable { let seconds: Int; let label: String }
+    let rest: [Rest]
 
     static func decode(_ data: Data) throws -> ExerciseFormOptions {
         try catalogueDecoder.decode(ExerciseFormOptions.self, from: data)
@@ -1017,8 +1009,17 @@ struct ExerciseFormValues: Equatable {
         id = e.catalogueId; name = e.name; alias = e.alternateName ?? ""
         movement = e.movementPattern; muscle = e.muscleSpecific ?? ""; secondary = e.secondaryMuscles
         equipment = e.weightType; tracking = e.trackingType; scheme = e.defaultScheme
-        rest = e.restSeconds; increment = ExerciseCardResponse.number(e.increment)
-        barWeight = ExerciseCardResponse.number(e.barWeight); unilateral = e.isUnilateral; notes = e.notes ?? ""
+        rest = e.restSeconds; increment = Self.plain(e.increment)
+        barWeight = Self.plain(e.barWeight); unilateral = e.isUnilateral; notes = e.notes ?? ""
+    }
+
+    /// Valeur pré-remplie d'un champ numérique (« 5 », « 2.5 »).
+    static func plain(_ v: Double) -> String { v.rounded() == v ? String(Int(v)) : String(v) }
+
+    /// Enregistrer : nom, mouvement, équipement, repos, et un encadré déduit SANS erreur.
+    func canSave(deduction: ExerciseDeduction?) -> Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !movement.isEmpty && !equipment.isEmpty
+            && rest != nil && deduction?.errors.isEmpty == true
     }
 
     private static func trimmed(_ s: String) -> Any {
@@ -1075,10 +1076,7 @@ struct ExerciseFormSheet: View {
     @State private var isSaving = false
 
     private var isEditing: Bool { existing != nil }
-    private var canSave: Bool {
-        !v.name.trimmingCharacters(in: .whitespaces).isEmpty && !v.movement.isEmpty && !v.equipment.isEmpty
-            && v.rest != nil && deduction?.errors.isEmpty == true && !isSaving
-    }
+    private var canSave: Bool { v.canSave(deduction: deduction) && !isSaving }
 
     var body: some View {
         NavigationStack {
@@ -1097,10 +1095,10 @@ struct ExerciseFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }.foregroundColor(.appTextPrimary)
+                    Button { dismiss() } label: { Text("Annuler").fixedSize() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? "Enregistrer" : "Créer") { Task { await save() } }
+                    Button { Task { await save() } } label: { Text(isEditing ? "Enregistrer" : "Créer").fixedSize() }
                         .disabled(!canSave)
                 }
             }
@@ -1217,16 +1215,9 @@ struct ExerciseFormSheet: View {
                 }
                 Picker("Repos", selection: $v.rest) {
                     Text("Choisir…").tag(Int?.none)
-                    ForEach([0, 30, 45, 60, 90, 120, 180, 240], id: \.self) { s in
-                        Text(s == 0 ? "Aucun" : "\(s) s").tag(Int?.some(s))
-                    }
+                    ForEach(o.rest, id: \.self) { r in Text(r.label).tag(Int?.some(r.seconds)) }
                 }
                 .pickerStyle(.menu)
-            }
-            .listRowBackground(Color.appCard)
-
-            Section("Notes") {
-                TextField("Repères techniques", text: $v.notes, axis: .vertical).lineLimit(2...6)
             }
             .listRowBackground(Color.appCard)
 
@@ -1240,6 +1231,11 @@ struct ExerciseFormSheet: View {
                 } else {
                     ProgressView().tint(Color.forge)
                 }
+            }
+            .listRowBackground(Color.appCard)
+
+            Section("Notes") {
+                TextField("Repères techniques", text: $v.notes, axis: .vertical).lineLimit(2...6)
             }
             .listRowBackground(Color.appCard)
 
