@@ -298,3 +298,39 @@ class TestDeduceRoute(BaseRouteTest):
         r = self.post("/api/save_exercise", {"name": "Bad", "rest_seconds": 60, "weight_type": "dumbbell",
                                          "muscle_specific": "Inconnu"})
         self.assertEqual(422, r.status_code)
+
+
+class TestSaveExercisePartial(_Base):
+    def test_name_only_edit_keeps_every_column(self):
+        name, row = "Bench Press", self.store["inventory"]["Bench Press"]
+        before = dict(row)
+        r = self.post("/api/save_exercise", {"id": row["id"], "name": name + " bis"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        self.assertEqual(before, self.store["inventory"][name + " bis"])
+
+    def test_edit_rederives_only_from_sent_sources(self):
+        name, row = "Bench Press", self.store["inventory"]["Bench Press"]
+        r = self.post("/api/save_exercise", {"id": row["id"], "name": name, "muscle_specific": "Triceps",
+                                             "movement_pattern": "isolation_arm", "muscle_group": "Dos",
+                                             "category": "legs", "pattern": "squat", "muscles": ["calves"]})
+        self.assertEqual(200, r.status_code, self.json(r))
+        got = self.store["inventory"][name]
+        self.assertEqual(("Triceps", "push", "isolation", ["triceps"]),
+                         (got["muscle_group"], got["category"], got["pattern"], got["muscles"]))
+        self.assertEqual(row.get("bar_weight"), got.get("bar_weight"))
+
+    def test_create_defaults_and_unilateral(self):
+        r = self.post("/api/save_exercise", {"name": "Uni Row", "rest_seconds": 90, "weight_type": "dumbbell",
+                                             "movement_pattern": "pull_horizontal", "muscle_specific": "Grand dorsal",
+                                             "is_unilateral": True, "tips": "Coude serré"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        got = self.store["inventory"]["Uni Row"]
+        self.assertEqual((True, "Coude serré", 0.0, "3x8-12", "pull", ["back"]),
+                         (got["is_unilateral"], got["tips"], got["bar_weight"], got["default_scheme"],
+                          got["pattern"], got["muscles"]))
+
+    def test_rest_still_required_on_create_and_never_null_on_edit(self):
+        self.assertEqual(400, self.post("/api/save_exercise", {"name": "No Rest"}).status_code)
+        name, row = "Bench Press", self.store["inventory"]["Bench Press"]
+        self.assertEqual(400, self.post("/api/save_exercise",
+                                        {"id": row["id"], "name": name, "rest_seconds": None}).status_code)

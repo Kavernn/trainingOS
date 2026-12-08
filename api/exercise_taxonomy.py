@@ -228,3 +228,22 @@ def deduce_category(movement_pattern, tracking_type, muscle_specific):
         m = canonical_muscle(muscle_specific)
         return 'pull' if m in _SHOULDER_PULL else 'push'
     return _CATEGORY_BY_GROUP[group]
+
+
+# Champs legacy `pattern` / `muscles` (C5d) — ex-calculs iOS movementPatternToLegacy /
+# muscleGroupToEnglish, lus par readiness, workout_dna, alertes, volume.
+_LEGACY_PATTERN = {'push_horizontal': 'push', 'push_vertical': 'push', 'pull_horizontal': 'pull',
+                   'pull_vertical': 'pull', 'squat': 'squat', 'unilateral_leg': 'squat', 'hinge': 'hinge',
+                   'core': 'core', 'rotation': 'core', 'carry': 'carry'}
+_LEGACY_MUSCLE = {'Pectoraux': 'chest', 'Dos': 'back', 'Épaules': 'shoulders', 'Biceps': 'biceps',
+                  'Avant-bras': 'forearms', 'Trapèzes': 'traps', 'Triceps': 'triceps', 'Quadriceps': 'quads',
+                  'Ischio-jambiers': 'hamstrings', 'Fessiers': 'fessiers', 'Mollets': 'calves', 'Core': 'core',
+                  'Hanches': 'adductors', 'Cou': 'neck'}
+
+
+def legacy_pattern(movement_pattern):
+    return _LEGACY_PATTERN.get(movement_pattern, 'isolation')
+
+
+def legacy_muscles(group):
+    return [_LEGACY_MUSCLE.get(group, 'other')] if group else []

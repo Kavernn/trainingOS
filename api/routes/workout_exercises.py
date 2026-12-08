@@ -8,7 +8,8 @@ workout_exercises_bp = Blueprint("workout_exercises", __name__)
 @workout_exercises_bp.route("/api/save_exercise", methods=["POST"])
 def api_save_exercise():
     import db as _db
-    from exercise_taxonomy import legacy_type, deduce_load_profile, deduce_group, deduce_category
+    from exercise_taxonomy import (legacy_type, deduce_load_profile, deduce_group, deduce_category,
+                                   legacy_pattern, legacy_muscles)
     data = (request.get_json(silent=True) or {})
     name = data.get("name", "").strip()
 
@@ -19,60 +20,72 @@ def api_save_exercise():
     if "original_name" in data:
         return jsonify({"error": "Modification par nom retirée : recharge le catalogue"}), 400
 
-    # Règle build 3 : aucun exercice de la bibliothèque sans repos (création comme édition ;
-    # un null effacerait le repos existant). 0 = « pas de repos » explicite (protocole, cardio).
-    rest = data.get("rest_seconds")
-    if isinstance(rest, bool) or not isinstance(rest, int) or rest < 0:
-        return jsonify({"error": "rest_seconds requis (entier ≥ 0)"}), 400
+    exercise_id = data.get("id")
+    current = None
+    if exercise_id:
+        current = _db.get_exercise_row(exercise_id) if _is_uuid(exercise_id) else None
+        if not current or current.get("deleted_at"):
+            return jsonify({"error": "Exercice introuvable"}), 404
 
-    entry = {
-        "increment":         float(data.get("increment", 5)),
-        "bar_weight":        float(data.get("bar_weight", 0)),
-        "default_scheme":    data.get("default_scheme", "3x8-12"),
-        "muscles":           data.get("muscles", []),
+    # Règle build 3 : aucun exercice de la bibliothèque sans repos. Création : requis.
+    # Modification : absent = inchangé (C5d), mais jamais null. 0 = « pas de repos » explicite.
+    if current is None or "rest_seconds" in data:
+        rest = data.get("rest_seconds")
+        if isinstance(rest, bool) or not isinstance(rest, int) or rest < 0:
+            return jsonify({"error": "rest_seconds requis (entier ≥ 0)"}), 400
 
-        "level":             data.get("level", ""),
-        "pattern":           data.get("pattern", ""),
-        "tracking_type":     "time" if data.get("weight_type") == "endurance" and data.get("tracking_type", "reps") in ("reps", "time") else data.get("tracking_type", "reps"),
-        "rest_seconds":      data.get("rest_seconds"),
-        "tips":              data.get("tips") or None,
-        # classification anatomique + fonctionnelle (migration 063)
-        "muscle_specific":   data.get("muscle_specific") or None,
-        "secondary_muscles": data.get("secondary_muscles") or [],
-        "movement_pattern":  data.get("movement_pattern") or None,
-        "weight_type":       data.get("weight_type") or None,
-        "equipment":         data.get("equipment") or [],
-        "alternate_name":    data.get("alternate_name") or None,
+    # Champs saisis. Création : défauts ; modification (C5d) : seuls les champs présents.
+    defaults = {
+        "increment": 5.0, "bar_weight": 0.0, "default_scheme": "3x8-12", "level": "",
+        "tracking_type": "reps", "rest_seconds": None, "tips": None, "muscle_specific": None,
+        "secondary_muscles": [], "movement_pattern": None, "weight_type": None, "equipment": [],
+        "alternate_name": None, "is_unilateral": False,
     }
+    clean = {
+        "increment": float, "bar_weight": float, "is_unilateral": bool,
+        "tips": lambda v: v or None, "muscle_specific": lambda v: v or None,
+        "secondary_muscles": lambda v: v or [], "movement_pattern": lambda v: v or None,
+        "weight_type": lambda v: v or None, "equipment": lambda v: v or [],
+        "alternate_name": lambda v: v or None,
+    }
+    given = {k: clean.get(k, lambda v: v)(data[k]) for k in defaults if k in data}
+    if current is None:
+        given = {**defaults, **given}
+    merged = {**(current or {}), **given}
+    if "weight_type" in given or "tracking_type" in given:
+        tt = merged.get("tracking_type") or "reps"
+        given["tracking_type"] = "time" if merged.get("weight_type") == "endurance" and tt in ("reps", "time") else tt
+        merged["tracking_type"] = given["tracking_type"]
 
-    # `type` legacy déduit de weight_type, jamais lu dans la requête.
+    # Champs DÉDUITS, jamais lus dans la requête ; recalculés seulement si une de leurs
+    # sources est envoyée (une modification du seul nom ne reclasse rien).
+    def sent(*keys):
+        return current is None or any(k in given for k in keys)
     try:
-        entry["type"] = legacy_type(data.get("weight_type"))
+        if sent("weight_type"):
+            given["type"] = legacy_type(merged.get("weight_type"))
     except ValueError:
         return jsonify({"error": "Équipement inconnu"}), 422
-    # Groupe + catégorie déduits du muscle principal (C5, « muscle d'abord »), jamais lus dans la requête.
     try:
-        entry["muscle_group"] = deduce_group(entry["muscle_specific"])
-        entry["category"] = deduce_category(entry["movement_pattern"], entry["tracking_type"], entry["muscle_specific"])
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 422
-    # Badge déduit (C2), jamais lu dans la requête.
-    try:
-        entry["load_profile"] = deduce_load_profile(entry)
+        if sent("muscle_specific", "movement_pattern", "tracking_type"):
+            given["muscle_group"] = deduce_group(merged.get("muscle_specific"))
+            given["muscles"] = legacy_muscles(given["muscle_group"])
+            given["category"] = deduce_category(merged.get("movement_pattern"), merged.get("tracking_type"),
+                                                merged.get("muscle_specific"))
+        if sent("movement_pattern"):
+            given["pattern"] = legacy_pattern(merged.get("movement_pattern"))
+        if sent("tracking_type", "weight_type", "movement_pattern", "default_scheme"):
+            given["load_profile"] = deduce_load_profile(merged)
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
     conflict = _db.find_exercise_name_conflict(name)
 
-    exercise_id = data.get("id")
-    if exercise_id:
+    if current is not None:
         # Modification par id (C0a) : jamais par le nom. Les lignes de programme suivent
         # (jointure par id).
-        current = _db.get_exercise_row(exercise_id) if _is_uuid(exercise_id) else None
-        if not current or current.get("deleted_at"):
-            return jsonify({"error": "Exercice introuvable"}), 404
         if conflict and conflict["id"] != exercise_id:
             return _name_taken(conflict)
-        if _db.update_exercise_by_id(exercise_id, {**entry, "name": name}) is None:
+        if _db.update_exercise_by_id(exercise_id, {**given, "name": name}) is None:
             return jsonify({"error": "Exercice introuvable"}), 404
         return jsonify({"success": True})
 
@@ -80,7 +93,7 @@ def api_save_exercise():
     # valeurs PAR DÉFAUT ; aucun programme n'est réécrit.
     if conflict:
         return _name_taken(conflict)
-    created = _db.insert_exercise({**entry, "name": name})
+    created = _db.insert_exercise({**given, "name": name})
     return jsonify({"success": True, "id": created.get("id")})
 
 
