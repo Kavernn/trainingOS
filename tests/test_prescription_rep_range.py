@@ -15,8 +15,8 @@ def test_hardcoded_ranges_removed():
 def test_rep_range_from_scheme_or_none():
     assert rep_range("3x8-10") == {"min": 8, "max": 10}
     assert rep_range("4x5") == {"min": 5, "max": 5}
-    for bad in ("1xmax", "", None):
-        assert rep_range(bad) is None
+    for bad in ("1xmax", "", None, "2x30-60s", "2x30-40m", "1x30min", "1x2km"):
+        assert rep_range(bad) is None, bad
 
 
 def test_reps_fallback_uses_prescription():
@@ -52,3 +52,24 @@ class TestLogUsesSessionPrescription(BaseRouteTest):
         r = self.post("/api/log", {"exercise": "Bench Press", "weight": 135, "reps": "5,5,5,5",
                                    "force": True})
         self.assertEqual("0/4 séries au target (10-12 reps)", self.json(r)["status"])  # sans séance : défaut
+
+    def test_unit_schemes_maintained_without_range(self):
+        """Farmer's Carry (Legs B 2x30-40m) et Deadhang (Pull B 2x30-60s) : secondes / mètres
+        ne sont pas des reps → aucune plage, charge maintenue."""
+        inv = self.store["inventory"]
+        inv["Farmer's Carry"] = {"id": "fc", "tracking_type": "carry", "weight_type": "dumbbell",
+                                 "default_scheme": "3x8-12", "load_profile": "endurance"}
+        inv["Deadhang"] = {"id": "dh", "tracking_type": "time", "weight_type": "endurance",
+                           "default_scheme": "1xmax", "load_profile": "endurance"}
+        schemes = {"Legs B": {"Farmer's Carry": "2x30-40m"}, "Pull B": {"Deadhang": "2x30-60s"}}
+        with patch("deload.active_program_session_schemes", return_value=schemes), \
+             patch("progression.suggest_next_weight", wraps=progression.suggest_next_weight) as spy:
+            for ex, w, reps, session in (("Farmer's Carry", 70, "40,40", "Legs B"), ("Deadhang", 0, "60,60", "Pull B")):
+                r = self.post("/api/log", {"exercise": ex, "weight": w, "reps": reps,
+                                           "session_name": session, "force": True})
+                d = self.json(r)
+                self.assertEqual(200, r.status_code, d)
+                self.assertIsNone(d["status"], ex)
+                self.assertFalse(d["increase"], ex)
+                self.assertEqual(w, d["new_weight"], ex)
+        self.assertEqual(["2x30-40m", "2x30-60s"], [c.kwargs["scheme"] for c in spy.call_args_list])

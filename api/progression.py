@@ -30,10 +30,11 @@ def rep_range(scheme: str | None) -> dict | None:
     """Plage de reps de la PRESCRIPTION réelle (scheme de la séance, sinon default_scheme).
 
     Source unique (C2) : plus de plages codées en dur par exercice ni par profil.
-    Schéma illisible (« 1xmax », vide) → None : l'appelant n'invente aucune plage.
+    Schéma illisible (« 1xmax », vide) ou en durée / distance (« 2x30-60s », « 2x30-40m ») → None :
+    l'appelant n'invente aucune plage (secondes et mètres ne sont pas des reps).
     """
-    from utils import parse_scheme_strict
-    parsed = parse_scheme_strict(scheme or "")
+    from utils import parse_scheme_strict, scheme_has_unit
+    parsed = None if scheme_has_unit(scheme) else parse_scheme_strict(scheme or "")
     if not parsed:
         return None
     _, rmin, rmax = parsed
