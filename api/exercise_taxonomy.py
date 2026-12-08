@@ -37,7 +37,9 @@ def canonical_pattern(value, group=None):
         if group=='Dos':return 'isolation_back'
     return None
 
-_LEGACY_TYPE = {'cable_single': 'cable', 'endurance': 'bodyweight'}
+# ez_bar → 'ez-bar' : mode POIDS TOTAL de la carte de séance (barres EZ fixes préchargées,
+# aucun poids de barre ni calcul de disques).
+_LEGACY_TYPE = {'cable_single': 'cable', 'endurance': 'bodyweight', 'ez_bar': 'ez-bar'}
 
 def legacy_type(weight_type):
     """Seule déduction de la colonne legacy `type` (miroir de weightTypeToLegacy iOS).

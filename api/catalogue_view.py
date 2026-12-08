@@ -9,7 +9,7 @@ from datetime import date
 from exercise_taxonomy import GROUPS, PATTERNS
 
 EQUIPMENT_LABELS = {
-    "barbell": "Barre", "landmine": "Landmine", "dumbbell": "Haltères", "cable_single": "Câble",
+    "barbell": "Barre", "ez_bar": "Barre EZ", "landmine": "Landmine", "dumbbell": "Haltères", "cable_single": "Câble",
     "cable_double": "Câble ×2", "machine": "Machine", "press": "Presse", "fixed_weight": "Poids fixe",
     "bodyweight": "Poids du corps", "endurance": "Sans charge",
 }

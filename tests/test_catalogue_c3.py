@@ -426,3 +426,32 @@ class TestHistoryDetail(_Base):
         self.assertEqual(d["performance"]["current"], h[0]["value"])   # même calcul que la fiche
         self.assertIsNone(h[1]["value"])                               # sans charge : pas d'e1RM
         self.assertIsNone(h[1]["value_text"])
+
+
+class TestEzBar(_Base):
+    """Barre EZ fixe : le poids inscrit est le TOTAL — pas de poids de barre, pas de 422."""
+    BODY = {"rest_seconds": 90, "movement_pattern": "isolation_arm", "muscle_specific": "Biceps",
+            "default_scheme": "3x10-12"}
+
+    def test_create_without_bar_weight_is_total_mode(self):
+        r = self.post("/api/save_exercise", {**self.BODY, "name": "EZ New", "weight_type": "ez_bar"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        row = self.store["inventory"]["EZ New"]
+        self.assertEqual(("ez_bar", "ez-bar"), (row["weight_type"], row["type"]))
+
+    def test_form_options_label_and_no_bar_field(self):
+        o = self.json(self.get("/api/exercises/form_options"))
+        self.assertIn({"key": "ez_bar", "label": "Barre EZ"}, o["equipment"])
+        self.assertNotIn("ez_bar", o["bar_weight_equipment"])
+
+    def test_catalogue_edit_keeps_ez_never_barbell(self):
+        self.post("/api/save_exercise", {**self.BODY, "name": "EZ Curl", "weight_type": "ez_bar"})
+        ex_id = self.store["inventory"]["EZ Curl"]["id"]
+        card = self.json(self.get(f"/api/exercises/{ex_id}"))
+        fv = card["form_values"]
+        self.assertEqual("ez_bar", fv["weight_type"])                     # formulaire pré-rempli Barre EZ
+        r = self.post("/api/save_exercise", {**self.BODY, "id": ex_id, "name": "EZ Curl",
+                                             "weight_type": fv["weight_type"], "tips": "x"})
+        self.assertEqual(200, r.status_code, self.json(r))
+        row = self.store["inventory"]["EZ Curl"]
+        self.assertEqual(("ez_bar", "ez-bar"), (row["weight_type"], row["type"]))
