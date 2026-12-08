@@ -48,7 +48,7 @@ class HealthTodayRouteTests(unittest.TestCase):
             patch.object(db, "get_nutrition_daily_full", return_value=nutrition()),
             patch.object(correlations, "_strict_rows", return_value=readiness_rows()),
             patch.object(correlations, "get_correlations", return_value={"correlations": []}),
-            patch.object(planner, "load_program", return_value={"Push A": {}}),
+            patch.object(planner, "load_program", return_value={"Push A": {"session_type": "moderate"}}),
             patch.object(planner, "sessions_for_date", return_value=("Push A", None)),
             patch("nutrition.resolve_daily_target", return_value={"calories": 2600.0, "proteines": 180.0}),
             patch.object(health_advice, "_today_mtl", return_value=TODAY),
@@ -153,7 +153,7 @@ class HealthTodayRouteTests(unittest.TestCase):
             brief = morning_brief.get_morning_brief()
         morning_brief.invalidate_cache()
         self.assertIsNone(brief["session_today"])
-        self.assertIsNone(brief["session_intensity"])
+        self.assertNotIn("session_intensity", brief)   # retiré : aucun lecteur (type de séance, sous-lot 3)
         self.assertEqual(brief["session_error"], "planning_changes unavailable")
         rec = self.get()["recovery"]["data"]
         self.assertEqual((brief["readiness_score"], brief["readiness_weighs"]), (rec["score"], rec["weighs"]))

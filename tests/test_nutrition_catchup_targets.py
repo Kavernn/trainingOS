@@ -1,4 +1,4 @@
-"""Focused catch-up tests; real Nutrition classifier + canonical date planning.
+"""Focused catch-up tests; type de journée = type de séance (migration 120) + canonical date planning.
 Run: .venv/bin/python tests/test_nutrition_catchup_targets.py
 """
 import copy
@@ -35,7 +35,11 @@ class CatchupTargetsTests(unittest.TestCase):
         self.db.get_nutrition_settings.side_effect = lambda: copy.deepcopy(self.settings)
         self.db.get_profile.return_value = {"goal": "maintain"}  # pour tdee._GOAL_ADJ
         self.db.get_active_program_id.return_value = "active"
-        self.db.get_full_program.return_value = {"Lower B": {}, "Upper A": {}, "Conditioning": {}}
+        # Type choisi dans l'éditeur (session_type), jamais deviné par le nom.
+        self.db.get_full_program.return_value = {"Lower B": {"session_type": "heavy"},
+                                                 "Upper A": {"session_type": "light"},
+                                                 "Conditioning": {"session_type": "moderate"},
+                                                 "Mobilité": {"session_type": "recovery"}}
         self.db.get_relational_week_schedule.return_value = {
             "Dim": "Lower B", "Lun": "Repos", "Mar": "Upper A", "Mer": "Conditioning"}
         self.db.get_evening_week_schedule.return_value = {}
@@ -96,6 +100,26 @@ class CatchupTargetsTests(unittest.TestCase):
     def test_actual_historical_session_precedes_current_schedule(self):
         self.db.get_workout_session_by_type.return_value = {"session_name": "Upper A"}
         self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "light")
+
+    def test_type_comes_from_session_type_not_name(self):
+        # Même nom « Lower B » : le type choisi fait foi (plus aucune règle par mot-clé).
+        self.db.get_full_program.return_value["Lower B"]["session_type"] = "light"
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "light")
+
+    def test_recovery_session_is_rest_day(self):
+        self.db.get_relational_week_schedule.return_value = {"Dim": "Mobilité"}
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "rest")
+
+    def test_bonus_outside_program_takes_planned_type_else_moderate_never_rest(self):
+        self.db.get_workout_session_by_type.return_value = {"session_name": "Bonus"}
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "heavy")     # Dim : Lower B
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-28")["day_type"], "moderate")  # Lun : Repos
+        self.db.get_relational_week_schedule.return_value = {"Dim": "Mobilité"}
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-27")["day_type"], "moderate")  # jour récup
+
+    def test_evening_only_day_uses_evening_session(self):
+        self.db.get_evening_week_schedule.return_value = {"Lun": "Upper A"}
+        self.assertEqual(nutrition.resolve_daily_target("2026-09-28")["day_type"], "light")
 
     def test_foreign_inactive_program_session_does_not_classify_heavy(self):
         self.db.get_relational_week_schedule.return_value = {"Dim": "Lower inactive"}

@@ -16,18 +16,6 @@ def invalidate_cache() -> None:
     _CACHE.clear()
 
 
-HEAVY = {"Push A", "Push B", "Pull A", "Pull B + Full Body", "Legs"}
-LIGHT = {"Yoga / Tai Chi", "Recovery"}
-
-
-def _intensity(session):
-    if session in HEAVY:
-        return "heavy"
-    if session in LIGHT:
-        return "light"
-    return "moderate"  # HIIT, Cardio, etc.
-
-
 def get_morning_brief():
     now    = _time.time()
     day    = get_today_date()
@@ -37,13 +25,12 @@ def get_morning_brief():
         return cached["data"]
 
     # Planning illisible → brief quand même (readiness complète), séance null + raison :
-    # aucune séance ni intensité inventée, pas de 500 pour un échec du planning seul.
-    today = intensity = session_error = training = None
+    # aucune séance inventée, pas de 500 pour un échec du planning seul.
+    today = session_error = training = None
     try:
         kind = day_kind(get_today_date())
         today = kind["planned_morning"] or "Repos"
         training = kind["is_training_day"]
-        intensity = _intensity(today)
     except Exception as e:
         logger.warning("morning_brief : planning illisible : %s", e)
         session_error = str(e)[:200] or type(e).__name__
@@ -82,7 +69,6 @@ def get_morning_brief():
     result = {
         "date":                  get_today_date(),
         "session_today":         today,
-        "session_intensity":     intensity,
         "session_error":         session_error,   # null sauf planning illisible (session_today null)
         "recommendation":        rec,      # "go" | "go_caution" | "defer" | "unknown" (readiness absente)
         "message":               msg,

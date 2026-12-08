@@ -12,7 +12,8 @@ import planner
 import readiness
 
 TODAY, YESTERDAY = "2026-12-07", "2026-12-06"
-PROGRAM = {"Push A": {}, "Legs B": {}, "Core": {}}
+PROGRAM = {"Push A": {"session_type": "moderate"}, "Legs B": {"session_type": "heavy"},
+           "Core": {"session_type": "light"}, "Récup active": {"session_type": "recovery"}}
 
 
 def _rows(table_rows):
@@ -40,6 +41,27 @@ class DayKindTests(unittest.TestCase):
         self.assertIsNone(k["planned_morning"])
         self.assertEqual(k["logged"], ["Core"])                  # séance d'un autre jour ignorée
         self.assertTrue(k["is_training_day"])
+
+    def test_planned_recovery_session_is_rest_day(self):
+        k = self.kind({"Dim": "Récup active"}, {}, [])
+        self.assertEqual(k["planned_morning"], "Récup active")
+        self.assertFalse(k["is_training_day"])
+
+    def test_logged_recovery_session_is_rest_day(self):
+        k = self.kind({"Dim": "Repos"}, {}, [{"date": YESTERDAY, "session_name": "Dimanche Récup active"}])
+        self.assertFalse(k["is_training_day"])
+
+    def test_bonus_outside_program_on_recovery_day_is_training(self):
+        k = self.kind({"Dim": "Récup active"}, {}, [{"date": YESTERDAY, "session_name": "Bonus"}])
+        self.assertTrue(k["is_training_day"])
+
+    def test_session_without_type_raises(self):
+        with self.assertRaises(RuntimeError):
+            with patch.object(db, "get_relational_week_schedule", return_value={"Dim": "Push A"}), \
+                 patch.object(db, "get_evening_week_schedule", return_value={}), \
+                 patch.object(db, "get_planning_changes", return_value={}), \
+                 patch.object(correlations, "_strict_rows", side_effect=_rows({"workout_sessions": []})):
+                planner.day_kind(YESTERDAY, {"Push A": {}})
 
     def test_rest_day(self):
         k = self.kind({"Dim": "Repos"}, {}, [{"date": TODAY, "session_name": "Push A"}])

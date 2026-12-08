@@ -2,7 +2,6 @@ import db
 import uuid
 from datetime import datetime, timezone, timedelta
 from utils import _today_mtl
-from session_names import canonical_session_name
 
 
 # ── Settings ─────────────────────────────────────────────────────────────────
@@ -42,62 +41,33 @@ def save_settings(objectif_proteines=None, nutrition_end_time: str | None = None
         db.update_nutrition_settings(patch)
 
 
-_HEAVY_SESSIONS = frozenset({
-    "legs", "legs a", "legs b", "lower", "lower a", "lower b",
-    "squat", "deadlift", "rdl", "hip thrust",
-    "quad", "hamstring", "glute", "hinge",
-})
-_LIGHT_SESSIONS = frozenset({
-    "upper", "upper a", "upper b",
-    "push", "push a", "push b",
-    "pull", "pull a", "pull b",
-    "chest", "bench", "shoulders", "overhead", "ohp",
-    "arms", "bicep", "tricep", "back",
-})
-_REST_KEYWORDS = frozenset({
-    "repos", "rest", "recovery",
-    "yoga", "stretch", "stretching", "mobilité", "mobilite",
-    "off", "cardio léger", "light cardio",
-    "active recovery", "marche",
-})
-
-
 def _get_day_intensity(date: str | None = None, *, strict: bool = False) -> tuple[str, str]:
-    """Nutrition's classifier, using actual session then active planning for date.
-
-    Historical planning is the current active programme, not a versioned archive.
+    """Type de journée nutrition (heavy | moderate | light | rest) = type de séance choisi par
+    Vince (program_sessions.session_type, migration 120), jamais deviné par le nom.
+    Séance loggée du matin d'abord (bonus hors programme → type de la séance prévue, sinon
+    moderate : jamais rest), sinon séance prévue (matin puis soir), sinon rest.
+    recovery → rest. Le planning historique est celui du programme actif (pas d'archive).
     Strict callers must never turn failed planning reads into a moderate target.
     """
     try:
-        from planner import load_program, sessions_for_date, get_today_date
+        from planner import (load_program, sessions_for_date, get_today_date,
+                             program_session_type, logged_session_type)
 
         target_date = date or get_today_date()
         actual = db.get_workout_session_by_type(target_date, "morning")
         program = load_program()
         if strict and not program:
             raise ValueError("Programme actif indisponible")
-        session_name = (actual or {}).get("session_name") or sessions_for_date(target_date, program)[0]
-
-        if not session_name:
+        morning, evening = sessions_for_date(target_date, program)
+        planned = [p for p in (None if morning == "Repos" else morning, evening) if p]
+        logged = (actual or {}).get("session_name")
+        if logged:
+            session_name, session_type = logged, logged_session_type(logged, planned, program)
+        elif planned:
+            session_name, session_type = planned[0], program_session_type(planned[0], program)
+        else:
             return "rest", ""
-
-        name = session_name.lower()
-
-        # Preserve Nutrition classification rules (distinct from morning_brief).
-        if any(k in name for k in _HEAVY_SESSIONS):
-            return "heavy", session_name
-        if any(k in name for k in _LIGHT_SESSIONS):
-            return "light", session_name
-        if any(k in name for k in _REST_KEYWORDS):
-            return "rest", session_name
-
-        # Only use program membership as fallback for ambiguous names
-        # Nom canonique des deux côtés : une séance loggée « Lundi Push A » reste reconnue
-        # après renommage du programme en « Push A ».
-        if canonical_session_name(session_name) not in {canonical_session_name(k) for k in program}:
-            return "rest", session_name
-
-        return "moderate", session_name
+        return ("rest" if session_type == "recovery" else session_type), session_name
     except Exception:
         if strict:
             raise

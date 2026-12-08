@@ -168,12 +168,42 @@ def sessions_for_date(date: str, program: dict | None = None) -> tuple[str, str 
     return day["morning"]["session"] or "Repos", day["evening"]["session"]
 
 
+def program_session_type(name: str, program: dict) -> str | None:
+    """Type d'une séance du programme (program_sessions.session_type, migration 120), par nom
+    exact puis canonique (« Lundi Push A » ≡ « Push A »). None = séance hors programme.
+    Séance du programme sans type → exception (colonne NOT NULL : lecture incomplète)."""
+    from session_names import canonical_session_name
+    sdef = program.get(name)
+    if sdef is None:
+        wanted = canonical_session_name(name)
+        sdef = next((v for k, v in program.items() if canonical_session_name(k) == wanted), None)
+    if sdef is None:
+        return None
+    session_type = sdef.get("session_type")
+    if not session_type:
+        raise RuntimeError(f"Type de séance illisible : « {name} »")
+    return session_type
+
+
+def logged_session_type(name: str, planned: list[str], program: dict) -> str:
+    """Type d'une séance LOGGÉE : celui du programme ; hors programme (bonus) → type de la
+    séance prévue ce jour-là (matin puis soir), sinon moderate. Une séance loggée n'est
+    jamais « récupération » par défaut (décision Vince 2026-12-07) : bonus un jour de
+    récupération → moderate. Jamais deviné par le nom."""
+    own = program_session_type(name, program)
+    if own:
+        return own
+    planned_type = next((program_session_type(p, program) for p in planned if p), None)
+    return planned_type if planned_type and planned_type != "recovery" else "moderate"
+
+
 def day_kind(date: str, program: dict | None = None) -> dict:
     """SEULE décision « jour d'entraînement ou de repos ».
 
     Entraînement = séance prévue au planning effectif (matin ≠ Repos ou soir présent)
-    OU séance loggée ce jour-là (séance bonus un jour de repos comprise).
-    Lecture en échec (programme, planning, séances) → exception, rien d'inventé.
+    OU séance loggée ce jour-là (séance bonus un jour de repos comprise), sauf séance de
+    type « recovery » (récupération active = jour de repos ; type choisi par Vince).
+    Lecture en échec (programme, planning, séances, type) → exception, rien d'inventé.
     """
     from correlations import _strict_rows
     if program is None:
@@ -184,8 +214,11 @@ def day_kind(date: str, program: dict | None = None) -> dict:
     logged = [r.get("session_name") for r in _strict_rows("workout_sessions", "date, session_name", date)
               if str(r.get("date"))[:10] == date]
     planned_morning = None if morning == "Repos" else morning
+    planned = [p for p in (planned_morning, evening) if p]
+    types = ([program_session_type(p, program) for p in planned]
+             + [logged_session_type(n, planned, program) for n in logged if n])
     return {"planned_morning": planned_morning, "planned_evening": evening, "logged": logged,
-            "is_training_day": bool(planned_morning or evening or logged)}
+            "is_training_day": any(t != "recovery" for t in types)}
 
 
 def get_today() -> str:
