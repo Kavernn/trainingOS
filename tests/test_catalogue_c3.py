@@ -36,7 +36,8 @@ class TestCatalogueList(_Base):
         bench = by["Bench Press"]
         self.assertEqual(BENCH_ID, bench["id"])
         # Prescription du badge effectif + séance (Upper A 4x5-7, Lower 3x8-10 → rep max le plus haut)
-        self.assertEqual("Barre · Poussée horizontale · 3×8-10 · Lower", bench["subtitle"])
+        # Prescription du badge effectif, SANS la séance (déjà en puce dans la liste)
+        self.assertEqual("Barre · Poussée horizontale · 3×8-10", bench["subtitle"])
         self.assertEqual("Poids du corps · Squat / Quad · 3×5", by["Box Jump"]["subtitle"])  # hors programme : défaut
         # Badge EFFECTIF : programme actif Upper A 4x5-7 + Lower 3x8-10 → rep max le plus haut (8-10)
         # → Hypertrophie, alors que la colonne (défaut catalogue) vaut compound_heavy.
@@ -98,6 +99,8 @@ class TestExerciseCard(_Base):
         self.assertEqual("e1rm", perf["kind"])
         self.assertEqual(234.0, perf["current"])                 # 195 × (1 + 6/30), série réelle (pas la moyenne)
         self.assertEqual(234.0, perf["best"])
+        self.assertEqual(("234 lb", "234 lb"), (perf["current_text"], perf["best_text"]))
+        self.assertEqual(["1 déc.", "1 juin"], [s["date_text"] for s in d["last_sessions"]])
         self.assertEqual(["2026-06-01", "2026-12-01"], [p["date"] for p in d["progression"]])
         self.assertEqual({"text": "Inclut l'historique de Old Bench"}, d["merged"])
         self.assertEqual([None, "Old Bench"], [s["from_name"] for s in d["last_sessions"]])
@@ -108,8 +111,8 @@ class TestExerciseCard(_Base):
                                         {"name": "Upper A", "prescription": "4×5-7"}]}], d["programs"])
         self.assertEqual(["DB Bench"], [a["name"] for a in d["alternatives"]])
         attrs = {a["label"]: a["value"] for a in d["attributes"]}
-        self.assertEqual("Pectoraux — Pectoral moyen · secondaires : Triceps", attrs["Muscles"])
-        self.assertEqual("3×8-10 · Lower · repos 120 s", attrs["Prescription"])
+        self.assertEqual("Pectoral moyen · secondaires : Triceps", attrs["Muscles"])
+        self.assertEqual("3×8-10 · Lower · repos 2 min", attrs["Prescription"])
 
     def test_archived_replaced_redirects(self):
         r = self.card(self.old_id)
@@ -348,3 +351,15 @@ class TestFormOptions(BaseRouteTest):
                 self.assertEqual(g["group"], deduce_group(m), m)
         self.assertIn("Thoracique", next(g for g in d["muscles"] if g["group"] == "Dos")["muscles"])
         self.assertEqual({"key": "barbell", "label": "Barre"}, d["equipment"][0])
+
+
+class TestCardTexts(BaseRouteTest):
+    def test_rest_and_perf_texts(self):
+        from catalogue_view import rest_text, perf_text, short_date
+        self.assertEqual(["Aucun", "45 s", "1 min", "1 min 30", "2 min", "4 min"],
+                         [rest_text(x) for x in (0, 45, 60, 90, 120, 240)])
+        self.assertEqual("389 lb", perf_text("e1rm", 389.33, "lb"))
+        self.assertEqual("82.5 lb", perf_text("best_load", 82.5, "lb"))
+        self.assertEqual("21 nov.", short_date("2026-11-21"))
+        opts = self.json(self.get("/api/exercises/form_options"))["rest"]
+        self.assertIn({"seconds": 120, "label": "2 min"}, opts)

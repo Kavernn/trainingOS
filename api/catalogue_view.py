@@ -4,6 +4,8 @@ Module pur (aucun accès base) : les routes lui passent les lignes déjà lues.
 """
 from __future__ import annotations
 
+from datetime import date
+
 from exercise_taxonomy import GROUPS, PATTERNS
 
 EQUIPMENT_LABELS = {
@@ -51,8 +53,10 @@ def prescription_text(name: str, row: dict, active: dict | None) -> str | None:
 
 
 def subtitle(row: dict, name: str = "", active: dict | None = None) -> str:
+    """Sans la séance : la liste l'affiche déjà en puce (retour build C5)."""
+    from exercise_taxonomy import prescribed
     parts = [EQUIPMENT_LABELS.get(row.get("weight_type")), PATTERNS.get(row.get("movement_pattern")),
-             prescription_text(name, row, active)]
+             prescription(prescribed(name, row.get("default_scheme"), active)[0])]
     return " · ".join(p for p in parts if p)
 
 
@@ -160,6 +164,30 @@ def _fmt(v: float) -> str:
     return f"{v:g}"
 
 
+_MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+
+
+def short_date(iso: str) -> str:
+    """« 21 nov. »"""
+    d = date.fromisoformat(str(iso)[:10])
+    return f"{d.day} {_MONTHS[d.month - 1]}"
+
+
+def rest_text(seconds: int) -> str:
+    """0 → Aucun ; 45 → 45 s ; 120 → 2 min ; 90 → 1 min 30."""
+    if not seconds:
+        return "Aucun"
+    m, s = divmod(int(seconds), 60)
+    if not m:
+        return f"{s} s"
+    return f"{m} min" + (f" {s:02d}" if s else "")
+
+
+def perf_text(kind: str, value: float, unit: str) -> str:
+    """« 389 lb » (e1RM arrondi à la livre), « 82.5 lb », « 60 s », « 12 reps »."""
+    return f"{_fmt(round(value) if kind == 'e1rm' else value)} {unit}"
+
+
 def log_summary(kind: str, log: dict) -> str:
     sets = [(w, r) for w, r in log_sets(log) if r]
     if kind == "best_duration":
@@ -173,13 +201,13 @@ def log_summary(kind: str, log: dict) -> str:
 
 
 def _attributes(name: str, row: dict, active: dict | None) -> list[dict]:
-    muscles = " — ".join(p for p in (row.get("muscle_group"), row.get("muscle_specific")) if p)
+    muscles = row.get("muscle_specific") or row.get("muscle_group") or ""
     secondary = row.get("secondary_muscles") or []
     if secondary:
         muscles += " · secondaires : " + ", ".join(secondary)
     presc = prescription_text(name, row, active)
     if presc and row.get("rest_seconds"):
-        presc += f" · repos {row['rest_seconds']} s"
+        presc += f" · repos {rest_text(row['rest_seconds'])}"
     prof = profile(row)
     attrs = [("Muscles", muscles), ("Mouvement", PATTERNS.get(row.get("movement_pattern"))),
              ("Équipement", EQUIPMENT_LABELS.get(row.get("weight_type"))), ("Prescription", presc),
@@ -205,8 +233,11 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
     valued = [(log, v) for log, v in points if v is not None]
     label, unit = _PERF[kind]
     performance = ({"kind": kind, "label": label, "unit": unit,
-                    "current": valued[0][1], "best": max(v for _, v in valued)}
-                   if valued else {"kind": None, "label": None, "unit": None, "current": None, "best": None})
+                    "current": valued[0][1], "best": max(v for _, v in valued),
+                    "current_text": perf_text(kind, valued[0][1], unit),
+                    "best_text": perf_text(kind, max(v for _, v in valued), unit)}
+                   if valued else {"kind": None, "label": None, "unit": None, "current": None, "best": None,
+                       "current_text": None, "best_text": None})
     alternatives = [{"id": catalogue[n].get("id"), "name": n, "subtitle": subtitle(catalogue[n], n, active)}
                     for n in alternative_names(name, row, catalogue)]
     merged_names = sorted(from_names.values())
@@ -215,7 +246,7 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
         "merged": {"text": "Inclut l'historique de " + ", ".join(merged_names)} if merged_names else None,
         "performance": performance,
         "progression": [{"date": log["date"], "value": v} for log, v in reversed(valued)],
-        "last_sessions": [{"date": log["date"], "summary": log_summary(kind, log),
+        "last_sessions": [{"date": log["date"], "date_text": short_date(log["date"]), "summary": log_summary(kind, log),
                            "from_name": from_names.get(log.get("exercise_id"))} for log in logs[:last_n]],
         "alternatives": alternatives,
     }
@@ -223,7 +254,6 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
 
 # ── Sélecteur unique (C3c) ──────────────────────────────────────────────────
 
-_MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 SUGGESTED_MAX = 8
 RECENT_DAYS = 14
 RECENT_MAX = 8
@@ -287,8 +317,7 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
                     key=lambda n: usage[n]["last"], reverse=True)[:RECENT_MAX]
 
     def last_label(n: str) -> str:
-        d = date.fromisoformat(usage[n]["last"][:10])
-        return f"Dernière fois : {d.day} {_MONTHS[d.month - 1]}"
+        return f"Dernière fois : {short_date(usage[n]['last'])}"
 
     sections.append({"key": "recent", "title": "Récents", "items": [item(n, last_label(n)) for n in recent]})
     sections.append({"key": "all", "title": "Tout le catalogue",
@@ -363,4 +392,5 @@ def form_options() -> dict:
         "tracking": [{"key": k, "label": v} for k, v in TRACKING_LABELS.items()],
         "bar_weight_equipment": ["barbell", "landmine"],
         "secondary_max": SECONDARY_MAX,
+        "rest": [{"seconds": s, "label": rest_text(s)} for s in (0, 30, 45, 60, 90, 120, 150, 180, 240)],
     }
