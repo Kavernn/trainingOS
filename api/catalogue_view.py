@@ -70,9 +70,8 @@ def catalogue_item(name: str, row: dict, aliases: list[str], active_sessions: li
     }
 
 
-def build_catalogue(exercises: dict, replaced: list[dict], active_program: dict | None,
-                    active_sessions: dict) -> dict:
-    """exercises {nom: ligne active} ; replaced [{name, replaced_by}] ; active_sessions {séance: {exercice: scheme}}."""
+def aliases_by_name(exercises: dict, replaced: list[dict]) -> dict[str, list[str]]:
+    """{nom: [anciens noms (archivés remplacés par lui), alias saisi]} — liste et sélecteur."""
     by_id = {row.get("id"): name for name, row in exercises.items()}
     aliases: dict[str, list[str]] = {name: [] for name in exercises}
     for r in replaced:
@@ -82,6 +81,13 @@ def build_catalogue(exercises: dict, replaced: list[dict], active_program: dict 
     for name, row in exercises.items():
         if row.get("alternate_name"):
             aliases[name].append(row["alternate_name"])
+    return aliases
+
+
+def build_catalogue(exercises: dict, replaced: list[dict], active_program: dict | None,
+                    active_sessions: dict) -> dict:
+    """exercises {nom: ligne active} ; replaced [{name, replaced_by}] ; active_sessions {séance: {exercice: scheme}}."""
+    aliases = aliases_by_name(exercises, replaced)
     sessions_of: dict[str, list[str]] = {}
     for session, exos in active_sessions.items():
         for ex in exos:
@@ -302,7 +308,8 @@ def usage_by_name(catalogue: dict, replaced: list[dict], logs: list[dict]) -> di
 
 def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_name: str | None = None,
                  session_exercises: list[str] = (), logged_today: list[str] = (),
-                 replace_name: str | None = None, active: dict | None = None) -> dict:
+                 replace_name: str | None = None, active: dict | None = None,
+                 aliases: dict | None = None) -> dict:
     """Sections : alternatives (remplacement, en tête), suggested (muscles précis de la séance cible,
     absente sans muscles cibles), recent (14 j, 8 max), all. Présents = lignes de la séance (programme)
     ou exercices loggés aujourd'hui (bonus / active) : marqués, jamais masqués."""
@@ -314,7 +321,8 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
         r = catalogue[n]
         # scheme = prescription posée à l'ajout (défaut catalogue, comme l'ancien sélecteur).
         return {"id": r.get("id"), "name": n, "subtitle": subtitle(r, n, active), "reason": reason,
-                "present": n in present, "scheme": r.get("default_scheme")}
+                "present": n in present, "scheme": r.get("default_scheme"),
+                "aliases": sorted((aliases or {}).get(n, []))}
 
     targets = Counter(catalogue[n].get("muscle_specific") for n in session_exercises if n in catalogue)
     muscles = [m for m, _ in targets.most_common() if m]

@@ -466,3 +466,12 @@ class TestEzBarIncrement(_Base):
         from progression import _get_increment
         inv = {"EZ Inc": {"type": "ez-bar", "load_profile": "isolation"}}    # incrément absent → défaut équipement
         self.assertEqual(5.0, _get_increment("EZ Inc", inv))
+
+
+class TestPickerAliases(_Base):
+    def test_items_carry_aliases(self):
+        self.store["inventory"]["Bench Press"]["alternate_name"] = "Développé couché"
+        r = self.json(self.get("/api/exercise_picker?context=bonus"))
+        items = {i["name"]: i for sec in r["sections"] for i in sec["items"]}
+        self.assertIn("Développé couché", items["Bench Press"]["aliases"])
+        self.assertTrue(all(isinstance(i["aliases"], list) for i in items.values()))

@@ -208,7 +208,7 @@ def api_exercise_picker():
     """Sélecteur unique (C3c) : context=programme|active (session_id requis) | bonus ;
     replace_id → alternatives en tête. Séance identifiée par id, jamais par nom."""
     import db as _db
-    from catalogue_view import build_picker, usage_by_name
+    from catalogue_view import aliases_by_name, build_picker, usage_by_name
     from utils import _now_mtl
     context = request.args.get("context", "")
     session_id = request.args.get("session_id") or None
@@ -236,10 +236,12 @@ def api_exercise_picker():
     from deload import active_program_session_schemes
     today = _now_mtl().date()
     logged_today = _db.get_logged_exercise_names(today.isoformat()) if context != "programme" else []
-    usage = usage_by_name(catalogue, _db.get_replaced_exercises(), _db.get_exercise_usage_logs())
+    replaced = _db.get_replaced_exercises()
+    usage = usage_by_name(catalogue, replaced, _db.get_exercise_usage_logs())
     return jsonify(build_picker(context, catalogue, usage, today, session_name=session_name,
                                 session_exercises=session_exercises, logged_today=logged_today,
-                                replace_name=replace_name, active=active_program_session_schemes() or {}))
+                                replace_name=replace_name, active=active_program_session_schemes() or {},
+                                aliases=aliases_by_name(catalogue, replaced)))
 
 
 @workout_exercises_bp.route("/api/exercises/<exercise_id>", methods=["GET"])
