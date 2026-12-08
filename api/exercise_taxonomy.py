@@ -155,3 +155,25 @@ def deduce_load_profile(row):
         raise ValueError(f"Prescription illisible : {row.get('default_scheme')!r}")
     lo, hi = int(m[1]), int(m[2] or m[1])
     return 'compound_heavy' if (lo + hi) / 2 <= 7 else 'compound_hypertrophy'
+
+
+# ── Badge effectif (décision Vince 2026-12-08) ───────────────────────────────────────
+# La colonne load_profile = badge par défaut du catalogue (deduce sur default_scheme).
+# Le badge EFFECTIF se calcule à la lecture sur la prescription du programme actif.
+
+def prescribed_scheme(name, default_scheme, active_schemes):
+    """Prescription réelle : séance(s) du programme actif (rep max le plus haut si plusieurs
+    séances), sinon default_scheme. active_schemes = {séance: {exercice: scheme}}."""
+    from utils import parse_scheme_strict
+    scs = [s[name] for s in (active_schemes or {}).values()
+           if name in s and parse_scheme_strict(s[name] or "")]
+    return max(scs, key=lambda sc: parse_scheme_strict(sc)[2]) if scs else default_scheme
+
+
+def effective_badge(name, row, active_schemes):
+    """Badge déduit de la prescription du programme actif ; hors programme → colonne (défaut).
+    ValueError si la prescription du programme est illisible pour la règle (l'appelant tranche)."""
+    scheme = prescribed_scheme(name, None, active_schemes)
+    if scheme is None:
+        return row.get('load_profile')
+    return deduce_load_profile({**row, 'default_scheme': scheme})

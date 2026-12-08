@@ -36,7 +36,9 @@ class TestCatalogueList(_Base):
         bench = by["Bench Press"]
         self.assertEqual(BENCH_ID, bench["id"])
         self.assertEqual("Barre · Poussée horizontale · 4×5-7", bench["subtitle"])
-        self.assertEqual({"key": "compound_heavy", "label": "Lourd"}, bench["profile"])
+        # Badge EFFECTIF : programme actif Upper A 4x5-7 + Lower 3x8-10 → rep max le plus haut (8-10)
+        # → Hypertrophie, alors que la colonne (défaut catalogue) vaut compound_heavy.
+        self.assertEqual({"key": "compound_hypertrophy", "label": "Hypertrophie"}, bench["profile"])
         self.assertEqual({"key": "explosive", "label": "Explosif"}, by["Box Jump"]["profile"])
         self.assertEqual({"id": "test-program-id", "name": "Hiver 2027"}, d["active_program"])
 

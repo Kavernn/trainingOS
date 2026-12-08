@@ -116,6 +116,7 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
     history       = db.get_all_exercise_history(cutoff_days=28)     # {name: [{date, weight, reps}]} newest-first
     exercises_meta = db.get_exercises() or {}
     schemes        = _prescribed_schemes(exercises_meta)
+    from deload import effective_load_profile
 
     best_by_date: dict[str, dict[str, dict]] = defaultdict(dict)
 
@@ -162,7 +163,7 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
             result[ex_name] = sessions
             m = exercises_meta.get(ex_name, {}) or {}
             metas[ex_name] = {
-                "load_profile": m.get("load_profile"),
+                "load_profile": effective_load_profile(ex_name, m.get("load_profile")),
                 "muscle_group": m.get("muscle_group"),
                 "scheme":       schemes.get(ex_name),
             }
@@ -174,16 +175,11 @@ def _prescribed_schemes(exercises_meta: dict) -> dict:
     default_scheme. ponytail: un exercice prescrit différemment selon la séance garde le
     scheme au rep max le plus haut (le plus tolérant pour S4) ; plateau par séance si besoin."""
     from deload import active_program_session_schemes
-    from utils import parse_scheme_strict
-    out = {n: (m or {}).get("default_scheme") for n, m in exercises_meta.items()}
-    by_ex: dict[str, list[str]] = defaultdict(list)
-    for session in (active_program_session_schemes() or {}).values():
-        for ex, sc in session.items():
-            if parse_scheme_strict(sc or ""):
-                by_ex[ex].append(sc)
-    for ex, scs in by_ex.items():
-        out[ex] = max(scs, key=lambda sc: parse_scheme_strict(sc)[2])
-    return out
+    from exercise_taxonomy import prescribed_scheme
+    active = active_program_session_schemes() or {}
+    names = set(exercises_meta) | {ex for s in active.values() for ex in s}
+    return {n: prescribed_scheme(n, (exercises_meta.get(n) or {}).get("default_scheme"), active)
+            for n in names}
 
 
 def _pss_context() -> dict:

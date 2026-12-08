@@ -286,6 +286,7 @@ def api_one_rm_programming():
     """Return estimated 1RM and % programming table for main compound lifts."""
     from weights import load_weights
     from progression import estimate_1rm
+    from deload import effective_load_profile
     import db as _db
 
     weights  = load_weights()
@@ -295,7 +296,7 @@ def api_one_rm_programming():
     for name, data in weights.items():
         ex_info = _db.get_exercise_info(name) or {}
         cat = (ex_info.get("category") or "").lower()
-        load_profile = (ex_info.get("load_profile") or "").lower()
+        load_profile = (effective_load_profile(name, ex_info.get("load_profile")) or "").lower()
 
         is_compound = (
             "compound" in load_profile

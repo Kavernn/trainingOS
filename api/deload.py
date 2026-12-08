@@ -180,6 +180,37 @@ def active_program_session_schemes() -> dict:
     return {name: get_strength_exercises(sdef) for name, sdef in program.items()}
 
 
+def effective_load_profile(exercise: str, stored: str | None = None) -> str | None:
+    """Badge EFFECTIF d'un exercice (seule porte d'entrée des lecteurs du badge) : déduit de la
+    prescription du programme actif, sinon badge par défaut du catalogue (colonne load_profile).
+    `stored` = valeur déjà lue par l'appelant, rendue si l'exercice est inconnu du catalogue."""
+    return _effective_load_profiles().get(exercise, stored)
+
+
+def _effective_load_profiles() -> dict:
+    """{nom: badge effectif} pour le catalogue actif — une lecture catalogue + programme par requête.
+    Catalogue ou programme illisible → {} (warning) : chaque lecteur garde la colonne lue."""
+    from flask import g, has_request_context
+    from exercise_taxonomy import effective_badge
+    if has_request_context() and "effective_load_profiles" in g:
+        return g.effective_load_profiles
+    out: dict = {}
+    rows = _db.get_exercises()
+    schemes = active_program_session_schemes()
+    if rows is None or schemes is None:
+        logger.warning("effective_load_profile : catalogue ou programme illisible — badge par défaut")
+    else:
+        for name, row in rows.items():
+            try:
+                out[name] = effective_badge(name, row, schemes)
+            except ValueError as e:
+                logger.warning("effective_load_profile(%s) : %s — badge par défaut", name, e)
+                out[name] = row.get("load_profile")
+    if has_request_context():
+        g.effective_load_profiles = out
+    return out
+
+
 def calculer_poids_deload(weights: dict, exercices: list[str] = None,
                            fatigue_type: str = "peripheral",
                            session_schemes: dict | None = None) -> dict:
@@ -211,7 +242,7 @@ def calculer_poids_deload(weights: dict, exercices: list[str] = None,
             continue
 
         if presc["exclude_compound_heavy"]:
-            if data.get("load_profile") == "compound_heavy":
+            if effective_load_profile(ex, data.get("load_profile")) == "compound_heavy":
                 continue
 
         # Séries PAR SÉANCE du programme actif (un exercice peut avoir 3x5-8 un jour et

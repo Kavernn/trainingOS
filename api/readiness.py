@@ -459,7 +459,8 @@ def _score_muscle_recovery(rec_logs: list | None = None) -> tuple[float, dict, d
 
         info = ex_info.get(ex_name) or {}
         cat  = (info.get("category") or "other").lower()
-        lp   = info.get("load_profile") or "compound_hypertrophy"
+        from deload import effective_load_profile
+        lp   = effective_load_profile(ex_name, info.get("load_profile")) or "compound_hypertrophy"
 
         if cat not in cat_last_h or hours_ago < cat_last_h[cat]:
             cat_last_h[cat]  = hours_ago

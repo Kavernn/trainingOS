@@ -109,7 +109,8 @@ def _get_increment(exercise: str, inventory: dict | None = None) -> float:
         inc = entry.get("increment")
         if inc is not None:
             return float(inc)
-        lp = entry.get("load_profile")
+        from deload import effective_load_profile
+        lp = effective_load_profile(exercise, entry.get("load_profile"))
         eq = entry.get("type")
         if lp or eq:
             return get_increment(exercise, load_profile=lp, equipment_type=eq)

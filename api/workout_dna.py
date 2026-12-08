@@ -158,6 +158,7 @@ def _compute_intensity(history: dict, ex_info: dict, period_days: int = 90) -> d
         from analytics_adapter import is_deload_day
 
         cutoff = (date_cls.fromisoformat(_utils._today_mtl()) - timedelta(days=period_days)).isoformat()
+        from deload import effective_load_profile
         zone_counts = {"strength": 0, "power": 0, "hypertrophy": 0, "endurance": 0, "conditioning": 0}
         compound_sets = isolation_sets = 0
         weighted: list[float] = []
@@ -166,7 +167,7 @@ def _compute_intensity(history: dict, ex_info: dict, period_days: int = 90) -> d
         invalid_dates = 0
 
         for name, entries in history.items():
-            profile = (ex_info.get(name, {}).get("load_profile") or "").lower()
+            profile = (effective_load_profile(name, ex_info.get(name, {}).get("load_profile")) or "").lower()
             if not profile:
                 # Fallback explicite — un exo sans load_profile ne gonfle pas
                 # un score fantôme à 50. Compté séparément.

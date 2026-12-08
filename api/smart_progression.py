@@ -293,7 +293,8 @@ def _suggest_for_exercise(
     Returns a suggestion dict, or None when no suggestion can be made
     (e.g. no load_profile, no valid scheme).
     """
-    load_profile   = info.get("load_profile")
+    from deload import effective_load_profile
+    load_profile   = effective_load_profile(name, info.get("load_profile"))
     category       = (info.get("category") or "").lower()
     default_scheme = (info.get("default_scheme") or "")
 

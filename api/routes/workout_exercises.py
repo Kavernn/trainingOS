@@ -142,9 +142,12 @@ def api_catalogue():
     import db as _db
     from catalogue_view import build_catalogue
     from blocks import get_strength_exercises
+    from deload import effective_load_profile
     exercises = _db.get_exercises()
     if exercises is None:
         return jsonify({"error": "Catalogue indisponible"}), 503
+    exercises = {n: {**r, "load_profile": effective_load_profile(n, r.get("load_profile"))}
+                 for n, r in exercises.items()}
     pid = _db.get_active_program_id()
     active_program, active_sessions = None, {}
     if pid:
@@ -225,7 +228,10 @@ def api_exercise_card(exercise_id):
         if sessions:
             programs.append({"name": p.get("name"), "active": p["id"] == active_id, "sessions": sessions})
     programs.sort(key=lambda p: not p["active"])
-    return jsonify(build_detail(name, catalogue.get(name, row), replaced, logs, programs, catalogue))
+    from deload import effective_load_profile
+    card_row = catalogue.get(name, row)
+    card_row = {**card_row, "load_profile": effective_load_profile(name, card_row.get("load_profile"))}
+    return jsonify(build_detail(name, card_row, replaced, logs, programs, catalogue))
 
 
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])
