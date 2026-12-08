@@ -405,3 +405,24 @@ class TestBarWeightRequired(_Base):
         self.assertEqual(200, r.status_code)                                # rien de la barre envoyé
         r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "weight_type": "barbell"})
         self.assertEqual(422, r.status_code)                                # équipement envoyé → règle
+
+
+class TestHistoryDetail(_Base):
+    """C6c : ?include=sets remplace /api/exercise_detail (outil MCP get_exercise_deep)."""
+
+    def test_include_sets_per_session_same_rules_as_card(self):
+        self.store["exercise_logs_by_id"] = [
+            {"exercise_id": BENCH_ID, "date": "2026-12-01", "weight": 185, "reps": "8,8",
+             "sets_json": [{"weight": 185, "reps": 8}, {"weight": 185, "reps": 8}], "rpe": 8.5},
+            {"exercise_id": BENCH_ID, "date": "2026-11-24", "weight": 0, "reps": "10", "sets_json": None, "rpe": None},
+        ]
+        plain = self.json(self.get(f"/api/exercises/{BENCH_ID}"))
+        self.assertNotIn("history_detail", plain)                      # opt-in seulement
+        d = self.json(self.get(f"/api/exercises/{BENCH_ID}?include=sets"))
+        h = d["history_detail"]
+        self.assertEqual(["2026-12-01", "2026-11-24"], [x["date"] for x in h])
+        self.assertEqual([{"weight": 185, "reps": 8}] * 2, h[0]["sets"])
+        self.assertEqual((8.5, "185 lb × 8, 8"), (h[0]["rpe"], h[0]["summary"]))
+        self.assertEqual(d["performance"]["current"], h[0]["value"])   # même calcul que la fiche
+        self.assertIsNone(h[1]["value"])                               # sans charge : pas d'e1RM
+        self.assertIsNone(h[1]["value_text"])

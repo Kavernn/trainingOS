@@ -111,6 +111,20 @@ async def set_deload(action: str, user_quote: str, reason: str = "Repos volontai
         )
 
 
+async def _exercise_card(client: httpx.AsyncClient, exercise: str) -> dict:
+    """Fiche du Catalogue avec le détail des séances (GET /api/exercises/<id>?include=sets) ;
+    l'id est résolu par nom ou alias (insensible à la casse) dans /api/catalogue."""
+    cat = await _fetch(client, "/api/catalogue")
+    if not _ok(cat):
+        return cat
+    key = exercise.strip().casefold()
+    hit = next((e for e in cat.get("exercises", [])
+                if key in [str(n).casefold() for n in [e.get("name", ""), *(e.get("aliases") or [])]]), None)
+    if hit is None:
+        return {"_error": f"exercice « {exercise} » absent du catalogue"}
+    return await _fetch(client, f"/api/exercises/{hit['id']}", {"include": "sets"})
+
+
 def _ok(d: dict) -> bool:
     return isinstance(d, dict) and "_error" not in d
 
@@ -325,8 +339,8 @@ async def get_exercise_deep(exercise: str, days: int = 90) -> str:
     stagnation, proximité PR, volume, effort perçu.
     """
     async with httpx.AsyncClient(headers=_headers()) as client:
-        detail, weights_raw, acwr, deload = await asyncio.gather(
-            _fetch(client, "/api/exercise_detail", {"name": exercise}),
+        detail = await _exercise_card(client, exercise)
+        weights_raw, acwr, deload = await asyncio.gather(
             _fetch(client, "/api/weights", {"exercise": exercise}),
             _fetch(client, "/api/acwr"),
             _fetch(client, "/api/deload/status"),
@@ -339,10 +353,14 @@ async def get_exercise_deep(exercise: str, days: int = 90) -> str:
         lines.append(f"[Données exercice indisponibles : {_err(detail)}]")
         return "\n".join(lines)
 
-    e1rm_cur  = detail.get("e1rm_current")
-    e1rm_best = detail.get("e1rm_best")
-    in_sess   = detail.get("in_sessions", [])
-    history   = detail.get("history", [])
+    # Fiche du Catalogue (C6c) : mêmes règles de performance que l'app (e1RM seulement
+    # reps + charge ; sinon meilleure charge / durée / reps).
+    perf      = detail.get("performance") or {}
+    is_e1rm   = perf.get("kind") == "e1rm"
+    e1rm_cur  = perf.get("current") if is_e1rm else None
+    e1rm_best = perf.get("best") if is_e1rm else None
+    in_sess   = [s["name"] for p in detail.get("programs", []) if p.get("active") for s in p.get("sessions", [])]
+    history   = detail.get("history_detail", [])
 
     # Filtre par plage
     history = [
@@ -383,20 +401,17 @@ async def get_exercise_deep(exercise: str, days: int = 90) -> str:
             if sets_list:
                 sets_by_date[d] = len(sets_list)
 
-    # ── Historique e1RM ──
+    # ── Historique (performance selon la fiche : e1RM, meilleure charge, durée ou reps) ──
     if history:
-        lines.append("=== HISTORIQUE e1RM ===")
-        lines.append(f"{'Date':<12} {'Poids':>8}  {'Reps':<6}  {'RPE':<6}  {'e1RM':>9}")
-        lines.append("-" * 50)
+        lines.append(f"=== HISTORIQUE — {perf.get('label') or 'performance'} ===")
         for h in history:
-            d      = str(h.get("date", "?"))[:10]
-            weight = f"{h.get('weight', '?')} lbs"
-            reps   = str(h.get("reps", "?"))
-            rpe    = f"RPE {h.get('rpe')}" if h.get("rpe") else "—"
-            e1rm   = f"{h.get('e1rm')} lbs" if h.get("e1rm") else "—"
-            lines.append(f"{d:<12} {weight:>8}  x{reps:<5}  {rpe:<6}  {e1rm:>10}")
+            d    = str(h.get("date", "?"))[:10]
+            rpe  = f"RPE {h.get('rpe')}" if h.get("rpe") is not None else "RPE —"
+            val  = h.get("value_text") or "—"
+            src  = f" (ex-{h['from_name']})" if h.get("from_name") else ""
+            lines.append(f"{d}  {h.get('summary') or '—'}  {rpe}  → {val}{src}")
 
-        e1rms = [h.get("e1rm") for h in history if h.get("e1rm")]
+        e1rms = [h.get("value") for h in history if h.get("value")] if is_e1rm else []
         if len(e1rms) >= 2:
             gain = round(e1rms[0] - e1rms[-1], 1)
             sign = "+" if gain >= 0 else ""

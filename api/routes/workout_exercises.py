@@ -281,7 +281,11 @@ def api_exercise_card(exercise_id):
     from deload import effective_load_profile
     card_row = catalogue.get(name, row)
     card_row = {**card_row, "load_profile": effective_load_profile(name, card_row.get("load_profile"))}
-    return jsonify(build_detail(name, card_row, replaced, logs, programs, catalogue, active=active))
+    detail = build_detail(name, card_row, replaced, logs, programs, catalogue, active=active)
+    if request.args.get("include") == "sets":
+        from catalogue_view import build_history_detail
+        detail["history_detail"] = build_history_detail(card_row, replaced, logs)
+    return jsonify(detail)
 
 
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])

@@ -254,6 +254,22 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
     }
 
 
+def build_history_detail(row: dict, replaced: list[dict], logs: list[dict]) -> list[dict]:
+    """?include=sets (C6c, outil MCP get_exercise_deep) : chaque séance avec ses séries, son RPE
+    et sa performance selon les MÊMES règles que la fiche (performance_kind / log_value)."""
+    kind = performance_kind(row)
+    unit = _PERF[kind][1]
+    from_names = {r["id"]: r["name"] for r in replaced}
+    out = []
+    for log in logs:
+        v = log_value(kind, log)
+        out.append({"date": log["date"], "from_name": from_names.get(log.get("exercise_id")),
+                    "sets": [{"weight": w, "reps": r} for w, r in log_sets(log)],
+                    "rpe": log.get("rpe"), "summary": log_summary(kind, log),
+                    "value": v, "value_text": perf_text(kind, v, unit) if v is not None else None})
+    return out
+
+
 # Valeurs brutes pré-remplies par le formulaire en modification (C6a) : exactement les
 # champs qu'il envoie à /api/save_exercise.
 FORM_FIELDS = ("id", "alternate_name", "movement_pattern", "muscle_specific", "secondary_muscles",
