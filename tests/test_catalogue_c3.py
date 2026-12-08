@@ -235,3 +235,45 @@ class TestExercisePicker(_Base):
         with patch.object(sys.modules["db"], "get_program_session", create=True, return_value=None):
             self.assertEqual(404, self.get("/api/exercise_picker?context=programme&session_id=x").status_code)
         self.assertEqual(404, self.pick("context=bonus&replace_id=nope")[0].status_code)
+
+
+class TestDeduceRoute(BaseRouteTest):
+    def deduce(self, body):
+        before = {k: dict(v) for k, v in self.store["inventory"].items()}
+        r = self.post("/api/exercises/deduce", body)
+        self.assertEqual(before, self.store["inventory"])            # aucune écriture
+        self.assertEqual(200, r.status_code)
+        d = self.json(r)
+        return {i["label"]: i["value"] for i in d["items"]}, d["errors"]
+
+    def test_texts_from_choices(self):
+        items, errors = self.deduce({"movement_pattern": "push_horizontal", "muscle_specific": "Pectoral moyen",
+                                     "secondary_muscles": ["Triceps", "Deltoïde antérieur"], "weight_type": "barbell",
+                                     "tracking_type": "reps", "default_scheme": "4x5-7"})
+        self.assertEqual([], errors)
+        self.assertEqual({"Groupe": "Pectoraux", "Catégorie": "Poussée", "Profil": "Lourd",
+                          "Volume par série": "Pectoral moyen : 1 · Triceps : 0,5 · Deltoïde antérieur : 0,5"}, items)
+
+    def test_distance_carry_and_mobility(self):
+        items, errors = self.deduce({"movement_pattern": "carry", "muscle_specific": "Trapèzes supérieurs",
+                                     "weight_type": "dumbbell", "tracking_type": "carry", "default_scheme": "2x30-40m"})
+        self.assertEqual("Endurance", items["Profil"])
+        items, _ = self.deduce({"movement_pattern": "rotation", "muscle_specific": "Obliques",
+                                "tracking_type": "mobility", "default_scheme": "1x10"})
+        self.assertEqual("Mobilité", items["Catégorie"])
+
+    def test_errors_are_texts_not_writes(self):
+        _, errors = self.deduce({"movement_pattern": "push_horizontal", "weight_type": "barbell",
+                                 "tracking_type": "reps", "default_scheme": "1xmax",
+                                 "secondary_muscles": ["Triceps", "Biceps", "Trapèzes", "Core"]})
+        self.assertIn("Choisis le muscle principal", errors)
+        self.assertIn("3 muscles secondaires au maximum", errors)
+        self.assertTrue(any(e.startswith("Prescription illisible") for e in errors))
+
+    def test_category_rule_matches_former_ios_mapping(self):
+        from exercise_taxonomy import deduce_category
+        cases = {"push_horizontal": "push", "isolation_chest": "push", "isolation_back": "pull",
+                 "press_machine": "legs", "isolation_leg": "legs", "rotation": "core", "cardio": "cardio",
+                 "isolation_arm": "", "carry": "", "other": ""}
+        for mp, cat in cases.items():
+            self.assertEqual(cat, deduce_category(mp), mp)

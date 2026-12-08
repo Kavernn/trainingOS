@@ -284,3 +284,46 @@ def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_n
     sections.append({"key": "all", "title": "Tout le catalogue",
                      "items": [item(n) for n in sorted(catalogue, key=str.casefold)]})
     return {"target": {"title": title, "muscles": muscles}, "sections": sections}
+
+
+# ── Encadré « Déduit automatiquement » du formulaire (C5) ───────────────────────
+
+CATEGORY_LABELS = {"push": "Poussée", "pull": "Tirage", "legs": "Jambes", "core": "Core",
+                   "cardio": "Cardio", "mobility": "Mobilité"}
+SECONDARY_MAX = 3
+
+
+def _coef(v: float) -> str:
+    return f"{v:g}".replace(".", ",")
+
+
+def build_deduction(choices: dict) -> dict:
+    """Textes déduits des choix du formulaire, sans écriture. errors = choix à corriger."""
+    from exercise_taxonomy import group_of, deduce_category, deduce_load_profile
+    from muscle_workload_analytics import INDIRECT_SET_COEFFICIENT
+    errors, items = [], []
+    primary = choices.get("muscle_specific")
+    secondary = [m for m in (choices.get("secondary_muscles") or []) if m and m != primary]
+    group = group_of(primary) if primary else None
+    if not primary:
+        errors.append("Choisis le muscle principal")
+    elif not group:
+        errors.append(f"Muscle inconnu : {primary}")
+    if len(secondary) > SECONDARY_MAX:
+        errors.append(f"{SECONDARY_MAX} muscles secondaires au maximum")
+    if group:
+        items.append({"label": "Groupe", "value": group})
+    cat = deduce_category(choices.get("movement_pattern"), choices.get("tracking_type"))
+    if cat:
+        items.append({"label": "Catégorie", "value": CATEGORY_LABELS[cat]})
+    row = {k: choices.get(k) for k in ("tracking_type", "weight_type", "movement_pattern", "default_scheme")}
+    try:
+        prof = profile({**row, "load_profile": deduce_load_profile(row)})
+        if prof:
+            items.append({"label": "Profil", "value": prof["label"]})
+    except ValueError as e:
+        errors.append(str(e))
+    if primary:
+        split = [f"{primary} : 1"] + [f"{m} : {_coef(INDIRECT_SET_COEFFICIENT)}" for m in secondary]
+        items.append({"label": "Volume par série", "value": " · ".join(split)})
+    return {"items": items, "errors": errors}

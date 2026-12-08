@@ -177,3 +177,26 @@ def effective_badge(name, row, active_schemes):
     if scheme is None:
         return row.get('load_profile')
     return deduce_load_profile({**row, 'default_scheme': scheme})
+
+
+# ── Classification déduite des choix du formulaire (C5) ─────────────────────────────
+
+_CATEGORY_BY_PATTERN = {
+    'push_horizontal': 'push', 'push_vertical': 'push', 'isolation_chest': 'push',
+    'pull_horizontal': 'pull', 'pull_vertical': 'pull', 'isolation_back': 'pull',
+    'squat': 'legs', 'hinge': 'legs', 'unilateral_leg': 'legs', 'press_machine': 'legs', 'isolation_leg': 'legs',
+    'core': 'core', 'rotation': 'core', 'cardio': 'cardio',
+}
+
+
+def group_of(muscle):
+    """Groupe du muscle précis (taxonomie) ; None si inconnu."""
+    m = canonical_muscle(muscle)
+    return next((g for g, ms in GROUPS.items() if m in ms), None) if m else None
+
+
+def deduce_category(movement_pattern, tracking_type=None):
+    """Catégorie legacy (push/pull/legs/core/cardio/mobility) — ex-calcul iOS categoryFromMovementPattern."""
+    if tracking_type == 'mobility':
+        return 'mobility'
+    return _CATEGORY_BY_PATTERN.get(movement_pattern, '')

@@ -160,6 +160,14 @@ def api_catalogue():
     return jsonify(build_catalogue(exercises, _db.get_replaced_exercises(), active_program, active_sessions))
 
 
+@workout_exercises_bp.route("/api/exercises/deduce", methods=["POST"])
+def api_exercise_deduce():
+    """Encadré « Déduit automatiquement » (C5) : reçoit les choix du formulaire, renvoie les
+    textes (groupe, catégorie, profil, volume par série). Lecture seule, aucune écriture."""
+    from catalogue_view import build_deduction
+    return jsonify(build_deduction(request.get_json(silent=True) or {}))
+
+
 @workout_exercises_bp.route("/api/exercise_picker", methods=["GET"])
 def api_exercise_picker():
     """Sélecteur unique (C3c) : context=programme|active (session_id requis) | bonus ;
