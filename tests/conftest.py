@@ -232,6 +232,10 @@ def make_store():
                 return {**info, "name": n, "deleted_at": deleted}
         return None
 
+    def get_replaced_exercises():
+        return [{"id": info.get("id"), "name": n, "replaced_by": info["replaced_by"]}
+                for n, info in store.get("archived_exercises", {}).items() if info.get("replaced_by")]
+
     def find_exercise_name_conflict(name):
         key = name.strip().casefold()
         for n, info, deleted in _rows_with_ids():
@@ -1040,6 +1044,7 @@ def make_store():
         upsert_exercise=upsert_exercise,
         get_exercise_row=get_exercise_row,
         find_exercise_name_conflict=find_exercise_name_conflict,
+        get_replaced_exercises=get_replaced_exercises,
         insert_exercise=insert_exercise,
         update_exercise_by_id=update_exercise_by_id,
         rename_exercise_table=rename_exercise_table,

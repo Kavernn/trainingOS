@@ -135,6 +135,28 @@ def api_create_variant(exercise_id):
     return jsonify({"success": True, "id": created.get("id"), "name": created.get("name")}), 201
 
 
+@workout_exercises_bp.route("/api/catalogue", methods=["GET"])
+def api_catalogue():
+    """Liste du Catalogue (C3a) : libellés serveur, alias (remplacés + nom alternatif), séances du
+    programme ACTIF. Base illisible → 503 explicite, jamais de liste vide inventée."""
+    import db as _db
+    from catalogue_view import build_catalogue
+    from blocks import get_strength_exercises
+    exercises = _db.get_exercises()
+    if exercises is None:
+        return jsonify({"error": "Catalogue indisponible"}), 503
+    pid = _db.get_active_program_id()
+    active_program, active_sessions = None, {}
+    if pid:
+        program = _db.get_full_program(pid)
+        if program is None:
+            return jsonify({"error": "Programme actif illisible"}), 503
+        name = next((p.get("name") for p in _db.get_all_programs() if p.get("id") == pid), None)
+        active_program = {"id": pid, "name": name}
+        active_sessions = {s: get_strength_exercises(d) for s, d in program.items()}
+    return jsonify(build_catalogue(exercises, _db.get_replaced_exercises(), active_program, active_sessions))
+
+
 @workout_exercises_bp.route("/api/exercises/normalize_schemes", methods=["POST"])
 def api_normalize_schemes():
     import db as _db
