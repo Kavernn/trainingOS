@@ -334,3 +334,17 @@ class TestSaveExercisePartial(_Base):
         name, row = "Bench Press", self.store["inventory"]["Bench Press"]
         self.assertEqual(400, self.post("/api/save_exercise",
                                         {"id": row["id"], "name": name, "rest_seconds": None}).status_code)
+
+
+class TestFormOptions(BaseRouteTest):
+    def test_every_choice_is_listed_and_deducible(self):
+        from exercise_taxonomy import PATTERNS, deduce_group
+        d = self.json(self.get("/api/exercises/form_options"))
+        keys = [o["key"] for f in d["movements"] for o in f["options"]]
+        self.assertEqual(sorted(PATTERNS), sorted(keys))
+        self.assertEqual(["Polyarticulaire", "Isolation", "Gainage et autres"], [f["family"] for f in d["movements"]])
+        for g in d["muscles"]:
+            for m in g["muscles"]:
+                self.assertEqual(g["group"], deduce_group(m), m)
+        self.assertIn("Thoracique", next(g for g in d["muscles"] if g["group"] == "Dos")["muscles"])
+        self.assertEqual({"key": "barbell", "label": "Barre"}, d["equipment"][0])

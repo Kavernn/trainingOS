@@ -178,6 +178,13 @@ def api_catalogue():
     return jsonify(build_catalogue(exercises, _db.get_replaced_exercises(), active_program, active_sessions))
 
 
+@workout_exercises_bp.route("/api/exercises/form_options", methods=["GET"])
+def api_exercise_form_options():
+    """Choix du formulaire (C5e) : mouvements par famille, muscles par groupe, équipements, mesures."""
+    from catalogue_view import form_options
+    return jsonify(form_options())
+
+
 @workout_exercises_bp.route("/api/exercises/deduce", methods=["POST"])
 def api_exercise_deduce():
     """Encadré « Déduit automatiquement » (C5) : reçoit les choix du formulaire, renvoie les

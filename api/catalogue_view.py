@@ -340,3 +340,27 @@ def build_deduction(choices: dict) -> dict:
         split = [f"{primary} : 1"] + [f"{m} : {_coef(INDIRECT_SET_COEFFICIENT)}" for m in secondary]
         items.append({"label": "Volume par série", "value": " · ".join(split)})
     return {"items": items, "errors": errors}
+
+
+# ── Choix du formulaire (C5e) : listes et libellés, aucune liste codée dans l'app ─────
+
+TRACKING_LABELS = {"reps": "Reps / charge", "time": "Temps", "carry": "Transport", "plyo": "Pliométrie",
+                   "mobility": "Mobilité", "cardio": "Cardio", "interval": "Intervalles", "protocol": "Protocole"}
+_FAMILIES = ("Polyarticulaire", "Isolation", "Gainage et autres")
+
+
+def form_options() -> dict:
+    from exercise_taxonomy import REGIONS, deduce_group
+    regions = {}
+    for r in sorted(REGIONS):
+        regions.setdefault(deduce_group(r), []).append(r)
+    return {
+        "movements": [{"family": f, "options": [{"key": k, "label": v} for k, v in PATTERNS.items()
+                                                 if movement_family(k) == f]} for f in _FAMILIES],
+        "muscles": [{"group": g, "muscles": list(ms) + regions.get(g, [])}
+                    for g, ms in GROUPS.items() if ms or regions.get(g)],
+        "equipment": [{"key": k, "label": v} for k, v in EQUIPMENT_LABELS.items()],
+        "tracking": [{"key": k, "label": v} for k, v in TRACKING_LABELS.items()],
+        "bar_weight_equipment": ["barbell", "landmine"],
+        "secondary_max": SECONDARY_MAX,
+    }
