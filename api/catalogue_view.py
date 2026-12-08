@@ -178,6 +178,14 @@ def _attributes(row: dict) -> list[dict]:
     return [{"label": k, "value": v} for k, v in attrs if v]
 
 
+def alternative_names(name: str, row: dict, catalogue: dict) -> list[str]:
+    """Même mouvement + même muscle précis (repli : groupe si pas de muscle précis)."""
+    key = row.get("muscle_specific") or row.get("muscle_group")
+    return [n for n, r in sorted(catalogue.items(), key=lambda kv: kv[0].casefold())
+            if n != name and key and r.get("movement_pattern") == row.get("movement_pattern")
+            and (r.get("muscle_specific") or r.get("muscle_group")) == key]
+
+
 def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
                  programs: list[dict], catalogue: dict, last_n: int = 5) -> dict:
     """replaced [{id, name}] fusionnés dans cette fiche ; logs [{exercise_id, date, weight, reps,
@@ -190,13 +198,8 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
     performance = ({"kind": kind, "label": label, "unit": unit,
                     "current": valued[0][1], "best": max(v for _, v in valued)}
                    if valued else {"kind": None, "label": None, "unit": None, "current": None, "best": None})
-    key = row.get("muscle_specific") or row.get("muscle_group")
-    alternatives = [
-        {"id": r.get("id"), "name": n, "subtitle": subtitle(r)}
-        for n, r in sorted(catalogue.items(), key=lambda kv: kv[0].casefold())
-        if n != name and r.get("movement_pattern") == row.get("movement_pattern")
-        and key and (r.get("muscle_specific") or r.get("muscle_group")) == key
-    ]
+    alternatives = [{"id": catalogue[n].get("id"), "name": n, "subtitle": subtitle(catalogue[n])}
+                    for n in alternative_names(name, row, catalogue)]
     merged_names = sorted(from_names.values())
     return {
         "id": row.get("id"), "name": name, "attributes": _attributes(row), "programs": programs,
@@ -207,3 +210,74 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
                            "from_name": from_names.get(log.get("exercise_id"))} for log in logs[:last_n]],
         "alternatives": alternatives,
     }
+
+
+# ── Sélecteur unique (C3c) ──────────────────────────────────────────────────
+
+_MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+SUGGESTED_MAX = 8
+RECENT_DAYS = 30
+
+
+def usage_by_name(catalogue: dict, replaced: list[dict], logs: list[dict]) -> dict:
+    """{nom actif: {"count", "last"}} — les logs d'un exercice remplacé comptent pour son remplaçant."""
+    name_of = {r.get("id"): n for n, r in catalogue.items()}
+    for r in replaced:
+        if r.get("replaced_by") in name_of:
+            name_of[r["id"]] = name_of[r["replaced_by"]]
+    usage: dict = {}
+    for log in logs:
+        n = name_of.get(log.get("exercise_id"))
+        if n and log.get("date"):
+            u = usage.setdefault(n, {"count": 0, "last": ""})
+            u["count"] += 1
+            u["last"] = max(u["last"], log["date"])
+    return usage
+
+
+def build_picker(context: str, catalogue: dict, usage: dict, today, *, session_name: str | None = None,
+                 session_exercises: list[str] = (), replace_name: str | None = None) -> dict:
+    """Sections : alternatives (remplacement, en tête), suggested (muscles de la séance cible, absente
+    sans muscles cibles), recent (30 j), all. Les présents sont marqués, jamais masqués."""
+    from collections import Counter
+    from datetime import date, timedelta
+    present = set(session_exercises)
+
+    def item(n: str, reason: str | None = None) -> dict:
+        r = catalogue[n]
+        return {"id": r.get("id"), "name": n, "subtitle": subtitle(r), "reason": reason, "present": n in present}
+
+    groups = Counter(catalogue[n].get("muscle_group") for n in session_exercises if n in catalogue)
+    muscles = [g for g, _ in groups.most_common() if g]
+    if replace_name:
+        title = f"Remplacer {replace_name}"
+    elif context == "bonus":
+        title = "Ajouter à la séance bonus"
+    elif context == "active":
+        title = f"Ajouter à la séance en cours — {session_name}"
+    else:
+        title = f"Ajouter à {session_name}"
+    sections = []
+    if replace_name and replace_name in catalogue:
+        alts = alternative_names(replace_name, catalogue[replace_name], catalogue)
+        sections.append({"key": "alternatives", "title": "Alternatives",
+                         "items": [item(n, "Même mouvement, même muscle") for n in alts]})
+    if muscles:
+        cands = [n for n, r in catalogue.items()
+                 if r.get("muscle_group") in muscles and n not in present and n != replace_name]
+        cands.sort(key=lambda n: (-usage.get(n, {}).get("count", 0), n.casefold()))
+        sections.append({"key": "suggested", "title": "Suggestions", "items": [
+            item(n, f"{catalogue[n]['muscle_group']} · " + (f"fait {usage[n]['count']} fois" if n in usage else "jamais fait"))
+            for n in cands[:SUGGESTED_MAX]]})
+    since = (today - timedelta(days=RECENT_DAYS)).isoformat()
+    recent = sorted((n for n, u in usage.items() if u["last"] >= since and n in catalogue),
+                    key=lambda n: usage[n]["last"], reverse=True)
+
+    def last_label(n: str) -> str:
+        d = date.fromisoformat(usage[n]["last"][:10])
+        return f"Dernière fois : {d.day} {_MONTHS[d.month - 1]}"
+
+    sections.append({"key": "recent", "title": "Récents", "items": [item(n, last_label(n)) for n in recent]})
+    sections.append({"key": "all", "title": "Tout le catalogue",
+                     "items": [item(n) for n in sorted(catalogue, key=str.casefold)]})
+    return {"target": {"title": title, "muscles": muscles}, "sections": sections}

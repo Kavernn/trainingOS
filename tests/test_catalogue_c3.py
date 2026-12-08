@@ -142,3 +142,71 @@ class TestPerformanceKind(BaseRouteTest):
         self.assertEqual(12, log_value("best_reps", {"weight": 0, "reps": "10,12", "sets_json": "[]"}))
         self.assertIsNone(log_value("best_load", hang))                      # aucune charge → rien d'inventé
         self.assertIsNone(log_value("e1rm", {"weight": 135, "reps": "30s", "sets_json": None}))
+
+
+class TestExercisePicker(_Base):
+    def setUp(self):
+        super().setUp()
+        inv = self.store["inventory"]
+        inv["DB Bench"] = {"id": "db-id", "weight_type": "dumbbell", "movement_pattern": "push_horizontal",
+                           "muscle_group": "Pectoraux", "default_scheme": "3x8-12"}
+        inv["Cable Fly"] = {"id": "fly-id", "weight_type": "cable_double", "movement_pattern": "isolation_chest",
+                            "muscle_group": "Pectoraux", "default_scheme": "3x12-15"}
+        old_id = self.store["archived_exercises"]["Old Bench"]["id"]
+        self.store["exercise_logs_by_id"] = [
+            {"exercise_id": "db-id", "date": "2026-12-01"},
+            {"exercise_id": "fly-id", "date": "2026-11-30"}, {"exercise_id": "fly-id", "date": "2026-11-20"},
+            {"exercise_id": old_id, "date": "2026-01-10"},          # compte pour Bench Press, trop vieux pour Récents
+        ]
+
+    def pick(self, query, session=("s1", "Upper A"), rows=("Bench Press",)):
+        db = sys.modules["db"]
+        with patch.object(db, "get_program_session", create=True,
+                          return_value={"id": session[0], "name": session[1], "program_id": "p"}), \
+             patch.object(db, "get_session_rows", create=True, return_value=[{"exercise": n} for n in rows]), \
+             patch("utils._now_mtl", return_value=__import__("datetime").datetime(2026, 12, 8)):
+            r = self.get("/api/exercise_picker?" + query)
+        return r, self.json(r)
+
+    def sections(self, d):
+        return {s["key"]: s for s in d["sections"]}
+
+    def test_programme_context(self):
+        r, d = self.pick("context=programme&session_id=s1")
+        self.assertEqual(200, r.status_code, d)
+        self.assertEqual("Ajouter à Upper A", d["target"]["title"])
+        self.assertEqual(["Pectoraux"], d["target"]["muscles"])
+        s = self.sections(d)
+        self.assertEqual(["suggested", "recent", "all"], [x["key"] for x in d["sections"]])
+        sug = s["suggested"]["items"]
+        self.assertEqual(["Cable Fly", "DB Bench"], [i["name"] for i in sug][:2])   # 2 fois > 1 fois
+        self.assertEqual("Pectoraux · fait 2 fois", sug[0]["reason"])
+        self.assertNotIn("Bench Press", [i["name"] for i in sug])               # présent → pas suggéré
+        bench = next(i for i in s["all"]["items"] if i["name"] == "Bench Press")
+        self.assertTrue(bench["present"])                                       # marqué, pas masqué
+        self.assertEqual(["DB Bench", "Cable Fly"], [i["name"] for i in s["recent"]["items"]])
+        self.assertEqual("Dernière fois : 1 déc.", s["recent"]["items"][0]["reason"])
+
+    def test_replace_puts_alternatives_first(self):
+        _, d = self.pick(f"context=active&session_id=s1&replace_id={BENCH_ID}")
+        self.assertEqual("alternatives", d["sections"][0]["key"])
+        self.assertEqual("Remplacer Bench Press", d["target"]["title"])
+        self.assertEqual(["DB Bench"], [i["name"] for i in d["sections"][0]["items"]])
+
+    def test_bonus_without_muscles_has_no_suggested(self):
+        _, d = self.pick("context=bonus")
+        self.assertEqual(["recent", "all"], [x["key"] for x in d["sections"]])
+        self.assertEqual("Ajouter à la séance bonus", d["target"]["title"])
+
+    def test_merged_usage_counts_for_replacement(self):
+        from catalogue_view import usage_by_name
+        u = usage_by_name(self.store["inventory"], [{"id": "old", "replaced_by": BENCH_ID}],
+                          [{"exercise_id": "old", "date": "2026-01-10"}])
+        self.assertEqual({"Bench Press": {"count": 1, "last": "2026-01-10"}}, u)
+
+    def test_bad_requests(self):
+        self.assertEqual(400, self.pick("context=nope")[0].status_code)
+        self.assertEqual(400, self.pick("context=programme")[0].status_code)
+        with patch.object(sys.modules["db"], "get_program_session", create=True, return_value=None):
+            self.assertEqual(404, self.get("/api/exercise_picker?context=programme&session_id=x").status_code)
+        self.assertEqual(404, self.pick("context=bonus&replace_id=nope")[0].status_code)

@@ -157,6 +157,41 @@ def api_catalogue():
     return jsonify(build_catalogue(exercises, _db.get_replaced_exercises(), active_program, active_sessions))
 
 
+@workout_exercises_bp.route("/api/exercise_picker", methods=["GET"])
+def api_exercise_picker():
+    """Sélecteur unique (C3c) : context=programme|active (session_id requis) | bonus ;
+    replace_id → alternatives en tête. Séance identifiée par id, jamais par nom."""
+    import db as _db
+    from catalogue_view import build_picker, usage_by_name
+    from utils import _now_mtl
+    context = request.args.get("context", "")
+    session_id = request.args.get("session_id") or None
+    replace_id = request.args.get("replace_id") or None
+    if context not in ("programme", "active", "bonus"):
+        return jsonify({"error": "context invalide (programme, active, bonus)"}), 400
+    if context != "bonus" and not session_id:
+        return jsonify({"error": "session_id requis"}), 400
+    catalogue = _db.get_exercises()
+    if catalogue is None:
+        return jsonify({"error": "Catalogue indisponible"}), 503
+    session_name, session_exercises = None, []
+    if session_id:
+        session = _db.get_program_session(session_id)
+        if session is None:
+            return jsonify({"error": "Séance introuvable"}), 404
+        session_name = session["name"]
+        session_exercises = [r["exercise"] for r in _db.get_session_rows(session_id) if r.get("exercise")]
+    replace_name = None
+    if replace_id:
+        row = _db.get_exercise_row(replace_id)
+        if row is None or row.get("deleted_at"):
+            return jsonify({"error": "Exercice à remplacer introuvable"}), 404
+        replace_name = row["name"]
+    usage = usage_by_name(catalogue, _db.get_replaced_exercises(), _db.get_exercise_usage_logs())
+    return jsonify(build_picker(context, catalogue, usage, _now_mtl().date(), session_name=session_name,
+                                session_exercises=session_exercises, replace_name=replace_name))
+
+
 @workout_exercises_bp.route("/api/exercises/<exercise_id>", methods=["GET"])
 def api_exercise_card(exercise_id):
     """Fiche du Catalogue (C3b). Archivé remplacé → {redirect_id} ; archivé seul / inconnu → 404.
