@@ -93,14 +93,14 @@ final class LandmineTests: XCTestCase {
         let kg = UnitSettings.shared.isKg
         defer { AppTheme.shared.applyTheme(previous); UnitSettings.shared.isKg = kg }
         UnitSettings.shared.isKg = false
-        for theme in [AppThemeOption.electricLight, .electric] {
+        for theme in [AppThemeOption.expedition, .arcade] {
             AppTheme.shared.applyTheme(theme)
             for state in ["expanded", "logged", "skipped"] {
                 for large in [false, true] {
                     let content = ExerciseCard.landminePresentationFixture(state: state)
                         .frame(width: 390).fixedSize(horizontal: false, vertical: true)
                         .padding(12).background(Color.appBg).ignoresSafeArea()
-                        .environment(\.colorScheme, theme == .electricLight ? .light : .dark)
+                        .environment(\.colorScheme, theme == .expedition ? .light : .dark)
                         .environment(\.dynamicTypeSize, large ? .xxxLarge : .large)
                     let host = UIHostingController(rootView: content)
                     let size = host.sizeThatFits(in: CGSize(width: 414, height: 1600))

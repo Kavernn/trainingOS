@@ -8,7 +8,7 @@ final class MobilityChecklistVisualTests: XCTestCase {
     func testMixedAndChecklistOnlyFinishAndRecapElectricAndLight() async throws {
         let old = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(old) }
-        for theme in [AppThemeOption.electric, .electricLight] {
+        for theme in [AppThemeOption.arcade, .expedition] {
             AppTheme.shared.applyTheme(theme)
             for onlyMobility in [false, true] {
                 let names = onlyMobility ? ["M1", "M2"] : ["Strength A", "Strength B", "M1", "M2"]
@@ -38,7 +38,7 @@ final class MobilityChecklistVisualTests: XCTestCase {
                         durationMin: snapshot.durationMin, sessionRPE: snapshot.rpe, pastSessionMeta: [:])))))
                 ]
                 for (name, screen) in screens {
-                    let host = UIHostingController(rootView: screen.environment(\.colorScheme, theme == .electricLight ? .light : .dark))
+                    let host = UIHostingController(rootView: screen.environment(\.colorScheme, theme == .expedition ? .light : .dark))
                     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 430, height: 1100))
                     window.rootViewController = host; window.makeKeyAndVisible()
                     defer { window.isHidden = true; window.rootViewController = nil }

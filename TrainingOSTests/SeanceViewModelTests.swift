@@ -16,13 +16,13 @@ final class SeanceViewModelTests: XCTestCase {
     func testSkippedExerciseRealCardCompactRendering() throws {
         let previousTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(previousTheme) }
-        for theme in [AppThemeOption.electricLight, .electric] {
+        for theme in [AppThemeOption.expedition, .arcade] {
             AppTheme.shared.applyTheme(theme)
             let renderer = ImageRenderer(content: ExerciseCard.skippedPresentationFixture()
                 .frame(width: 360)
                 .padding(16)
                 .background(Color.appBg)
-                .environment(\.colorScheme, theme == .electricLight ? .light : .dark))
+                .environment(\.colorScheme, theme == .expedition ? .light : .dark))
             let image = try XCTUnwrap(renderer.uiImage)
             // The expanded editor is much taller; this checks the actual card tree.
             XCTAssertLessThan(image.size.height, 180)

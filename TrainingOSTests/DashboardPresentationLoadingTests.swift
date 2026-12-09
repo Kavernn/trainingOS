@@ -115,7 +115,7 @@ final class DashboardPresentationLoadingTests: XCTestCase {
         defer { AppTheme.shared.selectedTheme = oldTheme }
         _ = try XCTUnwrap(api.dashboard)
         for large in [false] {
-            AppTheme.shared.selectedTheme = large ? .electricLight : .electric
+            AppTheme.shared.selectedTheme = large ? .expedition : .arcade
             let view = DashboardView(api: api).pageContent
                 .environment(\.colorScheme, large ? .light : .dark)
                 .environment(\.dynamicTypeSize, large ? .accessibility1 : .large)

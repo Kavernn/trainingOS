@@ -4,27 +4,6 @@ import Combine
 // MARK: - Theme Option
 
 enum AppThemeOption: String, CaseIterable {
-    case monochrome = "monochrome"
-    case titanium   = "titanium"
-    case oledBlack = "oledBlack"
-    case sinCity    = "sinCity"
-    case blood      = "blood"
-    case carbonFiber = "carbonFiber"
-    case copperNoir = "copperNoir"
-    case goldNoir      = "goldNoir"
-    case electric   = "electric"
-    case matrix     = "matrix"
-    case obsidianIce = "obsidianIce"
-    case cyberRose  = "cyberRose"
-    case tokyo      = "tokyo"
-    case holographic = "holographic"
-    case arctic     = "arctic"
-    case pearl      = "pearl"
-    case desert        = "desert"
-    case electricLight = "electricLight"
-    case aurora        = "aurora"
-    case brutalist     = "brutalist"
-    case liquidGlass   = "liquidGlass"
     case noir = "noir"
     case ring = "ring"
     case forge = "forge"
@@ -34,38 +13,44 @@ enum AppThemeOption: String, CaseIterable {
     case expedition = "expedition"
     case patinoire = "patinoire"
 
+    /// Thème enregistré avant la bascule 21 → 8 (8 déc. 2026) → nouveau thème (THEMES_SPEC, positions de galerie ;
+    /// « aurora » nommée en L2C6 par la spec → verre, tokyo (L2C6 réel) → terminal). nil = valeur inconnue.
+    static func migrated(fromLegacy rawValue: String) -> AppThemeOption? {
+        let legacy: [String: AppThemeOption] = [
+            "monochrome": .noir,
+            "sinCity": .noir,
+            "blood": .ring,
+            "carbonFiber": .forge,
+            "brutalist": .forge,
+            "copperNoir": .forge,
+            "goldNoir": .forge,
+            "aurora": .verre,
+            "cyberRose": .verre,
+            "oledBlack": .terminal,
+            "matrix": .terminal,
+            "tokyo": .terminal,
+            "electric": .arcade,
+            "desert": .expedition,
+            "electricLight": .expedition,
+            "arctic": .patinoire,
+            "pearl": .patinoire,
+            "titanium": .patinoire,
+            "obsidianIce": .patinoire,
+            "holographic": .patinoire,
+            "liquidGlass": .patinoire,
+        ]
+        return legacy[rawValue]
+    }
+
     var preferredColorScheme: ColorScheme? {
         switch self {
-        case .electricLight, .arctic, .pearl: return .light
         case .expedition, .patinoire: return .light
         case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
-        default:             return nil
         }
     }
 
     var displayName: String {
         switch self {
-        case .monochrome:    return "Monochrome"
-        case .titanium:      return "Titanium"
-        case .oledBlack:     return "OLED Black"
-        case .sinCity:       return "Sin City"
-        case .blood:         return "Blood"
-        case .carbonFiber:   return "Carbon Fiber"
-        case .copperNoir:    return "Copper Noir"
-        case .goldNoir:      return "Gold Noir"
-        case .electric:      return "Electric"
-        case .matrix:        return "Matrix"
-        case .obsidianIce:   return "Obsidian Ice"
-        case .cyberRose:     return "Cyber Rose"
-        case .tokyo:         return "Tokyo"
-        case .holographic:   return "Holographic"
-        case .arctic:        return "Arctic Frost"
-        case .pearl:         return "Pearl"
-        case .desert:        return "Desert"
-        case .electricLight: return "Electric Light"
-        case .aurora:        return "Aurora"
-        case .brutalist:     return "Brutalist"
-        case .liquidGlass:   return "Liquid Glass"
         case .noir: return "Noir"
         case .ring: return "Ring"
         case .forge: return "Forge"
@@ -79,27 +64,6 @@ enum AppThemeOption: String, CaseIterable {
 
     var previewColor: Color {
         switch self {
-        case .monochrome:    return Color(hex: "1C1C1E")
-        case .titanium:      return Color(hex: "8EB6D9")
-        case .oledBlack:     return Color(hex: "7CFFB2")
-        case .sinCity:       return Color(hex: "FF1E1E")
-        case .blood:         return Color(hex: "C0392B")
-        case .carbonFiber:   return Color(hex: "FF6B2C")
-        case .copperNoir:    return Color(hex: "C47A44")
-        case .goldNoir:      return Color(hex: "D4AF37")
-        case .electric:      return Color(hex: "E8FF00")
-        case .matrix:        return Color(hex: "00FF66")
-        case .obsidianIce:   return Color(hex: "7FDBFF")
-        case .cyberRose:     return Color(hex: "FF4FA3")
-        case .tokyo:         return Color(hex: "FF6B9E")
-        case .holographic:   return Color(hex: "7EE7FF")
-        case .arctic:        return Color(hex: "7DD3FC")
-        case .pearl:         return Color(hex: "7C8FA6")
-        case .desert:        return Color(hex: "E9C46A")
-        case .electricLight: return Color(hex: "CBEA16")
-        case .aurora:        return Color(hex: "2EE6A6")
-        case .brutalist:     return Color(hex: "FF4D00")
-        case .liquidGlass:   return Color(hex: "5B9DFF")
         case .noir: return Color(hex: "FFFFFF")
         case .ring: return Color(hex: "E3141B")
         case .forge: return Color(hex: "FF7A1A")
@@ -114,27 +78,6 @@ enum AppThemeOption: String, CaseIterable {
     /// Palette canonique du thème, sans modifier AppTheme.shared.
     var colors: AppThemeColors {
         switch self {
-        case .monochrome:    return .monochrome
-        case .titanium:      return .titanium
-        case .oledBlack:     return .oledBlack
-        case .sinCity:       return .sinCity
-        case .blood:         return .blood
-        case .carbonFiber:   return .carbonFiber
-        case .copperNoir:    return .copperNoir
-        case .goldNoir:      return .goldNoir
-        case .electric:      return .electric
-        case .matrix:        return .matrix
-        case .obsidianIce:   return .obsidianIce
-        case .cyberRose:     return .cyberRose
-        case .tokyo:         return .tokyo
-        case .holographic:   return .holographic
-        case .arctic:        return .arctic
-        case .pearl:         return .pearl
-        case .desert:        return .desert
-        case .electricLight: return .electricLight
-        case .aurora:        return .aurora
-        case .brutalist:     return .brutalist
-        case .liquidGlass:   return .liquidGlass
         case .noir: return .noir
         case .ring: return .ring
         case .forge: return .forge
@@ -147,27 +90,13 @@ enum AppThemeOption: String, CaseIterable {
     }
 
     // Runtime-facing preview roles, resolved without mutating the active theme.
-    var resolvedPreviewAccent: Color {
-        !desaturatesSemantics ? colors.accent : .white
-    }
-    var resolvedPreviewAccentLight: Color {
-        !desaturatesSemantics ? colors.accentLight : .white.opacity(0.7)
-    }
-    var resolvedPreviewOnAccent: Color {
-        !desaturatesSemantics ? colors.onAccent : .black
-    }
-    var resolvedPreviewSuccess: Color {
-        !desaturatesSemantics ? colors.success : Color(white: 0.68)
-    }
-    var resolvedPreviewWarning: Color {
-        !desaturatesSemantics ? colors.warning : Color(white: 0.55)
-    }
-    var resolvedPreviewInfo: Color {
-        !desaturatesSemantics ? colors.info : Color(white: 0.50)
-    }
-    var resolvedPreviewDanger: Color {
-        !desaturatesSemantics ? colors.danger : Color(white: 0.72)
-    }
+    var resolvedPreviewAccent: Color { colors.accent }
+    var resolvedPreviewAccentLight: Color { colors.accentLight }
+    var resolvedPreviewOnAccent: Color { colors.onAccent }
+    var resolvedPreviewSuccess: Color { colors.success }
+    var resolvedPreviewWarning: Color { colors.warning }
+    var resolvedPreviewInfo: Color { colors.info }
+    var resolvedPreviewDanger: Color { colors.danger }
 }
 
 // MARK: - Card Style
@@ -177,13 +106,6 @@ enum CardStyle {
     case outlined   // thick border, no shadow, no glow (Matrix)
     case floating   // border + glow + shadow           (Blood, Electric, Tokyo, Arctic)
     case raised     // border + shadow, no glow         (Gold Noir, Desert)
-}
-
-// MARK: - Accent Distribution
-
-enum AccentDistribution {
-    case pervasive  // accent sur toutes les surfaces structurelles
-    case surgical   // accent réservé aux foregrounds explicites uniquement
 }
 
 // MARK: - Identity Layer Style
@@ -221,12 +143,6 @@ struct ThemeStatusColors {
         trendPositive: Color(hex: "34C759"), trendNeutral: Color(hex: "FF9500"), trendNegative: Color(hex: "FF6B6B"),
         accentOnSurface: nil, moonlight: Color(hex: "E8EDF5"), onSuccess: .black)
 
-    /// Gris (mode surgical : Monochrome, Sin City, Gold Noir).
-    static let desaturated = ThemeStatusColors(
-        green: Color(white: 0.68), orange: Color(white: 0.55), blue: Color(white: 0.50), purple: Color(white: 0.58),
-        yellow: Color(white: 0.62), cyan: Color(white: 0.52), red: Color(white: 0.72),
-        trendPositive: Color(white: 0.68), trendNeutral: Color(white: 0.50), trendNegative: Color(white: 0.35),
-        accentOnSurface: nil, moonlight: Color(white: 0.80), onSuccess: .black)
 }
 
 /// Dégradé linéaire (fond de thème).
@@ -426,9 +342,6 @@ enum ThemeBackground {
 }
 
 struct ThemeIdentity {
-    /// true : accent et couleurs sémantiques jamais remplacés par du gris, même si
-    /// accentDistribution == .surgical (Arctic). Le mode surgical lui-même est inchangé.
-    var keepsSemanticColors = false
     var status: ThemeStatusColors = .system
     var background: ThemeBackground = .solid
     /// Halos radiaux d'AmbientBackground (couleur d'écran en haut à droite, accent en bas).
@@ -471,53 +384,14 @@ struct ThemeIdentity {
 
     static let standard = ThemeIdentity()
 
-    static let aurora = ThemeIdentity(background: .animated(
-        base: ThemeGradient(colors: [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")],
-                            start: .topLeading, end: .bottomTrailing),
-        overlay: ThemeGradient(colors: [Color(hex: "0E4D5C"), Color(hex: "2A1B4D"), Color(hex: "0B3D2E")],
-                               start: .bottomLeading, end: .topTrailing),
-        period: 8))
-    static let surgical = ThemeIdentity(status: .desaturated)
 
-    static let arctic: ThemeIdentity = {
-        let c = AppThemeColors.arctic
-        return ThemeIdentity(keepsSemanticColors: true, status: ThemeStatusColors(
-            green: c.success, orange: c.warning, blue: c.info,
-            purple: Color(white: 0.58), yellow: Color(white: 0.62), cyan: Color(white: 0.52), red: c.danger,
-            trendPositive: c.success, trendNeutral: c.warning, trendNegative: c.danger,
-            accentOnSurface: nil, moonlight: Color(white: 0.80), onSuccess: .white))
-    }()
 
-    static let electricLight: ThemeIdentity = {
-        let c = AppThemeColors.electricLight
-        return ThemeIdentity(status: ThemeStatusColors(
-            green: .green, orange: .orange, blue: c.info, purple: .purple, yellow: .yellow,
-            cyan: c.chartPalette[1], red: .red,
-            trendPositive: Color(hex: "FFFF33"), trendNeutral: Color(hex: "FF9500"), trendNegative: Color(hex: "FF6B6B"),
-            accentOnSurface: Color(hex: "FFFF33"), moonlight: Color(hex: "E8EDF5"), onSuccess: .white),
-            ambientHalos: false)
-    }()
 
-    static let pearl: ThemeIdentity = {
-        let s = ThemeStatusColors.system
-        return ThemeIdentity(status: ThemeStatusColors(
-            green: s.green, orange: s.orange, blue: s.blue, purple: s.purple, yellow: s.yellow, cyan: s.cyan, red: s.red,
-            trendPositive: s.trendPositive, trendNeutral: s.trendNeutral, trendNegative: s.trendNegative,
-            accentOnSurface: nil, moonlight: s.moonlight, onSuccess: .white))
-    }()
 }
 
 extension AppThemeOption {
     var identity: ThemeIdentity {
         switch self {
-        case .arctic:                          return .arctic
-        case .electricLight:                   return .electricLight
-        case .pearl:                           return .pearl
-        case .monochrome, .sinCity, .goldNoir: return .surgical
-        case .aurora:                          return .aurora
-        case .titanium, .oledBlack, .blood, .carbonFiber, .copperNoir, .electric, .matrix,
-             .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .brutalist, .liquidGlass:
-            return .standard
         case .noir: return .noir
         case .ring: return .ring
         case .forge: return .forge
@@ -529,10 +403,6 @@ extension AppThemeOption {
         }
     }
 
-    /// Accent et couleurs sémantiques remplacés par du gris (mode surgical, sauf keepsSemanticColors).
-    var desaturatesSemantics: Bool {
-        colors.accentDistribution == .surgical && !identity.keepsSemanticColors
-    }
 }
 
 // MARK: - Theme Colors
@@ -591,7 +461,6 @@ struct AppThemeColors {
 
     // Style structurel des cards — levier visuel principal de différenciation entre thèmes
     let cardStyle: CardStyle
-    let accentDistribution: AccentDistribution
 
     // Taille de base des métriques hero dans les cartes Dashboard
     // appCardHero = heroNumberSize, appCardMetric = heroNumberSize - 6
@@ -600,1044 +469,6 @@ struct AppThemeColors {
     // Typographie des titres de sections (SectionLabel)
     let sectionTitleTracking:   CGFloat
     let sectionTitleUppercased: Bool
-}
-
-// MARK: - Règle design : teintes de fond exclusives par thème (catalogue 9)
-// Noir pur (Monochrome) · Micro rouge-chaud (Sin City) · Rouge-brun (Blood)
-// Vert forêt (Electric) · Phosphore vert froid (Matrix) · Nuit violet (Tokyo)
-// Océan teal-bleu (Arctic) · Micro doré (Gold Noir) · Sable brun (Desert)
-// Tout nouveau thème revendique une teinte de fond non prise ou se distingue
-// au test 1-seconde face à tous les thèmes existants, fond sur fond.
-extension AppThemeColors {
-
-    // Le Refus. Noir absolu, blanc chirurgical — les surfaces n'ont pas de couleur, seule l'info existe.
-    // accentDistribution: .surgical — le blanc n'apparaît qu'en foreground explicite.
-    // cardStyle: .flat sans shadow → la bordure white@0.12/0.5px est le seul délimiteur. Ne pas toucher.
-    static let monochrome = AppThemeColors(
-        accent:          .white,
-        accentLight:     Color(hex: "AEAEB2"),
-        accentMuted:     Color(hex: "F2F2F7"),
-        onAccent:        .black,
-        selectedControlBackground: .white,
-        selectedControlForeground: .black,
-        background:      .black,
-        surfaceCard:     Color(hex: "2A2A2E"),
-        surfaceElevated: Color(hex: "2C2C2E"),
-        surfaceInset:    Color(hex: "0D0D0F"),
-        textPrimary:     .white,
-        onBackground:    .white,
-        onSurface:       .white,
-        textSecondary:   Color.white.opacity(0.6),
-        textMuted:       Color.white.opacity(0.3),
-        separator:       Color.white.opacity(0.07),
-        separatorSubtle: Color.white.opacity(0.04),
-        separatorStrong: Color.white.opacity(0.10),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 4,
-        cardBorderWidth:  0.5,
-        cardBorderColor:  Color.white.opacity(0.12),
-        cardShadowColor:  .clear,
-        cardShadowRadius: 0,
-        cardShadowOffset: CGSize(width: 0, height: 0),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:          [.white, Color.white.opacity(0.65), Color.white.opacity(0.45),
-                                Color.white.opacity(0.30), Color.white.opacity(0.18)],
-        accentGradientColors:  [.white, Color(hex: "A0A0A0")],
-        identityLayer:         .scanlines(opacity: 0.04),  // 0.02 imperceptible ; 0.04 = grain monacal
-        heroFontDesign:        .default,
-        titleFontDesign:       .default,
-        displayWeight:         .thin,
-        cardAccentFillOpacity:   0.0,   // surgical — surfaces sans couleur
-        cardAccentStrokeOpacity: 0.0,   // surgical — stroke overlay supprimé
-        cardStyle:               .flat,
-        accentDistribution:      .surgical,
-        heroNumberSize:        36,
-        sectionTitleTracking:  2.0,
-        sectionTitleUppercased: true
-    )
-
-    // Titane — métal premium, automobile et précision.
-    static let titanium = AppThemeColors(
-        accent:          Color(hex: "8EB6D9"),
-        accentLight:     Color(hex: "D7DEE5"),
-        accentMuted:     Color(hex: "455564"),
-        onAccent:        Color(hex: "0B1117"),
-        selectedControlBackground: Color(hex: "8EB6D9"),
-        selectedControlForeground: Color(hex: "0B1117"),
-        background:      Color(hex: "111418"),
-        surfaceCard:     Color(hex: "1B2026"),
-        surfaceElevated: Color(hex: "252C34"),
-        surfaceInset:    Color(hex: "0D1014"),
-        textPrimary:     Color(hex: "EDF2F5"),
-        onBackground:    Color(hex: "EDF2F5"),
-        onSurface:       Color(hex: "EDF2F5"),
-        textSecondary:   Color(hex: "AAB8C2"),
-        textMuted:       Color(hex: "66737D"),
-        separator:       Color(hex: "8EB6D9").opacity(0.18),
-        separatorSubtle: Color(hex: "8EB6D9").opacity(0.09),
-        separatorStrong: Color(hex: "8EB6D9").opacity(0.30),
-        danger:          Color(hex: "FF5C5C"),
-        success:         Color(hex: "42D889"),
-        warning:         Color(hex: "E8A83E"),
-        info:            Color(hex: "78C9F5"),
-        cardCornerRadius: 14,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "8EB6D9").opacity(0.25),
-        cardShadowColor:  Color.black.opacity(0.55),
-        cardShadowRadius: 12,
-        cardShadowOffset: CGSize(width: 0, height: 4),
-        cardGlowColor:    Color(hex: "8EB6D9").opacity(0.10),
-        cardGlowRadius:   8,
-        chartPalette:     [Color(hex: "8EB6D9"), Color(hex: "D7DEE5"), Color(hex: "42D889"), Color(hex: "E8A83E"), Color(hex: "78C9F5")],
-        accentGradientColors: [Color(hex: "8EB6D9"), Color(hex: "455564")],
-        identityLayer:    .none,
-        heroFontDesign:   .rounded,
-        titleFontDesign:  .rounded,
-        displayWeight:    .semibold,
-        cardAccentFillOpacity: 0.06,
-        cardAccentStrokeOpacity: 0.20,
-        cardStyle:        .raised,
-        accentDistribution: .pervasive,
-        heroNumberSize:   40,
-        sectionTitleTracking: 1.4,
-        sectionTitleUppercased: true
-    )
-
-    // Obsidienne glacée — verre noir et bleu froid haute technologie.
-    static let obsidianIce = AppThemeColors(
-        accent:          Color(hex: "7FDBFF"),
-        accentLight:     Color(hex: "A9F0FF"),
-        accentMuted:     Color(hex: "173A4A"),
-        onAccent:        Color(hex: "041018"),
-        selectedControlBackground: Color(hex: "7FDBFF"),
-        selectedControlForeground: Color(hex: "041018"),
-        background:      Color(hex: "05080C"),
-        surfaceCard:     Color(hex: "0D131A"),
-        surfaceElevated: Color(hex: "131E28"),
-        surfaceInset:    Color(hex: "030609"),
-        textPrimary:     Color(hex: "E8F7FF"),
-        onBackground:    Color(hex: "E8F7FF"),
-        onSurface:       Color(hex: "E8F7FF"),
-        textSecondary:   Color(hex: "8EB6C8"),
-        textMuted:       Color(hex: "496271"),
-        separator:       Color(hex: "7FDBFF").opacity(0.18),
-        separatorSubtle: Color(hex: "7FDBFF").opacity(0.08),
-        separatorStrong: Color(hex: "7FDBFF").opacity(0.32),
-        danger:          Color(hex: "FF5F56"),
-        success:         Color(hex: "43D17A"),
-        warning:         Color(hex: "F3B43F"),
-        info:            Color(hex: "7FDBFF"),
-        cardCornerRadius: 18,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "7FDBFF").opacity(0.28),
-        cardShadowColor:  Color.black.opacity(0.65),
-        cardShadowRadius: 18,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    Color(hex: "7FDBFF").opacity(0.22),
-        cardGlowRadius:   16,
-        chartPalette:     [Color(hex: "7FDBFF"), Color(hex: "A9F0FF"), Color(hex: "43D17A"), Color(hex: "F3B43F"), Color(hex: "B18CFF")],
-        accentGradientColors: [Color(hex: "7FDBFF"), Color(hex: "173A4A")],
-        identityLayer:    .none,
-        heroFontDesign:   .rounded,
-        titleFontDesign:  .rounded,
-        displayWeight:    .medium,
-        cardAccentFillOpacity: 0.08,
-        cardAccentStrokeOpacity: 0.24,
-        cardStyle:        .floating,
-        accentDistribution: .pervasive,
-        heroNumberSize:   40,
-        sectionTitleTracking: 1.1,
-        sectionTitleUppercased: false
-    )
-
-    // OLED Black — minimalisme noir absolu, sans glow.
-    static let oledBlack = AppThemeColors(
-        accent:          Color(hex: "7CFFB2"),
-        accentLight:     Color(hex: "B8FFD1"),
-        accentMuted:     Color(hex: "16452B"),
-        onAccent:        Color(hex: "001A0A"),
-        selectedControlBackground: Color(hex: "7CFFB2"),
-        selectedControlForeground: Color(hex: "001A0A"),
-        background:      Color.black,
-        surfaceCard:     Color(hex: "080808"),
-        surfaceElevated: Color(hex: "101010"),
-        surfaceInset:    Color(hex: "030303"),
-        textPrimary:     Color(hex: "F2F2F2"),
-        onBackground:    Color(hex: "F2F2F2"),
-        onSurface:       Color(hex: "F2F2F2"),
-        textSecondary:   Color(hex: "B8B8B8"),
-        textMuted:       Color(hex: "707070"),
-        separator:       Color.white.opacity(0.14),
-        separatorSubtle: Color.white.opacity(0.07),
-        separatorStrong: Color.white.opacity(0.24),
-        danger:          Color(hex: "FF5A5F"),
-        success:         Color(hex: "7CFFB2"),
-        warning:         Color(hex: "F0C75E"),
-        info:            Color(hex: "72CFFF"),
-        cardCornerRadius: 6,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color.white.opacity(0.14),
-        cardShadowColor:  .clear,
-        cardShadowRadius: 0,
-        cardShadowOffset: .zero,
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:     [Color(hex: "7CFFB2"), Color(hex: "72CFFF"), Color(hex: "F0C75E"), Color(hex: "FF6A5E"), Color(hex: "C0C0C0")],
-        accentGradientColors: [Color(hex: "7CFFB2"), Color(hex: "16452B")],
-        identityLayer:    .none,
-        heroFontDesign:   .monospaced,
-        titleFontDesign:  .monospaced,
-        displayWeight:    .medium,
-        cardAccentFillOpacity: 0.02,
-        cardAccentStrokeOpacity: 0.10,
-        cardStyle:        .flat,
-        accentDistribution: .pervasive,
-        heroNumberSize:   38,
-        sectionTitleTracking: 1.8,
-        sectionTitleUppercased: true
-    )
-
-    // Film noir, détective. Tout est noir et blanc sauf le sang.
-    // accentDistribution: .surgical — le rouge #FF1E1E ne touche AUCUNE surface structurelle.
-    // Séparateurs/bordures/fills = blanc@opacity. Le rouge sort uniquement en foreground explicite.
-    static let sinCity = AppThemeColors(
-        accent:          Color(hex: "FF1E1E"),
-        accentLight:     Color(hex: "FF5555"),
-        accentMuted:     Color(hex: "1A0000"),
-        onAccent:        Color(hex: "F0F0F0"),
-        selectedControlBackground: .white,
-        selectedControlForeground: .black,
-        background:      Color(hex: "060403"),
-        surfaceCard:     Color(hex: "1A1410"),
-        surfaceElevated: Color(hex: "160C0A"),
-        surfaceInset:    Color(hex: "040202"),
-        textPrimary:     .white,
-        onBackground:    .white,
-        onSurface:       .white,
-        textSecondary:   Color.white.opacity(0.45),
-        textMuted:       Color.white.opacity(0.22),
-        separator:       Color.white.opacity(0.06),
-        separatorSubtle: Color.white.opacity(0.03),
-        separatorStrong: Color.white.opacity(0.10),
-        danger:          Color(hex: "FF5500"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 2,
-        cardBorderWidth:  0.5,
-        cardBorderColor:  Color.white.opacity(0.08),
-        cardShadowColor:  .clear,
-        cardShadowRadius: 0,
-        cardShadowOffset: .zero,
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:          [.white, Color(white: 0.75), Color(white: 0.55),
-                                Color(white: 0.38), Color(white: 0.22)],
-        accentGradientColors:  [.white, Color(hex: "C0C0C0")],
-        identityLayer:         .filmGrain(opacity: 0.05),
-        heroFontDesign:        .default,
-        titleFontDesign:       .serif,
-        displayWeight:         .black,
-        cardAccentFillOpacity:   0.0,
-        cardAccentStrokeOpacity: 0.0,
-        cardStyle:               .flat,
-        accentDistribution:      .surgical,
-        heroNumberSize:        42,
-        sectionTitleTracking:  1.5,
-        sectionTitleUppercased: true
-    )
-
-    // La Matière / La Blessure. Vous êtes à l'intérieur — immergé, pas spectateur.
-    // textSecondary/Muted teinté dans le monde rouge (plus de gris neutres qui brisent l'immersion).
-    // Glow drastiquement réduit — le sang séché ne pulse pas.
-    static let blood = AppThemeColors(
-        accent:          Color(hex: "C0392B"),
-        accentLight:     Color(hex: "E74C3C"),
-        accentMuted:     Color(hex: "4A1010"),
-        onAccent:        .white,
-        selectedControlBackground: Color(hex: "C0392B"),
-        selectedControlForeground: .white,
-        background:      Color(hex: "3D0C0C"),
-        surfaceCard:     Color(hex: "5A1818"),
-        surfaceElevated: Color(hex: "5A1616"),
-        surfaceInset:    Color(hex: "300808"),
-        textPrimary:     Color(hex: "FFF0E8"),
-        onBackground:    Color(hex: "FFF0E8"),
-        onSurface:       Color(hex: "FFF0E8"),
-        textSecondary:   Color(hex: "D09090"),  // rose-rouge atténué — reste dans le monde
-        textMuted:       Color(hex: "7A5252"),  // brun-rouge sombre — muet mais teinté
-        separator:       Color(hex: "C0392B").opacity(0.20),
-        separatorSubtle: Color(hex: "C0392B").opacity(0.10),
-        separatorStrong: Color(hex: "C0392B").opacity(0.35),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "2ECC71"),
-        warning:         Color(hex: "F39C12"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 12,                            // moins pill-shaped — dureté viscérale
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "C0392B").opacity(0.30),
-        cardShadowColor:  Color(hex: "1A0404").opacity(0.55),
-        cardShadowRadius: 20,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    Color(hex: "C0392B").opacity(0.08), // chaleur ambiante, pas halo pulsant
-        cardGlowRadius:   12,
-        chartPalette:          [Color(hex: "E74C3C"), Color(hex: "F39C12"), Color(hex: "27AE60"),
-                                Color(hex: "2980B9"), Color(hex: "8E44AD")],
-        accentGradientColors:  [Color(hex: "E74C3C"), Color(hex: "7B241C")],
-        identityLayer:         .bloodVein(opacity: 0.07),
-        heroFontDesign:        .default,                 // organique/lourd, pas chaleureux/sportif
-        titleFontDesign:       .default,
-        displayWeight:         .heavy,
-        cardAccentFillOpacity:   0.14,
-        cardAccentStrokeOpacity: 0.25,
-        cardStyle:               .floating,
-        accentDistribution:      .pervasive,
-        heroNumberSize:          44,
-        sectionTitleTracking:    0.8,
-        sectionTitleUppercased: false
-    )
-
-    // Le Danger / Haute Tension. Signal d'alarme industriel — intensité maximale justifiée.
-    // Pas de réduction des fills/glows — le jaune qui envahit EST la feature.
-    static let electric = AppThemeColors(
-        accent:          Color(hex: "D9FF2F"),
-        accentLight:     Color(hex: "F0FF8A"),
-        accentMuted:     Color(hex: "34420F"),
-        onAccent:        Color(hex: "101500"),
-        selectedControlBackground: Color(hex: "D9FF2F"),
-        selectedControlForeground: Color(hex: "101500"),
-        background:      Color(hex: "070B0D"),
-        surfaceCard:     Color(hex: "121A1D"),
-        surfaceElevated: Color(hex: "182328"),
-        surfaceInset:    Color(hex: "05090B"),
-        textPrimary:     Color(hex: "F3F7E8"),
-        onBackground:    Color(hex: "F3F7E8"),
-        onSurface:       Color(hex: "F3F7E8"),
-        textSecondary:   Color(hex: "AAB89A"),
-        textMuted:       Color(hex: "82907A"),
-        separator:       Color(hex: "D9FF2F").opacity(0.16),
-        separatorSubtle: Color(hex: "D9FF2F").opacity(0.08),
-        separatorStrong: Color(hex: "D9FF2F").opacity(0.26),
-        danger:          Color(hex: "FF5B5B"),
-        success:         Color(hex: "4DDB9A"),
-        warning:         Color(hex: "FFB547"),
-        info:            Color(hex: "55D6FF"),
-        cardCornerRadius: 10,
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "D9FF2F").opacity(0.22),
-        cardShadowColor:  Color.black.opacity(0.65),
-        cardShadowRadius: 12,
-        cardShadowOffset: CGSize(width: 0, height: 4),
-        cardGlowColor:    Color(hex: "D9FF2F").opacity(0.18),
-        cardGlowRadius:   14,
-        chartPalette:          [Color(hex: "D9FF2F"), Color(hex: "55D6FF"), Color(hex: "FFB547"),
-                                Color(hex: "C77DFF"), Color(hex: "FF5B5B")],
-        accentGradientColors:  [Color(hex: "D9FF2F"), Color(hex: "86A800")],
-        identityLayer:         .cyberGrid(opacity: 0.04),
-        heroFontDesign:        .monospaced,
-        titleFontDesign:       .default,
-        displayWeight:         .semibold,
-        cardAccentFillOpacity:   0.08,
-        cardAccentStrokeOpacity: 0.18,
-        cardStyle:               .floating,
-        accentDistribution:      .pervasive,
-        heroNumberSize:          40,
-        sectionTitleTracking:    2.0,
-        sectionTitleUppercased: true
-    )
-
-    // La Console / Code Froid. textPrimary == accent : lire les données = lire l'interface.
-    // Pas d'ombres colorées sur un terminal CRT. Panneaux qui recèdent, données au premier plan.
-    static let matrix = AppThemeColors(
-        accent:          Color(hex: "00FF66"),
-        accentLight:     Color(hex: "66FFB2"),
-        accentMuted:     Color(hex: "003311"),
-        onAccent:        Color(hex: "002000"),
-        selectedControlBackground: Color(hex: "00FF66"),
-        selectedControlForeground: Color(hex: "002000"),
-        background:      Color(hex: "002000"),
-        surfaceCard:     Color(hex: "103C10"),
-        surfaceElevated: Color(hex: "143814"),
-        surfaceInset:    Color(hex: "001800"),
-        textPrimary:     Color(hex: "00FF66"),
-        onBackground:    Color(hex: "00FF66"),
-        onSurface:       Color(hex: "00FF66"),
-        textSecondary:   Color(hex: "00994D"),
-        textMuted:       Color(hex: "004422"),
-        separator:       Color(hex: "00FF66").opacity(0.08),
-        separatorSubtle: Color(hex: "00FF66").opacity(0.04),
-        separatorStrong: Color(hex: "00FF66").opacity(0.16),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "00FF66"),
-        warning:         Color(hex: "FFFF00"),
-        info:            Color(hex: "00CFFF"),
-        cardCornerRadius: 0,
-        cardBorderWidth:  2.0,
-        cardBorderColor:  Color(hex: "00FF66").opacity(0.30),
-        cardShadowColor:  .clear,                        // terminaux ne projettent pas d'ombres colorées
-        cardShadowRadius: 0,
-        cardShadowOffset: CGSize(width: 0, height: 2),
-        cardGlowColor:    Color(hex: "00FF66").opacity(0.12),
-        cardGlowRadius:   16,
-        chartPalette:          [Color(hex: "00FF66"), Color(hex: "00CFFF"), Color(hex: "FFFF00"),
-                                Color(hex: "FF6B2B"), Color(hex: "CC00FF")],
-        accentGradientColors:  [Color(hex: "00FF66"), Color(hex: "007733")],
-        identityLayer:         .scanlines(opacity: 0.09), // grain CRT présent — le vieux moniteur a une texture
-        heroFontDesign:        .monospaced,
-        titleFontDesign:       .monospaced,
-        displayWeight:         .medium,
-        cardAccentFillOpacity:   0.08,                   // panneaux qui recèdent, données au premier plan
-        cardAccentStrokeOpacity: 0.25,
-        cardStyle:               .outlined,
-        accentDistribution:      .pervasive,
-        heroNumberSize:        38,
-        sectionTitleTracking:  2.5,
-        sectionTitleUppercased: true
-    )
-
-    // Cyber Rose — mode fashion néon, magenta et cyan sur fond noir.
-    static let cyberRose = AppThemeColors(
-        accent:          Color(hex: "FF4FA3"),
-        accentLight:     Color(hex: "FF9BCB"),
-        accentMuted:     Color(hex: "5A1745"),
-        onAccent:        Color(hex: "180713"),
-        selectedControlBackground: Color(hex: "FF4FA3"),
-        selectedControlForeground: Color(hex: "180713"),
-        background:      Color(hex: "120816"),
-        surfaceCard:     Color(hex: "211029"),
-        surfaceElevated: Color(hex: "2B1436"),
-        surfaceInset:    Color(hex: "0B050F"),
-        textPrimary:     Color(hex: "FFF0F8"),
-        onBackground:    Color(hex: "FFF0F8"),
-        onSurface:       Color(hex: "FFF0F8"),
-        textSecondary:   Color(hex: "C59AB5"),
-        textMuted:       Color(hex: "79536E"),
-        separator:       Color(hex: "FF4FA3").opacity(0.18),
-        separatorSubtle: Color(hex: "FF4FA3").opacity(0.08),
-        separatorStrong: Color(hex: "FF4FA3").opacity(0.30),
-        danger:          Color(hex: "FF5A67"),
-        success:         Color(hex: "39D98A"),
-        warning:         Color(hex: "FFB347"),
-        info:            Color(hex: "55DFFF"),
-        cardCornerRadius: 20,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "FF4FA3").opacity(0.28),
-        cardShadowColor:  Color.black.opacity(0.60),
-        cardShadowRadius: 18,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    Color(hex: "FF4FA3").opacity(0.24),
-        cardGlowRadius:   20,
-        chartPalette:     [Color(hex: "FF4FA3"), Color(hex: "55DFFF"), Color(hex: "9D75FF"), Color(hex: "FFB347"), Color(hex: "39D98A")],
-        accentGradientColors: [Color(hex: "FF4FA3"), Color(hex: "55DFFF")],
-        identityLayer:    .none,
-        heroFontDesign:   .rounded,
-        titleFontDesign:  .rounded,
-        displayWeight:    .bold,
-        cardAccentFillOpacity: 0.10,
-        cardAccentStrokeOpacity: 0.28,
-        cardStyle:        .floating,
-        accentDistribution: .pervasive,
-        heroNumberSize:   42,
-        sectionTitleTracking: 0.7,
-        sectionTitleUppercased: false
-    )
-
-    // Le Néon / Pluie sur Neon. Rose = signal néon. Violet = nuit mouillée qui l'absorbe.
-    // Fond et surfaces inchangés — le violet reste le ciel, le rose prend tout le reste.
-    static let tokyo = AppThemeColors(
-        accent:          Color(hex: "FF6B9E"),
-        accentLight:     Color(hex: "FFB3D1"),
-        accentMuted:     Color(hex: "4A1030"),
-        onAccent:        .black,
-        selectedControlBackground: Color(hex: "FF6B9E"),
-        selectedControlForeground: Color(hex: "12063A"),
-        background:      Color(hex: "1A0A48"),
-        surfaceCard:     Color(hex: "2A1B7A"),
-        surfaceElevated: Color(hex: "2A1972"),
-        surfaceInset:    Color(hex: "12063A"),
-        textPrimary:     Color(hex: "F0E8FF"),
-        onBackground:    Color(hex: "F0E8FF"),
-        onSurface:       Color(hex: "F0E8FF"),
-        textSecondary:   Color(hex: "9B8FC0"),
-        textMuted:       Color(hex: "554870"),
-        separator:       Color(hex: "FF6B9E").opacity(0.08),
-        separatorSubtle: Color(hex: "FF6B9E").opacity(0.04),
-        separatorStrong: Color(hex: "FF6B9E").opacity(0.16),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "34C759"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "00D4FF"),
-        cardCornerRadius: 28,
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "FF6B9E").opacity(0.22),
-        cardShadowColor:  Color(hex: "FF6B9E").opacity(0.18),
-        cardShadowRadius: 12,
-        cardShadowOffset: CGSize(width: 0, height: 4),
-        cardGlowColor:    Color(hex: "FF6B9E").opacity(0.25),
-        cardGlowRadius:   25,
-        chartPalette:          [Color(hex: "FF6B9E"), Color(hex: "8B5CF6"), Color(hex: "00D4FF"),
-                                Color(hex: "F59E0B"), Color(hex: "34C759")],
-        accentGradientColors:  [Color(hex: "FF6B9E"), Color(hex: "8B5CF6")],
-        identityLayer:         .neonHalo(color: Color(hex: "FF6B9E"), intensity: 0.30),
-        heroFontDesign:        .rounded,
-        titleFontDesign:       .rounded,
-        displayWeight:         .bold,
-        cardAccentFillOpacity:   0.15,
-        cardAccentStrokeOpacity: 0.25,
-        cardStyle:               .floating,
-        accentDistribution:      .pervasive,
-        heroNumberSize:          44,
-        sectionTitleTracking:    0.3,
-        sectionTitleUppercased: false
-    )
-
-    // Holographique — spectre premium contenu dans des surfaces bleu nuit.
-    static let holographic = AppThemeColors(
-        accent:          Color(hex: "7EE7FF"),
-        accentLight:     Color(hex: "C98CFF"),
-        accentMuted:     Color(hex: "27355C"),
-        onAccent:        Color(hex: "07111B"),
-        selectedControlBackground: Color(hex: "7EE7FF"),
-        selectedControlForeground: Color(hex: "07111B"),
-        background:      Color(hex: "090B16"),
-        surfaceCard:     Color(hex: "121629"),
-        surfaceElevated: Color(hex: "1A2040"),
-        surfaceInset:    Color(hex: "070914"),
-        textPrimary:     Color(hex: "F2F0FF"),
-        onBackground:    Color(hex: "F2F0FF"),
-        onSurface:       Color(hex: "F2F0FF"),
-        textSecondary:   Color(hex: "A9A7C8"),
-        textMuted:       Color(hex: "666782"),
-        separator:       Color(hex: "7EE7FF").opacity(0.18),
-        separatorSubtle: Color(hex: "7EE7FF").opacity(0.08),
-        separatorStrong: Color(hex: "C98CFF").opacity(0.26),
-        danger:          Color(hex: "FF6685"),
-        success:         Color(hex: "51D6A1"),
-        warning:         Color(hex: "F5C15D"),
-        info:            Color(hex: "7EE7FF"),
-        cardCornerRadius: 22,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "C98CFF").opacity(0.28),
-        cardShadowColor:  Color.black.opacity(0.60),
-        cardShadowRadius: 18,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    Color(hex: "7EE7FF").opacity(0.18),
-        cardGlowRadius:   18,
-        chartPalette:     [Color(hex: "7EE7FF"), Color(hex: "C98CFF"), Color(hex: "FF7DB7"), Color(hex: "F5C15D"), Color(hex: "51D6A1")],
-        accentGradientColors: [Color(hex: "7EE7FF"), Color(hex: "C98CFF"), Color(hex: "FF7DB7")],
-        identityLayer:    .none,
-        heroFontDesign:   .rounded,
-        titleFontDesign:  .rounded,
-        displayWeight:    .medium,
-        cardAccentFillOpacity: 0.08,
-        cardAccentStrokeOpacity: 0.24,
-        cardStyle:        .floating,
-        accentDistribution: .pervasive,
-        heroNumberSize:   42,
-        sectionTitleTracking: 0.8,
-        sectionTitleUppercased: false
-    )
-
-    // La Glace / Le Seul Thème Clair. Fond glace + cards blanches. Texte foncé partout — inversion complète.
-    // Accent = ombre dans la glace (#1A5F8A). cardStyle: .raised — ombre froide délimite les cards. Zéro glow.
-    static let arctic = AppThemeColors(
-        accent:          Color(hex: "1A5F8A"),
-        accentLight:     Color(hex: "4A8FB5"),
-        accentMuted:     Color(hex: "C5E0F0"),      // tint léger chips/badges
-        onAccent:        Color(hex: "FFFFFF"),       // blanc sur bleu foncé — 6.9:1
-        selectedControlBackground: Color(hex: "1A5F8A"),
-        selectedControlForeground: .white,
-        background:      Color(hex: "EAF4FF"),       // glace bleue
-        surfaceCard:     Color(hex: "FFFFFF"),       // cards blanches
-        surfaceElevated: Color(hex: "F5FAFF"),
-        surfaceInset:    Color(hex: "D8ECFA"),
-        textPrimary:     Color(hex: "0D1F2D"),       // 15.1:1 sur fond glace
-        onBackground:    Color(hex: "0D1F2D"),       // = textPrimary, pas de divergence
-        onSurface:       Color(hex: "0D1F2D"),
-        textSecondary:   Color(hex: "4A6A7A"),       // 5.2:1 ✓ AA
-        textMuted:       Color(hex: "6A8A9A"),       // 3.3:1 — muted intentionnel
-        separator:       Color(hex: "1A5F8A").opacity(0.15),
-        separatorSubtle: Color(hex: "1A5F8A").opacity(0.08),
-        separatorStrong: Color(hex: "1A5F8A").opacity(0.28),
-        danger:          Color(hex: "C0392B"),       // rouge foncé lisible sur clair
-        success:         Color(hex: "1A7A40"),       // vert foncé lisible sur clair
-        warning:         Color(hex: "9A5C00"),       // ambre foncé lisible sur clair
-        info:            Color(hex: "1A5F8A"),
-        cardCornerRadius: 20,
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "1A5F8A").opacity(0.10),
-        cardShadowColor:  Color(hex: "0D1F2D").opacity(0.10), // ombre froide — délimiteur principal
-        cardShadowRadius: 10,
-        cardShadowOffset: CGSize(width: 0, height: 3),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:          [Color(hex: "1A5F8A"), Color(hex: "E85D04"), Color(hex: "1A7A40"),
-                                Color(hex: "8B5CF6"), Color(hex: "E53E3E")],
-        accentGradientColors:  [Color(hex: "1A5F8A"), Color(hex: "4A8FB5")],
-        identityLayer:         .arcticFrost(opacity: 0.06),
-        heroFontDesign:        .rounded,
-        titleFontDesign:       .rounded,
-        displayWeight:         .semibold,
-        cardAccentFillOpacity:   0.0,
-        cardAccentStrokeOpacity: 0.10,
-        cardStyle:               .raised,
-        accentDistribution:      .surgical,
-        heroNumberSize:          40,
-        sectionTitleTracking:    1.2,
-        sectionTitleUppercased: false
-    )
-
-    // Perle — luxe clair, doux et minéral.
-    static let pearl = AppThemeColors(
-        accent:          Color(hex: "7C8FA6"),
-        accentLight:     Color(hex: "AAB6C5"),
-        accentMuted:     Color(hex: "D7C9B5"),
-        onAccent:        .black,
-        selectedControlBackground: Color(hex: "61758F"),
-        selectedControlForeground: .white,
-        background:      Color(hex: "F6F5F2"),
-        surfaceCard:     .white,
-        surfaceElevated: Color(hex: "FBFAF8"),
-        surfaceInset:    Color(hex: "ECE9E3"),
-        textPrimary:     Color(hex: "20242A"),
-        onBackground:    Color(hex: "20242A"),
-        onSurface:       Color(hex: "20242A"),
-        textSecondary:   Color(hex: "59636E"),
-        textMuted:       Color(hex: "8C9298"),
-        separator:       Color(hex: "7C8FA6").opacity(0.20),
-        separatorSubtle: Color(hex: "7C8FA6").opacity(0.10),
-        separatorStrong: Color(hex: "7C8FA6").opacity(0.32),
-        danger:          Color(hex: "B83A3A"),
-        success:         Color(hex: "287A4D"),
-        warning:         Color(hex: "976000"),
-        info:            Color(hex: "356B9A"),
-        cardCornerRadius: 18,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "7C8FA6").opacity(0.18),
-        cardShadowColor:  Color(hex: "59636E").opacity(0.16),
-        cardShadowRadius: 10,
-        cardShadowOffset: CGSize(width: 0, height: 3),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:     [Color(hex: "7C8FA6"), Color(hex: "D7C9B5"), Color(hex: "287A4D"), Color(hex: "976000"), Color(hex: "356B9A")],
-        accentGradientColors: [Color(hex: "7C8FA6"), Color(hex: "D7C9B5")],
-        identityLayer:    .none,
-        heroFontDesign:   .rounded,
-        titleFontDesign:  .rounded,
-        displayWeight:    .semibold,
-        cardAccentFillOpacity: 0.04,
-        cardAccentStrokeOpacity: 0.12,
-        cardStyle:        .raised,
-        accentDistribution: .pervasive,
-        heroNumberSize:   40,
-        sectionTitleTracking: 1.0,
-        sectionTitleUppercased: false
-    )
-
-    // Fibre de carbone — performance industrielle et mécanique.
-    static let carbonFiber = AppThemeColors(
-        accent:          Color(hex: "FF6B2C"),
-        accentLight:     Color(hex: "FF9A6A"),
-        accentMuted:     Color(hex: "5A2616"),
-        onAccent:        Color(hex: "160A04"),
-        selectedControlBackground: Color(hex: "FF6B2C"),
-        selectedControlForeground: Color(hex: "160A04"),
-        background:      Color(hex: "0B0C0D"),
-        surfaceCard:     Color(hex: "151719"),
-        surfaceElevated: Color(hex: "1D2023"),
-        surfaceInset:    Color(hex: "08090A"),
-        textPrimary:     Color(hex: "F1F3F4"),
-        onBackground:    Color(hex: "F1F3F4"),
-        onSurface:       Color(hex: "F1F3F4"),
-        textSecondary:   Color(hex: "A9B0B6"),
-        textMuted:       Color(hex: "687078"),
-        separator:       Color(hex: "A9B0B6").opacity(0.18),
-        separatorSubtle: Color(hex: "A9B0B6").opacity(0.08),
-        separatorStrong: Color(hex: "A9B0B6").opacity(0.32),
-        danger:          Color(hex: "FF5147"),
-        success:         Color(hex: "42D17A"),
-        warning:         Color(hex: "F1B33F"),
-        info:            Color(hex: "70CFFF"),
-        cardCornerRadius: 8,
-        cardBorderWidth:  1.5,
-        cardBorderColor:  Color(hex: "A9B0B6").opacity(0.32),
-        cardShadowColor:  Color.black.opacity(0.70),
-        cardShadowRadius: 10,
-        cardShadowOffset: CGSize(width: 0, height: 4),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:     [Color(hex: "FF6B2C"), Color(hex: "A9B0B6"), Color(hex: "70CFFF"), Color(hex: "F1B33F"), Color(hex: "42D17A")],
-        accentGradientColors: [Color(hex: "FF6B2C"), Color(hex: "A9B0B6")],
-        identityLayer:    .none,
-        heroFontDesign:   .monospaced,
-        titleFontDesign:  .default,
-        displayWeight:    .bold,
-        cardAccentFillOpacity: 0.05,
-        cardAccentStrokeOpacity: 0.18,
-        cardStyle:        .raised,
-        accentDistribution: .pervasive,
-        heroNumberSize:   40,
-        sectionTitleTracking: 1.6,
-        sectionTitleUppercased: true
-    )
-
-    // Cuivre noir — luxe sombre, cuivre chaud et crème rosée.
-    static let copperNoir = AppThemeColors(
-        accent:          Color(hex: "C47A44"),
-        accentLight:     Color(hex: "E8C3A4"),
-        accentMuted:     Color(hex: "55301D"),
-        onAccent:        Color(hex: "160B05"),
-        selectedControlBackground: Color(hex: "C47A44"),
-        selectedControlForeground: Color(hex: "160B05"),
-        background:      Color(hex: "0C0908"),
-        surfaceCard:     Color(hex: "18110E"),
-        surfaceElevated: Color(hex: "241814"),
-        surfaceInset:    Color(hex: "090605"),
-        textPrimary:     Color(hex: "FFF1E7"),
-        onBackground:    Color(hex: "FFF1E7"),
-        onSurface:       Color(hex: "FFF1E7"),
-        textSecondary:   Color(hex: "C9A895"),
-        textMuted:       Color(hex: "7E6255"),
-        separator:       Color(hex: "C47A44").opacity(0.18),
-        separatorSubtle: Color(hex: "C47A44").opacity(0.08),
-        separatorStrong: Color(hex: "C47A44").opacity(0.30),
-        danger:          Color(hex: "D94B45"),
-        success:         Color(hex: "48B878"),
-        warning:         Color(hex: "D9A13B"),
-        info:            Color(hex: "75C8E8"),
-        cardCornerRadius: 14,
-        cardBorderWidth:  1,
-        cardBorderColor:  Color(hex: "C47A44").opacity(0.26),
-        cardShadowColor:  Color.black.opacity(0.65),
-        cardShadowRadius: 14,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    Color(hex: "C47A44").opacity(0.08),
-        cardGlowRadius:   8,
-        chartPalette:     [Color(hex: "C47A44"), Color(hex: "E8C3A4"), Color(hex: "48B878"), Color(hex: "D9A13B"), Color(hex: "75C8E8")],
-        accentGradientColors: [Color(hex: "C47A44"), Color(hex: "E8C3A4")],
-        identityLayer:    .none,
-        heroFontDesign:   .default,
-        titleFontDesign:  .serif,
-        displayWeight:    .semibold,
-        cardAccentFillOpacity: 0.05,
-        cardAccentStrokeOpacity: 0.18,
-        cardStyle:        .raised,
-        accentDistribution: .pervasive,
-        heroNumberSize:   40,
-        sectionTitleTracking: 1.2,
-        sectionTitleUppercased: false
-    )
-
-    // Coffre suisse à minuit. L'or n'apparaît qu'une fois par écran — foreground uniquement.
-    // accentDistribution: .surgical — zéro fill/stroke doré sur les surfaces structurelles.
-    // La bordure crème @0.06 est un fantôme de bord ; la séparation principale vient du delta surface/fond.
-    static let goldNoir = AppThemeColors(
-        accent:          Color(hex: "D4AF37"),
-        accentLight:     Color(hex: "FFF7D6"),
-        accentMuted:     Color(hex: "2A1C05"),
-        onAccent:        Color(hex: "201408"),
-        selectedControlBackground: Color(hex: "D4AF37"),
-        selectedControlForeground: Color(hex: "201408"),
-        background:      Color(hex: "201408"),
-        surfaceCard:     Color(hex: "3A2A18"),
-        surfaceElevated: Color(hex: "322412"),
-        surfaceInset:    Color(hex: "160C05"),
-        textPrimary:     Color(hex: "FFF7D6"),
-        onBackground:    Color(hex: "FFF7D6"),
-        onSurface:       Color(hex: "FFF7D6"),
-        textSecondary:   Color(hex: "B8A488"),           // crème chaude, moins saturé que l'or
-        textMuted:       Color(hex: "7A6840"),
-        separator:       Color(hex: "D4AF37").opacity(0.08),
-        separatorSubtle: Color(hex: "D4AF37").opacity(0.04),
-        separatorStrong: Color(hex: "D4AF37").opacity(0.14),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FF9F0A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 12,
-        cardBorderWidth:  1.0,                           // fine = raffinement
-        cardBorderColor:  Color(hex: "FFF7D6").opacity(0.06), // fantôme de bord, paroi du coffre
-        cardShadowColor:  Color(hex: "110800").opacity(0.65), // ombre sombre = profondeur, pas dorée
-        cardShadowRadius: 8,
-        cardShadowOffset: CGSize(width: 0, height: 2),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:          [Color(hex: "D4AF37"), Color(hex: "FFF7D6"), Color(hex: "B8860B"),
-                                Color(hex: "8B6914"), Color(hex: "C4A959")],
-        accentGradientColors:  [Color(hex: "D4AF37"), Color(hex: "B8860B")],
-        identityLayer:         .goldFiligree(opacity: 0.06),
-        heroFontDesign:        .serif,
-        titleFontDesign:       .serif,
-        displayWeight:         .semibold,
-        cardAccentFillOpacity:   0.0,                    // surgical — zéro fill doré
-        cardAccentStrokeOpacity: 0.0,                    // surgical — zéro stroke overlay
-        cardStyle:               .raised,
-        accentDistribution:      .surgical,              // levier principal
-        heroNumberSize:        36,
-        sectionTitleTracking:  2.2,                      // espacement gravure formelle
-        sectionTitleUppercased: true
-    )
-
-    // Instrument clair sous tension — fond minéral, surfaces lumineuses, accent acid-lime réservé.
-    static let electricLight = AppThemeColors(
-        accent:          Color(hex: "647800"),
-        accentLight:     Color(hex: "CBEA16"),
-        accentMuted:     Color(hex: "EEF5B8"),
-        onAccent:        .white,
-        selectedControlBackground: Color(hex: "CBEA16"),
-        selectedControlForeground: Color(hex: "11140A"),
-        background:      Color(hex: "F6F7EF"),
-        surfaceCard:     Color(hex: "FCFCF7"),
-        surfaceElevated: Color(hex: "EEF0E6"),
-        surfaceInset:    Color(hex: "E5E8DC"),
-        textPrimary:     Color(hex: "151811"),
-        onBackground:    Color(hex: "151811"),
-        onSurface:       Color(hex: "151811"),
-        textSecondary:   Color(hex: "555B4D"),
-        textMuted:       Color(hex: "777D6D"),
-        separator:       Color(hex: "151811").opacity(0.12),
-        separatorSubtle: Color(hex: "151811").opacity(0.07),
-        separatorStrong: Color(hex: "151811").opacity(0.22),
-        danger:          Color(hex: "B42318"),
-        success:         Color(hex: "217A45"),
-        warning:         Color(hex: "8A5A00"),
-        info:            Color(hex: "1F6091"),
-        cardCornerRadius: 16,
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "151811").opacity(0.10),
-        cardShadowColor:  Color(hex: "151811").opacity(0.16),
-        cardShadowRadius: 12,
-        cardShadowOffset: CGSize(width: 0, height: 3),
-        cardGlowColor:    .clear,
-        cardGlowRadius:   0,
-        chartPalette:          [Color(hex: "647800"), Color(hex: "356B9A"), Color(hex: "2D7A4F"),
-                                Color(hex: "B5473C"), Color(hex: "7564A8")],
-        accentGradientColors:  [Color(hex: "A9C700"), Color(hex: "DDF53A")],
-        identityLayer:         .none,
-        heroFontDesign:        .monospaced,
-        titleFontDesign:       .default,
-        displayWeight:         .semibold,
-        cardAccentFillOpacity:   0.06,
-        cardAccentStrokeOpacity: 0.22,
-        cardStyle:               .raised,
-        accentDistribution:      .pervasive,
-        heroNumberSize:          40,
-        sectionTitleTracking:    2.0,
-        sectionTitleUppercased: true
-    )
-
-    // Lumière du nord sur ciel noir. Fond sombre traversé d'un gradient émeraude→cyan→violet (animé).
-    // accentDistribution: .pervasive — l'émeraude tinte les surfaces à 0.10, cardStyle .floating pour le halo.
-    // identityLayer: .none — le gradient animé est l'identité, pas besoin de texture canvas.
-    static let aurora = AppThemeColors(
-        accent:          Color(hex: "2EE6A6"),
-        accentLight:     Color(hex: "80F0CC"),
-        accentMuted:     Color(hex: "051A12"),
-        onAccent:        Color(hex: "030F0A"),
-        selectedControlBackground: Color(hex: "2EE6A6"),
-        selectedControlForeground: Color(hex: "030F0A"),
-        background:      Color(hex: "060810"),
-        surfaceCard:     Color(hex: "0F1320").opacity(0.72),
-        surfaceElevated: Color(hex: "121828"),
-        surfaceInset:    Color(hex: "030510"),
-        textPrimary:     Color(hex: "EAF6F0"),
-        onBackground:    Color(hex: "EAF6F0"),
-        onSurface:       Color(hex: "EAF6F0"),
-        textSecondary:   Color(hex: "8AA89E"),
-        textMuted:       Color(hex: "3D5A54"),
-        separator:       Color(hex: "1C3A3A").opacity(0.25),
-        separatorSubtle: Color(hex: "1C3A3A").opacity(0.12),
-        separatorStrong: Color(hex: "1C3A3A").opacity(0.40),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 16,
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color(hex: "1C3A3A").opacity(0.35),
-        cardShadowColor:  Color(hex: "030810").opacity(0.55),
-        cardShadowRadius: 14,
-        cardShadowOffset: CGSize(width: 0, height: 4),
-        cardGlowColor:    Color(hex: "2EE6A6").opacity(0.06),
-        cardGlowRadius:   14,
-        chartPalette:          [Color(hex: "2EE6A6"), Color(hex: "64D2FF"), Color(hex: "8B5CF6"),
-                                Color(hex: "F59E0B"), Color(hex: "FF6B9E")],
-        accentGradientColors:  [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")],
-        identityLayer:         .none,
-        heroFontDesign:        .default,
-        titleFontDesign:       .default,
-        displayWeight:         .semibold,
-        cardAccentFillOpacity:   0.10,
-        cardAccentStrokeOpacity: 0.25,
-        cardStyle:               .floating,
-        accentDistribution:      .pervasive,
-        heroNumberSize:        40,
-        sectionTitleTracking:  1.0,
-        sectionTitleUppercased: false
-    )
-
-    // Camp d'entraînement, 16h, chaleur crue. Terracotta = la terre, pas le luxe.
-    // accentDistribution: .pervasive — le sable doré est une variation de la terre, pas un accent décoratif.
-    // Pas de glow — lumière crue de plein jour, pas de néon.
-    static let desert = AppThemeColors(
-        accent:          Color(hex: "E9C46A"),
-        accentLight:     Color(hex: "F4D08A"),
-        accentMuted:     Color(hex: "4A2C08"),
-        onAccent:        Color(hex: "2C1810"),
-        selectedControlBackground: Color(hex: "E9C46A"),
-        selectedControlForeground: Color(hex: "2C1810"),
-        background:      Color(hex: "5C3D2E"),
-        surfaceCard:     Color(hex: "7A5A48"),
-        surfaceElevated: Color(hex: "7A5542"),
-        surfaceInset:    Color(hex: "4A3020"),
-        textPrimary:     Color(hex: "FFF0DC"),
-        onBackground:    Color(hex: "FFF0DC"),
-        onSurface:       Color(hex: "FFF0DC"),
-        textSecondary:   Color(hex: "C49A6C"),
-        textMuted:       Color(hex: "B08070"),
-        separator:       Color(hex: "D4A373").opacity(0.18),
-        separatorSubtle: Color(hex: "D4A373").opacity(0.10),
-        separatorStrong: Color(hex: "D4A373").opacity(0.32),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 16,
-        cardBorderWidth:  0.5,
-        cardBorderColor:  Color(hex: "D4A373").opacity(0.28),
-        cardShadowColor:  Color(hex: "2A1208").opacity(0.55),
-        cardShadowRadius: 14,
-        cardShadowOffset: CGSize(width: 0, height: 5),
-        cardGlowColor:    .clear,                        // pas de glow — lumière crue
-        cardGlowRadius:   0,
-        chartPalette:          [Color(hex: "E9C46A"), Color(hex: "D4A373"), Color(hex: "F4A261"),
-                                Color(hex: "264653"), Color(hex: "2A9D8F")],
-        accentGradientColors:  [Color(hex: "E9C46A"), Color(hex: "D4A373")],
-        identityLayer:         .filmGrain(opacity: 0.06), // grain de terre craquelée
-        heroFontDesign:        .default,                  // rustique, pas engravement serif
-        titleFontDesign:       .default,
-        displayWeight:         .bold,                     // les chiffres frappent
-        cardAccentFillOpacity:   0.14,
-        cardAccentStrokeOpacity: 0.10,                   // contour réduit — matière, pas dorure
-        cardStyle:               .raised,
-        accentDistribution:      .pervasive,
-        heroNumberSize:        40,
-        sectionTitleTracking:  1.2,                      // tension, pas décontraction
-        sectionTitleUppercased: true
-    )
-
-    // La fonte, brute et sans excuse. Bordures noires épaisses, ombres dures décalées (pas de flou),
-    // couleurs plates, typo black. Rupture assumée avec l'ADN sombre/premium des autres thèmes.
-    // accentDistribution: .pervasive — obligatoire pour que cardBorderColor white@0.90 ne soit pas
-    // écrasé par l'override surgical (white@0.08) dans GlassCard.
-    // cardStyle: .raised — active l'ombre dure (cardShadowRadius: 0 + offset 4/4), désactive le glow.
-    static let brutalist = AppThemeColors(
-        accent:          Color(hex: "FF4D00"),       // orange brûlé plat
-        accentLight:     Color(hex: "FF7A40"),
-        accentMuted:     Color(hex: "2A0F00"),
-        onAccent:        Color(hex: "0A0A0A"),       // noir sur orange — lisibilité maximum
-        selectedControlBackground: Color(hex: "FF4D00"),
-        selectedControlForeground: Color(hex: "0A0A0A"),
-        background:      Color(hex: "0A0A0A"),       // fond plat, zéro gradient
-        surfaceCard:     Color(hex: "141414"),       // surface plate opaque
-        surfaceElevated: Color(hex: "1C1C1C"),
-        surfaceInset:    Color(hex: "050505"),
-        textPrimary:     .white,
-        onBackground:    .white,
-        onSurface:       .white,
-        textSecondary:   Color(hex: "A0A0A0"),
-        textMuted:       Color(hex: "606060"),
-        separator:       Color.white.opacity(0.20),
-        separatorSubtle: Color.white.opacity(0.10),
-        separatorStrong: Color.white.opacity(0.40),
-        danger:          Color(hex: "FF3030"),       // rouge plat
-        success:         Color(hex: "00C040"),       // vert plat
-        warning:         Color(hex: "FFD000"),       // jaune plat
-        info:            Color(hex: "00B0FF"),       // bleu plat
-        cardCornerRadius: 4,                         // presque carré
-        cardBorderWidth:  2.5,                       // ÉPAISSES
-        cardBorderColor:  Color.white.opacity(0.90), // stroke brutalist
-        cardShadowColor:  .black,                    // noir opaque pur, pas de flou
-        cardShadowRadius: 0,                         // SwiftUI radius 0 = ombre dure pixel-perfect
-        cardShadowOffset: CGSize(width: 4, height: 4),
-        cardGlowColor:    .clear,                    // zéro glow — brutalist nu
-        cardGlowRadius:   0,
-        chartPalette:          [Color(hex: "FF4D00"), .white, Color(hex: "FFD000"),
-                                Color(hex: "00C040"), Color(hex: "00B0FF")],
-        accentGradientColors:  [Color(hex: "FF4D00"), Color(hex: "CC3D00")],
-        identityLayer:         .none,                // brutalist nu, aucune texture overlay
-        heroFontDesign:        .default,
-        titleFontDesign:       .default,
-        displayWeight:         .black,               // typo black — spec
-        cardAccentFillOpacity:   1.0,                // couleurs plates, accent solide
-        cardAccentStrokeOpacity: 1.0,
-        cardStyle:               .raised,            // active shadow, désactive glow
-        accentDistribution:      .pervasive,         // REQUIS pour stroke white@0.90 (cf. audit)
-        heroNumberSize:        48,                   // gros et lourd
-        sectionTitleTracking:  2.0,
-        sectionTitleUppercased: true                 // CAPS
-    )
-
-    // Le verre poussé au bout. Translucidité forte (card @0.45), reflets de bord, radial bleu ambient.
-    // accentDistribution: .pervasive — bleu visible, glow naturel via AmbientBackground.forge.
-    // cardStyle: .floating — glow bleu doux + shadow, signature glass.
-    // Déviations Option A (vs spec idéale, pour éviter toute touche au partagé) :
-    //   - Pas de vrai blur .ultraThinMaterial (GlassCard fait .fill(Color), pas .background(Material)).
-    //     Translucidité réelle préservée — le fond sombre uniforme TrainingOS rend l'absence de flou peu visible.
-    //   - Pas de highlight top #FFFFFF@0.30 spécifique (GlassCard a un stroke uniforme).
-    //     Compensé par cardBorderColor white@0.22 (légèrement plus brillant que spec @0.18).
-    //   - Radial #16203A non explicite — produit naturellement par AmbientBackground via accent .pervasive.
-    // Lisibilité texte vérifiée : F0F4FF sur card translucide blendée ≈ #121620 → contraste WCAG ~13:1 ✓
-    static let liquidGlass = AppThemeColors(
-        accent:          Color(hex: "5B9DFF"),                  // bleu verre lumineux
-        accentLight:     Color(hex: "8FBFFF"),
-        accentMuted:     Color(hex: "0A1830"),
-        onAccent:        Color(hex: "0A1020"),
-        selectedControlBackground: Color(hex: "5B9DFF"),
-        selectedControlForeground: Color(hex: "0A1020"),
-        background:      Color(hex: "0C0E14"),
-        surfaceCard:     Color(hex: "1A2030").opacity(0.45),    // très translucide
-        surfaceElevated: Color(hex: "1F2638").opacity(0.55),
-        surfaceInset:    Color(hex: "060810"),
-        textPrimary:     Color(hex: "F0F4FF"),
-        onBackground:    Color(hex: "F0F4FF"),
-        onSurface:       Color(hex: "F0F4FF"),
-        textSecondary:   Color(hex: "9BA8C4"),
-        textMuted:       Color(hex: "5A6580"),
-        separator:       Color.white.opacity(0.10),
-        separatorSubtle: Color.white.opacity(0.05),
-        separatorStrong: Color.white.opacity(0.20),
-        danger:          Color(hex: "FF453A"),
-        success:         Color(hex: "32D74B"),
-        warning:         Color(hex: "FFD60A"),
-        info:            Color(hex: "64D2FF"),
-        cardCornerRadius: 22,                                    // arrondi glass
-        cardBorderWidth:  1.0,
-        cardBorderColor:  Color.white.opacity(0.22),             // brillant — compense l'absence de highlight top
-        cardShadowColor:  Color(hex: "020408").opacity(0.50),
-        cardShadowRadius: 18,
-        cardShadowOffset: CGSize(width: 0, height: 8),
-        cardGlowColor:    Color(hex: "5B9DFF").opacity(0.08),    // glow bleu doux — signature
-        cardGlowRadius:   20,
-        chartPalette:          [Color(hex: "5B9DFF"), Color(hex: "8FBFFF"), Color(hex: "B580FF"),
-                                Color(hex: "FF80B5"), Color(hex: "80FFD4")],
-        accentGradientColors:  [Color(hex: "5B9DFF"), Color(hex: "8FBFFF")],
-        identityLayer:         .none,                            // la translucidité EST l'identité
-        heroFontDesign:        .default,
-        titleFontDesign:       .default,
-        displayWeight:         .regular,                         // léger, éthéré — pas heavy
-        cardAccentFillOpacity:   0.06,                           // spec
-        cardAccentStrokeOpacity: 0.18,
-        cardStyle:               .floating,                      // glow + shadow
-        accentDistribution:      .pervasive,
-        heroNumberSize:        44,
-        sectionTitleTracking:  0.5,
-        sectionTitleUppercased: false
-    )
 }
 
 // MARK: - AppTheme
@@ -1655,7 +486,13 @@ final class AppTheme: ObservableObject {
 
     private init() {
         let stored = UserDefaults.standard.string(forKey: Self.storageKey) ?? ""
-        selectedTheme = AppThemeOption(rawValue: stored) ?? .blood
+        if let theme = AppThemeOption(rawValue: stored) {
+            selectedTheme = theme
+        } else {
+            // Ancien thème (bascule 21 → 8) migré et réenregistré ; nouvelle installation : ring.
+            selectedTheme = AppThemeOption.migrated(fromLegacy: stored) ?? .ring
+            UserDefaults.standard.set(selectedTheme.rawValue, forKey: Self.storageKey)
+        }
     }
 
     func applyTheme(_ option: AppThemeOption) {
@@ -1663,39 +500,7 @@ final class AppTheme: ObservableObject {
         refreshToken  = UUID()
     }
 
-    var colors: AppThemeColors {
-        switch selectedTheme {
-        case .monochrome: return .monochrome
-        case .titanium:   return .titanium
-        case .oledBlack:  return .oledBlack
-        case .sinCity:    return .sinCity
-        case .blood:      return .blood
-        case .carbonFiber: return .carbonFiber
-        case .copperNoir: return .copperNoir
-        case .goldNoir:   return .goldNoir
-        case .electric:   return .electric
-        case .matrix:     return .matrix
-        case .obsidianIce: return .obsidianIce
-        case .cyberRose:  return .cyberRose
-        case .tokyo:      return .tokyo
-        case .holographic: return .holographic
-        case .arctic:     return .arctic
-        case .pearl:      return .pearl
-        case .desert:        return .desert
-        case .electricLight: return .electricLight
-        case .aurora:        return .aurora
-        case .brutalist:     return .brutalist
-        case .liquidGlass:   return .liquidGlass
-        case .noir: return .noir
-        case .ring: return .ring
-        case .forge: return .forge
-        case .verre: return .verre
-        case .terminal: return .terminal
-        case .arcade: return .arcade
-        case .expedition: return .expedition
-        case .patinoire: return .patinoire
-        }
-    }
+    var colors: AppThemeColors { selectedTheme.colors }
 
     #if DEBUG
     /// Tests seulement : rend les composants réels avec une identité d'échantillon (valeurs de THEMES_SPEC).
@@ -1704,19 +509,12 @@ final class AppTheme: ObservableObject {
     #else
     var identity: ThemeIdentity { selectedTheme.identity }
     #endif
-    var desaturatesSemantics: Bool { selectedTheme.desaturatesSemantics }
 
     // Raccourcis directs
-    var accent: Color {
-        return desaturatesSemantics ? .white : colors.accent
-    }
-    var accentLight: Color {
-        return desaturatesSemantics ? .white.opacity(0.7) : colors.accentLight
-    }
+    var accent: Color { colors.accent }
+    var accentLight: Color { colors.accentLight }
     var accentMuted:     Color { colors.accentMuted }
-    var onAccent: Color {
-        return desaturatesSemantics ? .black : colors.onAccent
-    }
+    var onAccent: Color { colors.onAccent }
     var selectedControlBackground: Color { colors.selectedControlBackground }
     var selectedControlForeground: Color { colors.selectedControlForeground }
 
@@ -1733,18 +531,10 @@ final class AppTheme: ObservableObject {
     var separator:       Color { colors.separator }
     var separatorSubtle: Color { colors.separatorSubtle }
     var separatorStrong: Color { colors.separatorStrong }
-    var danger: Color {
-        return desaturatesSemantics ? Color(white: 0.72) : colors.danger
-    }
-    var success: Color {
-        return desaturatesSemantics ? Color(white: 0.68) : colors.success
-    }
-    var warning: Color {
-        return desaturatesSemantics ? Color(white: 0.55) : colors.warning
-    }
-    var info: Color {
-        return desaturatesSemantics ? Color(white: 0.50) : colors.info
-    }
+    var danger: Color { colors.danger }
+    var success: Color { colors.success }
+    var warning: Color { colors.warning }
+    var info: Color { colors.info }
 
     var cardCornerRadius: CGFloat { colors.cardCornerRadius }
     var cardBorderWidth:  CGFloat { colors.cardBorderWidth }
@@ -1800,7 +590,7 @@ extension AppThemeColors {
             accentGradientColors: [accent, accent], identityLayer: .none,
             heroFontDesign: .default, titleFontDesign: .default, displayWeight: .bold,
             cardAccentFillOpacity: 0, cardAccentStrokeOpacity: 0,
-            cardStyle: shadow == nil ? .flat : .raised, accentDistribution: .pervasive,
+            cardStyle: shadow == nil ? .flat : .raised,
             heroNumberSize: heroSize, sectionTitleTracking: 0, sectionTitleUppercased: true)
     }
 }

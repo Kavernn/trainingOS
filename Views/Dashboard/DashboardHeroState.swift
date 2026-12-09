@@ -33,11 +33,6 @@ struct DashboardHeroState: View {
         return base
     }
 
-    /// Thème monochrome (Sin City) : anneau gris assumé, verdict en couleur principale.
-    static var isSurgicalTheme: Bool {
-        AppTheme.shared.desaturatesSemantics
-    }
-
     // MARK: Ring readiness
     private var ringProgress: Double {
         guard let s = recovery?.score else { return 0 }
@@ -78,7 +73,7 @@ struct DashboardHeroState: View {
                     Text(recovery?.verdictLabel ?? "—")
                         .font(.appHeadline.weight(.bold))
                         .foregroundColor(recovery?.verdict == nil ? .appTextSecondary
-                                         : (Self.isSurgicalTheme ? .appTextPrimary : ringColor))
+                                         : ringColor)
                     if weeklyStreak > 0 {
                         Label(weeklyStreak == 1 ? "1 semaine" : "\(weeklyStreak) semaines", systemImage: "flame.fill")
                             .font(.appCaption)

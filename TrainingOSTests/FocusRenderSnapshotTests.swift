@@ -19,7 +19,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         }
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl, .oledBlack, .blood] {
+        for theme in [AppThemeOption.noir, .patinoire, .terminal, .ring] {
             AppTheme.shared.applyTheme(theme)
             for scheme in ["3x6-10", "3x10-12"] {
                 let name = "T-Bar Row \(scheme)"
@@ -34,7 +34,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                                         logResult: Binding(get: { log }, set: { log = $0 }),
                                         isExpanded: true, sessionDate: date, presentation: .focus)
                 let host = UIHostingController(rootView: ScrollView { card }.background(Color.appBg))
-                host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+                host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
                 let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
                 let window = UIWindow(windowScene: scene)
                 window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
@@ -146,7 +146,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: AutoRestPreference.key)
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl] {
+        for theme in [AppThemeOption.noir, .patinoire] {
             AppTheme.shared.applyTheme(theme)
             RestTimerManager.shared.dismiss()
             let date = "focus-shot-\(UUID().uuidString)"; dates.append(date)
@@ -170,7 +170,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                     .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
             }
             let host = UIHostingController(rootView: root)
-            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
@@ -224,7 +224,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         XCTAssertEqual(UnitSettings.shared.format(lbs, decimals: 0), "61 kg", "arrondi explicite inchangé")
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl] {
+        for theme in [AppThemeOption.noir, .patinoire] {
             AppTheme.shared.applyTheme(theme)
             var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
                 today: "Push", todayDate: date, exerciseName: "Incline Dumbbell Press",
@@ -242,7 +242,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                     .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
             }
             let host = UIHostingController(rootView: root)
-            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
@@ -277,7 +277,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: FocusModePreference.key)
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl, .oledBlack, .blood] {
+        for theme in [AppThemeOption.noir, .patinoire, .terminal, .ring] {
             AppTheme.shared.applyTheme(theme)
             let date = "focus-shot-\(UUID().uuidString)"; dates.append(date)
             var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
@@ -287,7 +287,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
             let transition = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TRANSITION"] == "1"
             if transition { json["full_program"] = ["Pull B": ["T-Bar Row": "2x10-12", "Upright Row": "3x10"]] }
             let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
-            if theme == .blood && !transition {                          // état « saisi » (après un +) sur un thème
+            if theme == .ring && !transition {                          // état « saisi » (après un +) sur un thème
                 let editor = ExerciseViewModel(name: "T-Bar Row", scheme: "3x10-12", weightData: nil, sessionDate: date)
                 editor.initializeSets()
                 editor.sets[0].weight = "90"; editor.sets[0].reps = "11"
@@ -302,7 +302,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                     .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
             }
             let host = UIHostingController(rootView: root)
-            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
@@ -349,7 +349,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: AutoRestPreference.key)
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl] {
+        for theme in [AppThemeOption.noir, .patinoire] {
             AppTheme.shared.applyTheme(theme)
             RestTimerManager.shared.dismiss()
             let date = "focus-shot-\(UUID().uuidString)"; dates.append(date)
@@ -376,7 +376,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                     .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
             }
             let host = UIHostingController(rootView: root)
-            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
@@ -433,7 +433,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
         UserDefaults.standard.set(false, forKey: AutoRestPreference.key)
         let dir = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_DIR"]
         let tag = ProcessInfo.processInfo.environment["FOCUS_SNAPSHOT_TAG"] ?? "shot"
-        for theme in [AppThemeOption.sinCity, .pearl] {
+        for theme in [AppThemeOption.noir, .patinoire] {
             AppTheme.shared.applyTheme(theme)
             RestTimerManager.shared.dismiss()
             let date = "focus-shot-\(UUID().uuidString)"; dates.append(date)
@@ -452,7 +452,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
                     .tabItem { Label("Séance", systemImage: "dumbbell.fill") }
             }
             let host = UIHostingController(rootView: root)
-            host.overrideUserInterfaceStyle = theme == .pearl ? .light : .dark
+            host.overrideUserInterfaceStyle = theme == .patinoire ? .light : .dark
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)

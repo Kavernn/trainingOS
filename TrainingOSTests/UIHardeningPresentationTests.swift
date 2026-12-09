@@ -8,7 +8,7 @@ final class UIHardeningPresentationTests: XCTestCase {
     func testSharedControlsAtSmallAndLargeWidthsAndTextSizes() async throws {
         let originalTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(originalTheme) }
-        for theme in [AppThemeOption.electric, .electricLight] {
+        for theme in [AppThemeOption.arcade, .expedition] {
             AppTheme.shared.applyTheme(theme)
             for width in [320.0, 430.0] {
                 for large in [false, true] {
@@ -24,7 +24,7 @@ final class UIHardeningPresentationTests: XCTestCase {
                     .ignoresSafeArea()
                     .background(Color.appBg)
                     .environment(\.dynamicTypeSize, large ? .accessibility3 : .large)
-                    .environment(\.colorScheme, theme == .electricLight ? .light : .dark)
+                    .environment(\.colorScheme, theme == .expedition ? .light : .dark)
                     let host = UIHostingController(rootView: content)
                     let fitted = host.sizeThatFits(in: CGSize(width: width, height: 10000))
                     XCTAssertLessThanOrEqual(fitted.width, width + 1, "Must fit horizontally")
@@ -64,14 +64,14 @@ final class UIHardeningPresentationTests: XCTestCase {
     func testNutritionFormLightDarkSmallLargeDynamicType() async throws {
         let originalTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(originalTheme) }
-        for theme in [AppThemeOption.electric, .electricLight] {
+        for theme in [AppThemeOption.arcade, .expedition] {
             AppTheme.shared.applyTheme(theme)
             for width in [320.0, 430.0] {
                 for large in [false, true] {
                     let host = UIHostingController(rootView:
                         SimpleAddNutritionSheet(onSave: { _, _, _, _ in })
                             .environment(\.dynamicTypeSize, large ? .accessibility3 : .large)
-                            .environment(\.colorScheme, theme == .electricLight ? .light : .dark))
+                            .environment(\.colorScheme, theme == .expedition ? .light : .dark))
                     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: width == 320 ? 568 : 932))
                     window.rootViewController = host
                     window.makeKeyAndVisible()

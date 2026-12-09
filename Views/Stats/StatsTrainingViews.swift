@@ -1302,7 +1302,7 @@ struct RIRByExerciseView: View {
     }
     .background(Color.appBg)
     .environmentObject(AppTheme.shared)
-    .onAppear { AppTheme.shared.applyTheme(.sinCity) }
+    .onAppear { AppTheme.shared.applyTheme(.noir) }
 }
 
 // MARK: - Stats Hero Card

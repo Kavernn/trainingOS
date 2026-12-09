@@ -153,13 +153,13 @@ extension Color {
 static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
     static let ritualEveningBg = Color(hex: "0D0906")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
 
-    // Couleurs sémantiques — desaturées en mode surgical (Sin City N&B), voir ThemeStatusColors
+    // Couleurs sémantiques : jetons du thème, voir ThemeStatusColors
     static var statusGreen: Color { status.green }
-    /// Texte sur fond plein statusGreen. Noir fixe : passe 3:1 (grand texte) sur les 21 thèmes —
+    /// Texte sur fond plein statusGreen. Noir fixe : passait 3:1 (grand texte) sur les 21 anciens thèmes —
     /// Arctic 3,90 (vert 1A7A40), surgical 9,36 (gris 0,68), vert système 9,46 (34C759) / 10,39 (30D158).
     /// onAccent échouait (blanc sur vert : Blood, Tokyo, Pearl 2,2). Calcul WCAG, 2026-11-17.
     static var onStatusGreen: Color { .black }
-    /// Texte sur fond plein appSuccess (≥ 4,5:1 sur les 21 thèmes, ThemeIdentityTests). Aucun lecteur encore.
+    /// Texte sur fond plein appSuccess (≥ 4,5:1 sur les 8 thèmes, ThemeIdentityTests). Aucun lecteur encore.
     static var onSuccess:    Color { status.onSuccess }
     /// « Ce qui pèse » / ton défavorable ; « Ce qui tient » / ton favorable (ThemeIdentity.weighs / holds).
     static var appWeighs: Color { AppTheme.shared.identity.weighs ?? .statusOrange }
@@ -171,7 +171,7 @@ static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE s
     static var statusCyan:   Color { status.cyan }
     static var statusRed:    Color { status.red }
 
-    // Couleur canonique d'un type de séance — unique source de vérité, surgical-aware
+    // Couleur canonique d'un type de séance — unique source de vérité
     static func sessionTypeColor(_ type: String) -> Color {
         let low = type.lowercased()
         if low.contains("repos") || low.contains("recovery") || low.contains("rest") { return .statusGreen }

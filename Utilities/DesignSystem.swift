@@ -200,9 +200,7 @@ struct GlassCard: ViewModifier {
         let borderW    = style == .outlined ? theme.cardBorderWidth * 2.0 : theme.cardBorderWidth
         let glowColor  = style == .floating ? theme.cardGlowColor   : .clear
         let shadowColor = (style == .floating || style == .raised) ? theme.cardShadowColor : .clear
-        let borderCol  = theme.colors.accentDistribution == .surgical
-            ? Color.white.opacity(0.08)
-            : theme.cardBorderColor
+        let borderCol  = theme.cardBorderColor
         return content
             .background {
                 // Dégradé du thème, sinon matière (ThemeIdentity.material), sinon remplissage surfaceCard.
@@ -647,15 +645,13 @@ struct AmbientBackground: View {
                     startRadius: 0,
                     endRadius: 300
                 )
-                if AppTheme.shared.colors.accentDistribution == .pervasive {
-                    // Forge warmth — chaleur de fond constante, indépendante de la couleur d'accent
-                    RadialGradient(
-                        colors: [Color.forge.opacity(0.08), .clear],
-                        center: .bottom,
-                        startRadius: 0,
-                        endRadius: 220
-                    )
-                }
+                // Forge warmth — chaleur de fond constante, indépendante de la couleur d'accent
+                RadialGradient(
+                    colors: [Color.forge.opacity(0.08), .clear],
+                    center: .bottom,
+                    startRadius: 0,
+                    endRadius: 220
+                )
             }
         }
         .ignoresSafeArea()

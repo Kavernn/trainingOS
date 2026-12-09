@@ -195,7 +195,7 @@ final class DayComposerSourceReassignmentTests: XCTestCase {
     func testPreparationVisualFixtures() async throws {
         let previous = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(previous) }
-        for theme in [AppThemeOption.electricLight, .electric] {
+        for theme in [AppThemeOption.expedition, .arcade] {
             let scenarios: [(Bool, Bool, Bool, DynamicTypeSize)] = [
                 (false, false, false, .large), (true, false, false, .large),
                 (false, false, true, .large), (true, true, false, .accessibility1)]
@@ -203,7 +203,7 @@ final class DayComposerSourceReassignmentTests: XCTestCase {
                 AppTheme.shared.applyTheme(theme)
                 let host = UIHostingController(rootView: NavigationStack {
                     try! DayComposerView.preparationFixture(moved: moved, locked: locked, superset: superset)
-                }.environment(\.colorScheme, theme == .electricLight ? .light : .dark)
+                }.environment(\.colorScheme, theme == .expedition ? .light : .dark)
                     .environment(\.dynamicTypeSize, size))
                 let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 430, height: 1100))
                 window.rootViewController = host
