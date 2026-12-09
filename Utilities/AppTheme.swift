@@ -203,10 +203,29 @@ struct ThemeGradient {
     var linear: LinearGradient { LinearGradient(colors: colors, startPoint: start, endPoint: end) }
 }
 
+/// Motif statique dessiné sur `background` (docs/THEMES_SPEC.md). Couleurs avec leur opacité.
+/// Les tailles non fixées par la spec sont des paramètres sans défaut : chaque thème les donne.
+enum ThemeTexture {
+    /// Bandes alternées `a` / `b` de `width` pt, inclinées de `angle` degrés (Ring : 135°, 22 px).
+    case diagonalStripes(a: Color, b: Color, angle: Double, width: CGFloat)
+    /// Lignes horizontales de `lineWidth` pt tous les `spacing` pt (Terminal : vert 4,5 %, 3 px).
+    case scanlines(color: Color, spacing: CGFloat, lineWidth: CGFloat)
+    /// Points de `diameter` pt sur une grille de `spacing` pt (Arcade : #2E1766, 18 px).
+    case dotGrid(color: Color, spacing: CGFloat, diameter: CGFloat)
+    /// Courbes de niveau en filigrane, écartées de `spacing` pt (Expédition : brun 9 %).
+    case contourLines(color: Color, spacing: CGFloat, lineWidth: CGFloat)
+    /// Patinoire : lignes bleues aux tiers, ligne rouge au centre (#1F4FA8 / #D0202E à 16 %).
+    case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
+}
+
 /// Fond d'écran du thème, posé sur `background` par AmbientBackground.
 enum ThemeBackground {
     case solid                                   // `background` seul
     case gradient(ThemeGradient)
+    /// Lueur radiale (Forge : orange rgba(255,106,26,0.38) au bas de l'écran) ; `radius` en fraction
+    /// de la plus grande dimension de l'écran.
+    case radialGlow(color: Color, center: UnitPoint, radius: CGFloat)
+    case texture(ThemeTexture)
     /// `base` fixe + `overlay` dont l'opacité va de 0 à 1 et revient, sur `period` secondes.
     /// Réduire les animations (iOS) : `base` seul, sans mouvement.
     case animated(base: ThemeGradient, overlay: ThemeGradient, period: Double)

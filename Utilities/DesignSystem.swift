@@ -379,7 +379,7 @@ struct StreakBadge: View {
 
 // MARK: - Fond de thème (ThemeBackground, AppTheme.swift)
 
-private struct ThemeBackgroundLayer: View {
+struct ThemeBackgroundView: View {
     let style: ThemeBackground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: Double = 0
@@ -390,6 +390,15 @@ private struct ThemeBackgroundLayer: View {
             EmptyView()
         case .gradient(let gradient):
             gradient.linear.ignoresSafeArea()
+        case .radialGlow(let color, let center, let radius):
+            GeometryReader { geo in
+                RadialGradient(colors: [color, color.opacity(0)], center: center, startRadius: 0,
+                               endRadius: max(geo.size.width, geo.size.height) * radius)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        case .texture(let texture):
+            ThemeTextureView(texture: texture)
         case .animated(let base, let overlay, let period):
             ZStack {
                 base.linear
@@ -406,6 +415,78 @@ private struct ThemeBackgroundLayer: View {
     }
 }
 
+/// Motifs statiques des fonds de thème (ThemeTexture). Déterministes : aucun aléa, aucune animation.
+struct ThemeTextureView: View {
+    let texture: ThemeTexture
+
+    var body: some View {
+        Canvas { ctx, size in
+            switch texture {
+            case .diagonalStripes(let a, let b, let angle, let width):
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(a))
+                let diagonal = (size.width * size.width + size.height * size.height).squareRoot()
+                var rotated = ctx
+                rotated.translateBy(x: size.width / 2, y: size.height / 2)
+                rotated.rotate(by: .degrees(angle))
+                var x = -diagonal / 2
+                while x < diagonal / 2 {
+                    rotated.fill(Path(CGRect(x: x + width, y: -diagonal / 2, width: width, height: diagonal)),
+                                 with: .color(b))
+                    x += width * 2
+                }
+            case .scanlines(let color, let spacing, let lineWidth):
+                var y: CGFloat = 0
+                while y < size.height {
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: lineWidth)), with: .color(color))
+                    y += spacing
+                }
+            case .dotGrid(let color, let spacing, let diameter):
+                var y = spacing / 2
+                while y < size.height {
+                    var x = spacing / 2
+                    while x < size.width {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - diameter / 2, y: y - diameter / 2,
+                                                        width: diameter, height: diameter)), with: .color(color))
+                        x += spacing
+                    }
+                    y += spacing
+                }
+            case .contourLines(let color, let spacing, let lineWidth):
+                // Isolignes d'un relief fixe à trois sommets, ondulées par des sinus (aucun aléa).
+                let peaks: [(CGFloat, CGFloat)] = [(0.22, 0.18), (0.78, 0.46), (0.35, 0.82)]
+                let maxR = max(size.width, size.height) * 0.6
+                for (index, peak) in peaks.enumerated() {
+                    let center = CGPoint(x: size.width * peak.0, y: size.height * peak.1)
+                    var r = spacing
+                    while r < maxR {
+                        var path = Path()
+                        for step in 0...72 {
+                            let t = Double(step) / 72 * 2 * .pi
+                            let wobble = 1 + 0.10 * sin(3 * t + Double(index)) + 0.05 * sin(5 * t + Double(r) / 40)
+                            let p = CGPoint(x: center.x + CGFloat(cos(t) * wobble) * r,
+                                            y: center.y + CGFloat(sin(t) * wobble) * r * 0.8)
+                            if step == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                        }
+                        path.closeSubpath()
+                        ctx.stroke(path, with: .color(color), lineWidth: lineWidth)
+                        r += spacing
+                    }
+                }
+            case .rinkLines(let blue, let red, let lineWidth):
+                for fraction in [1.0 / 3.0, 2.0 / 3.0] {
+                    ctx.fill(Path(CGRect(x: 0, y: size.height * fraction - lineWidth / 2,
+                                         width: size.width, height: lineWidth)), with: .color(blue))
+                }
+                ctx.fill(Path(CGRect(x: 0, y: size.height / 2 - lineWidth / 2, width: size.width, height: lineWidth)),
+                         with: .color(red))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
+
 // MARK: - Ambient Background
 struct AmbientBackground: View {
     let color: Color
@@ -413,7 +494,7 @@ struct AmbientBackground: View {
     var body: some View {
         ZStack {
             Color.appBg
-            ThemeBackgroundLayer(style: AppTheme.shared.identity.background)
+            ThemeBackgroundView(style: AppTheme.shared.identity.background)
             IdentityLayerView(style: AppTheme.shared.identityLayer)
             if AppTheme.shared.identity.ambientHalos {
                 RadialGradient(

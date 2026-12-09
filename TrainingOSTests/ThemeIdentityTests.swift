@@ -135,8 +135,8 @@ final class ThemeIdentityTests: XCTestCase {
             switch id.background {
             case .solid:
                 XCTAssertNotEqual(t, .aurora, "aurora doit garder son fond animé")
-            case .gradient:
-                XCTFail("\(t.rawValue) : aucun thème n'avait de dégradé fixe")
+            case .gradient, .radialGlow, .texture:
+                XCTFail("\(t.rawValue) : aucun thème n'avait de dégradé, de lueur ni de texture")
             case .animated(let base, let overlay, let period):
                 XCTAssertEqual(t, .aurora, "\(t.rawValue) : seul Aurora était animé")
                 XCTAssertEqual(base.colors, [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")])
@@ -145,6 +145,39 @@ final class ThemeIdentityTests: XCTestCase {
                 XCTAssertEqual(overlay.start, .bottomLeading); XCTAssertEqual(overlay.end, .topTrailing)
                 XCTAssertEqual(period, 8)
             }
+        }
+    }
+
+    /// A2b : chaque texture et la lueur radiale dessinent quelque chose (≥ 2 couleurs) ; PNG dans
+    /// THEME_GALLERY_DIR/textures si défini. Valeurs d'échantillon tirées de THEMES_SPEC quand elle les donne.
+    func testTexturesAndRadialGlowRender() throws {
+        let samples: [(String, ThemeBackground)] = [
+            ("rayures-ring", .texture(.diagonalStripes(a: Color(hex: "0B0B0B"), b: Color(hex: "101010"), angle: 135, width: 22))),
+            ("balayage-terminal", .texture(.scanlines(color: Color(hex: "39FF88").opacity(0.045), spacing: 3, lineWidth: 1))),
+            ("points-arcade", .texture(.dotGrid(color: Color(hex: "2E1766"), spacing: 18, diameter: 3))),
+            ("courbes-expedition", .texture(.contourLines(color: Color(hex: "5E513B").opacity(0.09), spacing: 26, lineWidth: 1))),
+            ("patinoire", .texture(.rinkLines(blue: Color(hex: "1F4FA8").opacity(0.16), red: Color(hex: "D0202E").opacity(0.16), lineWidth: 6))),
+            ("lueur-forge", .radialGlow(color: Color(red: 1, green: 106 / 255, blue: 26 / 255).opacity(0.38), center: .bottom, radius: 0.6)),
+        ]
+        let bases: [String: Color] = ["balayage-terminal": Color(hex: "030A05"), "points-arcade": Color(hex: "170A33"),
+                                      "courbes-expedition": Color(hex: "F1E9D8"), "patinoire": Color(hex: "F3F7FB"),
+                                      "lueur-forge": Color(hex: "16100C"), "rayures-ring": .black]
+        let dir = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"].map { URL(fileURLWithPath: $0).appendingPathComponent("textures") }
+        if let dir { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        for (name, style) in samples {
+            let renderer = ImageRenderer(content: ZStack { bases[name]!; ThemeBackgroundView(style: style) }
+                .frame(width: 402, height: 874))
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.cgImage, name)
+            let data = try XCTUnwrap(image.dataProvider?.data as Data?, name)
+            let bpp = image.bitsPerPixel / 8
+            var colors = Set<[UInt8]>()
+            for offset in stride(from: 0, to: data.count - bpp, by: bpp * 97) {
+                colors.insert(Array(data[offset..<offset + min(3, bpp)]))
+                if colors.count > 1 { break }
+            }
+            XCTAssertGreaterThan(colors.count, 1, "\(name) : rendu uni")
+            if let dir { try XCTUnwrap(UIImage(cgImage: image).pngData()).write(to: dir.appendingPathComponent("\(name).png")) }
         }
     }
 
