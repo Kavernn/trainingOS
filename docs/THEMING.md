@@ -76,7 +76,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `weighs` / `holds` | « Ce qui pèse » / « Ce qui tient » | `Color.appWeighs` / `.appHolds` → `HealthTone`, `MorningRevealView` |
 | `sectionLabel: ThemeSectionLabel` | couleur, casse, préfixe/suffixe (« > santé_ »), interlettrage em | `SectionLabel` |
 | `titleSize` | taille de `Font.appTitle` (Arcade : 20) | `Font.appTitle` |
-| `photo: ThemePhotoTreatment` | traitement de la photo d'ambiance du Dashboard | `ThemePhotoView` (`DashboardHeroState.swift`) |
+| `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).
 
@@ -97,6 +97,10 @@ IBMPlexSans, Sora, Manrope, JetBrainsMono, PressStart2P, Rubik, Fraunces72pt, Wo
 `@Environment(\.accessibilityReduceMotion)` : `ThemeBackground.resolved(reduceMotion: true)` fige tout fond
 animé ; `ThemeMotion` supprime ressorts et effets d'appui, les apparitions deviennent `ThemeMotion.reducedFade`
 (fondu 0,15 s, sans décalage ni zoom).
+Effets ponctuels : libellés de Terminal qui s'écrivent puis curseur « _ » clignotant (`TypewriterLabel`,
+`ThemeSectionLabel.typewriter`) — libellé entier et curseur fixe sous Réduire les animations ou horloge figée
+(`DisplayClock.isFrozen`, galerie). Motif sur la photo : `ThemeIdentity.photoOverlay` (trame Terminal, grain
+papier Expédition, statiques).
 Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`.
 
 ---

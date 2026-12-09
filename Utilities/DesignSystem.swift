@@ -379,10 +379,17 @@ struct SectionLabel: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(color)
             }
-            Text(label)
-                .font(font)
-                .tracking(style.map { $0.trackingEm * 11 } ?? theme.sectionTitleTracking)
-                .foregroundColor(color)
+            if let style, style.typewriter {
+                TypewriterLabel(text: style.text(title), suffix: style.suffix)
+                    .font(font)
+                    .tracking(style.trackingEm * 11)
+                    .foregroundColor(color)
+            } else {
+                Text(label)
+                    .font(font)
+                    .tracking(style.map { $0.trackingEm * 11 } ?? theme.sectionTitleTracking)
+                    .foregroundColor(color)
+            }
             Spacer()
             if let action = action {
                 Button(actionLabel, action: action)
@@ -511,6 +518,41 @@ struct ThemeBackgroundView: View {
     }
 }
 
+/// Terminal : libellé qui s'écrit (35 ms par caractère) puis suffixe clignotant (0,5 s).
+/// Réduire les animations ou horloge figée (galerie) : libellé entier, suffixe fixe. Lecteur d'écran : libellé entier.
+struct TypewriterLabel: View {
+    let text: String
+    let suffix: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown: Int? = nil
+
+    private var animated: Bool { !reduceMotion && !DisplayClock.isFrozen }
+
+    var body: some View {
+        let head = suffix.isEmpty ? text : String(text.dropLast(suffix.count))
+        let count = shown ?? head.count
+        Group {
+            if animated && count >= head.count && !suffix.isEmpty {
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    let on = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                    Text(head) + Text(suffix).foregroundColor(on ? nil : .clear)
+                }
+            } else {
+                Text(String(head.prefix(count))) + Text(count >= head.count ? suffix : "")
+            }
+        }
+        .accessibilityLabel(text)
+        .task(id: text) {
+            guard animated else { shown = nil; return }
+            let total = (suffix.isEmpty ? text : String(text.dropLast(suffix.count))).count
+            for i in 0...total {
+                shown = i
+                try? await Task.sleep(for: .milliseconds(35))
+            }
+        }
+    }
+}
+
 /// Halos radiaux interpolés de `from` (phase 0) à `to` (phase 1).
 struct BlobField: View, Animatable {
     let blobs: [ThemeBlob]
@@ -621,6 +663,15 @@ struct ThemeTextureView: View {
                 }
                 ctx.fill(Path(CGRect(x: 0, y: size.height / 2 - lineWidth / 2, width: size.width, height: lineWidth)),
                          with: .color(red))
+            case .grain(let color, let density):
+                func frac(_ v: Double) -> Double { v - v.rounded(.down) }
+                let count = Int(Double(size.width * size.height) / 100 * density)
+                for i in 0..<count {
+                    let s = Double(i) + 1
+                    ctx.fill(Path(CGRect(x: frac(sin(s * 12.9898) * 43758.5453) * size.width,
+                                         y: frac(sin(s * 78.233) * 12345.678) * size.height, width: 1, height: 1)),
+                             with: .color(color))
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

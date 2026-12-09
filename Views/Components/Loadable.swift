@@ -68,8 +68,11 @@ enum DisplayClock {
     #if DEBUG
     nonisolated(unsafe) static var fixed: Date?
     static var now: Date { fixed ?? .now }
+    /// Horloge figée (galerie) : les effets temporels (texte qui s'écrit, curseur) restent à leur état final.
+    static var isFrozen: Bool { fixed != nil }
     #else
     static var now: Date { .now }
+    static var isFrozen: Bool { false }
     #endif
 }
 

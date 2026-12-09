@@ -52,6 +52,7 @@ final class ThemeContrastTests: XCTestCase {
             case .diagonalStripes(let a, let b, _, _): return adding([a, b])
             case .scanlines(let c, _, _), .dotGrid(let c, _, _), .contourLines(let c, _, _): return adding([c])
             case .rinkLines(let blue, let red, _): return adding([blue, red])
+            case .grain(let c, _): return adding([c])
             }
         }
     }

@@ -164,6 +164,9 @@ final class ThemeIdentityTests: XCTestCase {
             XCTAssertEqual(m.hotAppearScale(reduceMotion: true), 1, t.rawValue)
         }
         XCTAssertFalse(PulsingDot.pulses(reduceMotion: true))
+        // Effets de la spec : seul Terminal écrit ses libellés ; trame (Terminal) et grain (Expédition) sur la photo.
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.sectionLabel?.typewriter == true }, [.terminal])
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.photoOverlay != nil }, [.terminal, .expedition])
     }
 
     /// Libellé de section encadré et fonds figés par Réduire les animations.

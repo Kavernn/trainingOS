@@ -166,6 +166,8 @@ enum ThemeTexture {
     case contourLines(color: Color, spacing: CGFloat, lineWidth: CGFloat)
     /// Patinoire : lignes bleues aux tiers, ligne rouge au centre (#1F4FA8 / #D0202E à 16 %).
     case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
+    /// Grain : points de 1 pt pseudo-aléatoires fixes, `density` points pour 100 pt² (Expédition : grain papier).
+    case grain(color: Color, density: Double)
 }
 
 /// Badges Force / Hypertrophie : fond et encre (THEMES_SPEC tagF / tagH).
@@ -183,6 +185,9 @@ struct ThemeSectionLabel {
     var prefix = ""
     var suffix = ""
     var trackingEm: CGFloat = 0
+    /// Terminal : le libellé s'écrit à l'apparition, le suffixe (« _ ») clignote ensuite.
+    /// Réduire les animations : libellé entier, suffixe fixe.
+    var typewriter = false
 
     func text(_ title: String) -> String {
         let locale = Locale(identifier: "fr_CA")
@@ -381,6 +386,8 @@ struct ThemeIdentity {
     var titleSize: CGFloat? = nil
     /// Traitement de la photo d'ambiance du Dashboard.
     var photo: ThemePhotoTreatment = .none
+    /// Motif posé sur la photo (Terminal : trame ; Expédition : grain papier). nil = aucun.
+    var photoOverlay: ThemeTexture? = nil
 
     static let standard = ThemeIdentity()
 
@@ -749,8 +756,10 @@ extension ThemeIdentity {
         tags: ThemeTagColors(forceBackground: Color(hex: "39FF88"), forceInk: Color(hex: "021006"),
                              hypertrophyBackground: Color(hex: "FFD23F"), hypertrophyInk: Color(hex: "1A1400")),
         weighs: Color(hex: "FFD23F"), holds: Color(hex: "39FF88"),
-        sectionLabel: ThemeSectionLabel(color: Color(hex: "8FD9AA"), textCase: .lowercase, prefix: "> ", suffix: "_"),
-        photo: .duotone(Color(hex: "39FF88")))
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "8FD9AA"), textCase: .lowercase, prefix: "> ", suffix: "_",
+                                        typewriter: true),
+        photo: .duotone(Color(hex: "39FF88")),
+        photoOverlay: .scanlines(color: Color.black.opacity(0.45), spacing: 3, lineWidth: 1))
 }
 
 // 06 Arcade
@@ -810,7 +819,8 @@ extension ThemeIdentity {
         // contraste : warn #A4471F = 4,38:1 sur les courbes de niveau → #9F451E (≥ 4,5:1).
         weighs: Color(hex: "9F451E"), holds: Color(hex: "2F5D3A"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "5E513B"), trackingEm: 0.08),
-        photo: .tint(Color(hex: "D9B88A"), amount: 1))
+        photo: .tint(Color(hex: "D9B88A"), amount: 1),
+        photoOverlay: .grain(color: Color(hex: "3A2C1A").opacity(0.35), density: 6))
 }
 
 // 08 Patinoire

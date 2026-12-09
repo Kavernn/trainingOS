@@ -117,6 +117,11 @@ struct DashboardHeroState: View {
                             .scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
+                        if let overlay = AppTheme.shared.identity.photoOverlay {
+                            ThemeTextureView(texture: overlay)   // trame (Terminal), grain papier (Expédition)
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .clipped()
+                        }
                         // Haut (~20 %) : carte → transparent, pour le titre sur une photo chargée.
                         LinearGradient(
                             gradient: Gradient(stops: [
