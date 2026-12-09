@@ -243,6 +243,9 @@ struct ThemeIdentity {
     var material: Material? = nil
     /// Police du corps (Font.appHeadline, appBody, appLabel, appCaption, appMicro).
     var bodyFont: ThemeFont = .system(.default)
+    /// Police des titres et chiffres (appTitle, appHero, appCardHero, appCardMetric ; pas Focus).
+    /// nil = police système au design du thème (titleFontDesign / heroFontDesign).
+    var titleFont: ThemeFont? = nil
 
     static let standard = ThemeIdentity()
 

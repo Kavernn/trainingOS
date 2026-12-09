@@ -36,17 +36,17 @@ extension Font {
 
     /// 42pt — métriques principales, design et poids lus depuis le thème actif
     static var appHero: Font {
-        .system(size: 42, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeTitleFont(size: 42) ?? .system(size: 42, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// 22pt — titres de sections, design et poids lus depuis le thème actif
     static var appTitle: Font {
-        .system(size: 22, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.titleFontDesign)
+        themeTitleFont(size: 22) ?? .system(size: 22, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.titleFontDesign)
     }
 
     /// Métrique hero expanded — taille, poids et design lus depuis le thème actif
     static var appCardHero: Font {
-        .system(size: AppTheme.shared.heroNumberSize, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeTitleFont(size: AppTheme.shared.heroNumberSize) ?? .system(size: AppTheme.shared.heroNumberSize, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// Métrique hero compact (preview) — heroNumberSize - 6, mêmes poids/design
@@ -54,7 +54,7 @@ extension Font {
 
     /// appCardMetric réduit (paliers d'ajustement d'une ligne qui ne doit jamais passer à la ligne).
     static func appCardMetric(scale: CGFloat) -> Font {
-        .system(size: (AppTheme.shared.heroNumberSize - 6) * scale, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeTitleFont(size: (AppTheme.shared.heroNumberSize - 6) * scale) ?? .system(size: (AppTheme.shared.heroNumberSize - 6) * scale, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// 17pt semibold — noms d'exercices, titres de vues
@@ -79,6 +79,12 @@ extension Font {
     private static func bodyFont(size: CGFloat, weight: Font.Weight) -> Font {
         AppTheme.shared.identity.bodyFont.font(size: size, weight: weight)
     }
+
+    /// Police des titres et chiffres (appTitle, appHero, appCardHero, appCardMetric) si le thème en
+    /// fixe une (ThemeIdentity.titleFont) ; sinon nil → police système au design du thème (rendu d'avant).
+    private static func themeTitleFont(size: CGFloat) -> Font? {
+        AppTheme.shared.identity.titleFont?.font(size: size, weight: AppTheme.shared.displayWeight)
+    }
 }
 
 // MARK: - Polices de thème
@@ -87,25 +93,45 @@ extension Font {
 enum ThemeFont {
     /// Police système (San Francisco) dans le design donné.
     case system(Font.Design)
-    /// Police embarquée (nom PostScript, fichier .ttf/.otf dans le dossier `Fonts` du bundle,
-    /// membre du target). Absente → police système `fallback`, journalisée une fois.
-    case custom(postScriptName: String, fallback: Font.Design)
+    /// Police embarquée (dossier TrainingOS/Fonts) : un fichier statique par graisse, nom PostScript
+    /// `<family>-<Style>` (Inter-SemiBold). `weights` = graisses embarquées (OS/2 : 400, 500…) ;
+    /// la graisse demandée prend la plus proche. Absente → police système `fallback`, journalisée une fois.
+    case custom(family: String, weights: [Int], fallback: Font.Design)
 
     func font(size: CGFloat, weight: Font.Weight) -> Font {
         switch self {
         case .system(let design):
             return .system(size: size, weight: weight, design: design)
-        case .custom(let name, let fallback):
+        case .custom(let family, let weights, let fallback):
             // Taille fixe : même comportement que .system(size:) (pas de Dynamic Type sur l'échelle actuelle).
-            if ThemeFontRegistry.isAvailable(name) { return .custom(name, fixedSize: size).weight(weight) }
-            ThemeFontRegistry.reportMissing(name)
+            if let name = Self.postScriptName(family: family, weights: weights, weight: weight),
+               ThemeFontRegistry.isAvailable(name) {
+                return .custom(name, fixedSize: size)
+            }
+            ThemeFontRegistry.reportMissing(family)
             return .system(size: size, weight: weight, design: fallback)
         }
     }
+
+    private static let weightValues: [(Font.Weight, Int)] = [
+        (.ultraLight, 100), (.thin, 200), (.light, 300), (.regular, 400), (.medium, 500),
+        (.semibold, 600), (.bold, 700), (.heavy, 800), (.black, 900),
+    ]
+    private static let styleNames = [100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium",
+                                     600: "SemiBold", 700: "Bold", 800: "ExtraBold", 900: "Black"]
+
+    /// Nom PostScript du fichier embarqué le plus proche de `weight` (égalité → la plus grasse).
+    static func postScriptName(family: String, weights: [Int], weight: Font.Weight) -> String? {
+        let wanted = weightValues.first { $0.0 == weight }?.1 ?? 400
+        guard let nearest = weights.min(by: { (abs($0 - wanted), -$0) < (abs($1 - wanted), -$1) }),
+              let style = styleNames[nearest] else { return nil }
+        return "\(family)-\(style)"
+    }
 }
 
-/// Polices embarquées : enregistrement (une fois, au premier besoin) des .ttf/.otf du dossier
-/// `Fonts` du bundle principal, pour le process. Aucune police embarquée à ce jour (lot A3).
+/// Polices embarquées : enregistrement (une fois, au premier besoin) des .ttf/.otf du bundle principal,
+/// pour le process. Source : TrainingOS/Fonts (dossier synchronisé, copié à plat à la racine du bundle) ;
+/// polices de docs/THEMES_SPEC.md, graisses listées seulement, licences OFL-<famille>.txt.
 enum ThemeFontRegistry {
     private static let logger = Logger(subsystem: "TrainingOS", category: "fonts")
 
@@ -113,7 +139,7 @@ enum ThemeFontRegistry {
     static let registered: [URL] = register(bundle: .main)
 
     static func register(bundle: Bundle) -> [URL] {
-        let urls = ["ttf", "otf"].flatMap { bundle.urls(forResourcesWithExtension: $0, subdirectory: "Fonts") ?? [] }
+        let urls = ["ttf", "otf"].flatMap { bundle.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
         return urls.filter { url in
             var error: Unmanaged<CFError>?
             guard CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) else {

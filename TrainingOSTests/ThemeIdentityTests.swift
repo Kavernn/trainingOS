@@ -196,14 +196,47 @@ final class ThemeIdentityTests: XCTestCase {
         }
     }
 
-    /// A3 : police embarquée absente → police système de repli ; présente → police nommée.
-    func testCustomFontFallsBackToSystemWhenMissing() {
-        XCTAssertEqual(ThemeFontRegistry.registered, [], "aucune police embarquée à ce jour")
-        let missing = ThemeFont.custom(postScriptName: "TrainingOS-PoliceAbsente", fallback: .rounded)
+    /// A3b : les polices de THEMES_SPEC (graisses listées seulement) sont embarquées et enregistrées ;
+    /// graisse la plus proche ; famille absente → police système de repli.
+    func testSpecFontsAreEmbeddedAndResolve() {
+        let spec: [String: [Int]] = [
+            "InterTight": [800], "Inter": [400, 500, 600, 700], "Anton": [400], "BarlowCondensed": [500, 600, 700],
+            "BigShouldersDisplay": [700, 800], "IBMPlexSans": [400, 500, 600, 700], "Sora": [500, 600, 700],
+            "Manrope": [400, 500, 600, 700], "JetBrainsMono": [400, 500, 700], "PressStart2P": [400],
+            "Rubik": [400, 500, 600, 700], "Fraunces": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
+            "SairaCondensed": [500, 600, 700], "Barlow": [400, 500, 600, 700],
+        ]
+        XCTAssertEqual(ThemeFontRegistry.registered.count, 44)
+        for (family, weights) in spec {
+            for w in weights {
+                let weight: Font.Weight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][w]!
+                let name = ThemeFont.postScriptName(family: family, weights: weights, weight: weight)!
+                XCTAssertTrue(ThemeFontRegistry.isAvailable(name), name)
+                XCTAssertEqual(ThemeFont.custom(family: family, weights: weights, fallback: .default).font(size: 15, weight: weight),
+                               Font.custom(name, fixedSize: 15), name)
+            }
+        }
+        // Graisse la plus proche : Anton n'a que 400 ; Inter Tight n'a que 800 ; Sora 500…700 → .regular = Medium.
+        XCTAssertEqual(ThemeFont.postScriptName(family: "Anton", weights: [400], weight: .black), "Anton-Regular")
+        XCTAssertEqual(ThemeFont.postScriptName(family: "InterTight", weights: [800], weight: .regular), "InterTight-ExtraBold")
+        XCTAssertEqual(ThemeFont.postScriptName(family: "Sora", weights: [500, 600, 700], weight: .regular), "Sora-Medium")
+        let missing = ThemeFont.custom(family: "TrainingOS-PoliceAbsente", weights: [400], fallback: .rounded)
         XCTAssertEqual(missing.font(size: 15, weight: .bold), Font.system(size: 15, weight: .bold, design: .rounded))
-        let installed = ThemeFont.custom(postScriptName: "Georgia", fallback: .serif)   // police iOS
-        XCTAssertTrue(ThemeFontRegistry.isAvailable("Georgia"))
-        XCTAssertEqual(installed.font(size: 15, weight: .bold), Font.custom("Georgia", fixedSize: 15).weight(.bold))
+    }
+
+    /// A3b : aucun thème ne fixe de police des titres → titres et chiffres = police système d'avant.
+    func testTitleFontsMatchLegacyForEveryTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            let th = AppTheme.shared
+            XCTAssertNil(th.identity.titleFont, t.rawValue)
+            XCTAssertEqual(Font.appTitle, Font.system(size: 22, weight: th.displayWeight, design: th.titleFontDesign), t.rawValue)
+            XCTAssertEqual(Font.appHero, Font.system(size: 42, weight: th.displayWeight, design: th.heroFontDesign), t.rawValue)
+            XCTAssertEqual(Font.appCardHero, Font.system(size: th.heroNumberSize, weight: th.displayWeight, design: th.heroFontDesign), t.rawValue)
+            XCTAssertEqual(Font.appCardMetric, Font.system(size: th.heroNumberSize - 6, weight: th.displayWeight, design: th.heroFontDesign), t.rawValue)
+        }
     }
 
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.
