@@ -7,7 +7,7 @@ private let seanceDoneLogger = Logger(subsystem: "TrainingOS", category: "seance
 
 struct SeanceView: View {
     @StateObject private var vm = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
-    @ObservedObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {

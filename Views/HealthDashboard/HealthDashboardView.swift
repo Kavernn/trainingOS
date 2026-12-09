@@ -6,7 +6,7 @@ import Charts
 struct HealthDashboardView: View {
     // Shell
     @State private var activeTab: Int = 0
-    @ObservedObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     @ObservedObject private var units = UnitSettings.shared
     @ObservedObject private var hk = HealthKitService.shared
     @ObservedObject private var watchSync = WatchSyncService.shared

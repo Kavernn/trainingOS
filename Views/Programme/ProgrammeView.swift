@@ -42,7 +42,7 @@ struct ProgrammeView: View {
     // lit vm.xxx et écrit via bindings/setters directs. Seuls les états UI-LOCAL
     // (sheets, alerts, navigation) restent ici. Édition de séance : SessionEditView (lot 6).
     @StateObject private var vm = ProgrammeViewModel()
-    @ObservedObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     // Retour au premier plan : relecture du programme actif.
     @Environment(\.scenePhase) private var scenePhase
 

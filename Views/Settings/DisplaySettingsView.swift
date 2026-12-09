@@ -2,7 +2,7 @@ import SwiftUI
 
 struct DisplaySettingsView: View {
     @ObservedObject private var units  = UnitSettings.shared
-    @ObservedObject private var theme  = AppTheme.shared
+    private var theme  = AppTheme.shared
     @AppStorage(HeroMoodPreference.storageKey) private var heroMoodRawValue = HeroMoodPreference.currentRawValue
 
     var body: some View {

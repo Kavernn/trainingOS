@@ -1301,7 +1301,6 @@ struct RIRByExerciseView: View {
             .padding()
     }
     .background(Color.appBg)
-    .environmentObject(AppTheme.shared)
     .onAppear { AppTheme.shared.applyTheme(.noir) }
 }
 

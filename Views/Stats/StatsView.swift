@@ -99,7 +99,7 @@ private enum StatsCockpitPolicy {
 
 // MARK: - Main View
 struct StatsView: View {
-    @EnvironmentObject private var theme: AppTheme
+    private var theme = AppTheme.shared
     @ObservedObject var units = UnitSettings.shared
     @State var weights:          [String: WeightData]    = [:]
     @State var sessions:         [String: SessionEntry]  = [:]

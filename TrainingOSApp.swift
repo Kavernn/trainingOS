@@ -89,7 +89,7 @@ private final class AppNotificationDelegate: NSObject, UNUserNotificationCenterD
 @main
 struct TrainingOSApp: App {
     @StateObject private var appState = AppState.shared
-    @StateObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     @State private var showSplash = true
     @State private var hkSetupDone = false
     @Environment(\.scenePhase) private var scenePhase
@@ -157,7 +157,6 @@ struct TrainingOSApp: App {
             }
         }
         .environmentObject(appState)
-        .environmentObject(appTheme)
         .preferredColorScheme(appTheme.selectedTheme.preferredColorScheme)
         // Retour au premier plan : synchro HealthKit (limitée à 30 min) — relit aussi J-1 et J-2.
         // hkSetupDone : le lancement passe d'abord par l'autorisation (onAppear ci-dessous).

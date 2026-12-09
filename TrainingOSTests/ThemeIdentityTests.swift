@@ -173,6 +173,34 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
     }
 
+    /// Changement de thème à chaud : une vue déjà affichée qui n'observe pas AppTheme (en-tête du Dashboard,
+    /// entrées inchangées) se redessine avec la police et les couleurs du nouveau thème, sans relance.
+    @MainActor
+    func testThemeChangeRedrawsViewsAlreadyOnScreen() async throws {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(saved) }
+        AppTheme.shared.applyTheme(.ring)
+        let host = UIHostingController(rootView: DashboardBrandingBar(profile: nil, dash: nil, plannedSession: "Repos"))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 120))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func snapshot() async throws -> Data {
+            try await Task.sleep(nanoseconds: 200_000_000)
+            host.view.layoutIfNeeded()
+            return try XCTUnwrap(UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                host.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }.pngData())
+        }
+        let ring = try await snapshot()
+        AppTheme.shared.applyTheme(.terminal)
+        let terminal = try await snapshot()
+        XCTAssertNotEqual(ring, terminal, "l'en-tête garde le thème précédent")
+        AppTheme.shared.applyTheme(.ring)
+        let back = try await snapshot()
+        XCTAssertEqual(back, ring, "retour au thème de départ : même rendu")
+    }
+
     /// Barres de navigation : police des titres du thème (embarquée), interlettrage Noir, casse par la chaîne.
     func testNavigationBarTitlesFollowTheme() throws {
         let saved = AppTheme.shared.selectedTheme

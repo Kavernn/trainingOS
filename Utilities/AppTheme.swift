@@ -483,16 +483,19 @@ struct AppThemeColors {
 
 // MARK: - AppTheme
 
-final class AppTheme: ObservableObject {
+/// @Observable : toute vue qui lit le thème pendant son body (Font.appTitle, Color.appTextPrimary… via
+/// AppTheme.shared) est suivie et se redessine au changement de thème, sans l'observer explicitement.
+@Observable
+final class AppTheme {
     static let shared = AppTheme()
 
     private static let storageKey = "app_theme"
 
-    @Published var selectedTheme: AppThemeOption {
+    var selectedTheme: AppThemeOption {
         didSet { UserDefaults.standard.set(selectedTheme.rawValue, forKey: Self.storageKey) }
     }
 
-    @Published var refreshToken: UUID = UUID()
+    var refreshToken: UUID = UUID()
 
     private init() {
         let stored = UserDefaults.standard.string(forKey: Self.storageKey) ?? ""

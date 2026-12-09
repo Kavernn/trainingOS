@@ -39,7 +39,7 @@ struct DayComposerTodayEntry: View {
 struct DayComposerView: View {
     let candidate: DayComposerPreparationCandidate
     private var activeProgramID: String { candidate.preview.activeProgramID }
-    @ObservedObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshot: DayComposerSnapshot?
     @State private var units: [DayComposerUnit] = []

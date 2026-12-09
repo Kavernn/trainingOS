@@ -14,7 +14,7 @@ enum DashboardAccentRadiance {
 struct DashboardView: View {
     @StateObject private var vm = DashboardViewModel()
     @State private var showReadinessIndicator = false
-    @ObservedObject private var appTheme = AppTheme.shared
+    private var appTheme = AppTheme.shared
     @ObservedObject var api = APIService.shared
     @ObservedObject private var loadingState = APILoadingState.shared
     @ObservedObject private var alertService = AlertService.shared
