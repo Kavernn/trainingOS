@@ -252,9 +252,7 @@ struct TodayCardView: View {
                 // ── Programme prévu (pas encore loggé) ───────────────────
                 if !hasPartialLogs, !exercises.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("EXERCICES PRÉVUS")
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundStyle(Color.appTextSecondary)
+                        DashboardHeading(title: "EXERCICES PRÉVUS")
                         TodayExercisePreview(exercises: exercises, accent: todayColor)
                         muscleMap(for: exercises.map(\.0))
                     }

@@ -47,12 +47,7 @@ struct DashboardView: View {
         DateFormatter.isoDate.string(from: Date())
     }
     private func dashboardHeading(_ title: String) -> some View {
-        Text(title)
-            .font(.appCaption.weight(.bold))
-            .tracking(1.5)
-            .foregroundStyle(Color.appTextSecondary)
-            .padding(.top, 12)
-            .accessibilityAddTraits(.isHeader)
+        DashboardHeading(title: title).padding(.top, 12)
     }
 
     /// Build 13 : entrées de l'ordre de page (hors view builder : type-checker).
@@ -750,4 +745,18 @@ struct DashboardView: View {
 
 #Preview {
     DashboardView()
+}
+
+/// Libellé de section du Dashboard (« MAINTENANT », « MA JOURNÉE », « EXERCICES PRÉVUS ») : police du corps
+/// du thème, gras, interlettrage 1,5, texte secondaire du thème.
+struct DashboardHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.appCaption.weight(.bold))
+            .tracking(1.5)
+            .foregroundStyle(Color.appTextSecondary)
+            .accessibilityAddTraits(.isHeader)
+    }
 }
