@@ -203,7 +203,7 @@ final class ThemeIdentityTests: XCTestCase {
             "InterTight": [800], "Inter": [400, 500, 600, 700], "Anton": [400], "BarlowCondensed": [500, 600, 700],
             "BigShouldersDisplay": [700, 800], "IBMPlexSans": [400, 500, 600, 700], "Sora": [500, 600, 700],
             "Manrope": [400, 500, 600, 700], "JetBrainsMono": [400, 500, 700], "PressStart2P": [400],
-            "Rubik": [400, 500, 600, 700], "Fraunces": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
+            "Rubik": [400, 500, 600, 700], "Fraunces72pt": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
             "SairaCondensed": [500, 600, 700], "Barlow": [400, 500, 600, 700],
         ]
         XCTAssertEqual(ThemeFontRegistry.registered.count, 44)
