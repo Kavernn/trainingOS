@@ -327,6 +327,52 @@ final class ThemeIdentityTests: XCTestCase {
         }
     }
 
+    /// A5 : sans Réduire les animations, ressorts et apparitions d'avant pour les 21 thèmes.
+    func testMotionMatchesLegacyForEveryTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            let m = AppTheme.shared.identity.motion
+            XCTAssertEqual(m.pressAnimation(m.press, reduceMotion: false), .spring(response: 0.3, dampingFraction: 0.7), t.rawValue)
+            XCTAssertEqual(m.pressAnimation(m.pressQuick, reduceMotion: false), .spring(response: 0.2, dampingFraction: 0.7), t.rawValue)
+            XCTAssertEqual(m.pressScale(0.97, reduceMotion: false), 0.97, t.rawValue)
+            XCTAssertEqual(m.appearAnimation(delay: 0.1, reduceMotion: false), .spring(response: 0.42, dampingFraction: 0.82).delay(0.1), t.rawValue)
+            XCTAssertEqual(m.appearOffset(reduceMotion: false), 10, t.rawValue)
+            XCTAssertEqual(m.hotAppearAnimation(delay: 0.1, reduceMotion: false), .spring(response: 0.55, dampingFraction: 0.60).delay(0.1), t.rawValue)
+            XCTAssertEqual(m.hotAppearScale(reduceMotion: false), 0.88, t.rawValue)
+            XCTAssertEqual(AppTheme.shared.identity.background.resolved(reduceMotion: false).isAnimated, t == .aurora, t.rawValue)
+        }
+        XCTAssertTrue(PulsingDot.pulses(reduceMotion: false))
+    }
+
+    /// A5 : Réduire les animations, pour chaque thème : aucun fond animé, aucun effet d'appui ni pulsation,
+    /// apparitions = fondu court (ThemeMotion.reducedFade, 0,15 s, sans délai, sans montée ni zoom).
+    func testReduceMotionStopsEffectsAndFadesForEveryTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        XCTAssertEqual(ThemeMotion.reducedFade, .easeOut(duration: 0.15))
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            let id = AppTheme.shared.identity
+            let m = id.motion
+            XCTAssertFalse(id.background.resolved(reduceMotion: true).isAnimated, "\(t.rawValue) : fond animé")
+            XCTAssertNil(m.pressAnimation(m.press, reduceMotion: true), t.rawValue)
+            XCTAssertNil(m.pressAnimation(m.pressQuick, reduceMotion: true), t.rawValue)
+            XCTAssertEqual(m.pressScale(0.97, reduceMotion: true), 1, t.rawValue)
+            XCTAssertEqual(m.pressScale(0.95, reduceMotion: true), 1, t.rawValue)
+            XCTAssertEqual(m.appearAnimation(delay: 0.3, reduceMotion: true), ThemeMotion.reducedFade, t.rawValue)
+            XCTAssertEqual(m.appearOffset(reduceMotion: true), 0, t.rawValue)
+            XCTAssertEqual(m.hotAppearAnimation(delay: 0.3, reduceMotion: true), ThemeMotion.reducedFade, t.rawValue)
+            XCTAssertEqual(m.hotAppearScale(reduceMotion: true), 1, t.rawValue)
+        }
+        XCTAssertFalse(PulsingDot.pulses(reduceMotion: true))
+        // Aurora figé = sa base exacte.
+        guard case .gradient(let still) = ThemeIdentity.aurora.background.resolved(reduceMotion: true),
+              case .animated(let base, _, _) = ThemeIdentity.aurora.background else { return XCTFail("Aurora") }
+        XCTAssertEqual(still.colors, base.colors)
+    }
+
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.
     func testOnSuccessMeetsWCAGOnEveryTheme() {
         let saved = AppTheme.shared.selectedTheme

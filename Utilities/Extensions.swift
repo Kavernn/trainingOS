@@ -41,11 +41,12 @@ extension View {
 struct ScaleButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion: ThemeMotion { AppTheme.shared.identity.motion }
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1.0)
+            .scaleEffect(configuration.isPressed ? motion.pressScale(0.95, reduceMotion: reduceMotion) : 1.0)
             .opacity(isEnabled ? 1.0 : 0.4)
-            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(motion.pressAnimation(motion.pressQuick, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 

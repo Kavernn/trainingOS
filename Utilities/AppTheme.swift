@@ -276,6 +276,33 @@ struct ThemeButton {
     }
 }
 
+/// Mouvement du thème (lot A5) : ressorts d'appui et animations d'apparition. `.standard` = avant A5.
+/// « Réduire les animations » (règle commune de THEMES_SPEC) : aucun ressort ni effet d'appui,
+/// apparitions = fondu court `reducedFade` sans déplacement ni zoom, fond animé figé (ThemeBackground.resolved).
+struct ThemeMotion {
+    /// Appui sur un bouton (SpringButtonStyle, échelle donnée par l'appelant, 0,97 par défaut).
+    var press: Animation = .spring(response: 0.3, dampingFraction: 0.7)
+    /// Appui rapide (ScaleButtonStyle, échelle 0,95).
+    var pressQuick: Animation = .spring(response: 0.2, dampingFraction: 0.7)
+    /// Apparition (appearAnimation) : fondu + montée de `appearOffset` pt.
+    var appear: Animation = .spring(response: 0.42, dampingFraction: 0.82)
+    var appearOffset: CGFloat = 10
+    /// Apparition marquée (hotAppear) : fondu + zoom depuis `hotAppearScale`.
+    var hotAppear: Animation = .spring(response: 0.55, dampingFraction: 0.60)
+    var hotAppearScale: CGFloat = 0.88
+
+    /// Fondu court qui remplace toute apparition quand Réduire les animations est actif.
+    static let reducedFade: Animation = .easeOut(duration: 0.15)
+    static let standard = ThemeMotion()
+
+    func pressAnimation(_ animation: Animation, reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
+    func pressScale(_ scale: CGFloat, reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : scale }
+    func appearAnimation(delay: Double, reduceMotion: Bool) -> Animation { reduceMotion ? Self.reducedFade : appear.delay(delay) }
+    func appearOffset(reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : appearOffset }
+    func hotAppearAnimation(delay: Double, reduceMotion: Bool) -> Animation { reduceMotion ? Self.reducedFade : hotAppear.delay(delay) }
+    func hotAppearScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : hotAppearScale }
+}
+
 /// Fond d'écran du thème, posé sur `background` par AmbientBackground.
 enum ThemeBackground {
     case solid                                   // `background` seul
@@ -284,6 +311,14 @@ enum ThemeBackground {
     /// de la plus grande dimension de l'écran.
     case radialGlow(color: Color, center: UnitPoint, radius: CGFloat)
     case texture(ThemeTexture)
+
+    var isAnimated: Bool { if case .animated = self { return true } else { return false } }
+
+    /// Fond effectivement rendu : Réduire les animations fige un fond animé sur sa base.
+    func resolved(reduceMotion: Bool) -> ThemeBackground {
+        if reduceMotion, case .animated(let base, _, _) = self { return .gradient(base) }
+        return self
+    }
     /// `base` fixe + `overlay` dont l'opacité va de 0 à 1 et revient, sur `period` secondes.
     /// Réduire les animations (iOS) : `base` seul, sans mouvement.
     case animated(base: ThemeGradient, overlay: ThemeGradient, period: Double)
@@ -317,6 +352,8 @@ struct ThemeIdentity {
     var fieldRadius: CGFloat = 12
     /// Bouton principal (PrimaryButton).
     var button: ThemeButton = .standard
+    /// Ressorts et apparitions (A5). Réduire les animations : voir ThemeMotion.
+    var motion: ThemeMotion = .standard
 
     static let standard = ThemeIdentity()
 

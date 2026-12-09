@@ -270,11 +270,12 @@ extension View {
 struct SpringButtonStyle: ButtonStyle {
     var scale: CGFloat = 0.97
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion: ThemeMotion { AppTheme.shared.identity.motion }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1.0)
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? motion.pressScale(scale, reduceMotion: reduceMotion) : 1.0)
+            .animation(motion.pressAnimation(motion.press, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 
@@ -285,16 +286,14 @@ struct AppearModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content
+        let motion = AppTheme.shared.identity.motion
+        return content
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared || reduceMotion ? 0 : 10)
+            .offset(y: appeared ? 0 : motion.appearOffset(reduceMotion: reduceMotion))
             .onAppear {
-                if reduceMotion {
+                // Réduire les animations : fondu court, sans montée ni délai.
+                withAnimation(motion.appearAnimation(delay: delay, reduceMotion: reduceMotion)) {
                     appeared = true
-                } else {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.82).delay(delay)) {
-                        appeared = true
-                    }
                 }
             }
     }
@@ -313,16 +312,14 @@ struct HotAppearModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content
+        let motion = AppTheme.shared.identity.motion
+        return content
             .opacity(appeared ? 1 : 0)
-            .scaleEffect(appeared || reduceMotion ? 1 : 0.88)
+            .scaleEffect(appeared ? 1 : motion.hotAppearScale(reduceMotion: reduceMotion))
             .onAppear {
-                if reduceMotion {
+                // Réduire les animations : fondu court, sans zoom ni délai.
+                withAnimation(motion.hotAppearAnimation(delay: delay, reduceMotion: reduceMotion)) {
                     appeared = true
-                } else {
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.60).delay(delay)) {
-                        appeared = true
-                    }
                 }
             }
     }
@@ -404,6 +401,10 @@ extension View {
 struct PulsingDot: View {
     let color: Color
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Réduire les animations : point fixe, aucune pulsation.
+    static func pulses(reduceMotion: Bool) -> Bool { !reduceMotion }
 
     var body: some View {
         ZStack {
@@ -417,6 +418,7 @@ struct PulsingDot: View {
                 .frame(width: 8, height: 8)
         }
         .onAppear {
+            guard Self.pulses(reduceMotion: reduceMotion) else { return }
             withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) {
                 pulse = true
             }
@@ -452,7 +454,7 @@ struct ThemeBackgroundView: View {
     @State private var phase: Double = 0
 
     var body: some View {
-        switch style {
+        switch style.resolved(reduceMotion: reduceMotion) {   // Réduire les animations : fond animé figé sur sa base
         case .solid:
             EmptyView()
         case .gradient(let gradient):
@@ -469,11 +471,10 @@ struct ThemeBackgroundView: View {
         case .animated(let base, let overlay, let period):
             ZStack {
                 base.linear
-                overlay.linear.opacity(reduceMotion ? 0 : phase)   // Réduire les animations : base seule, fixe
+                overlay.linear.opacity(phase)
             }
             .ignoresSafeArea()
             .onAppear {
-                guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true)) {
                     phase = 1
                 }
