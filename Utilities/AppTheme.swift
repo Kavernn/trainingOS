@@ -27,11 +27,12 @@ enum AppThemeOption: String, CaseIterable {
     case liquidGlass   = "liquidGlass"
     case noir = "noir"
     case ring = "ring"
+    case forge = "forge"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .noir, .ring: return .dark
+        case .noir, .ring, .forge: return .dark
         default:             return nil
         }
     }
@@ -61,6 +62,7 @@ enum AppThemeOption: String, CaseIterable {
         case .liquidGlass:   return "Liquid Glass"
         case .noir: return "Noir"
         case .ring: return "Ring"
+        case .forge: return "Forge"
         }
     }
 
@@ -89,6 +91,7 @@ enum AppThemeOption: String, CaseIterable {
         case .liquidGlass:   return Color(hex: "5B9DFF")
         case .noir: return Color(hex: "FFFFFF")
         case .ring: return Color(hex: "E3141B")
+        case .forge: return Color(hex: "FF7A1A")
         }
     }
 
@@ -118,6 +121,7 @@ enum AppThemeOption: String, CaseIterable {
         case .liquidGlass:   return .liquidGlass
         case .noir: return .noir
         case .ring: return .ring
+        case .forge: return .forge
         }
     }
 
@@ -495,6 +499,7 @@ extension AppThemeOption {
             return .standard
         case .noir: return .noir
         case .ring: return .ring
+        case .forge: return .forge
         }
     }
 
@@ -1657,6 +1662,7 @@ final class AppTheme: ObservableObject {
         case .liquidGlass:   return .liquidGlass
         case .noir: return .noir
         case .ring: return .ring
+        case .forge: return .forge
         }
     }
 
@@ -1830,4 +1836,33 @@ extension ThemeIdentity {
         weighs: Color(hex: "FF5A5F"), holds: .white,
         sectionLabel: ThemeSectionLabel(color: Color(hex: "BDBDBD"), trackingEm: 0.08),
         photo: .duotone(Color(hex: "E3141B")))
+}
+
+// 03 Forge
+extension AppThemeColors {
+    static let forge: AppThemeColors = .spec(bg: Color(hex: "16100C"), card: Color(hex: "241B15"), border: Color(hex: "3A2C22"), radius: 6,
+        text: Color(hex: "F6EDE4"), text2: Color(hex: "C9B39F"), accent: Color(hex: "FF7A1A"), ink: Color(hex: "1A0E05"), warn: Color(hex: "FF974A"),
+        good: Color(hex: "E8C27A"), track: Color(hex: "3A2C22"), segment: Color(hex: "211812"), icon: Color(hex: "2E1E12"), separator: Color(hex: "33261C"))
+}
+extension ThemeIdentity {
+    static let forge = ThemeIdentity(
+        status: .spec(text: Color(hex: "F6EDE4"), text2: Color(hex: "C9B39F"), accent: Color(hex: "FF7A1A"), warn: Color(hex: "FF974A"),
+                      good: Color(hex: "E8C27A"), onGood: Color(hex: "1A0E05")),
+        background: .layers([
+            .radialGlow(color: Color(red: 1, green: 106 / 255, blue: 26 / 255).opacity(0.38), center: .bottom, radius: 0.7),
+            .embers(Color(hex: "FF8A33"), count: 28, period: 16)]),
+        ambientHalos: false,
+        bodyFont: .custom(family: "IBMPlexSans", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "BigShouldersDisplay", weights: [700, 800], fallback: .default),
+        cardFill: ThemeGradient(colors: [Color(hex: "241B15"), Color(hex: "1B140F")], start: .top, end: .bottom),
+        cardInnerLine: ThemeInnerLine(color: Color.white.opacity(0.06), width: 1, edge: nil),
+        chipRadius: 4, fieldRadius: 6,
+        button: ThemeButton(fill: .gradient(ThemeGradient(colors: [Color(hex: "FF9A3D"), Color(hex: "F06A10")], start: .top, end: .bottom)),
+                            ink: Color(hex: "1A0E05"), radius: 6, halo: (Color(hex: "FF7A1A").opacity(0.5), 12), textCase: .uppercase),
+        tags: ThemeTagColors(forceBackground: Color(hex: "FF7A1A"), forceInk: Color(hex: "1A0E05"),
+                             hypertrophyBackground: Color(hex: "E8C27A"), hypertrophyInk: Color(hex: "1A0E05")),
+        // contraste : warn #FF8A33 sur la lueur du fond = 4,18:1 → #FF974A (≥ 4,5:1).
+        weighs: Color(hex: "FF974A"), holds: Color(hex: "E8C27A"),
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "C9B39F"), trackingEm: 0.08),
+        photo: .tint(Color(hex: "D08A55"), amount: 1))
 }
