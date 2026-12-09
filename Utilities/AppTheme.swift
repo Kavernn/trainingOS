@@ -29,11 +29,12 @@ enum AppThemeOption: String, CaseIterable {
     case ring = "ring"
     case forge = "forge"
     case verre = "verre"
+    case terminal = "terminal"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .noir, .ring, .forge, .verre: return .dark
+        case .noir, .ring, .forge, .verre, .terminal: return .dark
         default:             return nil
         }
     }
@@ -65,6 +66,7 @@ enum AppThemeOption: String, CaseIterable {
         case .ring: return "Ring"
         case .forge: return "Forge"
         case .verre: return "Verre"
+        case .terminal: return "Terminal"
         }
     }
 
@@ -95,6 +97,7 @@ enum AppThemeOption: String, CaseIterable {
         case .ring: return Color(hex: "E3141B")
         case .forge: return Color(hex: "FF7A1A")
         case .verre: return Color(hex: "6D4BFF")
+        case .terminal: return Color(hex: "39FF88")
         }
     }
 
@@ -126,6 +129,7 @@ enum AppThemeOption: String, CaseIterable {
         case .ring: return .ring
         case .forge: return .forge
         case .verre: return .verre
+        case .terminal: return .terminal
         }
     }
 
@@ -505,6 +509,7 @@ extension AppThemeOption {
         case .ring: return .ring
         case .forge: return .forge
         case .verre: return .verre
+        case .terminal: return .terminal
         }
     }
 
@@ -1669,6 +1674,7 @@ final class AppTheme: ObservableObject {
         case .ring: return .ring
         case .forge: return .forge
         case .verre: return .verre
+        case .terminal: return .terminal
         }
     }
 
@@ -1906,4 +1912,32 @@ extension ThemeIdentity {
         weighs: Color(hex: "FFB4D9"), holds: Color(hex: "A8F0FF"),
         sectionLabel: ThemeSectionLabel(color: Color.white.opacity(0.8), trackingEm: 0.06),
         photo: .blur(18))
+}
+
+// 05 Terminal
+extension AppThemeColors {
+    static let terminal: AppThemeColors = .spec(bg: Color(hex: "030A05"), card: Color(hex: "030A05").opacity(0.9), border: Color(hex: "1E5C36"), radius: 0,
+        text: Color(hex: "39FF88"), text2: Color(hex: "8FD9AA"), accent: Color(hex: "39FF88"), ink: Color(hex: "021006"), warn: Color(hex: "FFD23F"),
+        good: Color(hex: "39FF88"), track: Color(hex: "0F2A19"), segment: Color(hex: "06150B"), icon: Color(hex: "0A2414"), separator: Color(hex: "123B22"))
+}
+extension ThemeIdentity {
+    static let terminal = ThemeIdentity(
+        status: .spec(text: Color(hex: "39FF88"), text2: Color(hex: "8FD9AA"), accent: Color(hex: "39FF88"), warn: Color(hex: "FFD23F"),
+                      good: Color(hex: "39FF88"), onGood: Color(hex: "021006")),
+        background: .texture(.scanlines(color: Color(hex: "39FF88").opacity(0.045), spacing: 3, lineWidth: 1)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "JetBrainsMono", weights: [400, 500, 700], fallback: .monospaced),
+        titleFont: .custom(family: "JetBrainsMono", weights: [400, 500, 700], fallback: .monospaced),
+        chipRadius: 0, fieldRadius: 0,
+        button: ThemeButton(fill: .color(.clear), ink: Color(hex: "39FF88"), border: (Color(hex: "39FF88"), 1), radius: 0,
+                            halo: (Color(hex: "39FF88").opacity(0.45), 8), textCase: .lowercase,
+                            labelPrefix: "[ ", labelSuffix: " ]"),
+        motion: ThemeMotion(press: .easeOut(duration: 0.1), pressQuick: .easeOut(duration: 0.1),
+                            appear: .easeOut(duration: 0.18), appearOffset: .zero,
+                            hotAppear: .easeOut(duration: 0.18), hotAppearScale: 1),
+        tags: ThemeTagColors(forceBackground: Color(hex: "39FF88"), forceInk: Color(hex: "021006"),
+                             hypertrophyBackground: Color(hex: "FFD23F"), hypertrophyInk: Color(hex: "1A1400")),
+        weighs: Color(hex: "FFD23F"), holds: Color(hex: "39FF88"),
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "8FD9AA"), textCase: .lowercase, prefix: "> ", suffix: "_"),
+        photo: .duotone(Color(hex: "39FF88")))
 }
