@@ -1,0 +1,111 @@
+# TrainingOS — Spécification des 8 thèmes (validée le 8 déc. 2026)
+
+Source : maquette « TrainingOS — 8 thèmes » validée par Vince.
+Remplace les 21 thèmes actuels. Chaque thème varie TOUS les leviers : couleurs, police, formes, fond, animation, traitement de la photo de fond du Dashboard.
+
+Règles communes
+- Contraste WCAG : texte ≥ 4,5:1 sur sa surface réelle (carte, fond), texte ≥ 24 pt ≥ 3:1. Vérifié par test sur les 8 thèmes, pas à l'œil.
+- « Réduire les animations » (iOS) coupe toute animation de fond et tout effet ; les transitions deviennent des fondus courts.
+- La photo de fond du Dashboard reste dans tous les thèmes (choix de Vince) ; seul son traitement change. Le dégradé vers le bas garantit la lisibilité du titre blanc posé dessus.
+- Les badges de programme (Force, Hypertrophie, etc.) et les couleurs de statut (« pèse », « tient ») viennent du thème, jamais d'une couleur codée en dur.
+- Polices : Google Fonts (licence OFL), embarquées dans l'app, seulement les graisses listées. Repli système si une police manque.
+
+Correspondance 21 → 8 (positions de la galerie ThemeGalleryTests, lignes de 7, L1C1 = premier thème d'AppThemeOption)
+| Nouveau | Anciens (position galerie) |
+|---|---|
+| noir | L1C1, L1C4 (surgical) |
+| ring | L1C5 (blood) |
+| forge | L1C6, L3C6, L1C7, L2C1 (gold noir) |
+| verre | L2C6 (aurora), L2C5 |
+| terminal | L1C3, L2C3 (matrix), L3C5 |
+| arcade | L2C2 (electric) |
+| expedition | L3C3 (desert), L3C4 |
+| patinoire | L3C1 (arctic), L3C2, L1C2, L2C4, L2C7, L3C7 |
+Claude Code : imprimer la liste position → rawValue réelle et la faire valider avant d'écrire la migration.
+
+Jetons par thème
+(card = surface des cartes ; text2 = texte secondaire ; warn = « ce qui pèse » ; good = « ce qui tient » ; tagF/tagH = badges Force / Hypertrophie, fond/encre)
+
+## 01 Noir — monochrome pur
+- Police : Inter Tight 800 (titres, chiffres) · Inter 400/500/600/700 (texte)
+- bg #000000 · card #0E0E0E, bord 1 px #2A2A2A, rayon 4, aucune ombre
+- text #FFFFFF · text2 #A3A3A3 · accent #FFFFFF / encre #000000
+- warn #D4D4D4 · good #FFFFFF · anneau piste #262626 · segment #161616 · icône #1E1E1E · séparateur #222222
+- Bouton : fond #FFFFFF, encre #000000, rayon 4 · puces rayon 3
+- tagF #FFFFFF/#000000 · tagH #3A3A3A/#FFFFFF
+- Titres : casse normale, interlettrage −0,02 em ; libellés MAJUSCULES +0,12 em
+- Fond : uni. Animation : aucune, transitions 120 ms. Photo : noir et blanc contrasté.
+
+## 02 Ring — affiche de boxe
+- Police : Anton (titres, chiffres) · Barlow Condensed 500/600/700 (texte)
+- bg rayures diagonales 135° #0B0B0B / #101010 (22 px)
+- card #151515, bord 1 px #262626, rayon 0, filet rouge 3 px en haut (inset)
+- text #FFFFFF · text2 #BDBDBD · accent #E3141B / encre #FFFFFF
+- warn #FF5A5F · good #FFFFFF · piste #2A2A2A · segment #1A1A1A · icône #2A0B0C · séparateur #262626
+- Bouton : #E3141B plein, texte blanc MAJUSCULES, rayon 0 · puces rayon 0
+- tagF #E3141B/#FFFFFF · tagH #FFFFFF/#0B0B0B
+- Titres MAJUSCULES · Animation : impact (bouton qui s'enfonce), éclair rouge sur record. Photo : bichromie rouge/noir.
+- Corrige : bouton « Saisir » rouge sur rouge de l'ancien Blood.
+
+## 03 Forge — atelier, braises
+- Police : Big Shoulders Display 700/800 (titres, chiffres) · IBM Plex Sans 400/500/600/700 (texte)
+- bg #16100C + lueur radiale orange (rgba 255,106,26,0.38) au bas de l'écran
+- card dégradé vertical #241B15 → #1B140F, bord 1 px #3A2C22, rayon 6, reflet interne 1 px
+- text #F6EDE4 · text2 #C9B39F · accent #FF7A1A / encre #1A0E05
+- warn #FF8A33 · good #E8C27A · piste #3A2C22 · segment #211812 · icône #2E1E12 · séparateur #33261C
+- Bouton : dégradé #FF9A3D → #F06A10, encre #1A0E05, MAJUSCULES, rayon 6, halo orange · puces rayon 4
+- tagF #FF7A1A/#1A0E05 · tagH #E8C27A/#1A0E05
+- Titres MAJUSCULES · Animation : braises qui montent lentement. Photo : teinte cuivre.
+
+## 04 Verre — aurore, verre dépoli
+- Police : Sora 500/600/700 (titres, chiffres) · Manrope 400/500/600/700 (texte)
+- bg #120E2E + aurore : violet #6D4BFF (haut gauche), rose #FF4FA3 (milieu droit), cyan #1EC8FF (bas)
+- card rgba(20,14,50,0.42) + flou Material, bord 1 px blanc 22 %, rayon 22, ombre douce
+- text #FFFFFF · text2 blanc 80 % · accent #FFFFFF / encre #1B1440
+- warn #FFB4D9 · good #A8F0FF · piste blanc 18 % · segment blanc 12 % · icône blanc 14 % · séparateur blanc 14 %
+- Bouton : blanc 92 %, encre #1B1440, rayon pilule · puces pilule
+- tagF #FFB4D9/#2A0F22 · tagH #A8F0FF/#0B2530
+- Animation : aurore qui dérive (cycle 30 s), ressorts souples. Photo : floutée.
+- À surveiller : opacité minimale des cartes fixée pour tenir 4,5:1 sur la zone d'aurore la plus claire.
+
+## 05 Terminal — phosphore
+- Police : JetBrains Mono 400/500/700 partout
+- bg #030A05 + lignes de balayage horizontales (vert 4,5 % tous les 3 px)
+- card #030A05 à 90 %, bord 1 px #1E5C36, rayon 0
+- text #39FF88 · text2 #8FD9AA · accent #39FF88 / encre #021006
+- warn #FFD23F (ambre) · good #39FF88 · piste #0F2A19 · segment #06150B · icône #0A2414 · séparateur #123B22
+- Bouton : fond transparent, bord 1 px #39FF88, texte vert, minuscules, libellé entre crochets « [ saisir ] », halo vert · puces rayon 0
+- tagF #39FF88/#021006 · tagH #FFD23F/#1A1400
+- Titres en minuscules avec invite : « > santé_ » · Animation : curseur clignotant, texte qui s'écrit. Photo : monochrome vert tramé.
+- Corrige : texte secondaire illisible de l'ancien Matrix.
+
+## 06 Arcade — néon
+- Police : Press Start 2P (titres courts et chiffres SEULEMENT) · Rubik 400/500/600/700 (texte)
+- bg #170A33 + trame de points #2E1766 (pas 18 px)
+- card #24104D, bord 2 px #0A0420, rayon 14, ombre dure 4 px 4 px #C6FF00
+- text #FFFFFF · text2 #D2C4F5 · accent #C6FF00 / encre #170A33
+- warn #FF5FA2 · good #3DF5FF · piste #3A2275 · segment #2B1559 · icône #331A6B · séparateur #3A2275
+- Bouton : #C6FF00, encre #170A33, bord 2 px #0A0420, rayon 12, ombre dure 4 px #FF2E88, MAJUSCULES · puces rayon 10
+- tagF #FF2E88/#FFFFFF · tagH #3DF5FF/#0A1A2A
+- Titres 20 pt (la police est très large) · Animation : rebonds, confettis pixel sur record. Photo : pixelisée violette.
+
+## 07 Expédition — carnet de terrain (CLAIR)
+- Police : Fraunces 500/600/700 (titres, chiffres) · Work Sans 400/500/600/700 (texte)
+- bg #F1E9D8 + courbes de niveau en filigrane (brun 9 %)
+- card #FBF7EE, bord 1 px #D9CCB2, rayon 10, ombre 0 1 px #CDBF9F
+- text #2A2418 · text2 #5E513B · accent #2F5D3A / encre #FBF7EE
+- warn #A4471F · good #2F5D3A · piste #E3D8C1 · segment #E6DCC6 · icône #E4EBDD · séparateur #E6DCC6
+- Bouton : #2F5D3A, encre #FBF7EE, rayon 10, ombre 0 2 px #1E3D26 · puces rayon 8
+- tagF #A4471F/#FBF7EE · tagH #2F5D3A/#FBF7EE
+- Animation : fondus 300 ms, aucun rebond. Photo : sépia, grain papier (dégradé sombre en bas pour le titre).
+- Corrige : brun sur brun de l'ancien Desert.
+
+## 08 Patinoire — glace (CLAIR)
+- Police : Saira Condensed 500/600/700 (titres, chiffres de pointage) · Barlow 400/500/600/700 (texte)
+- bg #F3F7FB + ligne bleue (#1F4FA8 à 16 %) et ligne rouge centrale (#D0202E à 16 %) en filigrane
+- card #FFFFFF, bord 1 px #D6E2EE, rayon 18, ombre 0 6 16 rgba(20,50,90,0.08)
+- text #0E1B2C · text2 #43566C · accent #1F4FA8 / encre #FFFFFF
+- warn #C21B28 · good #1F4FA8 · piste #DCE6F1 · segment #E7EEF6 · icône #E3ECF8 · séparateur #E7EEF6
+- Bouton : #1F4FA8, encre blanche, MAJUSCULES, rayon 14 · puces pilule
+- tagF #C21B28/#FFFFFF · tagH #1F4FA8/#FFFFFF
+- Titres MAJUSCULES · Animation : glisse latérale, aucun rebond. Photo : désaturée bleu glace.
