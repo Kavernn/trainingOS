@@ -904,7 +904,7 @@ private struct IndicatorHeader: View {
         let t = indicator.today
         VStack(alignment: .leading, spacing: 4) {
             Text(t.valueText ?? "Pas de mesure")
-                .font(.appCardHero)
+                .themeTitle(size: 36).font(.appCardHero)
                 .foregroundColor(t.valueText == nil ? .appTextMuted : HealthTone.valueColor(t.tone))
             if let st = t.statusText {
                 Text(st).font(.appLabel).foregroundColor(.appTextPrimary)
@@ -1198,7 +1198,7 @@ private struct JournalTile: View {
                 .lineLimit(1)
             if let v = tile.valueText {
                 Text(v)
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

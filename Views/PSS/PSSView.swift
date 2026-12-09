@@ -147,7 +147,7 @@ struct PSSView: View {
                         showSheet = true
                     } label: {
                         Image(systemName: "plus.circle.fill")
-                            .font(.appTitle.weight(.regular))
+                            .themeTitle(size: 22).font(.appTitle.weight(.regular))
                             .foregroundColor(.statusPurple)
                     }
                 }
@@ -288,7 +288,7 @@ struct PSSKPICell: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(value)
-                .font(.appTitle.weight(.black)).foregroundColor(color)
+                .themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(color)
             Text(label)
                 .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
             Text(sublabel)
@@ -1052,7 +1052,7 @@ struct PSSScoreRing: View {
 
             VStack(spacing: 4) {
                 Text(record.categoryLabel)
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(record.categoryColor)
                 Text(record.type == "full" ? "PSS-10" : "PSS-4")
                     .font(.appCaption).foregroundColor(.gray)

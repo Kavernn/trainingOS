@@ -404,7 +404,7 @@ private struct WorkoutDNAInlineContent: View {
                         .font(.appMicro).foregroundColor(.gray.opacity(0.7))
                     HStack(alignment: .bottom, spacing: 8) {
                         Text(String(format: "%.1f", median))
-                            .font(.appHero.weight(.black)).foregroundColor(.appTextPrimary)
+                            .themeTitle(size: 42).font(.appHero.weight(.black)).foregroundColor(.appTextPrimary)
                             .monospacedDigit()
                         Text("j")
                             .font(.appBody.weight(.medium)).foregroundColor(.gray)

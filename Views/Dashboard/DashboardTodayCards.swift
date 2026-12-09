@@ -139,7 +139,7 @@ struct TodayCardView: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(presentation.title)
-                        .font(.appTitle.weight(.bold))
+                        .themeTitle(size: 22).font(.appTitle.weight(.bold))
                         .foregroundColor(Color.appOnSurface)
                         .fixedSize(horizontal: false, vertical: true)
                     if let pm = plannedEvening, !pm.isEmpty, !hasPartialLogs {

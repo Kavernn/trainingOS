@@ -673,7 +673,7 @@ struct ProgrammeView: View {
             cycleCaption("MÉSOCYCLE · DEPUIS LE \(since)")
             HStack(alignment: .firstTextBaseline) {
                 Text("Semaine \(cycle.week)")
-                    .font(.appHero)
+                    .themeTitle(size: 42).font(.appHero)
                     .foregroundColor(.appTextPrimary)
                 Spacer(minLength: 8)
                 Text(phaseTitle)
@@ -966,7 +966,7 @@ struct ProgrammeView: View {
                     .tracking(1.5)
                     .foregroundColor(isSelectedProgramActive ? .appTextSecondary : .appWarning)
                 Text((displayedProgram?.name ?? "Programme").uppercased())
-                    .font(.appTitle)
+                    .themeTitle(size: 22).font(.appTitle)
                     .foregroundColor(.appTextPrimary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
@@ -1371,7 +1371,7 @@ struct SessionEditView: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(SessionNameFormat.display(seance).uppercased())
-                    .font(.appTitle)
+                    .themeTitle(size: 22).font(.appTitle)
                     .foregroundColor(.appTextPrimary)
                 Text(subtitle(seance))
                     .font(.appLabel)

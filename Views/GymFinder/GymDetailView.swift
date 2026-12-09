@@ -56,12 +56,12 @@ struct GymDetailView: View {
                         .fill(Color.forge.opacity(0.15))
                         .frame(width: 50, height: 50)
                     Image(systemName: gym.gymType.icon)
-                        .font(.appTitle.weight(.semibold))
+                        .themeTitle(size: 22).font(.appTitle.weight(.semibold))
                         .foregroundColor(Color.forge)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(gym.name)
-                        .font(.appTitle.weight(.bold))
+                        .themeTitle(size: 22).font(.appTitle.weight(.bold))
                         .foregroundColor(.appTextPrimary)
                     Text(gym.gymType.label)
                         .font(.appLabel.weight(.regular))

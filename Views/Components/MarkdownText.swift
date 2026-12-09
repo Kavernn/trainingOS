@@ -37,7 +37,7 @@ struct MarkdownText: View {
     private func blockView(_ block: Block) -> some View {
         switch block {
         case .h1(let s):
-            Text(inline(s)).font(.appTitle).foregroundColor(.appTextPrimary)
+            Text(inline(s)).themeTitle(size: 22).font(.appTitle).foregroundColor(.appTextPrimary)
                 .padding(.top, 6)
         case .h2(let s):
             Text(inline(s)).font(.appHeadline).foregroundColor(.appTextPrimary)

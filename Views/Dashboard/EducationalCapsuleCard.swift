@@ -63,7 +63,7 @@ struct EducationalCapsuleDetailSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(capsule.title)
-                        .font(.appTitle)
+                        .themeTitle(size: 22).font(.appTitle)
                         .foregroundColor(.appTextPrimary)
                     MarkdownText(markdown: capsule.body)
                     if let tags = capsule.tags, !tags.isEmpty {

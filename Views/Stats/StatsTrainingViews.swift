@@ -380,7 +380,7 @@ struct SessionHeatmapView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(weeklyCurrent)")
-                        .font(.appHero).foregroundColor(.appTextPrimary)
+                        .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
                         .lineLimit(1)
                     Text(weeklyCurrent == 1 ? "SEMAINE D'AFFILÉE" : "SEMAINES D'AFFILÉE")
                         .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextSecondary)

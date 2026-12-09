@@ -310,7 +310,7 @@ struct CardioHeaderSection: View {
         VStack(spacing: 10) {
             Button(action: onStart) {
                 HStack(spacing: 10) {
-                    Image(systemName: "play.circle.fill").font(.appTitle.weight(.regular))
+                    Image(systemName: "play.circle.fill").themeTitle(size: 22).font(.appTitle.weight(.regular))
                     Text("Démarrer une session GPS").font(.appBody.weight(.semibold))
                     Spacer()
                     Image(systemName: "chevron.right").font(.appLabel.weight(.regular))
@@ -511,7 +511,7 @@ struct CardioMetricCard: View {
                     .font(.appCaption).foregroundColor(.gray.opacity(0.5))
             }
             Text(value)
-                .font(.appTitle).foregroundColor(.appTextPrimary)
+                .themeTitle(size: 22).font(.appTitle).foregroundColor(.appTextPrimary)
             if !guide.isEmpty {
                 Text(guide)
                     .font(.appCaption).foregroundColor(.secondary)
@@ -562,7 +562,7 @@ struct CardioMetricDetailSheet: View {
                                 }
                             }
                             Text(value)
-                                .font(.appHero).foregroundColor(.appTextPrimary)
+                                .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18).background(color.opacity(0.07)).cornerRadius(16)
@@ -797,7 +797,7 @@ struct CardioHistoryDetailSheet: View {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(cardioColor(e.type).opacity(0.15)).frame(width: 52, height: 52)
-                Image(systemName: cardioIcon(e.type)).font(.appTitle.weight(.regular)).foregroundColor(cardioColor(e.type))
+                Image(systemName: cardioIcon(e.type)).themeTitle(size: 22).font(.appTitle.weight(.regular)).foregroundColor(cardioColor(e.type))
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.type?.capitalized ?? "Séance").font(.appHeadline.weight(.bold)).foregroundColor(.appTextPrimary)
@@ -902,7 +902,7 @@ struct DetailKPI: View {
     let color: Color
     var body: some View {
         VStack(spacing: 4) {
-            Text(value).font(.appTitle).foregroundColor(color)
+            Text(value).themeTitle(size: 22).font(.appTitle).foregroundColor(color)
             Text(label).font(.appCaption.weight(.medium)).foregroundColor(.gray)
         }
         .frame(maxWidth: .infinity)
@@ -1071,7 +1071,7 @@ struct CardioProgressionCard: View {
     let msg: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "arrow.up.circle.fill").font(.appTitle.weight(.regular)).foregroundColor(Color.statusCyan)
+            Image(systemName: "arrow.up.circle.fill").themeTitle(size: 22).font(.appTitle.weight(.regular)).foregroundColor(Color.statusCyan)
             VStack(alignment: .leading, spacing: 2) {
                 Text("PROGRESSION — \(type.uppercased())")
                     .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)

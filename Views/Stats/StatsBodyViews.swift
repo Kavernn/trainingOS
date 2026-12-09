@@ -158,7 +158,7 @@ struct StatsBodyOverviewHero: View {
                 Text("POIDS")
                     .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.appTextMuted)
                 Text(units.format(weightEntry.weight, decimals: 1))
-                    .font(.appTitle.weight(.bold)).foregroundColor(.appTextPrimary)
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold)).foregroundColor(.appTextPrimary)
                 Text(displayDate(weightEntry.date))
                     .font(.appCaption).foregroundColor(.appTextSecondary)
             }
@@ -857,7 +857,7 @@ struct TransformationMarkersCard: View {
             if showWarRoom, let wr = warRoomStats {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(wr.totalVictories)")
-                        .font(.appTitle.weight(.black))
+                        .themeTitle(size: 22).font(.appTitle.weight(.black))
                         .foregroundColor(Color.appSuccess)
                         .contentTransition(.numericText())
                     Text("jours de victoire")
@@ -1097,7 +1097,7 @@ struct IntensityCard: View {
             HStack(alignment: .bottom, spacing: 12) {
                 if let pct = data.avgPct1rm {
                     Text(String(format: "%.0f%%", pct))
-                        .font(.appHero.weight(.black))
+                        .themeTitle(size: 42).font(.appHero.weight(.black))
                         .foregroundColor(zoneColor)
                 }
                 VStack(alignment: .leading, spacing: 4) {

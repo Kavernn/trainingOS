@@ -328,7 +328,7 @@ struct StatsMuscleWorkloadComparisonChart: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 Text("\(solicitedMuscleCount)")
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                 Text("Muscles sollicités")
                     .font(.appBody.weight(.semibold))
@@ -1098,7 +1098,7 @@ struct StatsForceProgressionHero: View {
     private func metric(value: Int, label: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("\(value)")
-                .font(.appTitle.weight(.bold))
+                .themeTitle(size: 22).font(.appTitle.weight(.bold))
                 .foregroundColor(color)
             Text(label)
                 .font(.appCaption.weight(.semibold))
@@ -1372,7 +1372,7 @@ struct StatsMoversView: View {
             VStack(alignment: .trailing, spacing: 2) {
                 if let delta = mover.relativeDelta {
                     Text("\(delta >= 0 ? "+" : "")\(Int((delta * 100).rounded())) %")
-                        .font(.appTitle)
+                        .themeTitle(size: 22).font(.appTitle)
                         .foregroundColor(deltaColor(for: mover.status))
                         .lineLimit(1)
                         .monospacedDigit()
@@ -1492,7 +1492,7 @@ struct StatsPRTimelineView: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(prs.count)")
-                    .font(.appHero).foregroundColor(.appTextPrimary)
+                    .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
                 Text("PR SUR 30 JOURS")
                     .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextSecondary)
             }
@@ -1838,7 +1838,7 @@ struct StatsMySevenDaysCard: View {
             // Charge (nombre groupé par espace insécable + label unité).
             VStack(alignment: .leading, spacing: 4) {
                 Text(UnitSettings.shared.formatTonnage(currentVolumeToday))
-                    .font(.appHero).foregroundColor(.appTextPrimary)
+                    .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
                     .lineLimit(1)
                 deltaLine
             }

@@ -167,6 +167,10 @@ final class ThemeIdentityTests: XCTestCase {
         // Effets de la spec : seul Terminal écrit ses libellés ; trame (Terminal) et grain (Expédition) sur la photo.
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.sectionLabel?.typewriter == true }, [.terminal])
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.photoOverlay != nil }, [.terminal, .expedition])
+        // Titres : MAJUSCULES en Ring, Forge, Patinoire ; −0,02 em en Noir (THEMES_SPEC).
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire])
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleTrackingEm != 0 }, [.noir])
+        XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
     }
 
     /// Libellé de section encadré et fonds figés par Réduire les animations.

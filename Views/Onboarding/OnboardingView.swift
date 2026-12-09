@@ -172,7 +172,7 @@ struct OnboardingView: View {
             .padding(.bottom, 48)
 
             TextField("Ex: Vincent", text: $name)
-                .font(.appTitle).fontWeight(.semibold)
+                .themeTitle(size: 22).font(.appTitle).fontWeight(.semibold)
                 .foregroundColor(.appTextPrimary)
                 .tint(Color.forge)
                 .multilineTextAlignment(.center)
@@ -230,7 +230,7 @@ struct OnboardingView: View {
                         .foregroundColor(.gray)
                     HStack {
                         Text("\(heightInput) cm")
-                            .font(.appTitle.weight(.black))
+                            .themeTitle(size: 22).font(.appTitle.weight(.black))
                             .foregroundColor(.appTextPrimary)
                         Spacer()
                         Stepper("", value: $heightInput, in: 140...220)
@@ -247,7 +247,7 @@ struct OnboardingView: View {
                         .foregroundColor(.gray)
                     HStack {
                         Text(String(format: "%.1f %@", weightInput, isKgSelected ? "kg" : "lbs"))
-                            .font(.appTitle.weight(.black))
+                            .themeTitle(size: 22).font(.appTitle.weight(.black))
                             .foregroundColor(.appTextPrimary)
                         Spacer()
                         Stepper("", value: $weightInput, in: 30...300, step: 0.5)

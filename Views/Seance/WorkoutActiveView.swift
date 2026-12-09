@@ -588,7 +588,7 @@ struct WorkoutSeanceView: View {
         HStack(spacing: 12) {
             Button { exercisePendingDeletion = name } label: {
                 Image(systemName: "minus.circle.fill")
-                    .font(.appTitle).foregroundColor(Color.appDanger)
+                    .themeTitle(size: 22).font(.appTitle).foregroundColor(Color.appDanger)
             }
             .accessibilityLabel("Supprimer \(name)")
             .confirmationDialog("Supprimer cet exercice ?", isPresented: Binding(
@@ -2951,7 +2951,7 @@ private struct WorkoutSessionCommands: View {
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(sessionName)
-                        .font(.appTitle).fontWeight(.heavy)
+                        .themeTitle(size: 22).font(.appTitle).fontWeight(.heavy)
                         .foregroundColor(Color.appTextPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

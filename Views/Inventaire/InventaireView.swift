@@ -1305,7 +1305,7 @@ struct AddExerciseToProgramSheet: View {
                 } else if let msg = loadError {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
-                            .font(.appTitle).foregroundColor(.forge)
+                            .themeTitle(size: 22).font(.appTitle).foregroundColor(.forge)
                         Text(msg)
                             .font(.appCaption)
                             .foregroundColor(.appTextSecondary)
@@ -1484,7 +1484,7 @@ struct ClassificationGapsSheet: View {
                 } else if let msg = loadError {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
-                            .font(.appTitle).foregroundColor(.forge)
+                            .themeTitle(size: 22).font(.appTitle).foregroundColor(.forge)
                         Text(msg)
                             .font(.appCaption)
                             .foregroundColor(.appTextSecondary)
@@ -1499,7 +1499,7 @@ struct ClassificationGapsSheet: View {
                             .font(.system(size: 44))
                             .foregroundColor(.statusGreen)
                         Text("Tout est classifié")
-                            .font(.appTitle)
+                            .themeTitle(size: 22).font(.appTitle)
                             .foregroundColor(.appTextPrimary)
                         Text("Tous les exercices ont un groupe musculaire et un muscle spécifique.")
                             .font(.appBody)

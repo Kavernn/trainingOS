@@ -46,7 +46,7 @@ struct BudgetView: View {
             } else if let msg = errorMessage {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.appTitle)
+                        .themeTitle(size: 22).font(.appTitle)
                     Text(msg).font(.appBody).multilineTextAlignment(.center)
                     Button("Réessayer") { Task { await load() } }
                 }
@@ -124,7 +124,7 @@ struct BudgetView: View {
     private func headerSection(_ s: BudgetStatus) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(periodString(start: s.periodStart, end: s.periodEnd))
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundStyle(Color.appTextPrimary)
             Text("Prochaine paie dans \(s.daysToNextPayday) jour\(s.daysToNextPayday == 1 ? "" : "s")")
                 .font(.appLabel)
@@ -136,7 +136,7 @@ struct BudgetView: View {
         let active = BudgetFormat.activeDebts(from: status?.debts ?? [])
         return VStack(alignment: .leading, spacing: 12) {
             Text("Enveloppes")
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundStyle(Color.appTextPrimary)
             ForEach(envelopes) { envelopeRow($0, activeDebts: active) }
         }
@@ -181,7 +181,7 @@ struct BudgetView: View {
         }
         return VStack(alignment: .leading, spacing: 12) {
             Text("Dettes à rembourser")
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundStyle(Color.appTextPrimary)
             ForEach(sorted) { d in
                 if d.isSavings { savingsRow(d) } else { debtRow(d) }
@@ -255,7 +255,7 @@ struct BudgetView: View {
         let events = BudgetTrajectory.events(from: s)
         return VStack(alignment: .leading, spacing: 12) {
             Text("Ce qui s'en vient")
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundStyle(Color.appTextPrimary)
             if events.isEmpty {
                 Text("Rien à projeter pour l'instant")

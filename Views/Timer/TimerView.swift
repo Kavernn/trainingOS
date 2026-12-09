@@ -573,7 +573,7 @@ struct TimerStepperRow: View {
                 }
 
                 Text("\(value)\(step > 1 ? "s" : "")")
-                    .font(.appTitle.weight(.black))
+                    .themeTitle(size: 22).font(.appTitle.weight(.black))
                     .foregroundColor(color)
                     .frame(width: 64, alignment: .center)
                     .monospacedDigit()

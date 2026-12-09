@@ -572,7 +572,7 @@ extension StatsView {
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "fork.knife.circle")
-                    .font(.appHero).foregroundColor(.gray)
+                    .themeTitle(size: 42).font(.appHero).foregroundColor(.gray)
                 Text("Données nutritionnelles insuffisantes.")
                     .foregroundColor(.gray)
             }

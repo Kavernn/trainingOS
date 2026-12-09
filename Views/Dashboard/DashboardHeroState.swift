@@ -51,7 +51,7 @@ struct DashboardHeroState: View {
         return VStack(alignment: .leading, spacing: 10) {
             // Haut : photo libre, salutation posée dessus (ombre légère pour le contraste).
             Text(greeting)
-                .font(.appTitle.weight(.bold))
+                .themeTitle(size: 22).font(.appTitle.weight(.bold))
                 .foregroundColor(.appTextPrimary)
                 .shadow(color: hasPhoto ? Color.appCard.opacity(0.7) : .clear, radius: 6)
             if hasPhoto { Spacer(minLength: 56) }

@@ -82,10 +82,10 @@ struct GymContributeView: View {
             HStack(spacing: 8) {
                 TextField("Ex: 15", text: $dropInPrice)
                     .keyboardType(.decimalPad)
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                 Text("$")
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(Color.forge)
             }
             Text("Laisse vide si tu ne sais pas")

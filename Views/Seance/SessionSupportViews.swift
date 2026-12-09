@@ -96,7 +96,7 @@ struct WorkoutSummarySheet: View {
                                     .foregroundColor(Color.forge)
                                     .padding(.top, 28)
                                 Text("\(unloggedExercises.count) exercice\(unloggedExercises.count > 1 ? "s" : "") non loggué\(unloggedExercises.count > 1 ? "s" : "")")
-                                    .font(.appTitle)
+                                    .themeTitle(size: 22).font(.appTitle)
                                     .foregroundColor(.appTextPrimary)
                                 Text("Ces exercices ne seront pas enregistrés.\nVeux-tu continuer quand même ?")
                                     .font(.appLabel)
@@ -200,20 +200,20 @@ struct FinishSessionSheet: View {
                     VStack(spacing: 16) {
                         VStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundColor(Color.forge)
-                            Text("Terminer la séance").font(.appTitle).foregroundColor(.appTextPrimary)
+                            Text("Terminer la séance").themeTitle(size: 22).font(.appTitle).foregroundColor(.appTextPrimary)
                             Text(exercises.isEmpty ? "Checklist · aucun exercice tracké" : "\(loggedCount) / \(exercises.count) exercices loggés").font(.appLabel).foregroundColor(.gray)
                         }.padding(.top, 20)
 
                         // Durée auto-calculée
                         HStack(spacing: 12) {
                             Image(systemName: "clock.fill")
-                                .font(.appTitle)
+                                .themeTitle(size: 22).font(.appTitle)
                                 .foregroundColor(.statusCyan)
                                 .frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("DURÉE").font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
                                 Text(elapsedMin.map { "\(Int($0)) min" } ?? "Inconnue")
-                                    .font(.appTitle).fontWeight(.black)
+                                    .themeTitle(size: 22).font(.appTitle).fontWeight(.black)
                                     .foregroundColor(.forge)
                             }
                             Spacer()
@@ -505,7 +505,7 @@ struct SpecialSeanceView: View {
             VStack(spacing: 20) {
                 VStack(spacing: 12) {
                     Image(systemName: icon).font(.system(size: 48)).foregroundColor(color)
-                    Text(sessionType).font(.appTitle).fontWeight(.black).foregroundColor(.appTextPrimary)
+                    Text(sessionType).themeTitle(size: 22).font(.appTitle).fontWeight(.black).foregroundColor(.appTextPrimary)
                 }.padding(.top, 24)
                 .onAppear {
                     if alreadyLoggedToday {
@@ -530,7 +530,7 @@ struct SpecialSeanceView: View {
                         HStack {
                             Text("RPE").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
                             Spacer()
-                            Text("\(rpe, specifier: "%.1f")").font(.appTitle).fontWeight(.black).foregroundColor(color)
+                            Text("\(rpe, specifier: "%.1f")").themeTitle(size: 22).font(.appTitle).fontWeight(.black).foregroundColor(color)
                         }
                         Slider(value: $rpe, in: 1...10, step: 0.5).tint(color)
                     }

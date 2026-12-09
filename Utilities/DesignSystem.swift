@@ -518,6 +518,15 @@ struct ThemeBackgroundView: View {
     }
 }
 
+extension View {
+    /// Casse et interlettrage des titres du thème (ThemeIdentity.titleCase / titleTrackingEm), `size` en pt.
+    /// Ring, Forge, Patinoire : MAJUSCULES ; Noir : −0,02 em. Autres thèmes : sans effet.
+    func themeTitle(size: CGFloat) -> some View {
+        let id = AppTheme.shared.identity
+        return textCase(id.titleCase).tracking(id.titleTrackingEm * size)
+    }
+}
+
 /// Terminal : libellé qui s'écrit (35 ms par caractère) puis suffixe clignotant (0,5 s).
 /// Réduire les animations ou horloge figée (galerie) : libellé entier, suffixe fixe. Lecteur d'écran : libellé entier.
 struct TypewriterLabel: View {

@@ -1673,7 +1673,7 @@ struct ExerciseCard: View {
                 HStack(spacing: 8) {
                     Text("S\(i + 1)").font(.appCaption).fontWeight(.bold).foregroundColor(.gray).frame(width: 28)
                     Button { guard allowAction() else { return }; if evm.sets[i].duration > 5 { evm.sets[i].duration -= 5 } } label: {
-                        Image(systemName: "minus.circle.fill").font(.appTitle).foregroundColor(.gray)
+                        Image(systemName: "minus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(.gray)
                     }.buttonStyle(.plain)
                     Text(evm.formatDuration(evm.sets[i].duration))
                         .font(.appHeadline).fontWeight(.bold).foregroundColor(.appTextPrimary)
@@ -1681,7 +1681,7 @@ struct ExerciseCard: View {
                         .padding(.vertical, 8).padding(.horizontal, 12)
                         .background(Color.appSurfaceInset).cornerRadius(8)
                     Button { guard allowAction() else { return }; evm.sets[i].duration += 5 } label: {
-                        Image(systemName: "plus.circle.fill").font(.appTitle).foregroundColor(Color.gray)
+                        Image(systemName: "plus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(Color.gray)
                     }.buttonStyle(.plain)
                     Spacer()
                 }
@@ -2315,7 +2315,7 @@ struct ExerciseCard: View {
                     if !isExpanded { onToggle() }
                 } label: {
                     Image(systemName: "pencil.circle")
-                        .font(.appTitle)
+                        .themeTitle(size: 22).font(.appTitle)
                         .foregroundColor(.gray.opacity(0.5))
                 }
                 .buttonStyle(.plain)
@@ -2702,7 +2702,7 @@ struct ExerciseCard: View {
                 guard allowAction() else { return }
                 if evm.sets.count > 1 { evm.sets.removeLast() }
             } label: {
-                Image(systemName: "minus.circle").font(.appTitle)
+                Image(systemName: "minus.circle").themeTitle(size: 22).font(.appTitle)
                     .foregroundColor(evm.sets.count > 1 ? Color.appDanger.opacity(0.45) : .gray.opacity(0.2))
             }
             .disabled(evm.sets.count <= 1).buttonStyle(.plain)
@@ -2714,7 +2714,7 @@ struct ExerciseCard: View {
                 if evm.sets.count < 12 { evm.sets.append(SetInput()) }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "plus.circle").font(.appTitle)
+                    Image(systemName: "plus.circle").themeTitle(size: 22).font(.appTitle)
                         .foregroundColor(evm.sets.count < 12 ? Color.appSuccess.opacity(0.55) : .gray.opacity(0.2))
                     if evm.sets.count >= 12 {
                         Text("Max")
@@ -3262,7 +3262,7 @@ struct EnduranceTimerSection: View {
         case .idle:
             VStack(spacing: 8) {
                 Text(fmt(targetDur))
-                    .font(.appHero)
+                    .themeTitle(size: 42).font(.appHero)
                     .foregroundColor(Color.appOnSurface.opacity(0.9))
                 Text("durée cible")
                     .font(.appCaption).foregroundColor(.gray)
@@ -3289,7 +3289,7 @@ struct EnduranceTimerSection: View {
         case .finished:
             VStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.appHero).foregroundColor(Color.appSuccess)
+                    .themeTitle(size: 42).font(.appHero).foregroundColor(Color.appSuccess)
                 Text(fmt(targetDur))
                     .font(.appHeadline).fontWeight(.black).foregroundColor(.appTextPrimary)
                 Text(finishedSubText)
@@ -3317,7 +3317,7 @@ struct EnduranceTimerSection: View {
                 .animation(.linear(duration: 0.9), value: remaining)
             VStack(spacing: 4) {
                 Text(fmt(remaining))
-                    .font(.appHero)
+                    .themeTitle(size: 42).font(.appHero)
                     .foregroundColor(color == Color.forge ? .white : .gray)
                     .contentTransition(.numericText())
                 if case .paused = timerState {

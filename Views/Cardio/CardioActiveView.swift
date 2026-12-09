@@ -36,7 +36,7 @@ struct CardioTypeSelectionSheet: View {
                 .padding(.bottom, 20)
 
             Text("Type d'effort")
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundColor(.appTextPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
@@ -92,7 +92,7 @@ private struct CardioTypeCard: View {
         Button(action: onTap) {
             VStack(spacing: 10) {
                 Image(systemName: type.icon)
-                    .font(.appTitle)
+                    .themeTitle(size: 22).font(.appTitle)
                     .foregroundColor(isSelected ? Color.forge : Color.appOnSurface.opacity(0.7))
                     .frame(height: 34)
 
@@ -201,7 +201,7 @@ private struct CardioIdleView: View {
 
             VStack(spacing: 16) {
                 Text("Nouvelle séance")
-                    .font(.appTitle)
+                    .themeTitle(size: 22).font(.appTitle)
                     .foregroundColor(.appTextPrimary)
                     .padding(.top, 20)
 
@@ -493,7 +493,7 @@ private struct MetricsBlock: View {
 
     private func tertiaryText(_ value: String, opacity: Double = 0.6) -> some View {
         Text(value)
-            .font(.appTitle.weight(.medium))
+            .themeTitle(size: 22).font(.appTitle.weight(.medium))
             .foregroundColor(Color.appOnSurface.opacity(opacity))
     }
 }

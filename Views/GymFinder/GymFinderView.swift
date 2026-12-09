@@ -234,7 +234,7 @@ struct GymFinderView: View {
                 .foregroundColor(Color.forge.opacity(0.7))
             VStack(spacing: 8) {
                 Text("Position requise")
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                 Text("Gym Finder utilise ta position localement pour trouver les salles à proximité. Ta position n'est jamais envoyée à nos serveurs.")
                     .font(.appLabel.weight(.regular))

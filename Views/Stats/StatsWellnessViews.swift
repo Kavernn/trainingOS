@@ -828,14 +828,14 @@ struct SleepDebtCard: View {
                 HStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(totalDebt <= 0 ? "0h" : "-\(String(format: "%.1f", totalDebt))h")
-                            .font(.appTitle.weight(.black)).foregroundColor(debtColor)
+                            .themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(debtColor)
                         Text("dette accumulée").font(.appCaption).foregroundColor(.gray)
                     }
                     Spacer()
                     if let avg = avgSleep {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(String(format: "%.1fh", avg))
-                                .font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
+                                .themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
                             Text("moy. / nuit").font(.appCaption).foregroundColor(.gray)
                         }
                     }
@@ -894,7 +894,7 @@ struct RecoveryProfileCard: View {
             if let s = profile.stats {
                 HStack(alignment: .bottom, spacing: 8) {
                     Text(String(format: "%.1f", s.medianDays))
-                        .font(.appHero.weight(.black)).foregroundColor(profileColor)
+                        .themeTitle(size: 42).font(.appHero.weight(.black)).foregroundColor(profileColor)
                     Text("j · médiane")
                         .font(.appBody.weight(.medium)).foregroundColor(.gray)
                         .padding(.bottom, 8)

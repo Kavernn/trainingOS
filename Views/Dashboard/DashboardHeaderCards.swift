@@ -106,12 +106,12 @@ struct DashboardBrandingBar: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: "bolt.fill")  // TODO: remplacer par asset logo
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundColor(Color.forge)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("VinceSeven")
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)   // Arcade : Press Start 2P très large, une ligne quel que soit le thème

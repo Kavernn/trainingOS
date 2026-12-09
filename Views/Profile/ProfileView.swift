@@ -231,7 +231,7 @@ struct ProfileView: View {
             }
 
             Text(profile?.name ?? "Athlète")
-                .font(.appTitle.weight(.bold))
+                .themeTitle(size: 22).font(.appTitle.weight(.bold))
                 .foregroundColor(.appTextPrimary)
                 .multilineTextAlignment(.center)
 
@@ -408,7 +408,7 @@ struct ProfileView: View {
     private func bodyCompWeightCol(latest: BodyWeightEntry, delta: Double?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(units.format(latest.weight, decimals: 1))
-                .font(.appTitle).fontWeight(.black).foregroundColor(.appTextPrimary)
+                .themeTitle(size: 22).font(.appTitle).fontWeight(.black).foregroundColor(.appTextPrimary)
             if let d = delta {
                 HStack(spacing: 3) {
                     Image(systemName: d > 0 ? "arrow.up" : "arrow.down")
@@ -430,7 +430,7 @@ struct ProfileView: View {
         let pctStr   = navyResult.map { String(format: "%.1f%%", $0.pct) } ?? "—"
         return VStack(alignment: .leading, spacing: 4) {
             Text(pctStr)
-                .font(.appTitle).fontWeight(.black)
+                .themeTitle(size: 22).font(.appTitle).fontWeight(.black)
                 .foregroundColor(navyResult != nil ? catColor : Color.appOnSurface.opacity(0.3))
             if navyResult != nil {
                 Text(catLabel)
@@ -717,7 +717,7 @@ struct ProfileView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "shield")
-                        .font(.appTitle).foregroundColor(.gray.opacity(0.35))
+                        .themeTitle(size: 22).font(.appTitle).foregroundColor(.gray.opacity(0.35))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Tu n'as pas encore prononcé ton serment.")
                             .font(.appLabel).fontWeight(.regular).foregroundColor(.white.opacity(0.5))
@@ -842,7 +842,7 @@ struct ProfileView: View {
         Button(action: { showEdit = true }) {
             HStack(spacing: 12) {
                 Image(systemName: "person.crop.circle.badge.exclamationmark.fill")
-                    .font(.appTitle).foregroundColor(Color.forge)
+                    .themeTitle(size: 22).font(.appTitle).foregroundColor(Color.forge)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Profil incomplet — l'IA travaille à l'aveugle.")
                         .font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
@@ -1177,7 +1177,7 @@ struct ProfileStatCard: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: icon).font(.appTitle).foregroundColor(color)
+            Image(systemName: icon).themeTitle(size: 22).font(.appTitle).foregroundColor(color)
             Text(value).font(.appHeadline).fontWeight(.bold).foregroundColor(.appTextPrimary)
             Text(label).font(.appCaption).foregroundColor(.gray)
         }

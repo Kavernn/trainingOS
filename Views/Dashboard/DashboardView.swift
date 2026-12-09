@@ -437,7 +437,7 @@ struct DashboardView: View {
             } else if let plan = api.dashboardPlan {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("MAINTENANT").font(.appHeadline)
-                    Text(plan.morning(on: DisplayClock.now)).font(.appTitle)
+                    Text(plan.morning(on: DisplayClock.now)).themeTitle(size: 22).font(.appTitle)
                     if let evening = plan.evening(on: DisplayClock.now) {
                         Text("Soir · \(evening)").font(.appBody)
                     }

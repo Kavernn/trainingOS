@@ -718,7 +718,7 @@ struct EditSessionSheet: View {
                                     .foregroundColor(.gray)
                                 Spacer()
                                 Text(String(format: "%.1f / 10", rpe))
-                                    .font(.appTitle.weight(.black))
+                                    .themeTitle(size: 22).font(.appTitle.weight(.black))
                                     .foregroundColor(Color.forge)
                             }
                             Slider(value: $rpe, in: 1...10, step: 0.5)

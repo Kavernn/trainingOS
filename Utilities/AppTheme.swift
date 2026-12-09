@@ -388,6 +388,9 @@ struct ThemeIdentity {
     var photo: ThemePhotoTreatment = .none
     /// Motif posé sur la photo (Terminal : trame ; Expédition : grain papier). nil = aucun.
     var photoOverlay: ThemeTexture? = nil
+    /// Titres (polices appTitle, appHero, appCardHero, appCardMetric ; View.themeTitle) : casse et interlettrage en em.
+    var titleCase: Text.Case? = nil
+    var titleTrackingEm: CGFloat = 0
 
     static let standard = ThemeIdentity()
 
@@ -634,7 +637,8 @@ extension ThemeIdentity {
                              hypertrophyBackground: Color(hex: "3A3A3A"), hypertrophyInk: .white),
         weighs: Color(hex: "D4D4D4"), holds: .white,
         sectionLabel: ThemeSectionLabel(color: Color(hex: "A3A3A3"), trackingEm: 0.12),
-        photo: .monochrome(contrast: 1.4))
+        photo: .monochrome(contrast: 1.4),
+        titleTrackingEm: -0.02)
 }
 
 // 02 Ring
@@ -663,7 +667,8 @@ extension ThemeIdentity {
                              hypertrophyBackground: .white, hypertrophyInk: Color(hex: "0B0B0B")),
         weighs: Color(hex: "FF5A5F"), holds: .white,
         sectionLabel: ThemeSectionLabel(color: Color(hex: "BDBDBD"), trackingEm: 0.08),
-        photo: .duotone(Color(hex: "E3141B")))
+        photo: .duotone(Color(hex: "E3141B")),
+        titleCase: .uppercase)
 }
 
 // 03 Forge
@@ -693,7 +698,8 @@ extension ThemeIdentity {
         // contraste : warn #FF8A33 sur la lueur du fond = 4,18:1 → #FF974A (≥ 4,5:1).
         weighs: Color(hex: "FF974A"), holds: Color(hex: "E8C27A"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "C9B39F"), trackingEm: 0.08),
-        photo: .tint(Color(hex: "D08A55"), amount: 1))
+        photo: .tint(Color(hex: "D08A55"), amount: 1),
+        titleCase: .uppercase)
 }
 
 // 04 Verre
@@ -848,5 +854,6 @@ extension ThemeIdentity {
         // contraste : warn #C21B28 = 4,34:1 sur la ligne rouge → #BB1A27 (≥ 4,5:1).
         weighs: Color(hex: "BB1A27"), holds: Color(hex: "1F4FA8"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "43566C"), trackingEm: 0.08),
-        photo: .tint(Color(hex: "BFD4EA"), amount: 0.85))
+        photo: .tint(Color(hex: "BFD4EA"), amount: 0.85),
+        titleCase: .uppercase)
 }

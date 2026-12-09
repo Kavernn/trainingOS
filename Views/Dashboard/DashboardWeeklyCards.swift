@@ -73,7 +73,7 @@ struct WeeklyReportView: View {
                                     .frame(width: 70, height: 70)
                                     .rotationEffect(.degrees(-90))
                                 VStack(spacing: 0) {
-                                    Text("\(score)").font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
+                                    Text("\(score)").themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
                                     Text("/100").font(.appMicro).foregroundColor(.gray)
                                 }
                             }

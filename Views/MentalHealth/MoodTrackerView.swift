@@ -278,7 +278,7 @@ struct MoodLogSheet: View {
                             .tracking(1.6)
                             .foregroundColor(.forge)
                         Text("Loguer l'humeur")
-                            .font(.appTitle)
+                            .themeTitle(size: 22).font(.appTitle)
                             .foregroundColor(.appTextPrimary)
                         Text("Prends quelques secondes pour faire le point.")
                             .font(.appCaption)
@@ -298,7 +298,7 @@ struct MoodLogSheet: View {
                             Spacer()
                             HStack(alignment: .firstTextBaseline, spacing: 2) {
                                 Text("\(Int(score))")
-                                    .font(.appCardHero)
+                                    .themeTitle(size: 36).font(.appCardHero)
                                     .foregroundColor(.appTextPrimary)
                                 Text("/10")
                                     .font(.appLabel.weight(.semibold))

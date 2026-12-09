@@ -217,13 +217,13 @@ struct XPView: View {
                         .font(.appCaption.weight(.bold)).tracking(2)
                         .foregroundColor(Color.forge)
                     Text("\(level)")
-                        .font(.appHero)
+                        .themeTitle(size: 42).font(.appHero)
                         .foregroundColor(Color.forge)
                 }
             }
 
             Text(levelTitle)
-                .font(.appTitle.weight(.bold))
+                .themeTitle(size: 22).font(.appTitle.weight(.bold))
                 .foregroundColor(.appTextPrimary)
 
             VStack(spacing: 6) {
@@ -376,7 +376,7 @@ struct BadgeCell: View {
                 }
 
                 Image(systemName: badge.icon)
-                    .font(.appTitle.weight(.regular))
+                    .themeTitle(size: 22).font(.appTitle.weight(.regular))
                     .foregroundColor(badge.unlocked ? badge.color : .gray.opacity(0.3))
             }
 
@@ -427,7 +427,7 @@ struct BadgeDetailSheet: View {
 
             VStack(spacing: 8) {
                 Text(badge.label)
-                    .font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                 Text(badge.desc)
                     .font(.appLabel.weight(.regular))

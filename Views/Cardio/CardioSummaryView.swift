@@ -161,10 +161,10 @@ struct CardioSummaryView: View {
     private var headerSection: some View {
         VStack(spacing: 8) {
             Image(systemName: typeInfo.icon)
-                .font(.appHero)
+                .themeTitle(size: 42).font(.appHero)
                 .foregroundColor(Color.statusCyan)
             Text(typeInfo.label)
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundColor(.appTextPrimary)
             Text(sessionDateStr)
                 .font(.appLabel.weight(.regular))
@@ -280,7 +280,7 @@ struct CardioSummaryView: View {
         if isLoadingRecovery {
             HStack(spacing: 12) {
                 Image(systemName: "brain.head.profile")
-                    .font(.appTitle.weight(.regular))
+                    .themeTitle(size: 22).font(.appTitle.weight(.regular))
                     .foregroundColor(Color.statusCyan.opacity(0.5))
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 4).fill(Color.appSurfaceInset).frame(height: 11)
@@ -736,7 +736,7 @@ private struct SummaryMetric: View {
                 .font(.appCaption.weight(.bold)).tracking(1.5)
                 .foregroundColor(Color.appOnSurface.opacity(0.4))
             Text(value)
-                .font(.appTitle)
+                .themeTitle(size: 22).font(.appTitle)
                 .foregroundColor(color)
                 .minimumScaleFactor(0.7)
         }

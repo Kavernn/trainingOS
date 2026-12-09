@@ -380,14 +380,14 @@ struct StatsView: View {
                     AppLoadingView()
                 } else if fetchError {
                     VStack(spacing: 12) {
-                        Image(systemName: "wifi.slash").font(.appHero).foregroundColor(.gray)
+                        Image(systemName: "wifi.slash").themeTitle(size: 42).font(.appHero).foregroundColor(.gray)
                         Text("Impossible de charger les stats").foregroundColor(.gray)
                         Button("Réessayer") { Task { await loadData() } }
                             .foregroundColor(Color.forge).fontWeight(.semibold)
                     }
                 } else if weights.isEmpty {
                     VStack(spacing: 8) {
-                        Image(systemName: "chart.bar").font(.appHero).foregroundColor(.gray.opacity(0.4))
+                        Image(systemName: "chart.bar").themeTitle(size: 42).font(.appHero).foregroundColor(.gray.opacity(0.4))
                         Text("Tes stats se construisent séance après séance.")
                             .font(.appBody.weight(.medium))
                             .foregroundColor(.gray)
