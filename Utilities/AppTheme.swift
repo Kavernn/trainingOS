@@ -31,10 +31,12 @@ enum AppThemeOption: String, CaseIterable {
     case verre = "verre"
     case terminal = "terminal"
     case arcade = "arcade"
+    case expedition = "expedition"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
+        case .expedition: return .light
         case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
         default:             return nil
         }
@@ -69,6 +71,7 @@ enum AppThemeOption: String, CaseIterable {
         case .verre: return "Verre"
         case .terminal: return "Terminal"
         case .arcade: return "Arcade"
+        case .expedition: return "Expédition"
         }
     }
 
@@ -101,6 +104,7 @@ enum AppThemeOption: String, CaseIterable {
         case .verre: return Color(hex: "6D4BFF")
         case .terminal: return Color(hex: "39FF88")
         case .arcade: return Color(hex: "C6FF00")
+        case .expedition: return Color(hex: "2F5D3A")
         }
     }
 
@@ -134,6 +138,7 @@ enum AppThemeOption: String, CaseIterable {
         case .verre: return .verre
         case .terminal: return .terminal
         case .arcade: return .arcade
+        case .expedition: return .expedition
         }
     }
 
@@ -515,6 +520,7 @@ extension AppThemeOption {
         case .verre: return .verre
         case .terminal: return .terminal
         case .arcade: return .arcade
+        case .expedition: return .expedition
         }
     }
 
@@ -1681,6 +1687,7 @@ final class AppTheme: ObservableObject {
         case .verre: return .verre
         case .terminal: return .terminal
         case .arcade: return .arcade
+        case .expedition: return .expedition
         }
     }
 
@@ -1978,4 +1985,31 @@ extension ThemeIdentity {
         sectionLabel: ThemeSectionLabel(color: Color(hex: "D2C4F5"), trackingEm: 0.08),
         titleSize: 20,
         photo: .pixelated(Color(hex: "9A7BFF"), blocks: 48))
+}
+
+// 07 Expédition
+extension AppThemeColors {
+    static let expedition: AppThemeColors = .spec(bg: Color(hex: "F1E9D8"), card: Color(hex: "FBF7EE"), border: Color(hex: "D9CCB2"), radius: 10,
+        text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), ink: Color(hex: "FBF7EE"), warn: Color(hex: "A4471F"),
+        good: Color(hex: "2F5D3A"), track: Color(hex: "E3D8C1"), segment: Color(hex: "E6DCC6"), icon: Color(hex: "E4EBDD"), separator: Color(hex: "E6DCC6"),
+        shadow: (Color(hex: "CDBF9F"), 0, CGSize(width: 0, height: 1)))
+}
+extension ThemeIdentity {
+    static let expedition = ThemeIdentity(
+        status: .spec(text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), warn: Color(hex: "A4471F"),
+                      good: Color(hex: "2F5D3A"), onGood: Color(hex: "FBF7EE")),
+        background: .texture(.contourLines(color: Color(hex: "6B4F2A").opacity(0.09), spacing: 26, lineWidth: 1)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "WorkSans", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "Fraunces72pt", weights: [500, 600, 700], fallback: .serif),
+        chipRadius: 8, fieldRadius: 10,
+        button: ThemeButton(ink: Color(hex: "FBF7EE"), radius: 10, hardShadow: ThemeHardShadow(color: Color(hex: "1E3D26"), x: 0, y: 2)),
+        motion: ThemeMotion(press: .easeOut(duration: 0.15), pressQuick: .easeOut(duration: 0.15),
+                            appear: .easeInOut(duration: 0.3), appearOffset: .zero,
+                            hotAppear: .easeInOut(duration: 0.3), hotAppearScale: 1),
+        tags: ThemeTagColors(forceBackground: Color(hex: "A4471F"), forceInk: Color(hex: "FBF7EE"),
+                             hypertrophyBackground: Color(hex: "2F5D3A"), hypertrophyInk: Color(hex: "FBF7EE")),
+        weighs: Color(hex: "A4471F"), holds: Color(hex: "2F5D3A"),
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "5E513B"), trackingEm: 0.08),
+        photo: .tint(Color(hex: "D9B88A"), amount: 1))
 }
