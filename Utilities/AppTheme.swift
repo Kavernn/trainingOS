@@ -32,11 +32,12 @@ enum AppThemeOption: String, CaseIterable {
     case terminal = "terminal"
     case arcade = "arcade"
     case expedition = "expedition"
+    case patinoire = "patinoire"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .expedition: return .light
+        case .expedition, .patinoire: return .light
         case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
         default:             return nil
         }
@@ -72,6 +73,7 @@ enum AppThemeOption: String, CaseIterable {
         case .terminal: return "Terminal"
         case .arcade: return "Arcade"
         case .expedition: return "Expédition"
+        case .patinoire: return "Patinoire"
         }
     }
 
@@ -105,6 +107,7 @@ enum AppThemeOption: String, CaseIterable {
         case .terminal: return Color(hex: "39FF88")
         case .arcade: return Color(hex: "C6FF00")
         case .expedition: return Color(hex: "2F5D3A")
+        case .patinoire: return Color(hex: "1F4FA8")
         }
     }
 
@@ -139,6 +142,7 @@ enum AppThemeOption: String, CaseIterable {
         case .terminal: return .terminal
         case .arcade: return .arcade
         case .expedition: return .expedition
+        case .patinoire: return .patinoire
         }
     }
 
@@ -521,6 +525,7 @@ extension AppThemeOption {
         case .terminal: return .terminal
         case .arcade: return .arcade
         case .expedition: return .expedition
+        case .patinoire: return .patinoire
         }
     }
 
@@ -1688,6 +1693,7 @@ final class AppTheme: ObservableObject {
         case .terminal: return .terminal
         case .arcade: return .arcade
         case .expedition: return .expedition
+        case .patinoire: return .patinoire
         }
     }
 
@@ -2012,4 +2018,31 @@ extension ThemeIdentity {
         weighs: Color(hex: "A4471F"), holds: Color(hex: "2F5D3A"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "5E513B"), trackingEm: 0.08),
         photo: .tint(Color(hex: "D9B88A"), amount: 1))
+}
+
+// 08 Patinoire
+extension AppThemeColors {
+    static let patinoire: AppThemeColors = .spec(bg: Color(hex: "F3F7FB"), card: .white, border: Color(hex: "D6E2EE"), radius: 18,
+        text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), ink: .white, warn: Color(hex: "C21B28"),
+        good: Color(hex: "1F4FA8"), track: Color(hex: "DCE6F1"), segment: Color(hex: "E7EEF6"), icon: Color(hex: "E3ECF8"), separator: Color(hex: "E7EEF6"),
+        shadow: (Color(red: 20 / 255, green: 50 / 255, blue: 90 / 255).opacity(0.08), 16, CGSize(width: 0, height: 6)))
+}
+extension ThemeIdentity {
+    static let patinoire = ThemeIdentity(
+        status: .spec(text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), warn: Color(hex: "C21B28"),
+                      good: Color(hex: "1F4FA8"), onGood: .white),
+        background: .texture(.rinkLines(blue: Color(hex: "1F4FA8").opacity(0.16), red: Color(hex: "D0202E").opacity(0.16), lineWidth: 3)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "Barlow", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "SairaCondensed", weights: [500, 600, 700], fallback: .default),
+        chipRadius: ThemeShape.pill, fieldRadius: 14,
+        button: ThemeButton(ink: .white, radius: 14, textCase: .uppercase),
+        motion: ThemeMotion(press: .easeOut(duration: 0.15), pressQuick: .easeOut(duration: 0.12),
+                            appear: .easeOut(duration: 0.35), appearOffset: CGSize(width: 24, height: 0),
+                            hotAppear: .easeOut(duration: 0.35), hotAppearScale: 1),
+        tags: ThemeTagColors(forceBackground: Color(hex: "C21B28"), forceInk: .white,
+                             hypertrophyBackground: Color(hex: "1F4FA8"), hypertrophyInk: .white),
+        weighs: Color(hex: "C21B28"), holds: Color(hex: "1F4FA8"),
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "43566C"), trackingEm: 0.08),
+        photo: .tint(Color(hex: "BFD4EA"), amount: 0.85))
 }
