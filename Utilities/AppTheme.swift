@@ -25,10 +25,12 @@ enum AppThemeOption: String, CaseIterable {
     case aurora        = "aurora"
     case brutalist     = "brutalist"
     case liquidGlass   = "liquidGlass"
+    case noir = "noir"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
+        case .noir: return .dark
         default:             return nil
         }
     }
@@ -56,6 +58,7 @@ enum AppThemeOption: String, CaseIterable {
         case .aurora:        return "Aurora"
         case .brutalist:     return "Brutalist"
         case .liquidGlass:   return "Liquid Glass"
+        case .noir: return "Noir"
         }
     }
 
@@ -82,6 +85,7 @@ enum AppThemeOption: String, CaseIterable {
         case .aurora:        return Color(hex: "2EE6A6")
         case .brutalist:     return Color(hex: "FF4D00")
         case .liquidGlass:   return Color(hex: "5B9DFF")
+        case .noir: return Color(hex: "FFFFFF")
         }
     }
 
@@ -109,6 +113,7 @@ enum AppThemeOption: String, CaseIterable {
         case .aurora:        return .aurora
         case .brutalist:     return .brutalist
         case .liquidGlass:   return .liquidGlass
+        case .noir: return .noir
         }
     }
 
@@ -484,6 +489,7 @@ extension AppThemeOption {
         case .titanium, .oledBlack, .blood, .carbonFiber, .copperNoir, .electric, .matrix,
              .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .brutalist, .liquidGlass:
             return .standard
+        case .noir: return .noir
         }
     }
 
@@ -1644,6 +1650,7 @@ final class AppTheme: ObservableObject {
         case .aurora:        return .aurora
         case .brutalist:     return .brutalist
         case .liquidGlass:   return .liquidGlass
+        case .noir: return .noir
         }
     }
 
@@ -1722,4 +1729,70 @@ final class AppTheme: ObservableObject {
     func accentGradient(startPoint: UnitPoint = .leading, endPoint: UnitPoint = .trailing) -> LinearGradient {
         LinearGradient(colors: colors.accentGradientColors, startPoint: startPoint, endPoint: endPoint)
     }
+}
+
+// MARK: - Les 8 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
+// Jetons de la spec → champs : card → surfaceCard ; text → textPrimary / onBackground / onSurface ;
+// text2 → textSecondary ET textMuted (≥ 4,5:1, ThemeContrastTests) ; piste → surfaceInset ;
+// segment → surfaceElevated ; icône → accentMuted ; warn → danger / warning / « ce qui pèse » ;
+// good → success / « ce qui tient » ; accent → info. Ajustements de contraste : commentaires « contraste ».
+
+extension AppThemeColors {
+    static func spec(bg: Color, card: Color, border: Color, borderWidth: CGFloat = 1, radius: CGFloat,
+                     text: Color, text2: Color, accent: Color, ink: Color, warn: Color, good: Color,
+                     track: Color, segment: Color, icon: Color, separator: Color,
+                     shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
+                     heroSize: CGFloat = 36) -> AppThemeColors {
+        AppThemeColors(
+            accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink,
+            selectedControlBackground: accent, selectedControlForeground: ink,
+            background: bg, surfaceCard: card, surfaceElevated: segment, surfaceInset: track,
+            textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2,
+            separator: separator, separatorSubtle: separator, separatorStrong: separator,
+            danger: warn, success: good, warning: warn, info: accent,
+            cardCornerRadius: radius, cardBorderWidth: borderWidth, cardBorderColor: border,
+            cardShadowColor: shadow?.color ?? .clear, cardShadowRadius: shadow?.radius ?? 0,
+            cardShadowOffset: shadow?.offset ?? .zero, cardGlowColor: .clear, cardGlowRadius: 0,
+            chartPalette: [accent, good, warn, text2, track],
+            accentGradientColors: [accent, accent], identityLayer: .none,
+            heroFontDesign: .default, titleFontDesign: .default, displayWeight: .bold,
+            cardAccentFillOpacity: 0, cardAccentStrokeOpacity: 0,
+            cardStyle: shadow == nil ? .flat : .raised, accentDistribution: .pervasive,
+            heroNumberSize: heroSize, sectionTitleTracking: 0, sectionTitleUppercased: true)
+    }
+}
+
+extension ThemeStatusColors {
+    /// Statuts d'un thème de la spec : vert / cyan = good ; orange / jaune / rouge = warn ; bleu = accent
+    /// (lisible sur carte) ; violet = text2. Tendances : + good, = text2, − warn.
+    static func spec(text: Color, text2: Color, accent: Color, warn: Color, good: Color, onGood: Color,
+                     accentOnSurface: Color? = nil) -> ThemeStatusColors {
+        ThemeStatusColors(green: good, orange: warn, blue: accentOnSurface ?? accent, purple: text2, yellow: warn,
+                          cyan: good, red: warn, trendPositive: good, trendNeutral: text2, trendNegative: warn,
+                          accentOnSurface: accentOnSurface, moonlight: text, onSuccess: onGood)
+    }
+}
+
+// 01 Noir
+extension AppThemeColors {
+    static let noir: AppThemeColors = .spec(bg: Color(hex: "000000"), card: Color(hex: "0E0E0E"), border: Color(hex: "2A2A2A"), radius: 4,
+        text: .white, text2: Color(hex: "A3A3A3"), accent: .white, ink: .black, warn: Color(hex: "D4D4D4"), good: .white,
+        track: Color(hex: "262626"), segment: Color(hex: "161616"), icon: Color(hex: "1E1E1E"), separator: Color(hex: "222222"))
+}
+extension ThemeIdentity {
+    static let noir = ThemeIdentity(
+        status: .spec(text: .white, text2: Color(hex: "A3A3A3"), accent: .white, warn: Color(hex: "D4D4D4"), good: .white, onGood: .black),
+        background: .solid, ambientHalos: false,
+        bodyFont: .custom(family: "Inter", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "InterTight", weights: [800], fallback: .default),
+        chipRadius: 3, fieldRadius: 4,
+        button: ThemeButton(radius: 4),
+        motion: ThemeMotion(press: .easeOut(duration: 0.12), pressQuick: .easeOut(duration: 0.12),
+                            appear: .easeOut(duration: 0.12), appearOffset: .zero,
+                            hotAppear: .easeOut(duration: 0.12), hotAppearScale: 1),
+        tags: ThemeTagColors(forceBackground: .white, forceInk: .black,
+                             hypertrophyBackground: Color(hex: "3A3A3A"), hypertrophyInk: .white),
+        weighs: Color(hex: "D4D4D4"), holds: .white,
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "A3A3A3"), trackingEm: 0.12),
+        photo: .monochrome(contrast: 1.4))
 }

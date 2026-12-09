@@ -9,6 +9,9 @@ import SwiftUI
 @MainActor
 final class ThemeIdentityTests: XCTestCase {
 
+    /// Les 21 thèmes d'avant THEMES_SPEC (oracle du rendu d'avant le lot A) ; les 8 nouveaux suivent.
+    static let legacy = Array(AppThemeOption.allCases.prefix(21))
+
     private enum LegacyOracle {
         static func surgical(_ o: AppThemeOption) -> Bool { o.colors.accentDistribution == .surgical }
         static func accent(_ o: AppThemeOption) -> Color {
@@ -91,7 +94,7 @@ final class ThemeIdentityTests: XCTestCase {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
         typealias O = LegacyOracle
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             let checks: [(String, Color, Color)] = [
                 ("accent", Color.forge, O.accent(t)),
@@ -128,7 +131,7 @@ final class ThemeIdentityTests: XCTestCase {
 
     /// A2 : fond, halos, matière = rendu d'avant le lot A (AuroraGradientLayer, `!= .electricLight`, fill surfaceCard).
     func testBackgroundHalosAndMaterialMatchLegacyRendering() {
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             let id = t.identity
             XCTAssertEqual(id.ambientHalos, t != .electricLight, "\(t.rawValue).ambientHalos")
             XCTAssertNil(id.material, "\(t.rawValue).material")
@@ -185,7 +188,7 @@ final class ThemeIdentityTests: XCTestCase {
     func testBodyFontsMatchLegacySystemFontsForEveryTheme() {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             XCTAssertEqual(Font.appHeadline, Font.system(size: 17, weight: .semibold, design: .default), t.rawValue)
             XCTAssertEqual(Font.appBody, Font.system(size: 15, weight: .regular, design: .default), t.rawValue)
@@ -228,7 +231,7 @@ final class ThemeIdentityTests: XCTestCase {
     func testTitleFontsMatchLegacyForEveryTheme() {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             let th = AppTheme.shared
             XCTAssertNil(th.identity.titleFont, t.rawValue)
@@ -243,7 +246,7 @@ final class ThemeIdentityTests: XCTestCase {
     func testShapesAndButtonMatchLegacyForEveryTheme() {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             let id = AppTheme.shared.identity
             XCTAssertNil(id.cardFill, t.rawValue)
@@ -331,7 +334,7 @@ final class ThemeIdentityTests: XCTestCase {
     func testMotionMatchesLegacyForEveryTheme() {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             let m = AppTheme.shared.identity.motion
             XCTAssertEqual(m.pressAnimation(m.press, reduceMotion: false), .spring(response: 0.3, dampingFraction: 0.7), t.rawValue)
@@ -377,7 +380,7 @@ final class ThemeIdentityTests: XCTestCase {
     func testSpecTokensDefaultToLegacy() {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.selectedTheme = saved }
-        for t in AppThemeOption.allCases {
+        for t in Self.legacy {
             AppTheme.shared.selectedTheme = t
             let id = AppTheme.shared.identity
             XCTAssertNil(id.tags, t.rawValue); XCTAssertNil(id.weighs, t.rawValue); XCTAssertNil(id.holds, t.rawValue)
