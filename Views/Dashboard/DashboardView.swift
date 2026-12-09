@@ -14,6 +14,7 @@ enum DashboardAccentRadiance {
 struct DashboardView: View {
     @StateObject private var vm = DashboardViewModel()
     @State private var showReadinessIndicator = false
+    @State private var showPlanSeance = false
     private var appTheme = AppTheme.shared
     @ObservedObject var api = APIService.shared
     @ObservedObject private var loadingState = APILoadingState.shared
@@ -236,7 +237,7 @@ struct DashboardView: View {
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                        .glassCard(cornerRadius: 14)
+                        .glassCard()
                         .opacity(0.6)
                     }
                 }
@@ -416,18 +417,10 @@ struct DashboardView: View {
                             Text("Connexion lente. Attends ou relance.")
                             .font(.appLabel).fontWeight(.regular)
                             .foregroundColor(.gray)
-                            Button {
+                            PrimaryButton(title: "Relancer", size: .small) {
                                 APILoadingState.shared.isLoading = false
                                 Task { await vm.loadAll() }
-                            } label: {
-                                Text("Relancer")
-                                .font(.appLabel).fontWeight(.semibold)
-                                .foregroundColor(Color.onAccent)
-                                .padding(.horizontal, 20).padding(.vertical, 9)
-                                .background(Color.forge)
-                                .cornerRadius(18)
                             }
-                            .buttonStyle(SpringButtonStyle())
                         }
                         .padding(.top, 8)
                     }
@@ -446,15 +439,12 @@ struct DashboardView: View {
                     : "Planning enregistré · vérification nécessaire")
                     .font(.appCaption).foregroundColor(.appTextSecondary)
                     if plan.morning(on: DisplayClock.now) != "Repos" {
-                        if let onOpenSession {
-                            Button("Ouvrir ma séance", action: onOpenSession)
-                            .buttonStyle(.borderedProminent).tint(.forge).frame(minHeight: 44)
-                            .disabled(!api.dashboardPlanIsCurrent(on: DisplayClock.now))
-                        } else {
-                            NavigationLink("Ouvrir ma séance") { SeanceView() }
-                            .frame(minHeight: 44)
-                            .disabled(!api.dashboardPlanIsCurrent(on: DisplayClock.now))
+                        // Bouton principal du thème ; sans onOpenSession (Mac) : navigation locale.
+                        PrimaryButton(title: "Ouvrir ma séance", icon: "play.fill", size: .medium,
+                                      isDisabled: !api.dashboardPlanIsCurrent(on: DisplayClock.now)) {
+                            if let onOpenSession { onOpenSession() } else { showPlanSeance = true }
                         }
+                        .navigationDestination(isPresented: $showPlanSeance) { SeanceView() }
                     }
                     Button("Réessayer") { Task { await vm.loadAll() } }
                     .frame(minHeight: 44)
@@ -473,16 +463,9 @@ struct DashboardView: View {
                             AppState.shared.pendingDeepLink = "programme"
                         }
                     }
-                    Button {
+                    PrimaryButton(title: "Réessayer", size: .small) {
                         Task { await api.fetchDashboard() }
-                    } label: {
-                        Text("Réessayer")
-                        .font(.appBody).fontWeight(.semibold)
-                        .foregroundColor(Color.onAccent)
-                        .padding(.horizontal, 28).padding(.vertical, 12)
-                        .background(Color.forge).cornerRadius(22)
                     }
-                    .buttonStyle(SpringButtonStyle())
                 }
                 .padding()
             }
@@ -583,8 +566,8 @@ struct DashboardView: View {
                     .foregroundColor(.appOnSurface)
                     .padding(.horizontal, 16).padding(.vertical, 9)
                     .background(Color.appCard.opacity(0.96))
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.appSeparator, lineWidth: 0.5))
-                    .cornerRadius(20)
+                    .overlay(RoundedRectangle(cornerRadius: .appPillRadius).stroke(Color.appSeparator, lineWidth: 0.5))
+                    .cornerRadius(.appPillRadius)
                     .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
                     .padding(.top, 12)
                     .transition(reduceWarRoomMotion ? .opacity : .move(edge: .top).combined(with: .opacity))

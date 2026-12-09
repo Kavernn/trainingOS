@@ -40,7 +40,7 @@ struct CoachInsightCard: View {
         }()
         HStack(alignment: .top, spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: .appFieldRadius)
                     .fill(accentColor.opacity(0.14))
                     .frame(width: 42, height: 42)
                 Image(systemName: alertIcon)
@@ -73,10 +73,10 @@ struct CoachInsightCard: View {
         .padding(16)
         .background(accentColor.opacity(0.05))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(accentColor.opacity(0.22), lineWidth: 1)
         )
-        .glassCard(cornerRadius: 16)
+        .glassCard()
     }
 
     // Carte d'information, sans action : la destination d'origine (onglet Intelligence)
@@ -85,7 +85,7 @@ struct CoachInsightCard: View {
     private func coachContent(_ brief: MorningBriefData) -> some View {
         HStack(alignment: .top, spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: .appFieldRadius)
                     .fill(Color.forge.opacity(0.14))
                     .frame(width: 42, height: 42)
                 Image(systemName: "brain.head.profile")
@@ -111,10 +111,10 @@ struct CoachInsightCard: View {
         .padding(16)
         .background(Color.forge.opacity(0.05))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(Color.forge.opacity(0.20), lineWidth: 1)
         )
-        .cornerRadius(16)
-        .glassCard(cornerRadius: 16)
+        .cornerRadius(.appCardRadius)
+        .glassCard()
     }
 }

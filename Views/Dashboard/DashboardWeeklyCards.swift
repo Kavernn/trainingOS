@@ -90,7 +90,7 @@ struct WeeklyReportView: View {
                         }
                         .padding(14)
                         .glassCard(color: scoreColor, intensity: 0.06)
-                        .cornerRadius(14)
+                        .cornerRadius(.appCardRadius)
                     }
 
                     if let top = report.topExercise {
@@ -104,7 +104,7 @@ struct WeeklyReportView: View {
                         }
                         .padding(14)
                         .glassCard(color: .statusYellow, intensity: 0.07)
-                        .cornerRadius(14)
+                        .cornerRadius(.appCardRadius)
                     }
 
                     // PRs list
@@ -122,7 +122,7 @@ struct WeeklyReportView: View {
                         }
                         .padding(14)
                         .glassCard(color: .statusYellow, intensity: 0.05)
-                        .cornerRadius(14)
+                        .cornerRadius(.appCardRadius)
                     }
 
                     // Focus next week
@@ -142,7 +142,7 @@ struct WeeklyReportView: View {
                         }
                         .padding(14)
                         .glassCard(color: .statusPurple, intensity: 0.05)
-                        .cornerRadius(14)
+                        .cornerRadius(.appCardRadius)
                     }
 
                     ShareLink(item: shareText) {
@@ -152,7 +152,7 @@ struct WeeklyReportView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(Color.statusPurple.opacity(0.7))
-                            .cornerRadius(14)
+                            .cornerRadius(.appCardRadius)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -182,7 +182,7 @@ struct WeeklyKPI: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .glassCard(color: color, intensity: 0.05)
-        .cornerRadius(14)
+        .cornerRadius(.appCardRadius)
     }
 }
 

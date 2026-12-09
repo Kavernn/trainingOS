@@ -79,7 +79,7 @@ extension CGFloat {
     static let appPagePadding:    CGFloat = 16   // padding horizontal des pages
     static let appSectionSpacing: CGFloat = 24   // entre grandes sections
     static let appCardSpacing:    CGFloat = 12   // entre cartes d'une même section
-    static let appCardRadius:     CGFloat = 14   // cartes racine
+    static var appCardRadius:     CGFloat { AppTheme.shared.cardCornerRadius }  // cartes racine (thème : Terminal/Ring 0, Noir 4…)
     static let appCardInsetH:     CGFloat = 16   // padding H interne carte
     static let appCardInsetV:     CGFloat = 14   // padding V interne carte
     static let appHairline:       CGFloat = 0.5  // dividers subtils

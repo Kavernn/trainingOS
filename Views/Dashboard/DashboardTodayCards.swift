@@ -27,6 +27,7 @@ struct TodayCardView: View {
     // Volet G : SeanceSoirView en .sheet obligatoirement (voir commentaire au head
     // de SeanceSoirView.swift). NavigationLink push cassait les .alert internes.
     @State private var showSeance2Sheet = false
+    @State private var showSeanceView = false
     // Ancré ici (parent stable) et pas dans Seance3BonusStrip : le body du strip
     // bascule sur EmptyView quand bonusCompleted flippe post-log → démonterait le
     // sheet host avant le récap. Même chaîne que le bug soir (fix b9ae7c0).
@@ -224,20 +225,8 @@ struct TodayCardView: View {
                     .padding(.top, 8)
 
                     // Sheet obligatoire (Volet G) — voir SeanceSoirView.swift head.
-                    Button { showSeance2Sheet = true } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "play.fill")
-                            Text(seance2Label)
-                                .font(.appBody.weight(.bold))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(AppTheme.shared.accentGradient(startPoint: .leading, endPoint: .trailing))
-                        .foregroundColor(Color.onAccent)
-                        .cornerRadius(14)
-                        .shadow(color: Color.forge.opacity(0.30), radius: 12, y: 5)
-                    }
-                    .buttonStyle(SpringButtonStyle())
+                    // Bouton principal du thème (fond, rayon, bordure, casse, crochets Terminal).
+                    PrimaryButton(title: seance2Label, icon: "play.fill") { showSeance2Sheet = true }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
                     .padding(.bottom, 16)
@@ -246,40 +235,12 @@ struct TodayCardView: View {
             } else {
                 // Jour de repos → pas de CTA principal ici, Seance3BonusStrip (fin VStack) suffit.
                 if plannedMorning != "Repos" || hasPartialLogs {
-                    Group {
-                        if let onOpenSession {
-                            // Build 3c : ouvre directement la séance (la fiche readiness
-                            // s'ouvre en touchant l'anneau du hero).
-                            Button(action: onOpenSession) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "play.fill")
-                                    Text(presentation.action ?? "Ouvrir ma séance")
-                                        .font(.appBody.weight(.bold))
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(AppTheme.shared.accentGradient(startPoint: .leading, endPoint: .trailing))
-                                .foregroundColor(Color.onAccent)
-                                .cornerRadius(14)
-
-                            }
-                        } else {
-                            NavigationLink(destination: SeanceView()) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "play.fill")
-                                    Text(presentation.action ?? "Ouvrir ma séance")
-                                        .font(.appBody.weight(.bold))
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(AppTheme.shared.accentGradient(startPoint: .leading, endPoint: .trailing))
-                                .foregroundColor(Color.onAccent)
-                                .cornerRadius(14)
-
-                            }
-                        }
+                    // Build 3c : ouvre directement la séance (la fiche readiness s'ouvre en touchant
+                    // l'anneau du hero). Bouton principal du thème ; sans onOpenSession : navigation locale.
+                    PrimaryButton(title: presentation.action ?? "Ouvrir ma séance", icon: "play.fill") {
+                        if let onOpenSession { onOpenSession() } else { showSeanceView = true }
                     }
-                    .buttonStyle(SpringButtonStyle())
+                    .navigationDestination(isPresented: $showSeanceView) { SeanceView() }
                     .padding([.horizontal, .bottom], 16)
                     .padding(.top, 12)
                 }
@@ -392,9 +353,9 @@ private struct TodayExercisePreview: View {
             }
         }
         .background(Color.appSurfaceInset)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: .appFieldRadius)
                 .stroke(Color.appSeparatorSubtle, lineWidth: 1)
         )
     }
@@ -495,7 +456,7 @@ struct TodaySessionRecap: View {
                             .foregroundColor(color)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(color.opacity(0.1))
-                            .cornerRadius(5)
+                            .cornerRadius(.appPillRadius)
                     }
                     if exos.count > 6 {
                         Text("+ \(exos.count - 6) autres")
@@ -520,9 +481,9 @@ struct TodaySessionRecap: View {
         }
         .padding(14)
         .background(Color.appSurfaceInset.opacity(0.72))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(Color.appSeparatorSubtle, lineWidth: 1)
         )
         .padding(.horizontal, 16)
@@ -552,9 +513,9 @@ struct RecapMetric: View {
         .padding(.horizontal, compact ? 9 : 11)
         .padding(.vertical, compact ? 7 : 9)
         .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: .appFieldRadius)
                 .stroke(Color.appSeparatorSubtle, lineWidth: 1)
         )
     }
@@ -631,8 +592,8 @@ struct CriticalAlertCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(Color.appDanger.opacity(0.10))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.appDanger.opacity(0.28), lineWidth: 1))
-        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(Color.appDanger.opacity(0.28), lineWidth: 1))
+        .cornerRadius(.appFieldRadius)
         .offset(x: dragOffset)
         .opacity(cardOpacity)
         .gesture(
@@ -716,8 +677,8 @@ struct Seance3BonusStrip: View {
                 .padding(.vertical, 10)
                 .background(Color.gray.opacity(0.12))
                 .foregroundColor(.gray)
-                .cornerRadius(10)
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.gray.opacity(0.2), lineWidth: 1))
+                .cornerRadius(.appFieldRadius)
+                .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(Color.gray.opacity(0.2), lineWidth: 1))
             }
             .disabled(isCreating)
             .buttonStyle(SpringButtonStyle())

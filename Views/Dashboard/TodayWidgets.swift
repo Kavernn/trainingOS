@@ -38,8 +38,8 @@ private struct ActionChip: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(color.opacity(0.10))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(color.opacity(0.25), lineWidth: 1))
-            .cornerRadius(22)
+            .overlay(RoundedRectangle(cornerRadius: .appPillRadius).stroke(color.opacity(0.25), lineWidth: 1))
+            .cornerRadius(.appPillRadius)
         }
         .buttonStyle(.plain)
     }
@@ -77,10 +77,10 @@ struct QuoteCard: View {
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .background(Color.statusPurple.opacity(0.035))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(Color.statusPurple.opacity(0.14), lineWidth: 1)
         )
-        .glassCard(cornerRadius: 14)
+        .glassCard()
     }
 }
 

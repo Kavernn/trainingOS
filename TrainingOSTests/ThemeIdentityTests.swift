@@ -201,6 +201,21 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(back, ring, "retour au thème de départ : même rendu")
     }
 
+    /// Formes : jetons de rayon au thème (cartes, blocs imbriqués, puces) — Terminal et Ring à 0, Noir 4, Forge 6.
+    func testRadiusTokensFollowTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(saved) }
+        let expected: [AppThemeOption: CGFloat] = [.noir: 4, .ring: 0, .forge: 6, .verre: 22, .terminal: 0,
+                                                   .arcade: 14, .expedition: 10, .patinoire: 18]
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.applyTheme(t)
+            XCTAssertEqual(CGFloat.appCardRadius, expected[t], t.rawValue)
+            XCTAssertEqual(CGFloat.appFieldRadius, t.identity.fieldRadius, t.rawValue)
+        }
+        XCTAssertEqual(ThemeButton.standard.displayTitle("Ouvrir ma séance"), "Ouvrir ma séance")
+        XCTAssertEqual(AppThemeOption.terminal.identity.button.displayTitle("Ouvrir ma séance"), "[ ouvrir ma séance ]")
+    }
+
     /// Barres de navigation : police des titres du thème (embarquée), interlettrage Noir, casse par la chaîne.
     func testNavigationBarTitlesFollowTheme() throws {
         let saved = AppTheme.shared.selectedTheme

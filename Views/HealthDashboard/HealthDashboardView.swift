@@ -203,7 +203,7 @@ struct HealthDashboardView: View {
             .foregroundColor(Color.appOnSurface.opacity(0.7))
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(Color.appSurfaceInset)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1079,14 +1079,14 @@ private struct HealthTabPicker: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(selected ? Color.selectedControlBackground : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
                         .padding(3)
                 }
                 .buttonStyle(.plain)
             }
         }
         .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
     }
 }
 
@@ -1149,7 +1149,7 @@ private struct HKSyncHeader: View {
                 }
                 .padding(10)
                 .background(Color.appDanger.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
             }
         }
     }
@@ -1218,7 +1218,7 @@ private struct JournalTile: View {
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
         .padding(12)
         .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([tile.name, tile.valueText, tile.deltaText ?? tile.reasonText].compactMap { $0 }.joined(separator: ", "))

@@ -52,7 +52,7 @@ struct InfoSheetView: View {
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Color.appCard)
-                            .cornerRadius(12)
+                            .cornerRadius(.appFieldRadius)
                         }
                     }
                     .padding(16)

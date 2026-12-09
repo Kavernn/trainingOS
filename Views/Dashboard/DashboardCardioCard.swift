@@ -29,7 +29,7 @@ struct DashboardCardioCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: .appFieldRadius)
                         .fill(accentColor.opacity(0.14))
                         .frame(width: 38, height: 38)
                     Image(systemName: icon)
@@ -77,9 +77,9 @@ struct DashboardCardioCard: View {
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .background(accentColor.opacity(0.04))
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(accentColor.opacity(0.16), lineWidth: 1)
         )
-        .glassCard(cornerRadius: 14)
+        .glassCard()
     }
 }

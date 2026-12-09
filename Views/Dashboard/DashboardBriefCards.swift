@@ -115,7 +115,7 @@ struct MomentumStripView: View {
             }
         }
         .glassCard(color: .statusCyan, intensity: 0.04)
-        .cornerRadius(14)
+        .cornerRadius(.appCardRadius)
     }
 }
 
@@ -186,10 +186,10 @@ struct LessonOfDayCard: View {
                 .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
                 .background(Color.statusPurple.opacity(0.04))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14)
+                    RoundedRectangle(cornerRadius: .appCardRadius)
                         .stroke(Color.statusPurple.opacity(0.16), lineWidth: 1)
                 )
-                .glassCard(cornerRadius: 14)
+                .glassCard()
             }
             .buttonStyle(ScaleButtonStyle())
         } else if refreshFailed {
@@ -211,7 +211,7 @@ struct LessonOfDayCard: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                .glassCard(cornerRadius: 14)
+                .glassCard()
                 .opacity(0.75)
             }
             .buttonStyle(ScaleButtonStyle())

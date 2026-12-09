@@ -244,7 +244,7 @@ struct CatalogueView: View {
         }
         .padding(12)
         .background(Color.appCard)
-        .cornerRadius(12)
+        .cornerRadius(.appFieldRadius)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
     }
@@ -362,8 +362,8 @@ struct CatalogueView: View {
                         .foregroundColor(Color.forge)
                         .padding(.horizontal, 20).padding(.vertical, 10)
                         .background(Color.forge.opacity(0.12))
-                        .cornerRadius(12)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.forge.opacity(0.25), lineWidth: 1))
+                        .cornerRadius(.appFieldRadius)
+                        .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(Color.forge.opacity(0.25), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -518,7 +518,7 @@ struct CatalogueRow: View {
                 .font(.appBody)
                 .foregroundColor(Color.forge)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.forge.opacity(0.12)))
+                .background(RoundedRectangle(cornerRadius: .appPillRadius).fill(Color.forge.opacity(0.12)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -565,14 +565,14 @@ private struct CatalogueSkeletonView: View {
         VStack(spacing: 0) {
             ForEach(0..<12, id: \.self) { i in
                 HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: .appPillRadius)
                         .fill(Color.appSurfaceInset)
                         .frame(width: 32, height: 32)
                     VStack(alignment: .leading, spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: .appPillRadius)
                             .fill(Color.appSurfaceInset)
                             .frame(width: CGFloat([140, 110, 160, 90, 130][i % 5]), height: 12)
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: .appPillRadius)
                             .fill(Color.appSurfaceInset)
                             .frame(width: CGFloat([80, 60, 100, 70, 90][i % 5]), height: 9)
                     }
@@ -773,7 +773,7 @@ private struct CatalogueCardContent: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.appCard)
-        .cornerRadius(12)
+        .cornerRadius(.appFieldRadius)
     }
 
     private func attributesSection(_ c: ExerciseCardResponse) -> some View {
@@ -1582,7 +1582,7 @@ struct ClassificationGapsSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
                     .background(Color.forge)
-                    .cornerRadius(8)
+                    .cornerRadius(.appPillRadius)
                 }
                 .buttonStyle(.plain)
                 .disabled(applyingName != nil || queuedApplies.contains(gap.name))
@@ -1597,7 +1597,7 @@ struct ClassificationGapsSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background(Color.appSurfaceInset)
-                        .cornerRadius(8)
+                        .cornerRadius(.appPillRadius)
                 }
                 .buttonStyle(.plain)
                 .disabled(applyingName != nil)

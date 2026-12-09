@@ -69,10 +69,10 @@ struct WarRoomStripView: View {
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .overlay(
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(statusAccent.opacity(0.18), lineWidth: 1)
         )
-        .glassCard(cornerRadius: 14)
+        .glassCard()
     }
 
     private var resultButton: some View {
@@ -87,9 +87,9 @@ struct WarRoomStripView: View {
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 9)
+                RoundedRectangle(cornerRadius: .appFieldRadius)
                     .fill(Color.appSurfaceInset)
-                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(
+                    .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(
                         hasResult ? Color.appSeparatorSubtle : Color.appSuccess.opacity(0.45),
                         lineWidth: 0.5
                     ))
@@ -111,9 +111,9 @@ struct WarRoomStripView: View {
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 9)
+                RoundedRectangle(cornerRadius: .appFieldRadius)
                     .fill(Color.appSurfaceInset)
-                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(
+                    .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(
                         hasTemptation ? Color.appSeparatorSubtle : Color.appDanger.opacity(0.5),
                         lineWidth: 0.5
                     ))

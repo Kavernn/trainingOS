@@ -48,7 +48,7 @@ struct EducationalCapsuleCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.appCard)
-            .cornerRadius(14)
+            .cornerRadius(.appCardRadius)
         }
         .buttonStyle(ScaleButtonStyle())
     }

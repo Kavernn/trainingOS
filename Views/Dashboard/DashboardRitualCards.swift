@@ -38,7 +38,7 @@ struct QuickWarRoomTriggerSheet: View {
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 9)
                                         .background(selectedContext == ctx ? Color.appDanger : Color.appSurfaceInset)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -78,7 +78,7 @@ struct QuickWarRoomTriggerSheet: View {
                     }
                     .padding(14)
                     .background(Color.appSurfaceInset)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
 
                     Spacer()
 
@@ -145,7 +145,7 @@ struct QuickWarRoomTriggerSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
                         .background(Color.appDanger)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
                     }
                     .buttonStyle(.plain)
                     .disabled(isSaving || saved)
@@ -268,10 +268,10 @@ struct QuickBattleSheet: View {
             .padding(.vertical, 22)
             .background(color.opacity(0.08))
             .overlay(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: .appCardRadius)
                     .stroke(color.opacity(0.3), lineWidth: 1)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
         }
         .buttonStyle(.plain)
         .disabled(isSaving || saved || queued)
@@ -341,9 +341,9 @@ struct MorningMoodPromptCard: View {
             }
             .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(cornerRadius: 14)
+            .glassCard()
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: .appCardRadius)
                     .stroke(Color.statusYellow.opacity(0.18), lineWidth: 1)
             )
         }
@@ -405,9 +405,9 @@ struct EveningSleepCard: View {
             }
             .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(cornerRadius: 14)
+            .glassCard()
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: .appCardRadius)
                     .stroke(Color.statusPurple.opacity(0.18), lineWidth: 1)
             )
         }
@@ -511,7 +511,7 @@ struct EveningSleepSheet: View {
                     .font(.appCaption)
                     .padding(8)
                     .background(Color.appCard)
-                    .cornerRadius(8)
+                    .cornerRadius(.appPillRadius)
                     .submitLabel(.done)
                     .onSubmit { addReminder() }
                 Button { addReminder() } label: {

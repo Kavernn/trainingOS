@@ -31,7 +31,7 @@ struct DashboardSkeletonView: View {
                 }
                 .padding(16)
                 .background(Color.appSurfaceInset)
-                .cornerRadius(16)
+                .cornerRadius(.appCardRadius)
 
                 HStack(spacing: 8) {
                     ForEach(0..<3, id: \.self) { _ in
@@ -41,7 +41,7 @@ struct DashboardSkeletonView: View {
                         }
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         .background(Color.appSurfaceInset)
-                        .cornerRadius(20)
+                        .cornerRadius(.appPillRadius)
                     }
                     Spacer(minLength: 0)
                 }
@@ -249,6 +249,6 @@ private struct DailyStatusRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .glassCard(cornerRadius: 14)
+        .glassCard()
     }
 }
