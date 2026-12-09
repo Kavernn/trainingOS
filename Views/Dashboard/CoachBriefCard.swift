@@ -10,7 +10,7 @@ struct CoachInsightCard: View {
 
     private var contextLabel: String {
         if sessionCompletedToday { return "Coach · Post-séance" }
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Calendar.current.component(.hour, from: DisplayClock.now)
         if hour >= 5  && hour < 11 { return "Coach · Ce matin" }
         if hour >= 14 && hour < 18 { return "Coach · Pré-séance" }
         if hour >= 19              { return "Coach · Ce soir" }

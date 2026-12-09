@@ -9,6 +9,12 @@ import SwiftUI
 /// Aucune écriture : toute requête non-GET fait échouer le test.
 /// Ne tourne que si THEME_GALLERY_DIR est défini (xcodebuild : TEST_RUNNER_THEME_GALLERY_DIR=…).
 private enum ThemeGalleryNetwork {
+    /// Instant affiché par la galerie (DisplayClock) et date des fixtures Santé.
+    nonisolated static let frozenNow: Date = {
+        var c = DateComponents(year: 2026, month: 12, day: 8, hour: 9, minute: 41)
+        c.timeZone = Calendar.mtl.timeZone
+        return Calendar.mtl.date(from: c)!
+    }()
     nonisolated(unsafe) static var nonGET: [String] = []
     nonisolated(unsafe) static var served: Set<String> = []
     static func reply(_ request: URLRequest) -> (status: Int, body: Data) {
@@ -17,7 +23,7 @@ private enum ThemeGalleryNetwork {
         let body: String
         switch path {
         case "/api/health/today":
-            let today = DateFormatter.isoDate.string(from: .now)
+            let today = DateFormatter.isoDate.string(from: ThemeGalleryNetwork.frozenNow)
             body = ThemeGalleryFixtures.health.replacingOccurrences(of: "\"date\":\"2026-12-06\"", with: "\"date\":\"\(today)\"")
         case "/api/recovery_data": body = #"{"recovery_log":[]}"#
         case "/api/catalogue": body = ThemeGalleryFixtures.catalogue
@@ -57,9 +63,9 @@ final class ThemeGalleryTests: XCTestCase {
         defer { AppTheme.shared.applyTheme(oldTheme) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
 
-        // Galerie déterministe : heure affichée figée (« Mis à jour à 9 h 41 », aujourd'hui pour ne pas
-        // basculer en « hors ligne ») ; animations coupées par transaction (fond animé rendu à sa phase finale).
-        DisplayClock.fixed = Calendar.mtl.date(bySettingHour: 9, minute: 41, second: 0, of: .now)
+        // Galerie déterministe : date et heure affichées figées (mardi 8 déc. 2026, 9 h 41, Montréal), quel que
+        // soit le jour réel du lancement ; animations coupées par transaction (fond animé à sa phase finale).
+        DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
         defer { DisplayClock.fixed = nil }
 
         var written = 0

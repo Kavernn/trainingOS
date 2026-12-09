@@ -55,7 +55,7 @@ struct DashboardView: View {
     }
 
     /// Build 13 : entrées de l'ordre de page (hors view builder : type-checker).
-    private func dashboardSections(_ dash: DashboardData, now: Date = Date()) -> (sections: [DashboardSection], isEve: Bool) {
+    private func dashboardSections(_ dash: DashboardData, now: Date = DisplayClock.now) -> (sections: [DashboardSection], isEve: Bool) {
         let hour = Calendar.current.component(.hour, from: now)
         let plan = api.dashboardPlan
         let amPlanned = plan.map { $0.morning(on: now) != "Repos" } ?? false
@@ -67,7 +67,7 @@ struct DashboardView: View {
     }
 
     private var isMorningMoodPrompt: Bool {
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Calendar.current.component(.hour, from: DisplayClock.now)
         return hour >= 6 && hour < 14 && vm.moodDue?.isDue == true
     }
 
@@ -114,7 +114,7 @@ struct DashboardView: View {
                 TodayCardView(
                     dash: dash,
                     plan: plan,
-                    plannedDate: DateFormatter.isoDate.date(from: dash.todayDate) ?? Date(),
+                    plannedDate: DateFormatter.isoDate.date(from: dash.todayDate) ?? DisplayClock.now,
                     showGreatDayBadge: Self.showsGreatDayBadge(recommendation: vm.morningBrief?.recommendation,
                                                                fatigueLevel: vm.deload?.fatigueLevel,
                                                                sessionLoggedToday: dash.sessions[todayStr] != nil),
@@ -399,7 +399,7 @@ struct DashboardView: View {
                 DashboardBrandingBar(
                     profile: api.dashboard?.profile,
                     dash: api.dashboard,
-                    plannedSession: api.dashboardPlan?.morning(on: Date()) ?? "Planning indisponible"
+                    plannedSession: api.dashboardPlan?.morning(on: DisplayClock.now) ?? "Planning indisponible"
                 )
             }
             .padding(.horizontal, 16)
@@ -437,23 +437,23 @@ struct DashboardView: View {
             } else if let plan = api.dashboardPlan {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("MAINTENANT").font(.appHeadline)
-                    Text(plan.morning(on: Date())).font(.appTitle)
-                    if let evening = plan.evening(on: Date()) {
+                    Text(plan.morning(on: DisplayClock.now)).font(.appTitle)
+                    if let evening = plan.evening(on: DisplayClock.now) {
                         Text("Soir · \(evening)").font(.appBody)
                     }
-                    Text(api.dashboardPlanIsCurrent(on: Date())
+                    Text(api.dashboardPlanIsCurrent(on: DisplayClock.now)
                     ? (loadingState.isLoading || loadingState.isRefreshing ? "Planning vérifié. Chargement du suivi…" : "Planning vérifié. Suivi indisponible.")
                     : "Planning enregistré · vérification nécessaire")
                     .font(.appCaption).foregroundColor(.appTextSecondary)
-                    if plan.morning(on: Date()) != "Repos" {
+                    if plan.morning(on: DisplayClock.now) != "Repos" {
                         if let onOpenSession {
                             Button("Ouvrir ma séance", action: onOpenSession)
                             .buttonStyle(.borderedProminent).tint(.forge).frame(minHeight: 44)
-                            .disabled(!api.dashboardPlanIsCurrent(on: Date()))
+                            .disabled(!api.dashboardPlanIsCurrent(on: DisplayClock.now))
                         } else {
                             NavigationLink("Ouvrir ma séance") { SeanceView() }
                             .frame(minHeight: 44)
-                            .disabled(!api.dashboardPlanIsCurrent(on: Date()))
+                            .disabled(!api.dashboardPlanIsCurrent(on: DisplayClock.now))
                         }
                     }
                     Button("Réessayer") { Task { await vm.loadAll() } }
@@ -546,13 +546,13 @@ struct DashboardView: View {
         // Ma journée : rechargé à chaque plan publié (fetch, changement de planning, nouveau jour).
         // receive(on:) : @Published émet en willSet ; on relit le plan une fois affecté.
         .onReceive(api.$dashboardPlan.receive(on: DispatchQueue.main)) { _ in
-            vm.refreshDayComposerCandidate(plan: api.dashboardPlan, planIsCurrent: api.dashboardPlanIsCurrent(on: Date()))
+            vm.refreshDayComposerCandidate(plan: api.dashboardPlan, planIsCurrent: api.dashboardPlanIsCurrent(on: DisplayClock.now))
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeProgrammePlanningDidChange)) { _ in
             vm.invalidateDayComposerCandidate()
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            vm.refreshDayComposerCandidate(plan: api.dashboardPlan, planIsCurrent: api.dashboardPlanIsCurrent(on: Date()))
+            vm.refreshDayComposerCandidate(plan: api.dashboardPlan, planIsCurrent: api.dashboardPlanIsCurrent(on: DisplayClock.now))
         }
         .onChange(of: api.dashboardPlan?.programme.active_program_id) { old, new in
             if old != nil, new == nil {
@@ -683,7 +683,7 @@ struct DashboardView: View {
     }
 
     private var dailyAccent: Color {
-        Color.sessionTypeColor(api.dashboardPlan?.morning(on: Date()) ?? "")
+        Color.sessionTypeColor(api.dashboardPlan?.morning(on: DisplayClock.now) ?? "")
     }
 
     private func handleAlertAction(signal: CriticalSignal, dash: DashboardData) {

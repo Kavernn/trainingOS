@@ -95,7 +95,7 @@ struct DailyQuote {
 enum QuoteData {
     static func today() -> DailyQuote {
         let tz = TimeZone.current.secondsFromGMT()
-        let dayIndex = (Int(Date().timeIntervalSince1970) + tz) / 86400
+        let dayIndex = (Int(DisplayClock.now.timeIntervalSince1970) + tz) / 86400
         return allQuotes[((dayIndex % allQuotes.count) + allQuotes.count) % allQuotes.count]
     }
 

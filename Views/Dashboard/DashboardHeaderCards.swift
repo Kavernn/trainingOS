@@ -85,7 +85,7 @@ struct DashboardBrandingBar: View {
         let f = DateFormatter()
         f.locale = Locale(identifier: "fr_CA")
         f.dateFormat = "EEE d MMM"
-        return f.string(from: dash.flatMap { DateFormatter.isoDate.date(from: $0.todayDate) } ?? Date()).capitalized
+        return f.string(from: dash.flatMap { DateFormatter.isoDate.date(from: $0.todayDate) } ?? DisplayClock.now).capitalized
     }
 
     private var isLoggedToday: Bool {

@@ -377,7 +377,7 @@ enum HealthTodayFreshness {
         // Résultat d'un autre jour sans appel en cours (échec) : jamais présenté comme aujourd'hui.
         if !isRefreshing, let offline = OfflineDayLabel.text(savedAt: savedAt) { return offline }
         var line = "Mis à jour à " + hour.string(from: savedAt)
-        if let serverDate, serverDate != DateFormatter.isoDate.string(from: .now), isRefreshing {
+        if let serverDate, serverDate != DateFormatter.isoDate.string(from: DisplayClock.now), isRefreshing {
             line += " · mise à jour en cours"
         } else if !isRefreshing, let openedAt, savedAt < openedAt {
             line += " · pas encore rafraîchi"

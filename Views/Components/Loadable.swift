@@ -60,7 +60,9 @@ struct LoadError: Error, Equatable {
 
 // MARK: - Horloge d'affichage
 
-/// Heure affichée à l'écran (« Mis à jour à », ouverture de l'écran Santé, Bonjour/Bonsoir du Dashboard).
+/// Date et heure qui décident de l'AFFICHAGE : « Mis à jour à », « hors ligne », ouverture de l'écran Santé ;
+/// Dashboard : salutation, sections et moment du jour, séance prévue, citations du jour.
+/// Jamais pour une date de donnée, une clé enregistrée ou un rafraîchissement (restent sur l'heure réelle).
 /// DEBUG : figeable par les tests (galerie de thèmes déterministe) ; Release : toujours `.now`.
 enum DisplayClock {
     #if DEBUG

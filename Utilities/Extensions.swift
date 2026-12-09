@@ -355,7 +355,7 @@ enum OfflineDayLabel {
         return f
     }()
 
-    static func text(savedAt: Date, now: Date = .now) -> String? {
+    static func text(savedAt: Date, now: Date = DisplayClock.now) -> String? {
         let cal = Calendar.mtl
         if cal.isDate(savedAt, inSameDayAs: now) { return nil }
         if let yesterday = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(savedAt, inSameDayAs: yesterday) {
