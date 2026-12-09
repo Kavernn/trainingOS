@@ -126,6 +126,28 @@ final class ThemeIdentityTests: XCTestCase {
         }
     }
 
+    /// A2 : fond, halos, matière = rendu d'avant le lot A (AuroraGradientLayer, `!= .electricLight`, fill surfaceCard).
+    func testBackgroundHalosAndMaterialMatchLegacyRendering() {
+        for t in AppThemeOption.allCases {
+            let id = t.identity
+            XCTAssertEqual(id.ambientHalos, t != .electricLight, "\(t.rawValue).ambientHalos")
+            XCTAssertNil(id.material, "\(t.rawValue).material")
+            switch id.background {
+            case .solid:
+                XCTAssertNotEqual(t, .aurora, "aurora doit garder son fond animé")
+            case .gradient:
+                XCTFail("\(t.rawValue) : aucun thème n'avait de dégradé fixe")
+            case .animated(let base, let overlay, let period):
+                XCTAssertEqual(t, .aurora, "\(t.rawValue) : seul Aurora était animé")
+                XCTAssertEqual(base.colors, [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")])
+                XCTAssertEqual(base.start, .topLeading); XCTAssertEqual(base.end, .bottomTrailing)
+                XCTAssertEqual(overlay.colors, [Color(hex: "0E4D5C"), Color(hex: "2A1B4D"), Color(hex: "0B3D2E")])
+                XCTAssertEqual(overlay.start, .bottomLeading); XCTAssertEqual(overlay.end, .topTrailing)
+                XCTAssertEqual(period, 8)
+            }
+        }
+    }
+
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.
     func testOnSuccessMeetsWCAGOnEveryTheme() {
         let saved = AppTheme.shared.selectedTheme

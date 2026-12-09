@@ -112,7 +112,14 @@ struct GlassCard: ViewModifier {
             ? Color.white.opacity(0.08)
             : theme.cardBorderColor
         return content
-            .background(RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard))
+            .background {
+                // Matière du thème (ThemeIdentity.material) ; nil = remplissage surfaceCard.
+                if let material = theme.identity.material {
+                    RoundedRectangle(cornerRadius: resolvedRadius).fill(material)
+                } else {
+                    RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                }
+            }
             .overlay(RoundedRectangle(cornerRadius: resolvedRadius).stroke(borderCol, lineWidth: borderW))
             .clipShape(RoundedRectangle(cornerRadius: resolvedRadius))
             .shadow(color: glowColor, radius: theme.cardGlowRadius, x: 0, y: 0)
@@ -305,29 +312,30 @@ struct StreakBadge: View {
     }
 }
 
-// MARK: - Aurora Gradient Layer (Aurora theme only)
+// MARK: - Fond de thème (ThemeBackground, AppTheme.swift)
 
-private struct AuroraGradientLayer: View {
+private struct ThemeBackgroundLayer: View {
+    let style: ThemeBackground
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: Double = 0
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            LinearGradient(
-                colors: [Color(hex: "0E4D5C"), Color(hex: "2A1B4D"), Color(hex: "0B3D2E")],
-                startPoint: .bottomLeading,
-                endPoint: .topTrailing
-            )
-            .opacity(phase)
-        }
-        .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.easeInOut(duration: 8).repeatForever(autoreverses: true)) {
-                phase = 1
+        switch style {
+        case .solid:
+            EmptyView()
+        case .gradient(let gradient):
+            gradient.linear.ignoresSafeArea()
+        case .animated(let base, let overlay, let period):
+            ZStack {
+                base.linear
+                overlay.linear.opacity(reduceMotion ? 0 : phase)   // Réduire les animations : base seule, fixe
+            }
+            .ignoresSafeArea()
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true)) {
+                    phase = 1
+                }
             }
         }
     }
@@ -340,11 +348,9 @@ struct AmbientBackground: View {
     var body: some View {
         ZStack {
             Color.appBg
-            if AppTheme.shared.selectedTheme == .aurora {
-                AuroraGradientLayer()
-            }
+            ThemeBackgroundLayer(style: AppTheme.shared.identity.background)
             IdentityLayerView(style: AppTheme.shared.identityLayer)
-            if AppTheme.shared.selectedTheme != .electricLight {
+            if AppTheme.shared.identity.ambientHalos {
                 RadialGradient(
                     colors: [color.opacity(0.15), .clear],
                     center: .topTrailing,

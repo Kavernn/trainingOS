@@ -195,13 +195,42 @@ struct ThemeStatusColors {
         accentOnSurface: nil, moonlight: Color(white: 0.80), onSuccess: .black)
 }
 
+/// Dégradé linéaire (fond de thème).
+struct ThemeGradient {
+    let colors: [Color]
+    let start: UnitPoint
+    let end: UnitPoint
+    var linear: LinearGradient { LinearGradient(colors: colors, startPoint: start, endPoint: end) }
+}
+
+/// Fond d'écran du thème, posé sur `background` par AmbientBackground.
+enum ThemeBackground {
+    case solid                                   // `background` seul
+    case gradient(ThemeGradient)
+    /// `base` fixe + `overlay` dont l'opacité va de 0 à 1 et revient, sur `period` secondes.
+    /// Réduire les animations (iOS) : `base` seul, sans mouvement.
+    case animated(base: ThemeGradient, overlay: ThemeGradient, period: Double)
+}
+
 struct ThemeIdentity {
     /// true : accent et couleurs sémantiques jamais remplacés par du gris, même si
     /// accentDistribution == .surgical (Arctic). Le mode surgical lui-même est inchangé.
     var keepsSemanticColors = false
     var status: ThemeStatusColors = .system
+    var background: ThemeBackground = .solid
+    /// Halos radiaux d'AmbientBackground (couleur d'écran en haut à droite, accent en bas).
+    var ambientHalos = true
+    /// Matière des cartes (glassCard). nil = remplissage `surfaceCard`.
+    var material: Material? = nil
 
     static let standard = ThemeIdentity()
+
+    static let aurora = ThemeIdentity(background: .animated(
+        base: ThemeGradient(colors: [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")],
+                            start: .topLeading, end: .bottomTrailing),
+        overlay: ThemeGradient(colors: [Color(hex: "0E4D5C"), Color(hex: "2A1B4D"), Color(hex: "0B3D2E")],
+                               start: .bottomLeading, end: .topTrailing),
+        period: 8))
     static let surgical = ThemeIdentity(status: .desaturated)
 
     static let arctic: ThemeIdentity = {
@@ -219,7 +248,8 @@ struct ThemeIdentity {
             green: .green, orange: .orange, blue: c.info, purple: .purple, yellow: .yellow,
             cyan: c.chartPalette[1], red: .red,
             trendPositive: Color(hex: "FFFF33"), trendNeutral: Color(hex: "FF9500"), trendNegative: Color(hex: "FF6B6B"),
-            accentOnSurface: Color(hex: "FFFF33"), moonlight: Color(hex: "E8EDF5"), onSuccess: .white))
+            accentOnSurface: Color(hex: "FFFF33"), moonlight: Color(hex: "E8EDF5"), onSuccess: .white),
+            ambientHalos: false)
     }()
 
     static let pearl: ThemeIdentity = {
@@ -238,8 +268,9 @@ extension AppThemeOption {
         case .electricLight:                   return .electricLight
         case .pearl:                           return .pearl
         case .monochrome, .sinCity, .goldNoir: return .surgical
+        case .aurora:                          return .aurora
         case .titanium, .oledBlack, .blood, .carbonFiber, .copperNoir, .electric, .matrix,
-             .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .aurora, .brutalist, .liquidGlass:
+             .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .brutalist, .liquidGlass:
             return .standard
         }
     }
@@ -290,7 +321,6 @@ struct AppThemeColors {
     let chartPalette: [Color]
 
     // Matière globale & identité — absorbés ici pour que chaque thème soit autocontenu
-    let glassOpacity:         Double
     let accentGradientColors: [Color]
     let identityLayer:        IdentityLayerStyle
 
@@ -362,7 +392,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [.white, Color.white.opacity(0.65), Color.white.opacity(0.45),
                                 Color.white.opacity(0.30), Color.white.opacity(0.18)],
-        glassOpacity:          0.10,
         accentGradientColors:  [.white, Color(hex: "A0A0A0")],
         identityLayer:         .scanlines(opacity: 0.04),  // 0.02 imperceptible ; 0.04 = grain monacal
         heroFontDesign:        .default,
@@ -410,7 +439,6 @@ extension AppThemeColors {
         cardGlowColor:    Color(hex: "8EB6D9").opacity(0.10),
         cardGlowRadius:   8,
         chartPalette:     [Color(hex: "8EB6D9"), Color(hex: "D7DEE5"), Color(hex: "42D889"), Color(hex: "E8A83E"), Color(hex: "78C9F5")],
-        glassOpacity:     0.10,
         accentGradientColors: [Color(hex: "8EB6D9"), Color(hex: "455564")],
         identityLayer:    .none,
         heroFontDesign:   .rounded,
@@ -458,7 +486,6 @@ extension AppThemeColors {
         cardGlowColor:    Color(hex: "7FDBFF").opacity(0.22),
         cardGlowRadius:   16,
         chartPalette:     [Color(hex: "7FDBFF"), Color(hex: "A9F0FF"), Color(hex: "43D17A"), Color(hex: "F3B43F"), Color(hex: "B18CFF")],
-        glassOpacity:     0.16,
         accentGradientColors: [Color(hex: "7FDBFF"), Color(hex: "173A4A")],
         identityLayer:    .none,
         heroFontDesign:   .rounded,
@@ -506,7 +533,6 @@ extension AppThemeColors {
         cardGlowColor:    .clear,
         cardGlowRadius:   0,
         chartPalette:     [Color(hex: "7CFFB2"), Color(hex: "72CFFF"), Color(hex: "F0C75E"), Color(hex: "FF6A5E"), Color(hex: "C0C0C0")],
-        glassOpacity:     0.04,
         accentGradientColors: [Color(hex: "7CFFB2"), Color(hex: "16452B")],
         identityLayer:    .none,
         heroFontDesign:   .monospaced,
@@ -557,7 +583,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [.white, Color(white: 0.75), Color(white: 0.55),
                                 Color(white: 0.38), Color(white: 0.22)],
-        glassOpacity:          0.06,
         accentGradientColors:  [.white, Color(hex: "C0C0C0")],
         identityLayer:         .filmGrain(opacity: 0.05),
         heroFontDesign:        .default,
@@ -608,7 +633,6 @@ extension AppThemeColors {
         cardGlowRadius:   12,
         chartPalette:          [Color(hex: "E74C3C"), Color(hex: "F39C12"), Color(hex: "27AE60"),
                                 Color(hex: "2980B9"), Color(hex: "8E44AD")],
-        glassOpacity:          0.15,
         accentGradientColors:  [Color(hex: "E74C3C"), Color(hex: "7B241C")],
         identityLayer:         .bloodVein(opacity: 0.07),
         heroFontDesign:        .default,                 // organique/lourd, pas chaleureux/sportif
@@ -658,7 +682,6 @@ extension AppThemeColors {
         cardGlowRadius:   14,
         chartPalette:          [Color(hex: "D9FF2F"), Color(hex: "55D6FF"), Color(hex: "FFB547"),
                                 Color(hex: "C77DFF"), Color(hex: "FF5B5B")],
-        glassOpacity:          0.12,
         accentGradientColors:  [Color(hex: "D9FF2F"), Color(hex: "86A800")],
         identityLayer:         .cyberGrid(opacity: 0.04),
         heroFontDesign:        .monospaced,
@@ -708,7 +731,6 @@ extension AppThemeColors {
         cardGlowRadius:   16,
         chartPalette:          [Color(hex: "00FF66"), Color(hex: "00CFFF"), Color(hex: "FFFF00"),
                                 Color(hex: "FF6B2B"), Color(hex: "CC00FF")],
-        glassOpacity:          0.15,
         accentGradientColors:  [Color(hex: "00FF66"), Color(hex: "007733")],
         identityLayer:         .scanlines(opacity: 0.09), // grain CRT présent — le vieux moniteur a une texture
         heroFontDesign:        .monospaced,
@@ -756,7 +778,6 @@ extension AppThemeColors {
         cardGlowColor:    Color(hex: "FF4FA3").opacity(0.24),
         cardGlowRadius:   20,
         chartPalette:     [Color(hex: "FF4FA3"), Color(hex: "55DFFF"), Color(hex: "9D75FF"), Color(hex: "FFB347"), Color(hex: "39D98A")],
-        glassOpacity:     0.18,
         accentGradientColors: [Color(hex: "FF4FA3"), Color(hex: "55DFFF")],
         identityLayer:    .none,
         heroFontDesign:   .rounded,
@@ -806,7 +827,6 @@ extension AppThemeColors {
         cardGlowRadius:   25,
         chartPalette:          [Color(hex: "FF6B9E"), Color(hex: "8B5CF6"), Color(hex: "00D4FF"),
                                 Color(hex: "F59E0B"), Color(hex: "34C759")],
-        glassOpacity:          0.18,
         accentGradientColors:  [Color(hex: "FF6B9E"), Color(hex: "8B5CF6")],
         identityLayer:         .neonHalo(color: Color(hex: "FF6B9E"), intensity: 0.30),
         heroFontDesign:        .rounded,
@@ -854,7 +874,6 @@ extension AppThemeColors {
         cardGlowColor:    Color(hex: "7EE7FF").opacity(0.18),
         cardGlowRadius:   18,
         chartPalette:     [Color(hex: "7EE7FF"), Color(hex: "C98CFF"), Color(hex: "FF7DB7"), Color(hex: "F5C15D"), Color(hex: "51D6A1")],
-        glassOpacity:     0.16,
         accentGradientColors: [Color(hex: "7EE7FF"), Color(hex: "C98CFF"), Color(hex: "FF7DB7")],
         identityLayer:    .none,
         heroFontDesign:   .rounded,
@@ -904,7 +923,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [Color(hex: "1A5F8A"), Color(hex: "E85D04"), Color(hex: "1A7A40"),
                                 Color(hex: "8B5CF6"), Color(hex: "E53E3E")],
-        glassOpacity:          0.12,
         accentGradientColors:  [Color(hex: "1A5F8A"), Color(hex: "4A8FB5")],
         identityLayer:         .arcticFrost(opacity: 0.06),
         heroFontDesign:        .rounded,
@@ -952,7 +970,6 @@ extension AppThemeColors {
         cardGlowColor:    .clear,
         cardGlowRadius:   0,
         chartPalette:     [Color(hex: "7C8FA6"), Color(hex: "D7C9B5"), Color(hex: "287A4D"), Color(hex: "976000"), Color(hex: "356B9A")],
-        glassOpacity:     0.10,
         accentGradientColors: [Color(hex: "7C8FA6"), Color(hex: "D7C9B5")],
         identityLayer:    .none,
         heroFontDesign:   .rounded,
@@ -1000,7 +1017,6 @@ extension AppThemeColors {
         cardGlowColor:    .clear,
         cardGlowRadius:   0,
         chartPalette:     [Color(hex: "FF6B2C"), Color(hex: "A9B0B6"), Color(hex: "70CFFF"), Color(hex: "F1B33F"), Color(hex: "42D17A")],
-        glassOpacity:     0.08,
         accentGradientColors: [Color(hex: "FF6B2C"), Color(hex: "A9B0B6")],
         identityLayer:    .none,
         heroFontDesign:   .monospaced,
@@ -1048,7 +1064,6 @@ extension AppThemeColors {
         cardGlowColor:    Color(hex: "C47A44").opacity(0.08),
         cardGlowRadius:   8,
         chartPalette:     [Color(hex: "C47A44"), Color(hex: "E8C3A4"), Color(hex: "48B878"), Color(hex: "D9A13B"), Color(hex: "75C8E8")],
-        glassOpacity:     0.10,
         accentGradientColors: [Color(hex: "C47A44"), Color(hex: "E8C3A4")],
         identityLayer:    .none,
         heroFontDesign:   .default,
@@ -1099,7 +1114,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [Color(hex: "D4AF37"), Color(hex: "FFF7D6"), Color(hex: "B8860B"),
                                 Color(hex: "8B6914"), Color(hex: "C4A959")],
-        glassOpacity:          0.10,
         accentGradientColors:  [Color(hex: "D4AF37"), Color(hex: "B8860B")],
         identityLayer:         .goldFiligree(opacity: 0.06),
         heroFontDesign:        .serif,
@@ -1148,7 +1162,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [Color(hex: "647800"), Color(hex: "356B9A"), Color(hex: "2D7A4F"),
                                 Color(hex: "B5473C"), Color(hex: "7564A8")],
-        glassOpacity:          0.92,
         accentGradientColors:  [Color(hex: "A9C700"), Color(hex: "DDF53A")],
         identityLayer:         .none,
         heroFontDesign:        .monospaced,
@@ -1199,7 +1212,6 @@ extension AppThemeColors {
         cardGlowRadius:   14,
         chartPalette:          [Color(hex: "2EE6A6"), Color(hex: "64D2FF"), Color(hex: "8B5CF6"),
                                 Color(hex: "F59E0B"), Color(hex: "FF6B9E")],
-        glassOpacity:          0.10,
         accentGradientColors:  [Color(hex: "0B3D2E"), Color(hex: "0E4D5C"), Color(hex: "2A1B4D")],
         identityLayer:         .none,
         heroFontDesign:        .default,
@@ -1250,7 +1262,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [Color(hex: "E9C46A"), Color(hex: "D4A373"), Color(hex: "F4A261"),
                                 Color(hex: "264653"), Color(hex: "2A9D8F")],
-        glassOpacity:          0.12,
         accentGradientColors:  [Color(hex: "E9C46A"), Color(hex: "D4A373")],
         identityLayer:         .filmGrain(opacity: 0.06), // grain de terre craquelée
         heroFontDesign:        .default,                  // rustique, pas engravement serif
@@ -1303,7 +1314,6 @@ extension AppThemeColors {
         cardGlowRadius:   0,
         chartPalette:          [Color(hex: "FF4D00"), .white, Color(hex: "FFD000"),
                                 Color(hex: "00C040"), Color(hex: "00B0FF")],
-        glassOpacity:          0.0,                  // zéro verre — opaque plat
         accentGradientColors:  [Color(hex: "FF4D00"), Color(hex: "CC3D00")],
         identityLayer:         .none,                // brutalist nu, aucune texture overlay
         heroFontDesign:        .default,
@@ -1361,7 +1371,6 @@ extension AppThemeColors {
         cardGlowRadius:   20,
         chartPalette:          [Color(hex: "5B9DFF"), Color(hex: "8FBFFF"), Color(hex: "B580FF"),
                                 Color(hex: "FF80B5"), Color(hex: "80FFD4")],
-        glassOpacity:          0.30,                             // glass renforcé
         accentGradientColors:  [Color(hex: "5B9DFF"), Color(hex: "8FBFFF")],
         identityLayer:         .none,                            // la translucidité EST l'identité
         heroFontDesign:        .default,
@@ -1478,7 +1487,6 @@ final class AppTheme: ObservableObject {
     var cardGlowColor:    Color   { colors.cardGlowColor }
     var cardGlowRadius:   CGFloat { colors.cardGlowRadius }
 
-    var glassOpacity:    Double             { colors.glassOpacity }
     var identityLayer:   IdentityLayerStyle { colors.identityLayer }
     var cardStyle:       CardStyle          { colors.cardStyle }
     var heroNumberSize:          CGFloat { colors.heroNumberSize }
