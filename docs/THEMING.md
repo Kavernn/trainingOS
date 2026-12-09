@@ -1,106 +1,142 @@
 # TrainingOS — Système de thèmes
 
-> État au 2026-06-16. Source canonique : `Utilities/AppTheme.swift`.
+> État au 2026-12-09 (après la bascule 21 → 8). Spécification visuelle : `docs/THEMES_SPEC.md`.
+> Source canonique : `Utilities/AppTheme.swift`. Ce document décrit le code ; en cas d'écart, le code fait foi.
 
 ---
 
 ## Thèmes disponibles
 
-`AppTheme.swift:6-17` — enum `AppThemeOption` — **10 cas** :
+`AppTheme.swift:6` — enum `AppThemeOption` — **8 cas**, dans l'ordre de la galerie :
 
-| Clé | Nom affiché |
+| Clé | Nom affiché | Schéma |
+|---|---|---|
+| `.noir` | Noir | sombre |
+| `.ring` | Ring | sombre (défaut d'une nouvelle installation) |
+| `.forge` | Forge | sombre |
+| `.verre` | Verre | sombre |
+| `.terminal` | Terminal | sombre |
+| `.arcade` | Arcade | sombre |
+| `.expedition` | Expédition | clair |
+| `.patinoire` | Patinoire | clair |
+
+`preferredColorScheme` impose `.light` ou `.dark` pour chaque thème.
+
+**Persistance :** clé UserDefaults `"app_theme"` (`AppTheme.storageKey`), côté iOS seulement (le serveur ne
+stocke pas le thème). `AppTheme.init` lit la valeur ; une ancienne valeur (21 thèmes d'avant le 8 déc. 2026)
+passe par `AppThemeOption.migrated(fromLegacy:)` (`AppTheme.swift:18`) puis est réenregistrée ; une valeur
+inconnue ou absente donne `.ring`. Un test par ancien rawValue : `ThemeIdentityTests.testMigration_*`.
+
+---
+
+## Deux couches par thème
+
+Chaque thème = **une palette** (`AppThemeColors`) + **une identité** (`ThemeIdentity`). Les deux sont des
+`static let` du même nom, en fin d'`AppTheme.swift` (section « Les 8 thèmes »). Règle : aucune vue ne teste
+`selectedTheme == .x` ; une différence entre thèmes passe par un champ de ces deux types.
+
+### Palette — `AppThemeColors` (`AppTheme.swift:410`)
+
+Construite par `AppThemeColors.spec(…)` à partir des jetons de la spec :
+
+| Jeton spec | Champs |
 |---|---|
-| `.monochrome` | Monochrome |
-| `.sinCity` | Sin City |
-| `.blood` | Blood |
-| `.electric` | Electric |
-| `.matrix` | Matrix |
-| `.tokyo` | Tokyo |
-| `.arctic` | Arctic |
-| `.goldNoir` | Gold Noir |
-| `.desert` | Desert |
-| `.electricLight` | Electric Light |
+| bg | `background` |
+| card | `surfaceCard` (+ `cardBorderColor`, `cardBorderWidth`, `cardCornerRadius`, ombre) |
+| text | `textPrimary`, `onBackground`, `onSurface` |
+| text2 | `textSecondary` **et** `textMuted` (contraste ≥ 4,5:1) |
+| accent / encre | `accent`, `accentLight`, `onAccent`, `selectedControlBackground` / `Foreground`, `info` |
+| warn | `danger`, `warning` |
+| good | `success` |
+| piste | `surfaceInset` |
+| segment | `surfaceElevated` |
+| icône | `accentMuted` |
+| séparateur | `separator`, `separatorSubtle`, `separatorStrong` |
+
+Autres champs encore lus : `cardStyle` (`flat` sans ombre, `raised` avec ombre), `chartPalette`,
+`accentGradientColors`, `heroNumberSize`, `heroFontDesign` / `titleFontDesign` / `displayWeight` (repli
+système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionLabel` est nil).
+`identityLayer` vaut `.none` pour les 8 thèmes (`IdentityLayerView` ne dessine plus rien) ;
+`cardAccentFillOpacity` / `cardAccentStrokeOpacity` sont orphelins.
+
+### Identité — `ThemeIdentity` (`AppTheme.swift:344`)
+
+| Champ | Rôle | Lu par |
+|---|---|---|
+| `status: ThemeStatusColors` | statuts vert/orange/bleu/violet/jaune/cyan/rouge, tendances, `accentOnSurface`, `onSuccess` | `Color.status*`, `trend*`, `accentOnSurface` (`Extensions.swift`) |
+| `background: ThemeBackground` | `.solid`, `.gradient`, `.radialGlow`, `.texture`, `.blobs` (aurore), `.embers` (braises), `.layers`, `.animated` | `ThemeBackgroundView` dans `AmbientBackground` |
+| `ambientHalos` | anciens halos radiaux (false pour les 8 thèmes) | `AmbientBackground` |
+| `material` | matière des cartes (Verre) | `GlassCard` |
+| `bodyFont` / `titleFont` | `ThemeFont` (police embarquée ou système) | `Font.app*` (`DesignSystem.swift`) |
+| `cardFill`, `cardInnerLine`, `cardHardShadow` | dégradé, filet intérieur, ombre dure des cartes | `GlassCard` |
+| `chipRadius`, `fieldRadius` | rayons des puces et des champs | `CGFloat.appPillRadius`, `.appFieldRadius` |
+| `button: ThemeButton` | remplissage, encre, bordure, rayon, halo, ombre dure, casse, préfixe/suffixe | `PrimaryButton` |
+| `motion: ThemeMotion` | ressorts d'appui, apparitions (décalage en `CGSize`) | `SpringButtonStyle`, `ScaleButtonStyle`, `appearAnimation`, `hotAppear` |
+| `tags: ThemeTagColors` | badges Force / Hypertrophie (fond, encre) | `CatalogueRow.profileStyle` (`InventaireView.swift:491`) |
+| `weighs` / `holds` | « Ce qui pèse » / « Ce qui tient » | `Color.appWeighs` / `.appHolds` → `HealthTone`, `MorningRevealView` |
+| `sectionLabel: ThemeSectionLabel` | couleur, casse, préfixe/suffixe (« > santé_ »), interlettrage em | `SectionLabel` |
+| `titleSize` | taille de `Font.appTitle` (Arcade : 20) | `Font.appTitle` |
+| `photo: ThemePhotoTreatment` | traitement de la photo d'ambiance du Dashboard | `ThemePhotoView` (`DashboardHeroState.swift`) |
+
+Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).
 
 ---
 
-## Structure AppThemeColors
+## Polices
 
-`AppTheme.swift:80-142` — champs de `AppThemeColors` :
-
-**Couleurs sémantiques :**
-`accent`, `accentLight`, `accentMuted`, `onAccent`, `background`, `surfaceCard`,
-`surfaceElevated`, `surfaceInset`, `textPrimary`, `onBackground`, `onSurface`,
-`textSecondary`, `textMuted`, `separator`, `separatorSubtle`, `separatorStrong`,
-`danger`, `success`, `warning`, `info`
-
-**Tokens visuels :**
-`cardCornerRadius`, `cardBorderWidth`, `cardBorderColor`, `cardShadowColor`, `cardShadowRadius`,
-`cardShadowOffset`, `cardGlowColor`, `cardGlowRadius`, `chartPalette`, `glassOpacity`,
-`accentGradientColors`, `identityLayer`, `heroFontDesign`, `titleFontDesign`, `displayWeight`,
-`cardAccentFillOpacity`, `cardAccentStrokeOpacity`, `cardStyle`, `accentDistribution`,
-`heroNumberSize`, `sectionTitleTracking`, `sectionTitleUppercased`
+`ThemeFont.custom(family:weights:fallback:)` (`DesignSystem.swift:94`) : nom PostScript `<famille>-<Style>`,
+graisse embarquée la plus proche ; police absente → police système `fallback`, journalisée une fois.
+Fichiers : `TrainingOS/Fonts/` (`.ttf` statiques + licences OFL), enregistrés au lancement par
+`ThemeFontRegistry`. Familles : Inter, InterTight, Anton, BarlowCondensed, Barlow, BigShouldersDisplay,
+IBMPlexSans, Sora, Manrope, JetBrainsMono, PressStart2P, Rubik, Fraunces72pt, WorkSans, SairaCondensed.
 
 ---
 
-## Tokens sémantiques : onBackground vs onSurface
+## Réduire les animations
 
-`AppTheme.swift:90` — commentaire : *"onBackground: texte sur le fond (diverge d'onSurface
-uniquement en Electric Light)"*
-
-Exposés via `Utilities/Extensions.swift:64-65` :
-- `Color.appOnSurface` — texte sur les cards (`surfaceCard`)
-- `Color.appOnBackground` — texte directement sur le fond de l'écran (`background`)
-
-**Règle générale :** Pour 9 thèmes sur 10, `onBackground == onSurface`. Utiliser
-`Color.appOnSurface` par défaut pour le texte dans les cards.
-
-**Seule exception — Electric Light** (`AppTheme.swift:544-545`) :
-- `onBackground`: `#0A0A00` — noir sur fond jaune
-- `onSurface`: `#F5FFB0` — clair sur cards sombres
-
-**Principe "fond = couleur dominante" :** Le champ `background` est la couleur identitaire
-du thème. Les cards (`surfaceCard`) s'en détachent par contraste. Ne jamais appliquer
-`background` comme couleur de fond d'une card.
-
-**État d'adoption (2026-06-16) :**
-- `Color.appOnSurface` — largement adopté dans les vues.
-- `Color.appOnBackground` — seulement 3 sites, tous dans `Utilities/DesignSystem.swift:225,
-  230, 423`. Pas encore adopté dans les View files. Le chantier Electric Light (adoption de
-  `appOnBackground` dans les vues pour gérer le fond jaune) est en cours mais non terminé.
+`@Environment(\.accessibilityReduceMotion)` : `ThemeBackground.resolved(reduceMotion: true)` fige tout fond
+animé ; `ThemeMotion` supprime ressorts et effets d'appui, les apparitions deviennent `ThemeMotion.reducedFade`
+(fondu 0,15 s, sans décalage ni zoom).
+Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`.
 
 ---
 
-## Types de layout
+## Contraste
 
-**CardStyle** (`AppTheme.swift:51-56`) :
-`flat`, `outlined`, `floating`, `raised`
+`TrainingOSTests/ThemeContrastTests.swift` : texte ≥ 4,5:1 sur sa surface **réelle** (fond composé avec chaque
+élément du fond, cartes composées dessus), pour les 8 thèmes. Les couleurs de la spec ajustées pour passer
+sont commentées « contraste : » dans `AppTheme.swift`.
 
-**AccentDistribution** (`AppTheme.swift:60-63`) :
-- `pervasive` — accent présent sur la majorité des éléments
-- `surgical` — accent réservé aux éléments clés uniquement
+---
 
-**IdentityLayerStyle** (`AppTheme.swift:67-76`) :
-`none`, `scanlines(opacity:)`, `neonHalo(color:intensity:)`, `filmGrain(opacity:)`,
-`goldFiligree(opacity:)`, `cyberGrid(opacity:)`, `arcticFrost(opacity:)`, `bloodVein(opacity:)`
+## Galerie
+
+`TrainingOSTests/ThemeGalleryTests.swift` : 8 thèmes × 3 écrans (Dashboard, Santé, Catalogue), date figée
+(`DisplayClock`), animations coupées. Lancée seulement si `TEST_RUNNER_THEME_GALLERY_DIR` est défini.
+Comparaison : `scripts/theme_gallery_diff.py <avant> <après>` (seuil 2/255 par canal).
 
 ---
 
 ## Fonds fixes — carve-outs hors thème
 
-Ces fonds ne suivent **pas** le thème actif. Couleur fixe intentionnelle pour préserver
-l'ambiance de la vue indépendamment des préférences utilisateur.
+Ces fonds ne suivent **pas** le thème actif (ambiance de la vue indépendante des préférences).
 
-`Utilities/Extensions.swift:78-80` :
+`Utilities/Extensions.swift:152-154` :
 ```swift
 static let voidBg          = Color(red: 0.020, green: 0.031, blue: 0.063)
 static let pssBg           = Color(hex: "0C0C18")
 static let ritualEveningBg = Color(hex: "0D0906")
 ```
-Commentaire en code : "Fond de mood fixe — NE suit pas le thème, intentionnel"
 
-**Usages :**
-- `Views/PSS/PSSView.swift:472` — `Color.pssBg.ignoresSafeArea()`
-- `Views/Intelligence/RitualEveningView.swift:23` — `Color.ritualEveningBg.ignoresSafeArea()`
+**Usages :** `Views/MentalHealth/MeditationView.swift:28, 189` (`voidBg`), `Views/PSS/PSSView.swift:507`
+(`pssBg`), `Views/Intelligence/RitualEveningView.swift:26` (`ritualEveningBg`).
 
-Ne pas convertir ces fonds en tokens thémés. Contrat : ces vues ont toujours ce fond, quel que
-soit le thème de l'utilisateur.
+Ne pas convertir ces fonds en tokens thémés.
+
+---
+
+## Ajouter ou modifier un thème
+
+1. Palette `static let x: AppThemeColors = .spec(…)` et identité `static let x = ThemeIdentity(…)`.
+2. Cas dans `AppThemeOption` + `displayName`, `previewColor`, `colors`, `identity`, `preferredColorScheme`.
+3. `ThemeContrastTests.specThemes`, puis galerie avant/après.
