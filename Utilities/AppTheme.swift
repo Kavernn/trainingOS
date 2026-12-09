@@ -30,11 +30,12 @@ enum AppThemeOption: String, CaseIterable {
     case forge = "forge"
     case verre = "verre"
     case terminal = "terminal"
+    case arcade = "arcade"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .noir, .ring, .forge, .verre, .terminal: return .dark
+        case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
         default:             return nil
         }
     }
@@ -67,6 +68,7 @@ enum AppThemeOption: String, CaseIterable {
         case .forge: return "Forge"
         case .verre: return "Verre"
         case .terminal: return "Terminal"
+        case .arcade: return "Arcade"
         }
     }
 
@@ -98,6 +100,7 @@ enum AppThemeOption: String, CaseIterable {
         case .forge: return Color(hex: "FF7A1A")
         case .verre: return Color(hex: "6D4BFF")
         case .terminal: return Color(hex: "39FF88")
+        case .arcade: return Color(hex: "C6FF00")
         }
     }
 
@@ -130,6 +133,7 @@ enum AppThemeOption: String, CaseIterable {
         case .forge: return .forge
         case .verre: return .verre
         case .terminal: return .terminal
+        case .arcade: return .arcade
         }
     }
 
@@ -510,6 +514,7 @@ extension AppThemeOption {
         case .forge: return .forge
         case .verre: return .verre
         case .terminal: return .terminal
+        case .arcade: return .arcade
         }
     }
 
@@ -1675,6 +1680,7 @@ final class AppTheme: ObservableObject {
         case .forge: return .forge
         case .verre: return .verre
         case .terminal: return .terminal
+        case .arcade: return .arcade
         }
     }
 
@@ -1940,4 +1946,36 @@ extension ThemeIdentity {
         weighs: Color(hex: "FFD23F"), holds: Color(hex: "39FF88"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "8FD9AA"), textCase: .lowercase, prefix: "> ", suffix: "_"),
         photo: .duotone(Color(hex: "39FF88")))
+}
+
+// 06 Arcade
+extension AppThemeColors {
+    static let arcade: AppThemeColors = .spec(bg: Color(hex: "170A33"), card: Color(hex: "24104D"), border: Color(hex: "0A0420"), borderWidth: 2, radius: 14,
+        text: .white, text2: Color(hex: "D2C4F5"), accent: Color(hex: "C6FF00"), ink: Color(hex: "170A33"), warn: Color(hex: "FF5FA2"),
+        good: Color(hex: "3DF5FF"), track: Color(hex: "3A2275"), segment: Color(hex: "2B1559"), icon: Color(hex: "331A6B"), separator: Color(hex: "3A2275"),
+        heroSize: 28)
+}
+extension ThemeIdentity {
+    static let arcade = ThemeIdentity(
+        status: .spec(text: .white, text2: Color(hex: "D2C4F5"), accent: Color(hex: "C6FF00"), warn: Color(hex: "FF5FA2"),
+                      good: Color(hex: "3DF5FF"), onGood: Color(hex: "0A1A2A")),
+        background: .texture(.dotGrid(color: Color(hex: "2E1766"), spacing: 18, diameter: 3)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "Rubik", weights: [400, 500, 600, 700], fallback: .rounded),
+        titleFont: .custom(family: "PressStart2P", weights: [400], fallback: .monospaced),
+        cardHardShadow: ThemeHardShadow(color: Color(hex: "C6FF00"), x: 4, y: 4),
+        chipRadius: 10, fieldRadius: 12,
+        button: ThemeButton(ink: Color(hex: "170A33"), border: (Color(hex: "0A0420"), 2), radius: 12,
+                            hardShadow: ThemeHardShadow(color: Color(hex: "FF2E88"), x: 4, y: 4), textCase: .uppercase),
+        motion: ThemeMotion(press: .spring(response: 0.3, dampingFraction: 0.45),
+                            pressQuick: .spring(response: 0.22, dampingFraction: 0.45),
+                            appear: .spring(response: 0.45, dampingFraction: 0.55),
+                            hotAppear: .spring(response: 0.5, dampingFraction: 0.4)),
+        // contraste : tagF #FF2E88 / blanc = 3,50:1 → fond #DB2875 (4,59:1).
+        tags: ThemeTagColors(forceBackground: Color(hex: "DB2875"), forceInk: .white,
+                             hypertrophyBackground: Color(hex: "3DF5FF"), hypertrophyInk: Color(hex: "0A1A2A")),
+        weighs: Color(hex: "FF5FA2"), holds: Color(hex: "3DF5FF"),
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "D2C4F5"), trackingEm: 0.08),
+        titleSize: 20,
+        photo: .pixelated(Color(hex: "9A7BFF"), blocks: 48))
 }
