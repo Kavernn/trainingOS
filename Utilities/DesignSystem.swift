@@ -253,7 +253,7 @@ struct GlassCard: ViewModifier {
             .shadow(color: glowColor, radius: theme.cardGlowRadius, x: 0, y: 0)
             .shadow(color: shadowColor, radius: theme.cardShadowRadius,
                     x: theme.cardShadowOffset.width, y: theme.cardShadowOffset.height)
-            .background { ThemeHardShadowShape(shadow: theme.identity.cardHardShadow, cornerRadius: resolvedRadius) }
+            .themeCardHardShadow(cornerRadius: resolvedRadius)
     }
 }
 
@@ -295,6 +295,12 @@ struct ThemeHardShadowShape: View {
 }
 
 extension View {
+    /// Ombre dure du thème (Arcade : 4 pt, 4 pt, lime) — cartes de premier niveau seulement, jamais les éléments
+    /// imbriqués ni les barres. glassCard la pose ; les cartes de premier niveau sans glassCard l'appellent.
+    func themeCardHardShadow(cornerRadius: CGFloat = .appCardRadius) -> some View {
+        background { ThemeHardShadowShape(shadow: AppTheme.shared.identity.cardHardShadow, cornerRadius: cornerRadius) }
+    }
+
     func glassCard(color: Color = .white, intensity: Double = 0.06, cornerRadius: CGFloat? = nil) -> some View {
         modifier(GlassCard(color: color, intensity: intensity, cornerRadius: cornerRadius))
     }

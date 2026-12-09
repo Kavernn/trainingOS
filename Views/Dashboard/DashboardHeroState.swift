@@ -154,6 +154,7 @@ struct DashboardHeroState: View {
                 .stroke(Color.appSeparator, lineWidth: .appHairline)
         )
         .cornerRadius(.appCardRadius)
+        .themeCardHardShadow()   // carte de premier niveau du Dashboard
     }
 
     /// Une ligne : icône + valeur + libellé (≥ appCaption sur la photo).

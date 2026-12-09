@@ -49,6 +49,7 @@ struct EducationalCapsuleCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.appCard)
             .cornerRadius(.appCardRadius)
+        .themeCardHardShadow()   // carte de premier niveau du Dashboard
         }
         .buttonStyle(ScaleButtonStyle())
     }

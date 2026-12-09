@@ -42,6 +42,7 @@ private struct DomainTile: View {
                 .stroke(Color.appSeparator, lineWidth: .appHairline)
         )
         .cornerRadius(.appCardRadius)
+        .themeCardHardShadow()   // tuile Ma journée : carte de premier niveau
     }
 }
 
