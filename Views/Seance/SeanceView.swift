@@ -921,7 +921,7 @@ struct FinishRemainingSheet: View {
 
 struct NoProgramEmptyState: View {
     @State private var showFreePicker = false
-    @State private var freeNames: [String] = []
+    @State private var freeExercises: [(name: String, scheme: String)] = []
     @State private var showFreeWorkout = false
 
     var body: some View {
@@ -981,11 +981,11 @@ struct NoProgramEmptyState: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Séance libre : sélecteur unique (contexte bonus), puis la séance une fois le choix fait.
-        .sheet(isPresented: $showFreePicker, onDismiss: { showFreeWorkout = !freeNames.isEmpty }) {
-            ExercisePickerSheet(context: .bonus, sessionId: nil) { list in freeNames = list.map(\.0) }
+        .sheet(isPresented: $showFreePicker, onDismiss: { showFreeWorkout = !freeExercises.isEmpty }) {
+            ExercisePickerSheet(context: .bonus, sessionId: nil) { list in freeExercises = list.map { (name: $0.0, scheme: $0.1) } }
         }
-        .sheet(isPresented: $showFreeWorkout, onDismiss: { freeNames = [] }) {
-            NavigationStack { FreeWorkoutView(exerciseNames: freeNames) }
+        .sheet(isPresented: $showFreeWorkout, onDismiss: { freeExercises = [] }) {
+            NavigationStack { FreeWorkoutView(exercises: freeExercises) }
         }
     }
 }
@@ -993,7 +993,8 @@ struct NoProgramEmptyState: View {
 // MARK: - Lightweight free workout view
 
 struct FreeWorkoutView: View {
-    let exerciseNames: [String]
+    /// (nom, prescription du catalogue) choisis dans le sélecteur unique.
+    let exercises: [(name: String, scheme: String)]
     @Environment(\.dismiss) private var dismiss
     @State private var logResults: [String: ExerciseLogResult?] = [:]
     @State private var expandedIndex: Int? = 0
@@ -1003,11 +1004,11 @@ struct FreeWorkoutView: View {
             Color.appBg.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 12) {
-                    ForEach(exerciseNames.indices, id: \.self) { i in
-                        let name = exerciseNames[i]
+                    ForEach(exercises.indices, id: \.self) { i in
+                        let name = exercises[i].name
                         ExerciseCard(
                             name: name,
-                            scheme: "3x8-12",
+                            scheme: exercises[i].scheme,
                             weightData: nil,
                             logResult: Binding(
                                 get: { logResults[name] ?? nil },

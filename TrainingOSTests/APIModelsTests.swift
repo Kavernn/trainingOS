@@ -1699,7 +1699,7 @@ final class CatalogueCardTests: XCTestCase {
     /// Enregistrer grisé tant que l'encadré déduit affiche une erreur (ou n'est pas encore chargé).
     func testCanSaveRequiresDeductionWithoutError() {
         var v = ExerciseFormValues()
-        v.name = "Curl"; v.movement = "isolation_arm"; v.equipment = "dumbbell"; v.rest = 60
+        v.name = "Curl"; v.movement = "isolation_arm"; v.equipment = "dumbbell"; v.rest = 60; v.scheme = "3x10"
         let ok = ExerciseDeduction(items: [.init(label: "Groupe", value: "Biceps")], errors: [])
         XCTAssertTrue(v.canSave(deduction: ok))
         XCTAssertFalse(v.canSave(deduction: nil))
@@ -1719,11 +1719,11 @@ extension JSONDecoder {
 final class ExercisePickerTests: XCTestCase {
     private let json = #"""
     {"target":{"title":"Ajouter à Push A","muscles":["Pectoral moyen"]},
-     "sections":[{"key":"suggested","title":"Suggestions","items":[{"id":"a","name":"Dips","subtitle":"Poids du corps · Poussée","reason":"Pectoral moyen · fait 3 fois","present":false,"scheme":"3x8-10"}]},
+     "sections":[{"key":"suggested","title":"Suggestions","items":[{"id":"a","name":"Dips","subtitle":"Poids du corps · Poussée","reason":"Pectoral moyen · fait 3 fois","present":false,"scheme":"3x8-10","aliases":[]}]},
                  {"key":"recent","title":"Récents","items":[]},
                  {"key":"all","title":"Tout le catalogue","items":[
-                    {"id":"a","name":"Dips","subtitle":"x","reason":null,"present":false,"scheme":"3x8-10"},
-                    {"id":"b","name":"Élévations latérales","subtitle":"x","reason":null,"present":true,"scheme":null}]}]}
+                    {"id":"a","name":"Dips","subtitle":"x","reason":null,"present":false,"scheme":"3x8-10","aliases":["Dips aux barres"]},
+                    {"id":"b","name":"Élévations latérales","subtitle":"x","reason":null,"present":true,"scheme":null,"aliases":["Lateral Raise"]}]}]}
     """#
 
     func testDecodeSearchAndScheme() throws {
@@ -1733,6 +1733,18 @@ final class ExercisePickerTests: XCTestCase {
         XCTAssertEqual(r.scheme(for: "Dips"), "3x8-10")
         XCTAssertNil(r.scheme(for: "Élévations latérales"))
         XCTAssertTrue(r.sections[2].items[1].present)
+        XCTAssertEqual(r.search("lateral raise").map(\.name), ["Élévations latérales"])   // alias, casse
+        XCTAssertEqual(r.search("barres").map(\.name), ["Dips"])                          // alias
+    }
+
+    func testFormRequiresPrescriptionNoDefault() {
+        var v = ExerciseFormValues()
+        XCTAssertEqual("", v.scheme)                                     // plus de « 3x8-12 » pré-rempli
+        v.name = "X"; v.movement = "hinge"; v.equipment = "barbell"; v.rest = 90
+        let ok = ExerciseDeduction(items: [], errors: [])
+        XCTAssertFalse(v.canSave(deduction: ok))
+        v.scheme = "  "; XCTAssertFalse(v.canSave(deduction: ok))
+        v.scheme = "3x6-10"; XCTAssertTrue(v.canSave(deduction: ok))
     }
 
     func testURLCarriesContextSessionAndReplace() throws {

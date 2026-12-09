@@ -945,7 +945,7 @@ struct ExerciseFormValues: Equatable {
     var secondary: [String] = []
     var equipment = ""
     var tracking = "reps"
-    var scheme = "3x8-12"
+    var scheme = ""
     var rest: Int?
     var increment = "5"
     var barWeight = "45"
@@ -967,9 +967,10 @@ struct ExerciseFormValues: Equatable {
     /// Valeur pré-remplie d'un champ numérique (« 5 », « 2.5 »).
     static func plain(_ v: Double) -> String { v.rounded() == v ? String(Int(v)) : String(v) }
 
-    /// Enregistrer : nom, mouvement, équipement, repos, et un encadré déduit SANS erreur.
+    /// Enregistrer : nom, mouvement, équipement, prescription, repos, et un encadré déduit SANS erreur.
     func canSave(deduction: ExerciseDeduction?) -> Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && !movement.isEmpty && !equipment.isEmpty
+            && !scheme.trimmingCharacters(in: .whitespaces).isEmpty
             && rest != nil && deduction?.errors.isEmpty == true
     }
 
@@ -1389,7 +1390,11 @@ struct AddExerciseToProgramSheet: View {
 
     private func addTo(seance seanceName: String) async {
         await MainActor.run { pendingSeance = seanceName; addError = nil }
-        let scheme = self.scheme.flatMap { $0.isEmpty ? nil : $0 } ?? "3x8-12"
+        // Prescription du catalogue, jamais inventée : absente → échec visible.
+        guard let scheme = self.scheme?.trimmingCharacters(in: .whitespaces), !scheme.isEmpty else {
+            await MainActor.run { pendingSeance = nil; addError = "Cet exercice n'a pas de prescription : complète sa fiche." }
+            return
+        }
         do {
             try await APIService.shared.postProgrammeMutation([
                 "action": "add", "jour": seanceName,

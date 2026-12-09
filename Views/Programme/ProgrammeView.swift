@@ -1834,7 +1834,7 @@ struct ExercisePickerResponse: Decodable {
     struct Target: Decodable { let title: String; let muscles: [String] }
     struct Item: Decodable, Hashable {
         let id: String?; let name: String; let subtitle: String; let reason: String?
-        let present: Bool; let scheme: String?
+        let present: Bool; let scheme: String?; let aliases: [String]
     }
     struct Section: Decodable, Hashable { let key: String; let title: String; let items: [Item] }
     let target: Target
@@ -1846,9 +1846,11 @@ struct ExercisePickerResponse: Decodable {
         return try d.decode(ExercisePickerResponse.self, from: data)
     }
 
-    /// Recherche : nom dans « Tout le catalogue », insensible à la casse et aux accents.
+    /// Recherche : nom ou alias dans « Tout le catalogue », insensible à la casse et aux accents.
     func search(_ query: String) -> [Item] {
-        (sections.first { $0.key == "all" }?.items ?? []).filter { $0.name.localizedStandardContains(query) }
+        (sections.first { $0.key == "all" }?.items ?? []).filter { item in
+            ([item.name] + item.aliases).contains { $0.localizedStandardContains(query) }
+        }
     }
 
     /// Prescription posée à l'ajout, par nom (la même pour toutes les sections).
@@ -1876,6 +1878,7 @@ struct ExercisePickerSheet: View {
     @State private var query = ""
     @State private var selected: Set<String> = []
     @State private var confirmDiscard = false
+    @State private var pickError: String?
 
     private var isDirty: Bool { !selected.isEmpty }
 
@@ -2006,11 +2009,19 @@ struct ExercisePickerSheet: View {
         if let response {
             VStack(spacing: 0) {
                 Divider().background(Color.appSeparatorSubtle)
+                if let pickError {
+                    Text(pickError).font(.appCaption).foregroundColor(.appTextSecondary)
+                        .padding(.horizontal, .appPagePadding).padding(.top, 8)
+                }
                 PrimaryButton(title: ctaLabel, isDisabled: selected.isEmpty) {
-                    // Prescription = celle du serveur (défaut catalogue) ; repli identique à l'ancien
-                    // sélecteur quand le catalogue n'en a pas.
-                    let list = selected.sorted().map { ($0, response.scheme(for: $0) ?? "3x8-12") }
-                    onPick(list)
+                    // Prescription = celle du catalogue, jamais inventée : absente → échec visible.
+                    let names = selected.sorted()
+                    let missing = names.filter { (response.scheme(for: $0) ?? "").isEmpty }
+                    guard missing.isEmpty else {
+                        pickError = "Sans prescription : \(missing.joined(separator: ", ")). Complète la fiche."
+                        return
+                    }
+                    onPick(names.map { ($0, response.scheme(for: $0)!) })
                     dismiss()
                 }
                 .padding(.horizontal, .appPagePadding)
