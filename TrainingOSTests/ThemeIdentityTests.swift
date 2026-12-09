@@ -148,6 +148,31 @@ final class ThemeIdentityTests: XCTestCase {
         }
     }
 
+    /// A3 : police du corps = police système d'avant le lot A (mêmes tailles, graisses, design .default).
+    func testBodyFontsMatchLegacySystemFontsForEveryTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            XCTAssertEqual(Font.appHeadline, Font.system(size: 17, weight: .semibold, design: .default), t.rawValue)
+            XCTAssertEqual(Font.appBody, Font.system(size: 15, weight: .regular, design: .default), t.rawValue)
+            XCTAssertEqual(Font.appLabel, Font.system(size: 13, weight: .medium, design: .default), t.rawValue)
+            XCTAssertEqual(Font.appCaption, Font.system(size: 11, weight: .regular, design: .default), t.rawValue)
+            XCTAssertEqual(Font.appCaption(scale: 0.9), Font.system(size: 11 * 0.9, weight: .regular, design: .default), t.rawValue)
+            XCTAssertEqual(Font.appMicro, Font.system(size: 9, weight: .regular, design: .default), t.rawValue)
+        }
+    }
+
+    /// A3 : police embarquée absente → police système de repli ; présente → police nommée.
+    func testCustomFontFallsBackToSystemWhenMissing() {
+        XCTAssertEqual(ThemeFontRegistry.registered, [], "aucune police embarquée à ce jour")
+        let missing = ThemeFont.custom(postScriptName: "TrainingOS-PoliceAbsente", fallback: .rounded)
+        XCTAssertEqual(missing.font(size: 15, weight: .bold), Font.system(size: 15, weight: .bold, design: .rounded))
+        let installed = ThemeFont.custom(postScriptName: "Georgia", fallback: .serif)   // police iOS
+        XCTAssertTrue(ThemeFontRegistry.isAvailable("Georgia"))
+        XCTAssertEqual(installed.font(size: 15, weight: .bold), Font.custom("Georgia", fixedSize: 15).weight(.bold))
+    }
+
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.
     func testOnSuccessMeetsWCAGOnEveryTheme() {
         let saved = AppTheme.shared.selectedTheme

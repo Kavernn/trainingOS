@@ -222,6 +222,8 @@ struct ThemeIdentity {
     var ambientHalos = true
     /// Matière des cartes (glassCard). nil = remplissage `surfaceCard`.
     var material: Material? = nil
+    /// Police du corps (Font.appHeadline, appBody, appLabel, appCaption, appMicro).
+    var bodyFont: ThemeFont = .system(.default)
 
     static let standard = ThemeIdentity()
 

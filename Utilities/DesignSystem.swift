@@ -1,4 +1,7 @@
 import SwiftUI
+import UIKit
+import CoreText
+import OSLog
 
 // MARK: - Type Scale
 // 7 niveaux — remplace 40 tailles ad-hoc
@@ -55,21 +58,83 @@ extension Font {
     }
 
     /// 17pt semibold — noms d'exercices, titres de vues
-    static let appHeadline = Font.system(size: 17, weight: .semibold, design: .default)
+    static var appHeadline: Font { bodyFont(size: 17, weight: .semibold) }
 
     /// 15pt regular — corps de texte, descriptions
-    static let appBody = Font.system(size: 15, weight: .regular, design: .default)
+    static var appBody: Font { bodyFont(size: 15, weight: .regular) }
 
     /// 13pt medium — labels de métriques, sous-titres
-    static let appLabel = Font.system(size: 13, weight: .medium, design: .default)
+    static var appLabel: Font { bodyFont(size: 13, weight: .medium) }
 
     /// 11pt regular — timestamps, metadata, notes secondaires
-    static let appCaption = Font.system(size: 11, weight: .regular, design: .default)
+    static var appCaption: Font { bodyFont(size: 11, weight: .regular) }
     /// appCaption réduit (mêmes usages que appCardMetric(scale:)).
-    static func appCaption(scale: CGFloat) -> Font { .system(size: 11 * scale, weight: .regular, design: .default) }
+    static func appCaption(scale: CGFloat) -> Font { bodyFont(size: 11 * scale, weight: .regular) }
 
     /// 9pt regular — badges, tags, indicateurs très discrets
-    static let appMicro = Font.system(size: 9, weight: .regular, design: .default)
+    static var appMicro: Font { bodyFont(size: 9, weight: .regular) }
+
+    /// Police du corps du thème actif (ThemeIdentity.bodyFont) : Headline, Body, Label, Caption, Micro.
+    /// Tailles et graisses fixes ; seule la famille suit le thème.
+    private static func bodyFont(size: CGFloat, weight: Font.Weight) -> Font {
+        AppTheme.shared.identity.bodyFont.font(size: size, weight: weight)
+    }
+}
+
+// MARK: - Polices de thème
+
+/// Famille d'un rôle typographique du thème.
+enum ThemeFont {
+    /// Police système (San Francisco) dans le design donné.
+    case system(Font.Design)
+    /// Police embarquée (nom PostScript, fichier .ttf/.otf dans le dossier `Fonts` du bundle,
+    /// membre du target). Absente → police système `fallback`, journalisée une fois.
+    case custom(postScriptName: String, fallback: Font.Design)
+
+    func font(size: CGFloat, weight: Font.Weight) -> Font {
+        switch self {
+        case .system(let design):
+            return .system(size: size, weight: weight, design: design)
+        case .custom(let name, let fallback):
+            // Taille fixe : même comportement que .system(size:) (pas de Dynamic Type sur l'échelle actuelle).
+            if ThemeFontRegistry.isAvailable(name) { return .custom(name, fixedSize: size).weight(weight) }
+            ThemeFontRegistry.reportMissing(name)
+            return .system(size: size, weight: weight, design: fallback)
+        }
+    }
+}
+
+/// Polices embarquées : enregistrement (une fois, au premier besoin) des .ttf/.otf du dossier
+/// `Fonts` du bundle principal, pour le process. Aucune police embarquée à ce jour (lot A3).
+enum ThemeFontRegistry {
+    private static let logger = Logger(subsystem: "TrainingOS", category: "fonts")
+
+    /// URLs enregistrées (static let : exécuté une seule fois, sans risque entre threads).
+    static let registered: [URL] = register(bundle: .main)
+
+    static func register(bundle: Bundle) -> [URL] {
+        let urls = ["ttf", "otf"].flatMap { bundle.urls(forResourcesWithExtension: $0, subdirectory: "Fonts") ?? [] }
+        return urls.filter { url in
+            var error: Unmanaged<CFError>?
+            guard CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) else {
+                logger.error("Police non enregistrée \(url.lastPathComponent, privacy: .public) : \(String(describing: error?.takeRetainedValue()), privacy: .public)")
+                return false
+            }
+            return true
+        }
+    }
+
+    static func isAvailable(_ postScriptName: String) -> Bool {
+        _ = registered
+        return UIFont(name: postScriptName, size: 12) != nil
+    }
+
+    /// Repli système journalisé une fois par police (appelé au rendu, sur le thread principal).
+    nonisolated(unsafe) private static var reported: Set<String> = []
+    static func reportMissing(_ postScriptName: String) {
+        guard reported.insert(postScriptName).inserted else { return }
+        logger.warning("Police de thème absente : \(postScriptName, privacy: .public) — repli police système")
+    }
 }
 
 /// Font.Weight n'est pas Comparable : ordre explicite pour les planchers de graisse (appFocus).
