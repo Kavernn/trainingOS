@@ -239,6 +239,94 @@ final class ThemeIdentityTests: XCTestCase {
         }
     }
 
+    /// A4 : aucun thème ne fixe de forme nouvelle → cartes, boutons, puces et champs d'avant.
+    func testShapesAndButtonMatchLegacyForEveryTheme() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            let id = AppTheme.shared.identity
+            XCTAssertNil(id.cardFill, t.rawValue)
+            XCTAssertNil(id.cardInnerLine, t.rawValue)
+            XCTAssertNil(id.cardHardShadow, t.rawValue)
+            XCTAssertEqual(CGFloat.appPillRadius, 6, t.rawValue)
+            XCTAssertEqual(CGFloat.appFieldRadius, 12, t.rawValue)
+            let b = id.button
+            guard case .accent = b.fill else { return XCTFail("\(t.rawValue) : remplissage du bouton") }
+            XCTAssertNil(b.ink, t.rawValue); XCTAssertNil(b.border?.width, t.rawValue)
+            XCTAssertNil(b.radius, t.rawValue); XCTAssertNil(b.halo?.radius, t.rawValue)
+            XCTAssertNil(b.hardShadow, t.rawValue); XCTAssertNil(b.textCase, t.rawValue)
+            XCTAssertEqual(b.displayTitle("Saisir la séance"), "Saisir la séance", t.rawValue)
+        }
+    }
+
+    /// A4 : casse et libellé encadré (Terminal « [ saisir ] », Ring/Forge/Arcade/Patinoire en majuscules).
+    func testButtonDisplayTitle() {
+        var terminal = ThemeButton(); terminal.textCase = .lowercase; terminal.labelPrefix = "[ "; terminal.labelSuffix = " ]"
+        XCTAssertEqual(terminal.displayTitle("Saisir"), "[ saisir ]")
+        var ring = ThemeButton(); ring.textCase = .uppercase
+        XCTAssertEqual(ring.displayTitle("Écart prévu"), "ÉCART PRÉVU")
+    }
+
+    /// A4 : chaque réglage de forme change le rendu réel de GlassCard / PrimaryButton (valeurs de THEMES_SPEC),
+    /// et l'identité standard rend exactement comme avant (aucun override). PNG dans THEME_GALLERY_DIR/formes.
+    func testShapeLeversRenderOnRealComponents() throws {
+        defer { AppTheme.shared.identityOverride = nil }
+        let dir = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"].map { URL(fileURLWithPath: $0).appendingPathComponent("formes") }
+        if let dir { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+
+        func render(_ name: String, _ identity: ThemeIdentity?) throws -> Data {
+            AppTheme.shared.identityOverride = identity
+            let view = VStack(spacing: 24) {
+                Text("Carte").padding(24).frame(maxWidth: .infinity).glassCard()
+                PrimaryButton(title: "Saisir", action: {})
+                AppBadge("Force", role: .info)
+            }
+            .padding(24).frame(width: 300, height: 320).background(Color(hex: "170A33"))
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.uiImage, name)
+            let png = try XCTUnwrap(image.pngData(), name)
+            if let dir { try png.write(to: dir.appendingPathComponent("\(name).png")) }
+            return try XCTUnwrap(renderer.cgImage?.dataProvider?.data as Data?, name)
+        }
+
+        let reference = try render("0-standard", nil)
+        XCTAssertEqual(try render("0-standard-explicite", .standard), reference, "identité standard ≠ rendu sans override")
+        var samples: [(String, ThemeIdentity)] = []
+        var forge = ThemeIdentity()
+        forge.cardFill = ThemeGradient(colors: [Color(hex: "241B15"), Color(hex: "1B140F")], start: .top, end: .bottom)
+        forge.cardInnerLine = ThemeInnerLine(color: .white.opacity(0.08), width: 1, edge: nil)
+        forge.button.fill = .gradient(ThemeGradient(colors: [Color(hex: "FF9A3D"), Color(hex: "F06A10")], start: .top, end: .bottom))
+        forge.button.ink = Color(hex: "1A0E05"); forge.button.radius = 6; forge.button.textCase = .uppercase
+        forge.button.halo = (Color(hex: "FF7A1A").opacity(0.5), 12); forge.chipRadius = 4
+        samples.append(("forge", forge))
+        var ring = ThemeIdentity()
+        ring.cardInnerLine = ThemeInnerLine(color: Color(hex: "E3141B"), width: 3, edge: .top)
+        ring.button.radius = 0; ring.button.textCase = .uppercase; ring.chipRadius = 0
+        samples.append(("ring", ring))
+        var arcade = ThemeIdentity()
+        arcade.cardHardShadow = ThemeHardShadow(color: Color(hex: "C6FF00"), x: 4, y: 4)
+        arcade.button.fill = .color(Color(hex: "C6FF00")); arcade.button.ink = Color(hex: "170A33")
+        arcade.button.border = (Color(hex: "0A0420"), 2); arcade.button.radius = 12
+        arcade.button.hardShadow = ThemeHardShadow(color: Color(hex: "FF2E88"), x: 4, y: 4)
+        arcade.button.textCase = .uppercase; arcade.chipRadius = 10
+        samples.append(("arcade", arcade))
+        var terminal = ThemeIdentity()
+        terminal.button.fill = .color(.clear); terminal.button.ink = Color(hex: "39FF88")
+        terminal.button.border = (Color(hex: "39FF88"), 1); terminal.button.radius = 0
+        terminal.button.halo = (Color(hex: "39FF88").opacity(0.5), 8); terminal.button.textCase = .lowercase
+        terminal.button.labelPrefix = "[ "; terminal.button.labelSuffix = " ]"; terminal.chipRadius = 0
+        samples.append(("terminal", terminal))
+        var verre = ThemeIdentity()
+        verre.button.fill = .color(.white.opacity(0.92)); verre.button.ink = Color(hex: "1B1440")
+        verre.button.radius = ThemeShape.pill; verre.chipRadius = ThemeShape.pill
+        samples.append(("verre", verre))
+        for (index, (name, identity)) in samples.enumerated() {
+            XCTAssertNotEqual(try render("\(index + 1)-\(name)", identity), reference, name)
+        }
+    }
+
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.
     func testOnSuccessMeetsWCAGOnEveryTheme() {
         let saved = AppTheme.shared.selectedTheme

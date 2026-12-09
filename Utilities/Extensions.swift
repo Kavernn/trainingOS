@@ -82,7 +82,8 @@ extension CGFloat {
     static let appCardInsetH:     CGFloat = 16   // padding H interne carte
     static let appCardInsetV:     CGFloat = 14   // padding V interne carte
     static let appHairline:       CGFloat = 0.5  // dividers subtils
-    static let appPillRadius:     CGFloat = 6    // badges et petits chips
+    static var appPillRadius:     CGFloat { AppTheme.shared.identity.chipRadius }  // badges et petits chips (thème)
+    static var appFieldRadius:    CGFloat { AppTheme.shared.identity.fieldRadius } // champs de saisie (thème)
 }
 
 // MARK: - Safe Calendar Operations

@@ -38,6 +38,7 @@ struct PrimaryButton: View {
                 .foregroundColor(foregroundColor)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .overlay(borderOverlay)
+                .modifier(FilledEffects(style: style, button: themeButton, cornerRadius: cornerRadius))
         }
         .buttonStyle(SpringButtonStyle(scale: isDisabled || isLoading ? 1.0 : 0.97))
         .opacity(isDisabled ? 0.45 : 1.0)
@@ -65,7 +66,7 @@ struct PrimaryButton: View {
                             .font(buttonFont)
                     }
                     if !title.isEmpty {
-                        Text(title)
+                        Text(themeButton.displayTitle(title))
                             .font(buttonFont)
                             .lineLimit(nil)
                             .multilineTextAlignment(.center)
@@ -84,7 +85,14 @@ struct PrimaryButton: View {
     private var backgroundFill: some View {
         switch style {
         case .filled:
-            RoundedRectangle(cornerRadius: cornerRadius).fill(Color.forge)
+            switch themeButton.fill {
+            case .accent:
+                RoundedRectangle(cornerRadius: cornerRadius).fill(Color.forge)
+            case .color(let color):
+                RoundedRectangle(cornerRadius: cornerRadius).fill(color)
+            case .gradient(let gradient):
+                RoundedRectangle(cornerRadius: cornerRadius).fill(gradient.linear)
+            }
         case .destructive:
             RoundedRectangle(cornerRadius: cornerRadius).fill(Color.appDanger)
         case .outlined, .ghost:
@@ -97,18 +105,24 @@ struct PrimaryButton: View {
         if style == .outlined {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .stroke(Color.forge, lineWidth: 1.5)
+        } else if style == .filled, let border = themeButton.border {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(border.color, lineWidth: border.width)
         }
     }
 
     private var foregroundColor: Color {
         switch style {
-        case .filled:      return AppTheme.shared.onAccent
+        case .filled:      return themeButton.ink ?? AppTheme.shared.onAccent
         case .destructive: return .white
         case .outlined, .ghost: return Color.forge
         }
     }
 
+    private var themeButton: ThemeButton { AppTheme.shared.identity.button }
+
     private var cornerRadius: CGFloat {
+        if let radius = themeButton.radius { return radius }
         switch size {
         case .large:  return 14
         case .medium: return 12
@@ -152,6 +166,23 @@ struct PrimaryButton: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 #endif
         action()
+    }
+}
+
+/// Halo et ombre dure du style plein (ThemeButton) ; rien pour les autres styles ni sans réglage.
+private struct FilledEffects: ViewModifier {
+    let style: PrimaryButton.Style
+    let button: ThemeButton
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        if style == .filled, button.halo != nil || button.hardShadow != nil {
+            content
+                .background { ThemeHardShadowShape(shadow: button.hardShadow, cornerRadius: cornerRadius) }
+                .shadow(color: button.halo?.color ?? .clear, radius: button.halo?.radius ?? 0)
+        } else {
+            content
+        }
     }
 }
 

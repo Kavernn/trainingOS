@@ -204,18 +204,59 @@ struct GlassCard: ViewModifier {
             : theme.cardBorderColor
         return content
             .background {
-                // Matière du thème (ThemeIdentity.material) ; nil = remplissage surfaceCard.
-                if let material = theme.identity.material {
+                // Dégradé du thème, sinon matière (ThemeIdentity.material), sinon remplissage surfaceCard.
+                if let fill = theme.identity.cardFill {
+                    RoundedRectangle(cornerRadius: resolvedRadius).fill(fill.linear)
+                } else if let material = theme.identity.material {
                     RoundedRectangle(cornerRadius: resolvedRadius).fill(material)
                 } else {
                     RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: resolvedRadius).stroke(borderCol, lineWidth: borderW))
+            .overlay { ThemeInnerLineView(line: theme.identity.cardInnerLine, cornerRadius: resolvedRadius) }
             .clipShape(RoundedRectangle(cornerRadius: resolvedRadius))
             .shadow(color: glowColor, radius: theme.cardGlowRadius, x: 0, y: 0)
             .shadow(color: shadowColor, radius: theme.cardShadowRadius,
                     x: theme.cardShadowOffset.width, y: theme.cardShadowOffset.height)
+            .background { ThemeHardShadowShape(shadow: theme.identity.cardHardShadow, cornerRadius: resolvedRadius) }
+    }
+}
+
+/// Filet intérieur (ThemeInnerLine) ; nil = rien.
+struct ThemeInnerLineView: View {
+    let line: ThemeInnerLine?
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        if let line {
+            if line.edge == .top {
+                VStack(spacing: 0) {
+                    Rectangle().fill(line.color).frame(height: line.width)
+                    Spacer(minLength: 0)
+                }
+                .allowsHitTesting(false)
+            } else {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(line.color, lineWidth: line.width)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// Ombre dure décalée (ThemeHardShadow) : la forme seule, pleine, décalée derrière le composant
+/// (pas `.shadow`, qui ombrerait aussi le texte). nil = rien.
+struct ThemeHardShadowShape: View {
+    let shadow: ThemeHardShadow?
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        if let shadow {
+            RoundedRectangle(cornerRadius: cornerRadius).fill(shadow.color)
+                .offset(x: shadow.x, y: shadow.y)
+                .allowsHitTesting(false)
+        }
     }
 }
 

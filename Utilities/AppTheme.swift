@@ -218,6 +218,64 @@ enum ThemeTexture {
     case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
 }
 
+/// Formes du thème (lot A4).
+enum ThemeShape {
+    /// Rayon « pilule » : RoundedRectangle le ramène à la moitié de la hauteur (Verre, Patinoire).
+    static let pill: CGFloat = 999
+}
+
+/// Filet intérieur d'une carte : bande en haut (`edge: .top`) ou contour intérieur (`edge: nil`).
+struct ThemeInnerLine {
+    var color: Color
+    var width: CGFloat
+    var edge: Edge? = .top
+}
+
+/// Ombre dure : décalée, sans flou.
+struct ThemeHardShadow {
+    var color: Color
+    var x: CGFloat
+    var y: CGFloat
+}
+
+/// Style du bouton principal (PrimaryButton). `.standard` = rendu d'avant le lot A4.
+struct ThemeButton {
+    enum Fill {
+        case accent                  // Color.forge (avant A4)
+        case color(Color)            // Verre : blanc 92 % ; Terminal : .clear + bordure
+        case gradient(ThemeGradient) // Forge : #FF9A3D → #F06A10
+    }
+    var fill: Fill = .accent
+    /// Encre du style plein. nil = onAccent.
+    var ink: Color? = nil
+    /// Bordure du style plein (Arcade 2 pt #0A0420 ; Terminal 1 pt #39FF88). nil = aucune.
+    var border: (color: Color, width: CGFloat)? = nil
+    /// Rayon, toutes tailles. nil = 14 / 12 / 10 (grand, moyen, petit) ; ThemeShape.pill = pilule.
+    var radius: CGFloat? = nil
+    /// Halo du style plein (Forge orange, Terminal vert). nil = aucun.
+    var halo: (color: Color, radius: CGFloat)? = nil
+    var hardShadow: ThemeHardShadow? = nil
+    /// Casse du libellé (tous styles). nil = telle quelle.
+    var textCase: Text.Case? = nil
+    /// Libellé encadré (Terminal : « [ saisir ] »). Le libellé d'accessibilité reste le titre seul.
+    var labelPrefix = ""
+    var labelSuffix = ""
+
+    static let standard = ThemeButton()
+
+    /// Libellé affiché : casse (fr_CA) puis préfixe et suffixe.
+    func displayTitle(_ title: String) -> String {
+        let locale = Locale(identifier: "fr_CA")
+        let cased: String
+        switch textCase {
+        case .uppercase?: cased = title.uppercased(with: locale)
+        case .lowercase?: cased = title.lowercased(with: locale)
+        default: cased = title
+        }
+        return labelPrefix + cased + labelSuffix
+    }
+}
+
 /// Fond d'écran du thème, posé sur `background` par AmbientBackground.
 enum ThemeBackground {
     case solid                                   // `background` seul
@@ -246,6 +304,19 @@ struct ThemeIdentity {
     /// Police des titres et chiffres (appTitle, appHero, appCardHero, appCardMetric ; pas Focus).
     /// nil = police système au design du thème (titleFontDesign / heroFontDesign).
     var titleFont: ThemeFont? = nil
+    /// Formes (A4). Rayon et bordure des cartes : palette (cardCornerRadius, cardBorderWidth/Color).
+    /// Remplissage dégradé des cartes (Forge). nil = matière ou `surfaceCard`.
+    var cardFill: ThemeGradient? = nil
+    /// Filet intérieur des cartes (Ring : rouge 3 pt en haut ; Forge : reflet 1 pt). nil = aucun.
+    var cardInnerLine: ThemeInnerLine? = nil
+    /// Ombre dure décalée des cartes (Arcade : 4 pt, 4 pt, #C6FF00). nil = aucune.
+    var cardHardShadow: ThemeHardShadow? = nil
+    /// Rayon des puces (CGFloat.appPillRadius : AppBadge et petits chips). `ThemeShape.pill` = pilule.
+    var chipRadius: CGFloat = 6
+    /// Rayon des champs de saisie (CGFloat.appFieldRadius).
+    var fieldRadius: CGFloat = 12
+    /// Bouton principal (PrimaryButton).
+    var button: ThemeButton = .standard
 
     static let standard = ThemeIdentity()
 
@@ -1459,7 +1530,13 @@ final class AppTheme: ObservableObject {
         }
     }
 
+    #if DEBUG
+    /// Tests seulement : rend les composants réels avec une identité d'échantillon (valeurs de THEMES_SPEC).
+    var identityOverride: ThemeIdentity?
+    var identity: ThemeIdentity { identityOverride ?? selectedTheme.identity }
+    #else
     var identity: ThemeIdentity { selectedTheme.identity }
+    #endif
     var desaturatesSemantics: Bool { selectedTheme.desaturatesSemantics }
 
     // Raccourcis directs
