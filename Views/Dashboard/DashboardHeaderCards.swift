@@ -113,6 +113,8 @@ struct DashboardBrandingBar: View {
                 Text("VinceSeven")
                     .font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)   // Arcade : Press Start 2P très large, une ligne quel que soit le thème
                 Text("Do fucking more.")
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
