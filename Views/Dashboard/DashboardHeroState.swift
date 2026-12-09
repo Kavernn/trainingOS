@@ -25,7 +25,7 @@ struct DashboardHeroState: View {
 
     // MARK: Salutation
     private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Calendar.current.component(.hour, from: DisplayClock.now)
         let base = hour < 18 ? "Bonjour" : "Bonsoir"
         if let name = userName, !name.isEmpty {
             return "\(base) \(name)"

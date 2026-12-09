@@ -255,7 +255,7 @@ struct HealthDashboardView: View {
     // MARK: - Data
 
     private func openToday() async {
-        openedAt = .now
+        openedAt = DisplayClock.now
         await loadToday()
     }
 

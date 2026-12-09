@@ -57,6 +57,11 @@ final class ThemeGalleryTests: XCTestCase {
         defer { AppTheme.shared.applyTheme(oldTheme) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
 
+        // Galerie déterministe : heure affichée figée (« Mis à jour à 9 h 41 », aujourd'hui pour ne pas
+        // basculer en « hors ligne ») ; animations coupées par transaction (fond animé rendu à sa phase finale).
+        DisplayClock.fixed = Calendar.mtl.date(bySettingHour: 9, minute: 41, second: 0, of: .now)
+        defer { DisplayClock.fixed = nil }
+
         var written = 0
         for theme in AppThemeOption.allCases {
             AppTheme.shared.applyTheme(theme)
@@ -66,7 +71,7 @@ final class ThemeGalleryTests: XCTestCase {
                 ("3-catalogue", AnyView(CatalogueView())),
             ]
             for (name, view) in screens {
-                let host = UIHostingController(rootView: view.id(theme))
+                let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
                 host.overrideUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
                 let window = UIWindow(windowScene: scene)
                 window.frame = CGRect(origin: .zero, size: size)

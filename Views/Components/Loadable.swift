@@ -58,6 +58,19 @@ struct LoadError: Error, Equatable {
     }
 }
 
+// MARK: - Horloge d'affichage
+
+/// Heure affichée à l'écran (« Mis à jour à », ouverture de l'écran Santé, Bonjour/Bonsoir du Dashboard).
+/// DEBUG : figeable par les tests (galerie de thèmes déterministe) ; Release : toujours `.now`.
+enum DisplayClock {
+    #if DEBUG
+    nonisolated(unsafe) static var fixed: Date?
+    static var now: Date { fixed ?? .now }
+    #else
+    static var now: Date { .now }
+    #endif
+}
+
 // MARK: - Loadable
 
 /// État de chargement cache-aware pour une lecture. L'appelant lit le cache et
@@ -100,7 +113,7 @@ final class Loadable<Value> {
         do {
             value = try await operation()
             error = nil
-            lastUpdated = .now
+            lastUpdated = DisplayClock.now
         } catch {
             if let presentable = LoadError.from(error) {
                 self.error = presentable
