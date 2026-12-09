@@ -26,11 +26,12 @@ enum AppThemeOption: String, CaseIterable {
     case brutalist     = "brutalist"
     case liquidGlass   = "liquidGlass"
     case noir = "noir"
+    case ring = "ring"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .noir: return .dark
+        case .noir, .ring: return .dark
         default:             return nil
         }
     }
@@ -59,6 +60,7 @@ enum AppThemeOption: String, CaseIterable {
         case .brutalist:     return "Brutalist"
         case .liquidGlass:   return "Liquid Glass"
         case .noir: return "Noir"
+        case .ring: return "Ring"
         }
     }
 
@@ -86,6 +88,7 @@ enum AppThemeOption: String, CaseIterable {
         case .brutalist:     return Color(hex: "FF4D00")
         case .liquidGlass:   return Color(hex: "5B9DFF")
         case .noir: return Color(hex: "FFFFFF")
+        case .ring: return Color(hex: "E3141B")
         }
     }
 
@@ -114,6 +117,7 @@ enum AppThemeOption: String, CaseIterable {
         case .brutalist:     return .brutalist
         case .liquidGlass:   return .liquidGlass
         case .noir: return .noir
+        case .ring: return .ring
         }
     }
 
@@ -490,6 +494,7 @@ extension AppThemeOption {
              .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .brutalist, .liquidGlass:
             return .standard
         case .noir: return .noir
+        case .ring: return .ring
         }
     }
 
@@ -1651,6 +1656,7 @@ final class AppTheme: ObservableObject {
         case .brutalist:     return .brutalist
         case .liquidGlass:   return .liquidGlass
         case .noir: return .noir
+        case .ring: return .ring
         }
     }
 
@@ -1795,4 +1801,33 @@ extension ThemeIdentity {
         weighs: Color(hex: "D4D4D4"), holds: .white,
         sectionLabel: ThemeSectionLabel(color: Color(hex: "A3A3A3"), trackingEm: 0.12),
         photo: .monochrome(contrast: 1.4))
+}
+
+// 02 Ring
+extension AppThemeColors {
+    static let ring: AppThemeColors = .spec(bg: Color(hex: "0B0B0B"), card: Color(hex: "151515"), border: Color(hex: "262626"), radius: 0,
+        text: .white, text2: Color(hex: "BDBDBD"), accent: Color(hex: "E3141B"), ink: .white, warn: Color(hex: "FF5A5F"), good: .white,
+        track: Color(hex: "2A2A2A"), segment: Color(hex: "1A1A1A"), icon: Color(hex: "2A0B0C"), separator: Color(hex: "262626"))
+}
+extension ThemeIdentity {
+    static let ring = ThemeIdentity(
+        // contraste : accent #E3141B en texte sur carte #151515 = 3,81:1 → texte d'accent #E83E44 (4,53:1).
+        status: .spec(text: .white, text2: Color(hex: "BDBDBD"), accent: Color(hex: "E3141B"), warn: Color(hex: "FF5A5F"), good: .white,
+                      onGood: Color(hex: "0B0B0B"), accentOnSurface: Color(hex: "E83E44")),
+        background: .texture(.diagonalStripes(a: Color(hex: "0B0B0B"), b: Color(hex: "101010"), angle: 135, width: 22)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "BarlowCondensed", weights: [500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "Anton", weights: [400], fallback: .default),
+        cardInnerLine: ThemeInnerLine(color: Color(hex: "E3141B"), width: 3),
+        chipRadius: 0, fieldRadius: 0,
+        button: ThemeButton(ink: .white, radius: 0, textCase: .uppercase),
+        motion: ThemeMotion(press: .spring(response: 0.16, dampingFraction: 0.9),
+                            pressQuick: .spring(response: 0.14, dampingFraction: 0.9),
+                            appear: .spring(response: 0.28, dampingFraction: 0.9),
+                            hotAppear: .spring(response: 0.3, dampingFraction: 0.7)),
+        tags: ThemeTagColors(forceBackground: Color(hex: "E3141B"), forceInk: .white,
+                             hypertrophyBackground: .white, hypertrophyInk: Color(hex: "0B0B0B")),
+        weighs: Color(hex: "FF5A5F"), holds: .white,
+        sectionLabel: ThemeSectionLabel(color: Color(hex: "BDBDBD"), trackingEm: 0.08),
+        photo: .duotone(Color(hex: "E3141B")))
 }
