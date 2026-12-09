@@ -1,0 +1,108 @@
+import XCTest
+import SwiftUI
+@testable import TrainingOS
+
+/// THEMES_SPEC, règle commune : texte ≥ 4,5:1 sur sa surface RÉELLE, pour les 8 thèmes.
+/// Surfaces réelles = fond du thème composé avec chaque élément de son fond (bandes, balayage, points,
+/// courbes, lignes, lueur, halos d'aurore au maximum d'opacité) ; cartes = remplissage de carte
+/// (translucide ou dégradé) composé sur chacune de ces surfaces. Pire cas retenu.
+@MainActor
+final class ThemeContrastTests: XCTestCase {
+
+    static let specThemes: [AppThemeOption] = [.noir, .ring, .forge, .verre, .terminal, .arcade, .expedition, .patinoire]
+
+    private typealias RGBA = (r: Double, g: Double, b: Double, a: Double)
+
+    private func rgba(_ color: Color, _ theme: AppThemeOption) -> RGBA {
+        let style: UIUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
+        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (Double(r), Double(g), Double(b), Double(a))
+    }
+
+    /// `top` (avec son alpha) posé sur `bottom` opaque.
+    private func over(_ top: RGBA, _ bottom: RGBA) -> RGBA {
+        (top.r * top.a + bottom.r * (1 - top.a), top.g * top.a + bottom.g * (1 - top.a),
+         top.b * top.a + bottom.b * (1 - top.a), 1)
+    }
+
+    private func luminance(_ c: RGBA) -> Double {
+        func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+    }
+
+    private func ratio(_ a: RGBA, _ b: RGBA) -> Double {
+        let la = luminance(a), lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    /// Surfaces du fond : `base` puis chaque élément du fond composé dessus.
+    private func backdrops(_ style: ThemeBackground, on base: [RGBA], _ t: AppThemeOption) -> [RGBA] {
+        func adding(_ colors: [Color]) -> [RGBA] { base + base.flatMap { b in colors.map { over(rgba($0, t), b) } } }
+        switch style {
+        case .solid, .embers: return base                       // braises : points de 1,5 à 4 pt, pas un fond de texte
+        case .gradient(let g): return adding(g.colors)
+        case .animated(let a, let o, _): return adding(a.colors + o.colors)
+        case .radialGlow(let color, _, _): return adding([color])
+        case .blobs(let blobs, _): return adding(blobs.map(\.color))
+        case .layers(let layers): return layers.reduce(base) { backdrops($1, on: $0, t) }
+        case .texture(let texture):
+            switch texture {
+            case .diagonalStripes(let a, let b, _, _): return adding([a, b])
+            case .scanlines(let c, _, _), .dotGrid(let c, _, _), .contourLines(let c, _, _): return adding([c])
+            case .rinkLines(let blue, let red, _): return adding([blue, red])
+            }
+        }
+    }
+
+    func testTextMeetsWCAGOnRealSurfacesForTheEightThemes() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        var report: [String] = []
+        for t in Self.specThemes {
+            AppTheme.shared.selectedTheme = t
+            let c = t.colors, id = t.identity
+            let bgs = backdrops(id.background, on: [over(rgba(c.background, t), (0, 0, 0, 1))], t)
+            let fills = id.cardFill?.colors ?? [c.surfaceCard]
+            let cards = bgs.flatMap { b in fills.map { over(rgba($0, t), b) } }
+            var worst = Double.infinity
+            func check(_ label: String, _ fg: Color, _ surfaces: [RGBA], file: StaticString = #filePath, line: UInt = #line) {
+                let m = surfaces.map { ratio(over(rgba(fg, t), $0), $0) }.min()!
+                worst = min(worst, m)
+                XCTAssertGreaterThanOrEqual(m, 4.5, "\(t.rawValue) : \(label) \(String(format: "%.2f", m)):1", file: file, line: line)
+            }
+            let text: [(String, Color)] = [
+                ("texte", c.textPrimary), ("texte sur fond", c.onBackground), ("texte sur carte", c.onSurface),
+                ("text2", c.textSecondary), ("textMuted", c.textMuted), ("pèse", .appWeighs), ("tient", .appHolds),
+                ("libellé de section", id.sectionLabel?.color ?? .clear),
+                ("vert", .statusGreen), ("orange", .statusOrange), ("bleu", .statusBlue), ("violet", .statusPurple),
+                ("jaune", .statusYellow), ("cyan", .statusCyan), ("rouge", .statusRed),
+                ("tendance +", .trendPositive), ("tendance =", .trendNeutral), ("tendance −", .trendNegative),
+                ("accent en texte", .accentOnSurface), ("danger", c.danger), ("succès", c.success), ("alerte", c.warning)]
+            for (label, color) in text {
+                check("\(label) / carte", color, cards)
+                check("\(label) / fond", color, bgs)
+            }
+            check("encre / accent", c.onAccent, [rgba(c.accent, t)])
+            check("encre / contrôle choisi", c.selectedControlForeground, [rgba(c.selectedControlBackground, t)])
+            check("onSuccess / succès", .onSuccess, [rgba(c.success, t)])
+            if let tags = id.tags {
+                check("tagF", tags.forceInk, [rgba(tags.forceBackground, t)])
+                check("tagH", tags.hypertrophyInk, [rgba(tags.hypertrophyBackground, t)])
+            } else { XCTFail("\(t.rawValue) : badges Force / Hypertrophie sans jetons") }
+            // Bouton : remplissage composé sur la carte (Terminal : transparent → encre sur carte et fond).
+            let button = id.button
+            let buttonInk = button.ink ?? c.onAccent
+            let buttonFills: [Color]
+            switch button.fill {
+            case .accent: buttonFills = [c.accent]
+            case .color(let color): buttonFills = [color]
+            case .gradient(let g): buttonFills = g.colors
+            }
+            check("bouton", buttonInk, (cards + bgs).flatMap { s in buttonFills.map { over(rgba($0, t), s) } })
+            report.append("\(t.rawValue) min \(String(format: "%.2f", worst))")
+        }
+        print("CONTRASTE " + report.joined(separator: " · "))
+    }
+}

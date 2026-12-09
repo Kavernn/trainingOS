@@ -1877,8 +1877,9 @@ extension AppThemeColors {
 }
 extension ThemeIdentity {
     static let forge = ThemeIdentity(
+        // contraste : accent #FF7A1A en texte sur la lueur du fond = 3,77:1 → texte d'accent #FF974B (≥ 4,5:1).
         status: .spec(text: Color(hex: "F6EDE4"), text2: Color(hex: "C9B39F"), accent: Color(hex: "FF7A1A"), warn: Color(hex: "FF974A"),
-                      good: Color(hex: "E8C27A"), onGood: Color(hex: "1A0E05")),
+                      good: Color(hex: "E8C27A"), onGood: Color(hex: "1A0E05"), accentOnSurface: Color(hex: "FF974B")),
         background: .layers([
             .radialGlow(color: Color(red: 1, green: 106 / 255, blue: 26 / 255).opacity(0.38), center: .bottom, radius: 0.7),
             .embers(Color(hex: "FF8A33"), count: 28, period: 16)]),
@@ -1901,14 +1902,14 @@ extension ThemeIdentity {
 // 04 Verre
 extension AppThemeColors {
     static let verre: AppThemeColors = .spec(bg: Color(hex: "120E2E"), card: Color(hex: "140E32").opacity(0.42), border: Color.white.opacity(0.22), radius: 22,
-        text: .white, text2: Color.white.opacity(0.8), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFB4D9"),
+        text: .white, text2: Color.white.opacity(0.8), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFC5E2"),
         good: Color(hex: "A8F0FF"), track: Color.white.opacity(0.18), segment: Color.white.opacity(0.12),
         icon: Color.white.opacity(0.14), separator: Color.white.opacity(0.14),
         shadow: (Color.black.opacity(0.25), 20, CGSize(width: 0, height: 8)))
 }
 extension ThemeIdentity {
     static let verre = ThemeIdentity(
-        status: .spec(text: .white, text2: Color.white.opacity(0.8), accent: .white, warn: Color(hex: "FFB4D9"),
+        status: .spec(text: .white, text2: Color.white.opacity(0.8), accent: .white, warn: Color(hex: "FFC5E2"),
                       good: Color(hex: "A8F0FF"), onGood: Color(hex: "0B2530")),
         // contraste : aurore à 45 % au plus (text2 blanc 80 % ≥ 4,5:1 sur la zone la plus claire, cyan).
         background: .blobs([
@@ -1928,7 +1929,8 @@ extension ThemeIdentity {
                             hotAppear: .spring(response: 0.7, dampingFraction: 0.55)),
         tags: ThemeTagColors(forceBackground: Color(hex: "FFB4D9"), forceInk: Color(hex: "2A0F22"),
                              hypertrophyBackground: Color(hex: "A8F0FF"), hypertrophyInk: Color(hex: "0B2530")),
-        weighs: Color(hex: "FFB4D9"), holds: Color(hex: "A8F0FF"),
+        // contraste : warn #FFB4D9 = 4,06:1 sur l'aurore → #FFC5E2 (≥ 4,5:1).
+        weighs: Color(hex: "FFC5E2"), holds: Color(hex: "A8F0FF"),
         sectionLabel: ThemeSectionLabel(color: Color.white.opacity(0.8), trackingEm: 0.06),
         photo: .blur(18))
 }
@@ -1996,13 +1998,13 @@ extension ThemeIdentity {
 // 07 Expédition
 extension AppThemeColors {
     static let expedition: AppThemeColors = .spec(bg: Color(hex: "F1E9D8"), card: Color(hex: "FBF7EE"), border: Color(hex: "D9CCB2"), radius: 10,
-        text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), ink: Color(hex: "FBF7EE"), warn: Color(hex: "A4471F"),
+        text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), ink: Color(hex: "FBF7EE"), warn: Color(hex: "9F451E"),
         good: Color(hex: "2F5D3A"), track: Color(hex: "E3D8C1"), segment: Color(hex: "E6DCC6"), icon: Color(hex: "E4EBDD"), separator: Color(hex: "E6DCC6"),
         shadow: (Color(hex: "CDBF9F"), 0, CGSize(width: 0, height: 1)))
 }
 extension ThemeIdentity {
     static let expedition = ThemeIdentity(
-        status: .spec(text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), warn: Color(hex: "A4471F"),
+        status: .spec(text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), warn: Color(hex: "9F451E"),
                       good: Color(hex: "2F5D3A"), onGood: Color(hex: "FBF7EE")),
         background: .texture(.contourLines(color: Color(hex: "6B4F2A").opacity(0.09), spacing: 26, lineWidth: 1)),
         ambientHalos: false,
@@ -2015,7 +2017,8 @@ extension ThemeIdentity {
                             hotAppear: .easeInOut(duration: 0.3), hotAppearScale: 1),
         tags: ThemeTagColors(forceBackground: Color(hex: "A4471F"), forceInk: Color(hex: "FBF7EE"),
                              hypertrophyBackground: Color(hex: "2F5D3A"), hypertrophyInk: Color(hex: "FBF7EE")),
-        weighs: Color(hex: "A4471F"), holds: Color(hex: "2F5D3A"),
+        // contraste : warn #A4471F = 4,38:1 sur les courbes de niveau → #9F451E (≥ 4,5:1).
+        weighs: Color(hex: "9F451E"), holds: Color(hex: "2F5D3A"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "5E513B"), trackingEm: 0.08),
         photo: .tint(Color(hex: "D9B88A"), amount: 1))
 }
@@ -2023,13 +2026,13 @@ extension ThemeIdentity {
 // 08 Patinoire
 extension AppThemeColors {
     static let patinoire: AppThemeColors = .spec(bg: Color(hex: "F3F7FB"), card: .white, border: Color(hex: "D6E2EE"), radius: 18,
-        text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), ink: .white, warn: Color(hex: "C21B28"),
+        text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), ink: .white, warn: Color(hex: "BB1A27"),
         good: Color(hex: "1F4FA8"), track: Color(hex: "DCE6F1"), segment: Color(hex: "E7EEF6"), icon: Color(hex: "E3ECF8"), separator: Color(hex: "E7EEF6"),
         shadow: (Color(red: 20 / 255, green: 50 / 255, blue: 90 / 255).opacity(0.08), 16, CGSize(width: 0, height: 6)))
 }
 extension ThemeIdentity {
     static let patinoire = ThemeIdentity(
-        status: .spec(text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), warn: Color(hex: "C21B28"),
+        status: .spec(text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), warn: Color(hex: "BB1A27"),
                       good: Color(hex: "1F4FA8"), onGood: .white),
         background: .texture(.rinkLines(blue: Color(hex: "1F4FA8").opacity(0.16), red: Color(hex: "D0202E").opacity(0.16), lineWidth: 3)),
         ambientHalos: false,
@@ -2042,7 +2045,8 @@ extension ThemeIdentity {
                             hotAppear: .easeOut(duration: 0.35), hotAppearScale: 1),
         tags: ThemeTagColors(forceBackground: Color(hex: "C21B28"), forceInk: .white,
                              hypertrophyBackground: Color(hex: "1F4FA8"), hypertrophyInk: .white),
-        weighs: Color(hex: "C21B28"), holds: Color(hex: "1F4FA8"),
+        // contraste : warn #C21B28 = 4,34:1 sur la ligne rouge → #BB1A27 (≥ 4,5:1).
+        weighs: Color(hex: "BB1A27"), holds: Color(hex: "1F4FA8"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "43566C"), trackingEm: 0.08),
         photo: .tint(Color(hex: "BFD4EA"), amount: 0.85))
 }
