@@ -171,6 +171,9 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire])
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleTrackingEm != 0 }, [.noir])
         XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
+        // Photo hero : pixels Arcade ~8 pt à l'affichage (image 1000 × 1000 en remplissage 370 × 240 → 46 colonnes).
+        XCTAssertEqual(ThemePhotoView.columns(CGSize(width: 1000, height: 1000), filling: CGSize(width: 370, height: 240), blockSize: 8), 46)
+        XCTAssertEqual(ThemePhotoView.columns(CGSize(width: 3000, height: 1000), filling: CGSize(width: 370, height: 240), blockSize: 8), 90)
     }
 
     /// Changement de thème à chaud : une vue déjà affichée qui n'observe pas AppTheme (en-tête du Dashboard,

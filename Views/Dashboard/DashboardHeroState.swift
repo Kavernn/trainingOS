@@ -113,7 +113,7 @@ struct DashboardHeroState: View {
                 GeometryReader { geometry in
                     ZStack {
                         Color.appCard
-                        ThemePhotoView(image: moodImage, treatment: AppTheme.shared.identity.photo)
+                        ThemePhotoView(image: moodImage, treatment: AppTheme.shared.identity.photo, size: geometry.size)
                             .scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
@@ -181,6 +181,8 @@ struct DashboardHeroState: View {
 struct ThemePhotoView: View {
     let image: UIImage
     let treatment: ThemePhotoTreatment
+    /// Cadre d'affichage (photo en remplissage) : taille des blocs de la pixelisation en points.
+    let size: CGSize
 
     var body: some View {
         switch treatment {
@@ -194,10 +196,17 @@ struct ThemePhotoView: View {
             Image(uiImage: image).resizable().grayscale(amount).colorMultiply(color)
         case .blur(let radius):
             Image(uiImage: image).resizable().blur(radius: radius)
-        case .pixelated(let color, let blocks):
-            Image(uiImage: Self.downscaled(image, columns: blocks)).interpolation(.none).resizable()
+        case .pixelated(let color, let blockSize):
+            Image(uiImage: Self.downscaled(image, columns: Self.columns(image.size, filling: size, blockSize: blockSize)))
+                .interpolation(.none).resizable()
                 .grayscale(1).colorMultiply(color)
         }
+    }
+
+    /// Colonnes pour des blocs de `blockSize` pt : largeur affichée de l'image en remplissage de `frame`.
+    static func columns(_ image: CGSize, filling frame: CGSize, blockSize: CGFloat) -> Int {
+        let scale = max(frame.width / max(image.width, 1), frame.height / max(image.height, 1))
+        return max(1, Int((image.width * scale / blockSize).rounded()))
     }
 
     /// Image réduite à `columns` pixels de large (ponytail: recalculée à chaque rendu ; cache si mesurable).

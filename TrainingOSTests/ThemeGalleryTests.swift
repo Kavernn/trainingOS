@@ -75,6 +75,8 @@ final class ThemeGalleryTests: XCTestCase {
                 ("1-dashboard", AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } })),
                 ("2-sante-aujourdhui", AnyView(HealthDashboardView())),
                 ("3-catalogue", AnyView(CatalogueView())),
+                // Photo d'ambiance du hero traitée par le thème (la fixture Dashboard n'a pas de photo).
+                ("4-photo", AnyView(Self.heroPhoto(theme))),
             ]
             for (name, view) in screens {
                 let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
@@ -99,11 +101,22 @@ final class ThemeGalleryTests: XCTestCase {
                 written += 1
             }
         }
-        XCTAssertEqual(written, AppThemeOption.allCases.count * 3)
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 4)
         XCTAssertEqual(ThemeGalleryNetwork.nonGET, [], "aucune écriture attendue")
         // Preuve que les fixtures ont bien servi Santé et Catalogue (sinon : écrans d'erreur).
         XCTAssertTrue(ThemeGalleryNetwork.served.isSuperset(of: ["/api/health/today", "/api/catalogue"]),
                       "servis : \(ThemeGalleryNetwork.served.sorted())")
+    }
+
+    /// Carte photo 370 × 240 (taille du hero), photo « mountainDiscipline » traitée par le thème.
+    private static func heroPhoto(_ theme: AppThemeOption) -> some View {
+        let size = CGSize(width: 370, height: 240)
+        return ThemePhotoView(image: UIImage(named: HeroMood.mountainDiscipline.assetName)!, treatment: theme.identity.photo, size: size)
+            .scaledToFill()
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.appBg)
     }
 
     private nonisolated static func dashboardReply(_ request: URLRequest) -> (Data, URLResponse) {

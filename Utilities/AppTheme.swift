@@ -209,8 +209,8 @@ enum ThemePhotoTreatment {
     /// Teinte : désaturation `amount` (0–1) puis multiplication par `color` (cuivre, sépia, bleu glace).
     case tint(Color, amount: Double)
     case blur(CGFloat)
-    /// Pixelisée en `blocks` colonnes, bichromie `color`.
-    case pixelated(Color, blocks: Int)
+    /// Pixelisée en blocs de `blockSize` pt à l'affichage, bichromie `color`.
+    case pixelated(Color, blockSize: CGFloat)
 }
 
 /// Halo radial qui dérive de `from` à `to` (fond animé de Verre). Rayon en fraction de la plus grande dimension.
@@ -739,7 +739,7 @@ extension ThemeIdentity {
         // contraste : warn #FFB4D9 = 4,06:1 sur l'aurore → #FFC5E2 (≥ 4,5:1).
         weighs: Color(hex: "FFC5E2"), holds: Color(hex: "A8F0FF"),
         sectionLabel: ThemeSectionLabel(color: Color.white.opacity(0.8), trackingEm: 0.06),
-        photo: .blur(18))
+        photo: .blur(6))   // flou léger : la photo reste reconnaissable
 }
 
 // 05 Terminal
@@ -801,7 +801,7 @@ extension ThemeIdentity {
         weighs: Color(hex: "FF5FA2"), holds: Color(hex: "3DF5FF"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "D2C4F5"), trackingEm: 0.08),
         titleSize: 20,
-        photo: .pixelated(Color(hex: "9A7BFF"), blocks: 48))
+        photo: .pixelated(Color(hex: "9A7BFF"), blockSize: 8))
 }
 
 // 07 Expédition
