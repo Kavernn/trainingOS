@@ -280,10 +280,10 @@ struct MorningRevealView: View {
                             .foregroundColor(accentColor)
                     }
                     if let weighs = brief.readinessWeighs, !weighs.isEmpty {
-                        RevealReadinessList(title: "Ce qui pèse", items: weighs, color: .statusOrange)
+                        RevealReadinessList(title: "Ce qui pèse", items: weighs, color: .appWeighs)
                     }
                     if let holds = brief.readinessHolds, !holds.isEmpty {
-                        RevealReadinessList(title: "Ce qui tient", items: holds, color: .forge)
+                        RevealReadinessList(title: "Ce qui tient", items: holds, color: .appHolds)
                     }
                 }
                 .padding(.horizontal, 24)

@@ -41,7 +41,8 @@ extension Font {
 
     /// 22pt — titres de sections, design et poids lus depuis le thème actif
     static var appTitle: Font {
-        themeTitleFont(size: 22) ?? .system(size: 22, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.titleFontDesign)
+        let size = AppTheme.shared.identity.titleSize ?? 22
+        return themeTitleFont(size: size) ?? .system(size: size, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.titleFontDesign)
     }
 
     /// Métrique hero expanded — taille, poids et design lus depuis le thème actif
@@ -289,7 +290,7 @@ struct AppearModifier: ViewModifier {
         let motion = AppTheme.shared.identity.motion
         return content
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : motion.appearOffset(reduceMotion: reduceMotion))
+            .offset(appeared ? .zero : motion.appearOffset(reduceMotion: reduceMotion))
             .onAppear {
                 // Réduire les animations : fondu court, sans montée ni délai.
                 withAnimation(motion.appearAnimation(delay: delay, reduceMotion: reduceMotion)) {
@@ -364,17 +365,22 @@ struct SectionLabel: View {
 
     var body: some View {
         let theme = AppTheme.shared
-        let label = theme.sectionTitleUppercased ? title.uppercased() : title
+        // Libellé du thème (ThemeSectionLabel) ; nil = rendu d'avant (système 11 pt, onBackground 40 %).
+        let style = theme.identity.sectionLabel
+        let label = style?.text(title) ?? (theme.sectionTitleUppercased ? title.uppercased() : title)
+        let font = style == nil ? Font.system(size: 11, weight: .semibold)
+                                : theme.identity.bodyFont.font(size: 11, weight: .semibold)
+        let color = style?.color ?? .appOnBackground.opacity(0.4)
         HStack {
             if let icon = icon {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.appOnBackground.opacity(0.4))
+                    .foregroundColor(color)
             }
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(theme.sectionTitleTracking)
-                .foregroundColor(.appOnBackground.opacity(0.4))
+                .font(font)
+                .tracking(style.map { $0.trackingEm * 11 } ?? theme.sectionTitleTracking)
+                .foregroundColor(color)
             Spacer()
             if let action = action {
                 Button(actionLabel, action: action)
@@ -468,6 +474,26 @@ struct ThemeBackgroundView: View {
             .allowsHitTesting(false)
         case .texture(let texture):
             ThemeTextureView(texture: texture)
+        case .layers(let layers):
+            ZStack {
+                ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in ThemeBackgroundView(style: layer) }
+            }
+        case .blobs(let blobs, let period):
+            BlobField(blobs: blobs, phase: phase)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .onAppear {
+                    guard let period else { return }
+                    withAnimation(.easeInOut(duration: period / 2).repeatForever(autoreverses: true)) { phase = 1 }
+                }
+        case .embers(let color, let count, let period):
+            EmberField(color: color, count: count, phase: phase)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .onAppear {
+                    guard let period else { return }
+                    withAnimation(.linear(duration: period).repeatForever(autoreverses: false)) { phase = 1 }
+                }
         case .animated(let base, let overlay, let period):
             ZStack {
                 base.linear
@@ -478,6 +504,52 @@ struct ThemeBackgroundView: View {
                 withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true)) {
                     phase = 1
                 }
+            }
+        }
+    }
+}
+
+/// Halos radiaux interpolés de `from` (phase 0) à `to` (phase 1).
+struct BlobField: View, Animatable {
+    let blobs: [ThemeBlob]
+    var phase: Double
+    var animatableData: Double { get { phase } set { phase = newValue } }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let extent = max(size.width, size.height)
+            for blob in blobs {
+                let p = CGPoint(x: (blob.from.x + (blob.to.x - blob.from.x) * phase) * size.width,
+                                y: (blob.from.y + (blob.to.y - blob.from.y) * phase) * size.height)
+                let r = blob.radius * extent
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
+                         with: .radialGradient(Gradient(colors: [blob.color, blob.color.opacity(0)]),
+                                               center: p, startRadius: 0, endRadius: r))
+            }
+        }
+    }
+}
+
+/// Braises : points qui montent et s'éteignent, positions pseudo-aléatoires fixes (aucun aléa).
+struct EmberField: View, Animatable {
+    let color: Color
+    let count: Int
+    var phase: Double
+    var animatableData: Double { get { phase } set { phase = newValue } }
+
+    var body: some View {
+        Canvas { ctx, size in
+            func frac(_ v: Double) -> Double { v - v.rounded(.down) }
+            for i in 0..<count {
+                let s = Double(i) + 1
+                let x = frac(sin(s * 12.9898) * 43758.5453)
+                let start = frac(sin(s * 78.233) * 12345.678)
+                let speed = 0.5 + frac(sin(s * 3.7) * 999.1) * 0.5
+                let t = frac(start + phase * speed)                   // 0 = bas, 1 = haut
+                let y = (1 - t) * size.height
+                let d = 1.5 + 2.5 * frac(sin(s * 5.1) * 777.7)
+                ctx.fill(Path(ellipseIn: CGRect(x: x * size.width, y: y, width: d, height: d)),
+                         with: .color(color.opacity((1 - t) * 0.9)))
             }
         }
     }

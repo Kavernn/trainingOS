@@ -135,7 +135,7 @@ final class ThemeIdentityTests: XCTestCase {
             switch id.background {
             case .solid:
                 XCTAssertNotEqual(t, .aurora, "aurora doit garder son fond animé")
-            case .gradient, .radialGlow, .texture:
+            case .gradient, .radialGlow, .texture, .blobs, .embers, .layers:
                 XCTFail("\(t.rawValue) : aucun thème n'avait de dégradé, de lueur ni de texture")
             case .animated(let base, let overlay, let period):
                 XCTAssertEqual(t, .aurora, "\(t.rawValue) : seul Aurora était animé")
@@ -338,7 +338,7 @@ final class ThemeIdentityTests: XCTestCase {
             XCTAssertEqual(m.pressAnimation(m.pressQuick, reduceMotion: false), .spring(response: 0.2, dampingFraction: 0.7), t.rawValue)
             XCTAssertEqual(m.pressScale(0.97, reduceMotion: false), 0.97, t.rawValue)
             XCTAssertEqual(m.appearAnimation(delay: 0.1, reduceMotion: false), .spring(response: 0.42, dampingFraction: 0.82).delay(0.1), t.rawValue)
-            XCTAssertEqual(m.appearOffset(reduceMotion: false), 10, t.rawValue)
+            XCTAssertEqual(m.appearOffset(reduceMotion: false), CGSize(width: 0, height: 10), t.rawValue)
             XCTAssertEqual(m.hotAppearAnimation(delay: 0.1, reduceMotion: false), .spring(response: 0.55, dampingFraction: 0.60).delay(0.1), t.rawValue)
             XCTAssertEqual(m.hotAppearScale(reduceMotion: false), 0.88, t.rawValue)
             XCTAssertEqual(AppTheme.shared.identity.background.resolved(reduceMotion: false).isAnimated, t == .aurora, t.rawValue)
@@ -362,7 +362,7 @@ final class ThemeIdentityTests: XCTestCase {
             XCTAssertEqual(m.pressScale(0.97, reduceMotion: true), 1, t.rawValue)
             XCTAssertEqual(m.pressScale(0.95, reduceMotion: true), 1, t.rawValue)
             XCTAssertEqual(m.appearAnimation(delay: 0.3, reduceMotion: true), ThemeMotion.reducedFade, t.rawValue)
-            XCTAssertEqual(m.appearOffset(reduceMotion: true), 0, t.rawValue)
+            XCTAssertEqual(m.appearOffset(reduceMotion: true), .zero, t.rawValue)
             XCTAssertEqual(m.hotAppearAnimation(delay: 0.3, reduceMotion: true), ThemeMotion.reducedFade, t.rawValue)
             XCTAssertEqual(m.hotAppearScale(reduceMotion: true), 1, t.rawValue)
         }
@@ -371,6 +371,31 @@ final class ThemeIdentityTests: XCTestCase {
         guard case .gradient(let still) = ThemeIdentity.aurora.background.resolved(reduceMotion: true),
               case .animated(let base, _, _) = ThemeIdentity.aurora.background else { return XCTFail("Aurora") }
         XCTAssertEqual(still.colors, base.colors)
+    }
+
+    /// Jetons de la spec (tags, pèse / tient, libellés, taille de titre, photo) : défauts = rendu d'avant.
+    func testSpecTokensDefaultToLegacy() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.selectedTheme = t
+            let id = AppTheme.shared.identity
+            XCTAssertNil(id.tags, t.rawValue); XCTAssertNil(id.weighs, t.rawValue); XCTAssertNil(id.holds, t.rawValue)
+            XCTAssertNil(id.sectionLabel, t.rawValue); XCTAssertNil(id.titleSize, t.rawValue)
+            guard case .none = id.photo else { return XCTFail("\(t.rawValue) : photo") }
+            assertSame(.appWeighs, .statusOrange, "appWeighs", t)
+            assertSame(.appHolds, .forge, "appHolds", t)
+            let heavy = CatalogueRow.profileStyle("compound_heavy")
+            assertSame(heavy.ink, CatalogueRow.profileColor("compound_heavy"), "tagF", t)
+            XCTAssertEqual(heavy.radius, 4, t.rawValue)
+        }
+        var terminal = ThemeSectionLabel(color: .green, textCase: .lowercase, prefix: "> ", suffix: "_")
+        XCTAssertEqual(terminal.text("Santé"), "> santé_")
+        terminal.textCase = .uppercase
+        XCTAssertEqual(terminal.text("Santé"), "> SANTÉ_")
+        XCTAssertTrue(ThemeBackground.layers([.solid, .embers(.orange, count: 3, period: 4)]).isAnimated)
+        XCTAssertFalse(ThemeBackground.layers([.solid, .embers(.orange, count: 3, period: 4)]).resolved(reduceMotion: true).isAnimated)
+        XCTAssertFalse(ThemeBackground.blobs([], period: 30).resolved(reduceMotion: true).isAnimated)
     }
 
     /// onSuccess (nouveau, aucun lecteur encore) : texte sur fond plein appSuccess ≥ 4,5:1 dans les 21 thèmes.

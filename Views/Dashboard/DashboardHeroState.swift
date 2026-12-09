@@ -118,8 +118,7 @@ struct DashboardHeroState: View {
                 GeometryReader { geometry in
                     ZStack {
                         Color.appCard
-                        Image(uiImage: moodImage)
-                            .resizable()
+                        ThemePhotoView(image: moodImage, treatment: AppTheme.shared.identity.photo)
                             .scaledToFill()
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .clipped()
@@ -173,5 +172,39 @@ struct DashboardHeroState: View {
                     .lineLimit(1)
             }
         }
+    }
+}
+
+
+/// Photo d'ambiance traitée selon le thème (ThemePhotoTreatment). `.none` = Image redimensionnable d'avant.
+struct ThemePhotoView: View {
+    let image: UIImage
+    let treatment: ThemePhotoTreatment
+
+    var body: some View {
+        switch treatment {
+        case .none:
+            Image(uiImage: image).resizable()
+        case .monochrome(let contrast):
+            Image(uiImage: image).resizable().grayscale(1).contrast(contrast)
+        case .duotone(let color):
+            Image(uiImage: image).resizable().grayscale(1).colorMultiply(color)
+        case .tint(let color, let amount):
+            Image(uiImage: image).resizable().grayscale(amount).colorMultiply(color)
+        case .blur(let radius):
+            Image(uiImage: image).resizable().blur(radius: radius)
+        case .pixelated(let color, let blocks):
+            Image(uiImage: Self.downscaled(image, columns: blocks)).interpolation(.none).resizable()
+                .grayscale(1).colorMultiply(color)
+        }
+    }
+
+    /// Image réduite à `columns` pixels de large (ponytail: recalculée à chaque rendu ; cache si mesurable).
+    static func downscaled(_ image: UIImage, columns: Int) -> UIImage {
+        let ratio = image.size.height / max(image.size.width, 1)
+        let size = CGSize(width: columns, height: max(1, Int((CGFloat(columns) * ratio).rounded())))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
     }
 }

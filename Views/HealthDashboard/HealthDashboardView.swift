@@ -340,8 +340,8 @@ struct HealthDashboardView: View {
 private enum HealthTone {
     static func color(_ tone: String?) -> Color {
         switch tone {
-        case "favorable":   return .forge            // accent de l'app, pas de vert
-        case "unfavorable": return .statusOrange
+        case "favorable":   return .appHolds         // « ce qui tient » du thème (défaut : accent, pas de vert)
+        case "unfavorable": return .appWeighs        // « ce qui pèse » du thème (défaut : statusOrange)
         default:            return .appTextMuted     // neutre = gris
         }
     }

@@ -161,6 +161,9 @@ static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE s
     static var onStatusGreen: Color { .black }
     /// Texte sur fond plein appSuccess (≥ 4,5:1 sur les 21 thèmes, ThemeIdentityTests). Aucun lecteur encore.
     static var onSuccess:    Color { status.onSuccess }
+    /// « Ce qui pèse » / ton défavorable ; « Ce qui tient » / ton favorable (ThemeIdentity.weighs / holds).
+    static var appWeighs: Color { AppTheme.shared.identity.weighs ?? .statusOrange }
+    static var appHolds: Color { AppTheme.shared.identity.holds ?? .forge }
     static var statusOrange: Color { status.orange }
     static var statusBlue:   Color { status.blue }
     static var statusPurple: Color { status.purple }

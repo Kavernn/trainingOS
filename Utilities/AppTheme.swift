@@ -218,6 +218,54 @@ enum ThemeTexture {
     case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
 }
 
+/// Badges Force / Hypertrophie : fond et encre (THEMES_SPEC tagF / tagH).
+struct ThemeTagColors {
+    var forceBackground: Color
+    var forceInk: Color
+    var hypertrophyBackground: Color
+    var hypertrophyInk: Color
+}
+
+/// Libellé de section : couleur, casse, encadrement (Terminal « > santé_ »), interlettrage en em.
+struct ThemeSectionLabel {
+    var color: Color
+    var textCase: Text.Case? = .uppercase
+    var prefix = ""
+    var suffix = ""
+    var trackingEm: CGFloat = 0
+
+    func text(_ title: String) -> String {
+        let locale = Locale(identifier: "fr_CA")
+        switch textCase {
+        case .uppercase?: return prefix + title.uppercased(with: locale) + suffix
+        case .lowercase?: return prefix + title.lowercased(with: locale) + suffix
+        default:          return prefix + title + suffix
+        }
+    }
+}
+
+/// Traitement de la photo d'ambiance du Dashboard (le dégradé vers la carte reste posé dessus).
+enum ThemePhotoTreatment {
+    case none
+    /// Noir et blanc, contraste multiplié.
+    case monochrome(contrast: Double)
+    /// Bichromie : noir → `color` (Ring rouge, Terminal vert).
+    case duotone(Color)
+    /// Teinte : désaturation `amount` (0–1) puis multiplication par `color` (cuivre, sépia, bleu glace).
+    case tint(Color, amount: Double)
+    case blur(CGFloat)
+    /// Pixelisée en `blocks` colonnes, bichromie `color`.
+    case pixelated(Color, blocks: Int)
+}
+
+/// Halo radial qui dérive de `from` à `to` (fond animé de Verre). Rayon en fraction de la plus grande dimension.
+struct ThemeBlob {
+    var color: Color
+    var from: UnitPoint
+    var to: UnitPoint
+    var radius: CGFloat
+}
+
 /// Formes du thème (lot A4).
 enum ThemeShape {
     /// Rayon « pilule » : RoundedRectangle le ramène à la moitié de la hauteur (Verre, Patinoire).
@@ -286,7 +334,7 @@ struct ThemeMotion {
     var pressQuick: Animation = .spring(response: 0.2, dampingFraction: 0.7)
     /// Apparition (appearAnimation) : fondu + montée de `appearOffset` pt.
     var appear: Animation = .spring(response: 0.42, dampingFraction: 0.82)
-    var appearOffset: CGFloat = 10
+    var appearOffset = CGSize(width: 0, height: 10)   // Patinoire : glisse latérale (x)
     /// Apparition marquée (hotAppear) : fondu + zoom depuis `hotAppearScale`.
     var hotAppear: Animation = .spring(response: 0.55, dampingFraction: 0.60)
     var hotAppearScale: CGFloat = 0.88
@@ -298,7 +346,7 @@ struct ThemeMotion {
     func pressAnimation(_ animation: Animation, reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
     func pressScale(_ scale: CGFloat, reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : scale }
     func appearAnimation(delay: Double, reduceMotion: Bool) -> Animation { reduceMotion ? Self.reducedFade : appear.delay(delay) }
-    func appearOffset(reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : appearOffset }
+    func appearOffset(reduceMotion: Bool) -> CGSize { reduceMotion ? .zero : appearOffset }
     func hotAppearAnimation(delay: Double, reduceMotion: Bool) -> Animation { reduceMotion ? Self.reducedFade : hotAppear.delay(delay) }
     func hotAppearScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : hotAppearScale }
 }
@@ -311,13 +359,32 @@ enum ThemeBackground {
     /// de la plus grande dimension de l'écran.
     case radialGlow(color: Color, center: UnitPoint, radius: CGFloat)
     case texture(ThemeTexture)
+    /// Halos qui dérivent (aller-retour en `period` s) ; period nil = figés sur `from`.
+    case blobs([ThemeBlob], period: Double?)
+    /// Braises qui montent (cycle `period` s) ; period nil = figées.
+    case embers(Color, count: Int, period: Double?)
+    /// Plusieurs fonds superposés (dans l'ordre).
+    indirect case layers([ThemeBackground])
 
-    var isAnimated: Bool { if case .animated = self { return true } else { return false } }
+    var isAnimated: Bool {
+        switch self {
+        case .animated: return true
+        case .blobs(_, let period), .embers(_, _, let period): return period != nil
+        case .layers(let layers): return layers.contains { $0.isAnimated }
+        default: return false
+        }
+    }
 
-    /// Fond effectivement rendu : Réduire les animations fige un fond animé sur sa base.
+    /// Fond effectivement rendu : Réduire les animations fige tout fond animé.
     func resolved(reduceMotion: Bool) -> ThemeBackground {
-        if reduceMotion, case .animated(let base, _, _) = self { return .gradient(base) }
-        return self
+        guard reduceMotion else { return self }
+        switch self {
+        case .animated(let base, _, _): return .gradient(base)
+        case .blobs(let blobs, _): return .blobs(blobs, period: nil)
+        case .embers(let color, let count, _): return .embers(color, count: count, period: nil)
+        case .layers(let layers): return .layers(layers.map { $0.resolved(reduceMotion: true) })
+        default: return self
+        }
     }
     /// `base` fixe + `overlay` dont l'opacité va de 0 à 1 et revient, sur `period` secondes.
     /// Réduire les animations (iOS) : `base` seul, sans mouvement.
@@ -354,6 +421,19 @@ struct ThemeIdentity {
     var button: ThemeButton = .standard
     /// Ressorts et apparitions (A5). Réduire les animations : voir ThemeMotion.
     var motion: ThemeMotion = .standard
+    /// Badges de profil du Catalogue (Force = compound_heavy, Hypertrophie = compound_hypertrophy).
+    /// nil = couleur de statut du profil sur fond à 15 %.
+    var tags: ThemeTagColors? = nil
+    /// « Ce qui pèse » / « Ce qui tient » et tons défavorable / favorable (Santé, réveil du matin).
+    /// nil = statusOrange / accent.
+    var weighs: Color? = nil
+    var holds: Color? = nil
+    /// Libellés de section (SectionLabel). nil = onBackground à 40 %, police système 11 pt.
+    var sectionLabel: ThemeSectionLabel? = nil
+    /// Taille de Font.appTitle. nil = 22 pt.
+    var titleSize: CGFloat? = nil
+    /// Traitement de la photo d'ambiance du Dashboard.
+    var photo: ThemePhotoTreatment = .none
 
     static let standard = ThemeIdentity()
 

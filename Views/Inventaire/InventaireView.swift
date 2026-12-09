@@ -486,6 +486,20 @@ struct CatalogueRow: View {
         }
     }
 
+    /// Badge de profil : jetons Force / Hypertrophie du thème s'il en a (ThemeIdentity.tags),
+    /// sinon couleur de statut sur fond à 15 %, rayon 4.
+    static func profileStyle(_ key: String) -> (ink: Color, background: Color, radius: CGFloat) {
+        if let tags = AppTheme.shared.identity.tags {
+            switch key {
+            case "compound_heavy":       return (tags.forceInk, tags.forceBackground, .appPillRadius)
+            case "compound_hypertrophy": return (tags.hypertrophyInk, tags.hypertrophyBackground, .appPillRadius)
+            default: break
+            }
+        }
+        let color = profileColor(key)
+        return (color, color.opacity(0.15), 4)
+    }
+
     var icon: String {
         switch entry.equipment {
         case "barbell", "landmine": return "chart.bar.fill"
@@ -512,13 +526,13 @@ struct CatalogueRow: View {
                         .font(.appLabel.weight(.semibold))
                         .foregroundColor(.appTextPrimary)
                     if let p = entry.profile {
-                        let color = Self.profileColor(p.key)
+                        let style = Self.profileStyle(p.key)
                         Text(p.label)
                             .font(.appMicro.weight(.bold))
-                            .foregroundColor(color)
+                            .foregroundColor(style.ink)
                             .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(color.opacity(0.15))
-                            .cornerRadius(4)
+                            .background(style.background)
+                            .cornerRadius(style.radius)
                     }
                 }
                 Text(entry.subtitle)
