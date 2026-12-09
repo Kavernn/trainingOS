@@ -508,6 +508,7 @@ final class AppTheme: ObservableObject {
     func applyTheme(_ option: AppThemeOption) {
         selectedTheme = option
         refreshToken  = UUID()
+        ThemeNavigationBar.apply()
     }
 
     var colors: AppThemeColors { selectedTheme.colors }

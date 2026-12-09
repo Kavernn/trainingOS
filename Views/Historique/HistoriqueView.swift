@@ -149,7 +149,7 @@ struct HistoriqueView: View {
                     }
                 }
             }
-            .navigationTitle("Historique")
+            .themeNavigationTitle("Historique")
             .navigationBarTitleDisplayMode(.large)
         }
         .task {
@@ -466,7 +466,7 @@ struct MonthPickerSheet: View {
                 }
                 .padding(.top, 20)
             }
-            .navigationTitle("Filtrer par mois").navigationBarTitleDisplayMode(.inline)
+            .themeNavigationTitle("Filtrer par mois").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Annuler") { dismiss() }.foregroundColor(Color.forge)
@@ -813,7 +813,7 @@ struct EditSessionSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Modifier la séance")
+            .themeNavigationTitle("Modifier la séance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

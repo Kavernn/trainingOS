@@ -466,7 +466,7 @@ struct AddNutritionSheet: View {
                 }
             }
             // N-C2: title reflects current mode
-            .navigationTitle(manualMode ? "Saisie manuelle" : "Ajouter aliment")
+            .themeNavigationTitle(manualMode ? "Saisie manuelle" : "Ajouter aliment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

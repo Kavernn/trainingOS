@@ -62,7 +62,7 @@ struct HealthDataSettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Données & Santé")
+        .themeNavigationTitle("Données & Santé")
         .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $showExportShare) {
             if let exportURL { ShareSheet(items: [exportURL]) }

@@ -126,7 +126,7 @@ struct ProfileView: View {
                     profileScrollContent
                 }
             }
-            .navigationTitle("Profil")
+            .themeNavigationTitle("Profil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.appBg.opacity(0.96), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -1400,7 +1400,7 @@ struct EditProfileSheet: View {
                 .scrollDismissesKeyboard(.interactively)
                 .tint(Color.forge)
             }
-            .navigationTitle("Ton identité")
+            .themeNavigationTitle("Ton identité")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

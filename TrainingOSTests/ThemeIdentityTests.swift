@@ -173,6 +173,24 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
     }
 
+    /// Barres de navigation : police des titres du thème (embarquée), interlettrage Noir, casse par la chaîne.
+    func testNavigationBarTitlesFollowTheme() throws {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(saved) }
+        for t in AppThemeOption.allCases {
+            AppTheme.shared.applyTheme(t)
+            let large = ThemeNavigationBar.attributes(size: 34, style: .largeTitle)
+            let font = try XCTUnwrap(large[.font] as? UIFont)
+            if case .custom(let family, _, _)? = t.identity.titleFont {
+                XCTAssertTrue(font.fontName.hasPrefix(family + "-"), "\(t.rawValue) : \(font.fontName)")
+            }
+            XCTAssertEqual(large[.kern] as? CGFloat, t.identity.titleTrackingEm * font.pointSize, t.rawValue)
+            XCTAssertEqual(UINavigationBar.appearance().largeTitleTextAttributes?[.font] as? UIFont, font, t.rawValue)
+        }
+        XCTAssertEqual(ThemeNavigationBar.cased("Séance", .uppercase), "SÉANCE")
+        XCTAssertEqual(ThemeNavigationBar.cased("Séance", nil), "Séance")
+    }
+
     /// Libellé de section encadré et fonds figés par Réduire les animations.
     func testSectionLabelAndAnimatedBackgrounds() {
         var terminal = ThemeSectionLabel(color: .green, textCase: .lowercase, prefix: "> ", suffix: "_")

@@ -82,7 +82,7 @@ struct MentalAmeView: View {
                     )
                 }
             }
-            .navigationTitle("Mental & Âme")
+            .themeNavigationTitle("Mental & Âme")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showMoodSheet,
                    onDismiss: { Task { await loadData() } }) {

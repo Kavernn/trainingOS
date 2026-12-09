@@ -80,6 +80,7 @@ struct StepperInput: View {
                 if valueStr.isEmpty {
                     Text(placeholderText)
                         .font(dynamicTypeSize.isAccessibilitySize ? .title2 : .appTitle)
+                        .themeTitle(size: AppTheme.shared.identity.titleSize ?? 22, enabled: !dynamicTypeSize.isAccessibilitySize)
                         .foregroundColor(Color.appTextSecondary)
                         .frame(minWidth: isCompact ? 44 : 52, alignment: .center)
                         .allowsHitTesting(false)
@@ -91,6 +92,7 @@ struct StepperInput: View {
                     valueStr = $0
                 }))
                     .font(dynamicTypeSize.isAccessibilitySize ? .title2 : .appTitle)
+                    .themeTitle(size: AppTheme.shared.identity.titleSize ?? 22, enabled: !dynamicTypeSize.isAccessibilitySize)
                     .foregroundColor(Color.appTextPrimary)
                     .keyboardType(isInteger ? .numberPad : .decimalPad)
                     .focused($isManualFocused)

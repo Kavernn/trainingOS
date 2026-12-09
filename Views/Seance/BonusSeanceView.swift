@@ -691,7 +691,7 @@ struct BonusSeanceView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
-        .navigationTitle(isRestDay ? "Séance libre" : "Séance 2")
+        .themeNavigationTitle(isRestDay ? "Séance libre" : "Séance 2")
         .navigationBarTitleDisplayMode(.inline)
         .keepsScreenAwake(vm.sessionStarted)
         .safeAreaInset(edge: .bottom, spacing: 0) {

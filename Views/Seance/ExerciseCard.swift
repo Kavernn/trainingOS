@@ -2188,10 +2188,14 @@ struct ExerciseCard: View {
                             ? .appCardMetric
                             : (cardExpanded ? .appTitle : ((isUpcomingCompact || isCompletedCompact) ? .appBody : .appHeadline))
                         let titleWeight: Font.Weight = cardExpanded ? .heavy : (isCompletedCompact ? .semibold : .bold)
+                        // Titre du thème (casse, interlettrage) quand la police est appCardMetric ou appTitle.
+                        let titleSize: CGFloat? = isCurrentHero ? AppTheme.shared.heroNumberSize - 6
+                            : (cardExpanded ? AppTheme.shared.identity.titleSize ?? 22 : nil)
                         Text(name)
                             .font(titleFont)
                             .fontWeight(titleWeight)
-                            .tracking(cardExpanded ? 0.3 : 0)
+                            .tracking((cardExpanded ? 0.3 : 0) + (titleSize ?? 0) * AppTheme.shared.identity.titleTrackingEm)
+                            .textCase(titleSize == nil ? nil : AppTheme.shared.identity.titleCase)
                             .foregroundColor(isCompletedCompact ? Color.appTextSecondary : Color.appTextPrimary)
                             // Une ligne qui rétrécit plutôt qu'un mot coupé (« Pendla / y Row »).
                             .lineLimit(isCurrentHero ? 1 : nil)

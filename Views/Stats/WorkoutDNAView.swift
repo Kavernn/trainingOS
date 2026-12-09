@@ -57,7 +57,7 @@ struct WorkoutDNASection: View {
             }
         }
         .background(Color.appBg.ignoresSafeArea())
-        .navigationTitle("Workout DNA")
+        .themeNavigationTitle("Workout DNA")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if dna != nil {

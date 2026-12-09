@@ -50,7 +50,7 @@ struct CardioSettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Cardio")
+        .themeNavigationTitle("Cardio")
         .navigationBarTitleDisplayMode(.large)
         .alert("FC max personnelle", isPresented: $showMaxHRAlert) {
             TextField("bpm", text: $maxHRInput)

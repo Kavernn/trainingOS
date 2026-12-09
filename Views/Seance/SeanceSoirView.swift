@@ -203,7 +203,7 @@ struct SeanceSoirView: View {
                     }
                 }
             }
-            .navigationTitle(seanceTitle)
+            .themeNavigationTitle(seanceTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -18,7 +18,7 @@ struct GymFiltersView: View {
                     .padding(16)
                 }
             }
-            .navigationTitle("Filtres")
+            .themeNavigationTitle("Filtres")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

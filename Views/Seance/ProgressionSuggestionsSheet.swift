@@ -102,7 +102,7 @@ struct ProgressionSuggestionsSheet: View {
                     .padding(.top, 8)
                 }
             }
-            .navigationTitle(sourceTitle.map { "Coaching · \($0) — \(sessionName)" } ?? "Coaching — \(sessionName)")   // F1
+            .themeNavigationTitle(sourceTitle.map { "Coaching · \($0) — \(sessionName)" } ?? "Coaching — \(sessionName)")   // F1
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // W-C4 — leading cancel button to dismiss without applying any suggestion

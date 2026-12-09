@@ -159,7 +159,7 @@ struct WeeklyReportView: View {
                 .padding(.bottom, 32)
             }
         }
-        .navigationTitle("Semaine")
+        .themeNavigationTitle("Semaine")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

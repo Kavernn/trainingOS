@@ -177,7 +177,7 @@ struct AddHIITSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("HIIT").navigationBarTitleDisplayMode(.inline)
+            .themeNavigationTitle("HIIT").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Annuler") { dismiss() }.foregroundColor(Color.forge)

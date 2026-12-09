@@ -31,7 +31,7 @@ struct GymFinderView: View {
                     }
                 }
             }
-            .navigationTitle("Gym Finder")
+            .themeNavigationTitle("Gym Finder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

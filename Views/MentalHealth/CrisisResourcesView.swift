@@ -86,7 +86,7 @@ struct CrisisResourcesView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Ressources")
+        .themeNavigationTitle("Ressources")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

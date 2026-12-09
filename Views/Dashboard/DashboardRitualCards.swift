@@ -152,7 +152,7 @@ struct QuickWarRoomTriggerSheet: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("Tentation")
+            .themeNavigationTitle("Tentation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -216,7 +216,7 @@ struct QuickBattleSheet: View {
                 }
                 .padding(24)
             }
-            .navigationTitle("Résultat du jour")
+            .themeNavigationTitle("Résultat du jour")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -437,7 +437,7 @@ struct EveningSleepSheet: View {
                 .padding(.bottom, 32)
             }
             .background(Color.appBg)
-            .navigationTitle("Routine du soir")
+            .themeNavigationTitle("Routine du soir")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

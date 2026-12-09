@@ -56,7 +56,7 @@ struct MentalHealthDashboardView: View {
                 .padding(.top)
             }
         }
-        .navigationTitle("Résumé mental")
+        .themeNavigationTitle("Résumé mental")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadData() }
     }

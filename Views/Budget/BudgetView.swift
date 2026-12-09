@@ -89,7 +89,7 @@ struct BudgetView: View {
                 }
             }
         }
-        .navigationTitle("Budget")
+        .themeNavigationTitle("Budget")
         .navigationBarTitleDisplayMode(.inline)
         .task { if status == nil { await load() } }
         .sheet(isPresented: $showLogSheet, onDismiss: {

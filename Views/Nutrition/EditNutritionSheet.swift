@@ -73,7 +73,7 @@ struct EditNutritionSheet: View {
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Modifier")
+            .themeNavigationTitle("Modifier")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

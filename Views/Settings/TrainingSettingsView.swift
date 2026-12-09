@@ -107,7 +107,7 @@ struct TrainingSettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Entraînement")
+        .themeNavigationTitle("Entraînement")
         .navigationBarTitleDisplayMode(.large)
     }
 

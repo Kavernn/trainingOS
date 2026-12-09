@@ -66,7 +66,7 @@ struct CreateVariantSheet: View {
                     formView
                 }
             }
-            .navigationTitle(showPreview ? "Confirmer la variante" : "Nouvelle variante")
+            .themeNavigationTitle(showPreview ? "Confirmer la variante" : "Nouvelle variante")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

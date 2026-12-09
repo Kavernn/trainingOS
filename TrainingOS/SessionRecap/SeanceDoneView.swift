@@ -443,7 +443,7 @@ struct TomorrowSessionDetail: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .navigationTitle(SessionNameFormat.display(name))
+        .themeNavigationTitle(SessionNameFormat.display(name))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

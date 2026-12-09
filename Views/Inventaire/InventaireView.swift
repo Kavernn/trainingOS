@@ -119,7 +119,7 @@ struct CatalogueView: View {
                     }
                 }
             }
-            .navigationTitle("Catalogue")
+            .themeNavigationTitle("Catalogue")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 // Item créé seulement s'il a un contenu : un ToolbarItem vide (HStack vide)
@@ -729,7 +729,7 @@ private struct CatalogueCardContent: View {
                 ProgressView().tint(Color.forge)
             }
         }
-        .navigationTitle(card?.name ?? "")
+        .themeNavigationTitle(card?.name ?? "")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -1057,7 +1057,7 @@ struct ExerciseFormSheet: View {
                     ProgressView().tint(Color.forge)
                 }
             }
-            .navigationTitle(isEditing ? "Modifier" : "Nouvel exercice")
+            .themeNavigationTitle(isEditing ? "Modifier" : "Nouvel exercice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1371,7 +1371,7 @@ struct AddExerciseToProgramSheet: View {
                     }
                 }
             }
-            .navigationTitle(exerciseName)
+            .themeNavigationTitle(exerciseName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1525,7 +1525,7 @@ struct ClassificationGapsSheet: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("\(visible.count) suggestion\(visible.count == 1 ? "" : "s")")
+            .themeNavigationTitle("\(visible.count) suggestion\(visible.count == 1 ? "" : "s")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

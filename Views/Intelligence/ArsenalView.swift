@@ -160,7 +160,7 @@ struct AddArsenalView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.appBg)
-            .navigationTitle("Nouvelle arme")
+            .themeNavigationTitle("Nouvelle arme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

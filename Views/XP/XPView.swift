@@ -196,7 +196,7 @@ struct XPView: View {
                 }
             }
         }
-        .navigationTitle("XP & Niveau")
+        .themeNavigationTitle("XP & Niveau")
         .navigationBarTitleDisplayMode(.large)
         .task { await loadData() }
         .sheet(item: $selectedBadge) { b in

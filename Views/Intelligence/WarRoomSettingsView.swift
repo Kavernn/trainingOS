@@ -67,7 +67,7 @@ struct WarRoomSettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.appBg)
-        .navigationTitle("Paramètres")
+        .themeNavigationTitle("Paramètres")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .onReceive(SyncManager.shared.$pendingCount) { count in

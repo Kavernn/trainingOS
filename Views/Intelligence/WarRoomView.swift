@@ -30,7 +30,7 @@ struct WarRoomView: View {
                 }
 
             }
-            .navigationTitle("War Room")
+            .themeNavigationTitle("War Room")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {

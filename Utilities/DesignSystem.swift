@@ -114,6 +114,37 @@ enum ThemeFont {
         }
     }
 
+    /// Même police en UIFont (barres de navigation : ThemeNavigationBar).
+    func uiFont(size: CGFloat, weight: Font.Weight) -> UIFont {
+        let uiWeight = Self.uiWeights[Self.weightValues.firstIndex { $0.0 == weight } ?? 3]
+        switch self {
+        case .system(let design):
+            return Self.systemUIFont(size: size, weight: uiWeight, design: design)
+        case .custom(let family, let weights, let fallback):
+            if let name = Self.postScriptName(family: family, weights: weights, weight: weight),
+               ThemeFontRegistry.isAvailable(name), let font = UIFont(name: name, size: size) {
+                return font
+            }
+            ThemeFontRegistry.reportMissing(family)
+            return Self.systemUIFont(size: size, weight: uiWeight, design: fallback)
+        }
+    }
+
+    private static let uiWeights: [UIFont.Weight] = [.ultraLight, .thin, .light, .regular, .medium,
+                                                    .semibold, .bold, .heavy, .black]
+
+    private static func systemUIFont(size: CGFloat, weight: UIFont.Weight, design: Font.Design) -> UIFont {
+        let font = UIFont.systemFont(ofSize: size, weight: weight)
+        let uiDesign: UIFontDescriptor.SystemDesign
+        switch design {
+        case .rounded: uiDesign = .rounded
+        case .serif: uiDesign = .serif
+        case .monospaced: uiDesign = .monospaced
+        default: return font
+        }
+        return font.fontDescriptor.withDesign(uiDesign).map { UIFont(descriptor: $0, size: size) } ?? font
+    }
+
     private static let weightValues: [(Font.Weight, Int)] = [
         (.ultraLight, 100), (.thin, 200), (.light, 300), (.regular, 400), (.medium, 500),
         (.semibold, 600), (.bold, 700), (.heavy, 800), (.black, 900),
@@ -521,9 +552,61 @@ struct ThemeBackgroundView: View {
 extension View {
     /// Casse et interlettrage des titres du thème (ThemeIdentity.titleCase / titleTrackingEm), `size` en pt.
     /// Ring, Forge, Patinoire : MAJUSCULES ; Noir : −0,02 em. Autres thèmes : sans effet.
-    func themeTitle(size: CGFloat) -> some View {
+    /// `enabled` false : sans effet (police de titre choisie par condition : saisie pas à pas, verdict Santé).
+    func themeTitle(size: CGFloat, enabled: Bool = true) -> some View {
         let id = AppTheme.shared.identity
-        return textCase(id.titleCase).tracking(id.titleTrackingEm * size)
+        return textCase(enabled ? id.titleCase : nil).tracking(enabled ? id.titleTrackingEm * size : 0)
+    }
+
+    /// Titre de barre de navigation dans la casse du thème. UIKit n'a pas d'attribut de casse : elle passe
+    /// par la chaîne. Police, graisse et interlettrage : ThemeNavigationBar.
+    func themeNavigationTitle(_ title: String) -> some View {
+        navigationTitle(ThemeNavigationBar.cased(title, AppTheme.shared.identity.titleCase))
+    }
+}
+
+/// Titres des barres de navigation (grands et réduits) : police, graisse et interlettrage des titres du thème,
+/// à l'échelle de Font.appTitle (titleSize / 22) et suivant Dynamic Type. Posés sur le proxy d'apparence
+/// (barres à venir) et sur les barres déjà affichées. Attributs hérités (pas UINavigationBarAppearance) :
+/// le fond Liquid Glass d'iOS 26 n'est pas touché. Terminal : pas de « > … _ » (même chaîne pour le grand
+/// titre et le titre réduit ; l'ajouter au seul grand titre demanderait de réécrire la barre).
+enum ThemeNavigationBar {
+    static func apply() {
+        MainActor.assumeIsolated {
+            let large = attributes(size: 34, style: .largeTitle)
+            let inline = attributes(size: 17, style: .headline)
+            UINavigationBar.appearance().largeTitleTextAttributes = large
+            UINavigationBar.appearance().titleTextAttributes = inline
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { update(window, large: large, inline: inline) }
+            }
+        }
+    }
+
+    static func cased(_ title: String, _ textCase: Text.Case?) -> String {
+        switch textCase {
+        case .uppercase: return title.uppercased(with: Locale(identifier: "fr_CA"))
+        case .lowercase: return title.lowercased(with: Locale(identifier: "fr_CA"))
+        default: return title
+        }
+    }
+
+    /// `size` : taille système du titre (34 grand, 17 réduit), mise à l'échelle du titre du thème.
+    static func attributes(size: CGFloat, style: UIFont.TextStyle) -> [NSAttributedString.Key: Any] {
+        let theme = AppTheme.shared
+        let id = theme.identity
+        let pt = size * (id.titleSize ?? 22) / 22
+        let base = (id.titleFont ?? .system(theme.titleFontDesign)).uiFont(size: pt, weight: theme.displayWeight)
+        let font = UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+        return [.font: font, .kern: id.titleTrackingEm * font.pointSize]
+    }
+
+    private static func update(_ view: UIView, large: [NSAttributedString.Key: Any], inline: [NSAttributedString.Key: Any]) {
+        if let bar = view as? UINavigationBar {
+            bar.largeTitleTextAttributes = large
+            bar.titleTextAttributes = inline
+        }
+        for sub in view.subviews { update(sub, large: large, inline: inline) }
     }
 }
 

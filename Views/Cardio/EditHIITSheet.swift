@@ -68,7 +68,7 @@ struct EditHIITSheet: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("Modifier le HIIT")
+            .themeNavigationTitle("Modifier le HIIT")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

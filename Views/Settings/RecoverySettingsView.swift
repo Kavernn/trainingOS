@@ -98,7 +98,7 @@ struct RecoverySettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Récupération & Sommeil")
+        .themeNavigationTitle("Récupération & Sommeil")
         .navigationBarTitleDisplayMode(.large)
         .onChange(of: sleepGoalHours) { oldValue, newValue in
             if isRevertingSleepGoal { isRevertingSleepGoal = false; return }

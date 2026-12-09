@@ -32,7 +32,7 @@ struct NavyCalculatorView: View {
                 .padding(.vertical, 16)
             }
         }
-        .navigationTitle("Navy Body Fat")
+        .themeNavigationTitle("Navy Body Fat")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {

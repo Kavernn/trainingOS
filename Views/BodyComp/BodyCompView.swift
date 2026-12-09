@@ -99,7 +99,7 @@ struct BodyCompView: View {
                     .scrollDismissesKeyboard(.interactively)
                 }
             }
-            .navigationTitle("Body Comp")
+            .themeNavigationTitle("Body Comp")
             .navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $showSheet, onDismiss: { sheetEntry = nil }) {
                 BodyWeightSheet(editEntry: sheetEntry, onSaved: { await loadData() })
@@ -857,7 +857,7 @@ struct BodyWeightSheet: View {
                 .buttonStyle(SpringButtonStyle())
                 .background(Color.appBg.opacity(0.95))
             }
-            .navigationTitle(isEdit ? "Modifier" : "Ajouter poids")
+            .themeNavigationTitle(isEdit ? "Modifier" : "Ajouter poids")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

@@ -190,7 +190,7 @@ struct ProgrammeView: View {
                     .zIndex(9)
                 }
             }
-            .navigationTitle("Programme")
+            .themeNavigationTitle("Programme")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -1130,7 +1130,7 @@ struct ProgrammeView: View {
                 .padding(.vertical, 16)
             }
             .background(Color.appBg.ignoresSafeArea())
-            .navigationTitle("Planning de toutes les semaines")
+            .themeNavigationTitle("Planning de toutes les semaines")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1912,7 +1912,7 @@ struct ExercisePickerSheet: View {
                     ProgressView().tint(Color.forge)
                 }
             }
-            .navigationTitle(response?.target.title ?? "")
+            .themeNavigationTitle(response?.target.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2187,7 +2187,7 @@ struct EditSchemeSheet: View {
                 }
                 .padding(.top, 24)
             }
-            .navigationTitle("Modifier l'exercice")
+            .themeNavigationTitle("Modifier l'exercice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2345,7 +2345,7 @@ private struct WeekSheetScaffold<Content: View>: View {
                     .padding(.vertical, 8)
                     .background(Color.appBg.opacity(0.95))
             }
-            .navigationTitle(title)
+            .themeNavigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2871,7 +2871,7 @@ struct StructureSessionChoiceSheet: View {
                     Text("Créneau du \(moment.lowercased())")
                 }
             }
-            .navigationTitle("Choisir une séance")
+            .themeNavigationTitle("Choisir une séance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -2937,7 +2937,7 @@ struct CreateSeanceSheet: View {
                 }
                 .padding(.top, 24)
             }
-            .navigationTitle("Nouvelle séance")
+            .themeNavigationTitle("Nouvelle séance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

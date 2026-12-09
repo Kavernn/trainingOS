@@ -24,7 +24,7 @@ struct SeanceView: View {
                     ErrorView(message: err) { Task { await vm.reloadCurrentPlanning() } }
                 }
             }
-            .navigationTitle("Séance")
+            .themeNavigationTitle("Séance")
             .navigationBarTitleDisplayMode(.inline)
         }
         .task { await vm.reloadCurrentPlanning() }
@@ -435,7 +435,7 @@ struct PostSessionEditSheet: View {
                 }
                 }
             }
-            .navigationTitle("Modifier la séance")
+            .themeNavigationTitle("Modifier la séance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -707,7 +707,7 @@ struct ExtraSessionSheet: View {
                     sessionPickerBody
                 }
             }
-            .navigationTitle(selectedSession.map { "Séance — \($0)" } ?? "Séance supplémentaire")
+            .themeNavigationTitle(selectedSession.map { "Séance — \($0)" } ?? "Séance supplémentaire")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -891,7 +891,7 @@ struct FinishRemainingSheet: View {
                     }
             }
             .onAppear { finishVM.seanceData = patchedData }
-            .navigationTitle("Finir la séance")
+            .themeNavigationTitle("Finir la séance")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -1041,7 +1041,7 @@ struct FreeWorkoutView: View {
                 .padding(.bottom, 32)
             }
         }
-        .navigationTitle("Séance libre")
+        .themeNavigationTitle("Séance libre")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

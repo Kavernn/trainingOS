@@ -28,7 +28,7 @@ struct BodyCompHistoryView: View {
                 }
             }
         }
-        .navigationTitle("Historique")
+        .themeNavigationTitle("Historique")
         .navigationBarTitleDisplayMode(.inline)
     }
 

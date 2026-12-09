@@ -78,7 +78,7 @@ struct WarRoomProgressView: View {
                     }.padding(24)
                 }
                 .background(Color.appBg)
-                .navigationTitle(day.date.formatted(date: .abbreviated, time: .omitted))
+                .themeNavigationTitle(day.date.formatted(date: .abbreviated, time: .omitted))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { selectedDay = nil } } }
             }

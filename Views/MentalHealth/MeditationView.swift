@@ -26,7 +26,7 @@ struct MeditationView: View {
             .padding(.vertical, 24)
         }
         .background(Color.voidBg.ignoresSafeArea())
-        .navigationTitle("Méditation")
+        .themeNavigationTitle("Méditation")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await loadHistory() }
         .fullScreenCover(isPresented: $showSession, onDismiss: { Task { await loadHistory() } }) {

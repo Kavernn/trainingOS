@@ -140,7 +140,7 @@ struct MoodTrackerView: View {
             }
             .padding(24)
         }
-        .navigationTitle("Humeur")
+        .themeNavigationTitle("Humeur")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showLogSheet, onDismiss: { Task { await loadData() } }) {
             MoodLogSheet(emotions: emotions)

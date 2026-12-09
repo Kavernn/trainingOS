@@ -120,7 +120,7 @@ struct DayComposerActiveView: View {
                     }
                     .padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(Color.appBg).tint(Color.forge)
-                    .navigationTitle("Récap · \(source.title)")
+                    .themeNavigationTitle("Récap · \(source.title)")
                 }
             case .coaching(let source):
                 if let context = progression.context {
@@ -313,7 +313,7 @@ struct DayComposerActiveView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.appBg)
-            .navigationTitle("RPE de la séance")
+            .themeNavigationTitle("RPE de la séance")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { decision = nil } } }
             .tint(Color.forge)
         }

@@ -85,7 +85,7 @@ struct NutritionSettingsSheet: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
-        .navigationTitle("Objectifs nutrition")
+        .themeNavigationTitle("Objectifs nutrition")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if embedsInNavigationStack {

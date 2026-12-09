@@ -257,7 +257,7 @@ struct BudgetLogSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Nouveau mouvement")
+            .themeNavigationTitle("Nouveau mouvement")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

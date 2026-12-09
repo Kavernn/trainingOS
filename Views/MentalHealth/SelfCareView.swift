@@ -52,7 +52,7 @@ struct SelfCareView: View {
                 .refreshable { await loadData() }
             }
         }
-        .navigationTitle("Self-care")
+        .themeNavigationTitle("Self-care")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -272,7 +272,7 @@ private struct SelfCareAddHabitSheet: View {
                     Text(err).font(.appCaption).foregroundColor(Color.appDanger)
                 }
             }
-            .navigationTitle("Nouvelle habitude")
+            .themeNavigationTitle("Nouvelle habitude")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -160,7 +160,7 @@ struct PlateCalculatorSheet: View {
                 }
                 .dismissKeyboardOnTap()
             }
-            .navigationTitle("Calculateur de disques")
+            .themeNavigationTitle("Calculateur de disques")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -870,7 +870,7 @@ struct ExerciseDetailView: View {
                     }
                 }
             }
-            .navigationTitle(name).navigationBarTitleDisplayMode(.large)
+            .themeNavigationTitle(name).navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if let w = data?.currentWeight, let reps = data?.lastReps {

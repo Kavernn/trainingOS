@@ -444,7 +444,7 @@ struct StatsView: View {
                     }
                 }
             }
-            .navigationTitle("Stats")
+            .themeNavigationTitle("Stats")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

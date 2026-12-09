@@ -37,7 +37,7 @@ struct NutritionView: View {
                     .refreshable { await reload() }
                 }
             }
-            .navigationTitle("Nutrition")
+            .themeNavigationTitle("Nutrition")
             .navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $showAdd) {
                 SimpleAddNutritionSheet { name, p, l, g in
@@ -236,7 +236,7 @@ struct SimpleAddNutritionSheet: View {
                 }
             }
             .interactiveDismissDisabled(saving)
-            .navigationTitle("Ajouter")
+            .themeNavigationTitle("Ajouter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

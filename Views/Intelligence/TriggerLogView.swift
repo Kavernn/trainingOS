@@ -153,7 +153,7 @@ struct TriggerLogView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.appBg)
-            .navigationTitle("Journaliser")
+            .themeNavigationTitle("Journaliser")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

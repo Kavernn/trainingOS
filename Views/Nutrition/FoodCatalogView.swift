@@ -73,7 +73,7 @@ struct FoodCatalogView: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Catalogue")
+            .themeNavigationTitle("Catalogue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -245,7 +245,7 @@ struct FoodItemFormView: View {
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(existing == nil ? "Nouvel aliment" : "Modifier")
+            .themeNavigationTitle(existing == nil ? "Nouvel aliment" : "Modifier")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

@@ -326,7 +326,7 @@ private struct NutritionCatchupSheet: View {
                 Text("Les repas saisis seront supprimés.")
             }
             .task { if target == nil { await loadTarget() } }
-            .navigationTitle("Rattrapage nutrition")
+            .themeNavigationTitle("Rattrapage nutrition")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

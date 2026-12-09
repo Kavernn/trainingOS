@@ -166,6 +166,7 @@ struct TrainingOSApp: App {
             Task { await WatchSyncService.shared.syncIfNeeded() }
         }
         .onAppear {
+            ThemeNavigationBar.apply()
             CacheService.invalidateIfVersionChanged()
             ExerciseDraftPersistence.purgeOldExerciseDrafts(currentDate: DateFormatter.isoDate.string(from: Date()))
             SyncManager.shared.setup()

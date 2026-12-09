@@ -96,7 +96,7 @@ struct NotificationCenterView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Notifications")
+        .themeNavigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.large)
         .onAppear { refreshAuthorizationStatus() }
         .onChange(of: scenePhase) { _, newPhase in

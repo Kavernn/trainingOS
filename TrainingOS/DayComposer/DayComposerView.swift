@@ -190,7 +190,7 @@ struct DayComposerView: View {
         .foregroundColor(.appTextPrimary)
         .scrollContentBackground(.hidden)
         .background(Color.appBg)
-        .navigationTitle("Ma journée")
+        .themeNavigationTitle("Ma journée")
         // Verrouillé : pas de poignées de glisser-déposer.
         .environment(\.editMode, .constant(lockCause == nil ? .active : .inactive))
         .disabled(starting)

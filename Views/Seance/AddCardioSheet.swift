@@ -101,7 +101,7 @@ struct AddCardioSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Cardio").navigationBarTitleDisplayMode(.inline)
+            .themeNavigationTitle("Cardio").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Annuler") {

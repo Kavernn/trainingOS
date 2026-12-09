@@ -315,7 +315,7 @@ struct LogRecoverySheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(isEditing ? "Modifier la récupération" : "Récupération du jour")
+            .themeNavigationTitle(isEditing ? "Modifier la récupération" : "Récupération du jour")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

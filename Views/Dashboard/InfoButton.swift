@@ -58,7 +58,7 @@ struct InfoSheetView: View {
                     .padding(16)
                 }
             }
-            .navigationTitle(title)
+            .themeNavigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

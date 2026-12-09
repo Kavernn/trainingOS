@@ -68,7 +68,7 @@ struct BudgetJournalView: View {
                 .padding(.bottom, 40)
             }
         }
-        .navigationTitle("Journal")
+        .themeNavigationTitle("Journal")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .onChange(of: yearMonth) { _, _ in

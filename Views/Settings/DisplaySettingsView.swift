@@ -86,7 +86,7 @@ struct DisplaySettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Affichage")
+        .themeNavigationTitle("Affichage")
         .navigationBarTitleDisplayMode(.large)
     }
 

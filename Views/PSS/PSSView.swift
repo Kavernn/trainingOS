@@ -137,7 +137,7 @@ struct PSSView: View {
                     .refreshable { await loadData() }
                 }
             }
-            .navigationTitle("Stress")
+            .themeNavigationTitle("Stress")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -523,7 +523,7 @@ struct PSSQuestionnaireSheet: View {
                     resultsBody
                 }
             }
-            .navigationTitle(currentPage == 0 ? (isShort ? "PSS-4 rapide" : "PSS-10 complet") : "Résultats")
+            .themeNavigationTitle(currentPage == 0 ? (isShort ? "PSS-4 rapide" : "PSS-10 complet") : "Résultats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

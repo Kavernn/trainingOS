@@ -324,7 +324,7 @@ struct AdaptWorkoutSheet: View {
                     .padding(16)
                 }
             }
-            .navigationTitle("Adapter le workout")
+            .themeNavigationTitle("Adapter le workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

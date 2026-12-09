@@ -24,7 +24,7 @@ struct GymContributeView: View {
                     form
                 }
             }
-            .navigationTitle("Contribuer")
+            .themeNavigationTitle("Contribuer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

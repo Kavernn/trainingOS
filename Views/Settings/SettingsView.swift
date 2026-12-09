@@ -42,7 +42,7 @@ struct SettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Paramètres")
+        .themeNavigationTitle("Paramètres")
         .navigationBarTitleDisplayMode(.large)
     }
 
@@ -121,7 +121,7 @@ struct HealthRecoverySettingsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Santé & récupération")
+        .themeNavigationTitle("Santé & récupération")
         .navigationBarTitleDisplayMode(.large)
     }
 }

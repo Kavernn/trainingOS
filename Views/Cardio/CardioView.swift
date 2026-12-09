@@ -137,7 +137,7 @@ struct CardioView: View {
                     .refreshable { await loadData() }
                 }
             }
-            .navigationTitle("Cardio")
+            .themeNavigationTitle("Cardio")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -580,7 +580,7 @@ struct CardioMetricDetailSheet: View {
                     .padding(20)
                 }
             }
-            .navigationTitle(title)
+            .themeNavigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -769,7 +769,7 @@ struct CardioHistoryDetailSheet: View {
                     .padding(20)
                 }
             }
-            .navigationTitle(detailTitle)
+            .themeNavigationTitle(detailTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if case .hiit(let e) = entry {
@@ -1305,7 +1305,7 @@ struct LogCardioSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("Nouvelle séance cardio")
+            .themeNavigationTitle("Nouvelle séance cardio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

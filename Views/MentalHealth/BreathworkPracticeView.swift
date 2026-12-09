@@ -39,7 +39,7 @@ struct BreathworkPracticeView: View {
                 .refreshable { await loadData() }
             }
         }
-        .navigationTitle("Respiration")
+        .themeNavigationTitle("Respiration")
         .navigationBarTitleDisplayMode(.large)
         .fullScreenCover(item: $activeTechnique) { technique in
             BreathworkSessionView(technique: technique) {

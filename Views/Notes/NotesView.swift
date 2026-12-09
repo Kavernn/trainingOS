@@ -85,7 +85,7 @@ struct NotesView: View {
                     }
                 }
             }
-            .navigationTitle("Notes")
+            .themeNavigationTitle("Notes")
             .navigationBarTitleDisplayMode(.large)
         }
         .task { if api.dashboard == nil { await api.fetchDashboard() } }

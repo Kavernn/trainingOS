@@ -112,7 +112,7 @@ struct HealthDashboardView: View {
                     }
                 }
             }
-            .navigationTitle("Santé")
+            .themeNavigationTitle("Santé")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: HealthIndicatorRoute.self) { route in
                 HealthIndicatorView(route: route)
@@ -460,6 +460,7 @@ private struct HealthRecoveryCard: View {
                         .foregroundColor(.appTextSecondary)
                     Text(r.verdictLabel ?? r.text ?? "—")
                         .font(r.verdictLabel != nil ? Font.appTitle : Font.appLabel)
+                        .themeTitle(size: AppTheme.shared.identity.titleSize ?? 22, enabled: r.verdictLabel != nil)
                         .foregroundColor(r.verdictLabel != nil ? color : Color.appTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !context.isEmpty {
@@ -883,7 +884,7 @@ struct HealthIndicatorView: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle(route.name)
+        .themeNavigationTitle(route.name)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: days) { await load() }
     }
