@@ -206,12 +206,16 @@ struct GlassCard: ViewModifier {
         return content
             .background {
                 // Dégradé du thème, sinon matière (ThemeIdentity.material), sinon remplissage surfaceCard.
-                if let fill = theme.identity.cardFill {
-                    RoundedRectangle(cornerRadius: resolvedRadius).fill(fill.linear)
-                } else if let material = theme.identity.material {
-                    RoundedRectangle(cornerRadius: resolvedRadius).fill(material)
-                } else {
-                    RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                // Verre : matière ET voile coloré (cardFill) superposés.
+                ZStack {
+                    if let material = theme.identity.material {
+                        RoundedRectangle(cornerRadius: resolvedRadius).fill(material)
+                    }
+                    if let fill = theme.identity.cardFill {
+                        RoundedRectangle(cornerRadius: resolvedRadius).fill(fill.linear)
+                    } else if theme.identity.material == nil {
+                        RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                    }
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: resolvedRadius).stroke(borderCol, lineWidth: borderW))

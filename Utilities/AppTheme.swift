@@ -28,11 +28,12 @@ enum AppThemeOption: String, CaseIterable {
     case noir = "noir"
     case ring = "ring"
     case forge = "forge"
+    case verre = "verre"
 
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .electricLight, .arctic, .pearl: return .light
-        case .noir, .ring, .forge: return .dark
+        case .noir, .ring, .forge, .verre: return .dark
         default:             return nil
         }
     }
@@ -63,6 +64,7 @@ enum AppThemeOption: String, CaseIterable {
         case .noir: return "Noir"
         case .ring: return "Ring"
         case .forge: return "Forge"
+        case .verre: return "Verre"
         }
     }
 
@@ -92,6 +94,7 @@ enum AppThemeOption: String, CaseIterable {
         case .noir: return Color(hex: "FFFFFF")
         case .ring: return Color(hex: "E3141B")
         case .forge: return Color(hex: "FF7A1A")
+        case .verre: return Color(hex: "6D4BFF")
         }
     }
 
@@ -122,6 +125,7 @@ enum AppThemeOption: String, CaseIterable {
         case .noir: return .noir
         case .ring: return .ring
         case .forge: return .forge
+        case .verre: return .verre
         }
     }
 
@@ -500,6 +504,7 @@ extension AppThemeOption {
         case .noir: return .noir
         case .ring: return .ring
         case .forge: return .forge
+        case .verre: return .verre
         }
     }
 
@@ -1663,6 +1668,7 @@ final class AppTheme: ObservableObject {
         case .noir: return .noir
         case .ring: return .ring
         case .forge: return .forge
+        case .verre: return .verre
         }
     }
 
@@ -1865,4 +1871,39 @@ extension ThemeIdentity {
         weighs: Color(hex: "FF974A"), holds: Color(hex: "E8C27A"),
         sectionLabel: ThemeSectionLabel(color: Color(hex: "C9B39F"), trackingEm: 0.08),
         photo: .tint(Color(hex: "D08A55"), amount: 1))
+}
+
+// 04 Verre
+extension AppThemeColors {
+    static let verre: AppThemeColors = .spec(bg: Color(hex: "120E2E"), card: Color(hex: "140E32").opacity(0.42), border: Color.white.opacity(0.22), radius: 22,
+        text: .white, text2: Color.white.opacity(0.8), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFB4D9"),
+        good: Color(hex: "A8F0FF"), track: Color.white.opacity(0.18), segment: Color.white.opacity(0.12),
+        icon: Color.white.opacity(0.14), separator: Color.white.opacity(0.14),
+        shadow: (Color.black.opacity(0.25), 20, CGSize(width: 0, height: 8)))
+}
+extension ThemeIdentity {
+    static let verre = ThemeIdentity(
+        status: .spec(text: .white, text2: Color.white.opacity(0.8), accent: .white, warn: Color(hex: "FFB4D9"),
+                      good: Color(hex: "A8F0FF"), onGood: Color(hex: "0B2530")),
+        // contraste : aurore à 45 % au plus (text2 blanc 80 % ≥ 4,5:1 sur la zone la plus claire, cyan).
+        background: .blobs([
+            ThemeBlob(color: Color(hex: "6D4BFF").opacity(0.45), from: UnitPoint(x: 0.1, y: 0.08), to: UnitPoint(x: 0.3, y: 0.2), radius: 0.55),
+            ThemeBlob(color: Color(hex: "FF4FA3").opacity(0.45), from: UnitPoint(x: 0.95, y: 0.5), to: UnitPoint(x: 0.75, y: 0.4), radius: 0.5),
+            ThemeBlob(color: Color(hex: "1EC8FF").opacity(0.45), from: UnitPoint(x: 0.4, y: 0.98), to: UnitPoint(x: 0.6, y: 0.85), radius: 0.55)],
+            period: 30),
+        ambientHalos: false, material: .ultraThinMaterial,
+        bodyFont: .custom(family: "Manrope", weights: [400, 500, 600, 700], fallback: .rounded),
+        titleFont: .custom(family: "Sora", weights: [500, 600, 700], fallback: .rounded),
+        cardFill: ThemeGradient(colors: [Color(hex: "140E32").opacity(0.42)], start: .top, end: .bottom),
+        chipRadius: ThemeShape.pill, fieldRadius: 16,
+        button: ThemeButton(fill: .color(Color.white.opacity(0.92)), ink: Color(hex: "1B1440"), radius: ThemeShape.pill),
+        motion: ThemeMotion(press: .spring(response: 0.45, dampingFraction: 0.6),
+                            pressQuick: .spring(response: 0.35, dampingFraction: 0.6),
+                            appear: .spring(response: 0.6, dampingFraction: 0.75),
+                            hotAppear: .spring(response: 0.7, dampingFraction: 0.55)),
+        tags: ThemeTagColors(forceBackground: Color(hex: "FFB4D9"), forceInk: Color(hex: "2A0F22"),
+                             hypertrophyBackground: Color(hex: "A8F0FF"), hypertrophyInk: Color(hex: "0B2530")),
+        weighs: Color(hex: "FFB4D9"), holds: Color(hex: "A8F0FF"),
+        sectionLabel: ThemeSectionLabel(color: Color.white.opacity(0.8), trackingEm: 0.06),
+        photo: .blur(18))
 }
