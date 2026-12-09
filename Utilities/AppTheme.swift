@@ -114,25 +114,25 @@ enum AppThemeOption: String, CaseIterable {
 
     // Runtime-facing preview roles, resolved without mutating the active theme.
     var resolvedPreviewAccent: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.accent : .white
+        !desaturatesSemantics ? colors.accent : .white
     }
     var resolvedPreviewAccentLight: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.accentLight : .white.opacity(0.7)
+        !desaturatesSemantics ? colors.accentLight : .white.opacity(0.7)
     }
     var resolvedPreviewOnAccent: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.onAccent : .black
+        !desaturatesSemantics ? colors.onAccent : .black
     }
     var resolvedPreviewSuccess: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.success : Color(white: 0.68)
+        !desaturatesSemantics ? colors.success : Color(white: 0.68)
     }
     var resolvedPreviewWarning: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.warning : Color(white: 0.55)
+        !desaturatesSemantics ? colors.warning : Color(white: 0.55)
     }
     var resolvedPreviewInfo: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.info : Color(white: 0.50)
+        !desaturatesSemantics ? colors.info : Color(white: 0.50)
     }
     var resolvedPreviewDanger: Color {
-        self == .arctic || colors.accentDistribution != .surgical ? colors.danger : Color(white: 0.72)
+        !desaturatesSemantics ? colors.danger : Color(white: 0.72)
     }
 }
 
@@ -163,6 +163,91 @@ enum IdentityLayerStyle {
     case cyberGrid(opacity: Double)
     case arcticFrost(opacity: Double)
     case bloodVein(opacity: Double)
+}
+
+// MARK: - Identité de thème (lot A, 2026-12-08)
+//
+// Leviers d'identité au-delà de la palette. Règle : aucune vue ne teste `selectedTheme == .x` ;
+// une différence entre thèmes passe par un réglage ici. Valeurs initiales = rendu d'avant le
+// lot A (preuve : ThemeIdentityTests + galerie ThemeGalleryTests avant/après).
+
+/// Couleurs de statut et de tendance (Color.status*, trend*, accentOnSurface, moonlight, onSuccess).
+struct ThemeStatusColors {
+    let green, orange, blue, purple, yellow, cyan, red: Color
+    let trendPositive, trendNeutral, trendNegative: Color
+    /// nil = accent du thème (Color.forge).
+    let accentOnSurface: Color?
+    let moonlight: Color
+    /// Texte sur fond plein appSuccess (≥ 4,5:1, ThemeIdentityTests). Aucun lecteur encore.
+    let onSuccess: Color
+
+    /// Couleurs système (thèmes pervasive).
+    static let system = ThemeStatusColors(
+        green: .green, orange: .orange, blue: .blue, purple: .purple, yellow: .yellow, cyan: .cyan, red: .red,
+        trendPositive: Color(hex: "34C759"), trendNeutral: Color(hex: "FF9500"), trendNegative: Color(hex: "FF6B6B"),
+        accentOnSurface: nil, moonlight: Color(hex: "E8EDF5"), onSuccess: .black)
+
+    /// Gris (mode surgical : Monochrome, Sin City, Gold Noir).
+    static let desaturated = ThemeStatusColors(
+        green: Color(white: 0.68), orange: Color(white: 0.55), blue: Color(white: 0.50), purple: Color(white: 0.58),
+        yellow: Color(white: 0.62), cyan: Color(white: 0.52), red: Color(white: 0.72),
+        trendPositive: Color(white: 0.68), trendNeutral: Color(white: 0.50), trendNegative: Color(white: 0.35),
+        accentOnSurface: nil, moonlight: Color(white: 0.80), onSuccess: .black)
+}
+
+struct ThemeIdentity {
+    /// true : accent et couleurs sémantiques jamais remplacés par du gris, même si
+    /// accentDistribution == .surgical (Arctic). Le mode surgical lui-même est inchangé.
+    var keepsSemanticColors = false
+    var status: ThemeStatusColors = .system
+
+    static let standard = ThemeIdentity()
+    static let surgical = ThemeIdentity(status: .desaturated)
+
+    static let arctic: ThemeIdentity = {
+        let c = AppThemeColors.arctic
+        return ThemeIdentity(keepsSemanticColors: true, status: ThemeStatusColors(
+            green: c.success, orange: c.warning, blue: c.info,
+            purple: Color(white: 0.58), yellow: Color(white: 0.62), cyan: Color(white: 0.52), red: c.danger,
+            trendPositive: c.success, trendNeutral: c.warning, trendNegative: c.danger,
+            accentOnSurface: nil, moonlight: Color(white: 0.80), onSuccess: .white))
+    }()
+
+    static let electricLight: ThemeIdentity = {
+        let c = AppThemeColors.electricLight
+        return ThemeIdentity(status: ThemeStatusColors(
+            green: .green, orange: .orange, blue: c.info, purple: .purple, yellow: .yellow,
+            cyan: c.chartPalette[1], red: .red,
+            trendPositive: Color(hex: "FFFF33"), trendNeutral: Color(hex: "FF9500"), trendNegative: Color(hex: "FF6B6B"),
+            accentOnSurface: Color(hex: "FFFF33"), moonlight: Color(hex: "E8EDF5"), onSuccess: .white))
+    }()
+
+    static let pearl: ThemeIdentity = {
+        let s = ThemeStatusColors.system
+        return ThemeIdentity(status: ThemeStatusColors(
+            green: s.green, orange: s.orange, blue: s.blue, purple: s.purple, yellow: s.yellow, cyan: s.cyan, red: s.red,
+            trendPositive: s.trendPositive, trendNeutral: s.trendNeutral, trendNegative: s.trendNegative,
+            accentOnSurface: nil, moonlight: s.moonlight, onSuccess: .white))
+    }()
+}
+
+extension AppThemeOption {
+    var identity: ThemeIdentity {
+        switch self {
+        case .arctic:                          return .arctic
+        case .electricLight:                   return .electricLight
+        case .pearl:                           return .pearl
+        case .monochrome, .sinCity, .goldNoir: return .surgical
+        case .titanium, .oledBlack, .blood, .carbonFiber, .copperNoir, .electric, .matrix,
+             .obsidianIce, .cyberRose, .tokyo, .holographic, .desert, .aurora, .brutalist, .liquidGlass:
+            return .standard
+        }
+    }
+
+    /// Accent et couleurs sémantiques remplacés par du gris (mode surgical, sauf keepsSemanticColors).
+    var desaturatesSemantics: Bool {
+        colors.accentDistribution == .surgical && !identity.keepsSemanticColors
+    }
 }
 
 // MARK: - Theme Colors
@@ -1341,19 +1426,19 @@ final class AppTheme: ObservableObject {
         }
     }
 
+    var identity: ThemeIdentity { selectedTheme.identity }
+    var desaturatesSemantics: Bool { selectedTheme.desaturatesSemantics }
+
     // Raccourcis directs
     var accent: Color {
-        if selectedTheme == .arctic { return colors.accent }
-        return colors.accentDistribution == .surgical ? .white : colors.accent
+        return desaturatesSemantics ? .white : colors.accent
     }
     var accentLight: Color {
-        if selectedTheme == .arctic { return colors.accentLight }
-        return colors.accentDistribution == .surgical ? .white.opacity(0.7) : colors.accentLight
+        return desaturatesSemantics ? .white.opacity(0.7) : colors.accentLight
     }
     var accentMuted:     Color { colors.accentMuted }
     var onAccent: Color {
-        if selectedTheme == .arctic { return colors.onAccent }
-        return colors.accentDistribution == .surgical ? .black : colors.onAccent
+        return desaturatesSemantics ? .black : colors.onAccent
     }
     var selectedControlBackground: Color { colors.selectedControlBackground }
     var selectedControlForeground: Color { colors.selectedControlForeground }
@@ -1372,20 +1457,16 @@ final class AppTheme: ObservableObject {
     var separatorSubtle: Color { colors.separatorSubtle }
     var separatorStrong: Color { colors.separatorStrong }
     var danger: Color {
-        if selectedTheme == .arctic { return colors.danger }
-        return colors.accentDistribution == .surgical ? Color(white: 0.72) : colors.danger
+        return desaturatesSemantics ? Color(white: 0.72) : colors.danger
     }
     var success: Color {
-        if selectedTheme == .arctic { return colors.success }
-        return colors.accentDistribution == .surgical ? Color(white: 0.68) : colors.success
+        return desaturatesSemantics ? Color(white: 0.68) : colors.success
     }
     var warning: Color {
-        if selectedTheme == .arctic { return colors.warning }
-        return colors.accentDistribution == .surgical ? Color(white: 0.55) : colors.warning
+        return desaturatesSemantics ? Color(white: 0.55) : colors.warning
     }
     var info: Color {
-        if selectedTheme == .arctic { return colors.info }
-        return colors.accentDistribution == .surgical ? Color(white: 0.50) : colors.info
+        return desaturatesSemantics ? Color(white: 0.50) : colors.info
     }
 
     var cardCornerRadius: CGFloat { colors.cardCornerRadius }

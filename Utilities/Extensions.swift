@@ -140,56 +140,31 @@ extension Color {
     static var appSeparator:       Color { AppTheme.shared.separator }
     static var appSeparatorSubtle: Color { AppTheme.shared.separatorSubtle }
     static var appSeparatorStrong: Color { AppTheme.shared.separatorStrong }
-    static var trendPositive: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appSuccess }
-        return isSurgical ? Color(white: 0.68) : isElectricLight ? Color(hex: "FFFF33") : Color(hex: "34C759")
-    }
-    static var trendNeutral: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appWarning }
-        return isSurgical ? Color(white: 0.50) : Color(hex: "FF9500")
-    }
-    static var trendNegative: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appDanger }
-        return isSurgical ? Color(white: 0.35) : Color(hex: "FF6B6B")
-    }
-    static var accentOnSurface: Color { isElectricLight ? Color(hex: "FFFF33") : AppTheme.shared.accent }
-    static var moonlight:     Color { isSurgical ? Color(white: 0.80) : Color(hex: "E8EDF5") }
+    // Couleurs de statut et de tendance : réglage du thème (ThemeIdentity.status, AppTheme.swift).
+    private static var status: ThemeStatusColors { AppTheme.shared.identity.status }
+    static var trendPositive: Color { status.trendPositive }
+    static var trendNeutral:  Color { status.trendNeutral }
+    static var trendNegative: Color { status.trendNegative }
+    static var accentOnSurface: Color { status.accentOnSurface ?? AppTheme.shared.accent }
+    static var moonlight:     Color { status.moonlight }
     static let voidBg          = Color(red: 0.020, green: 0.031, blue: 0.063)  // Fond de mood fixe — NE suit pas le thème, intentionnel
 static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
     static let ritualEveningBg = Color(hex: "0D0906")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
 
-    // Couleurs sémantiques — desaturées en mode surgical (Sin City N&B)
-    static var statusGreen: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appSuccess }
-        return isSurgical ? Color(white: 0.68) : .green
-    }
+    // Couleurs sémantiques — desaturées en mode surgical (Sin City N&B), voir ThemeStatusColors
+    static var statusGreen: Color { status.green }
     /// Texte sur fond plein statusGreen. Noir fixe : passe 3:1 (grand texte) sur les 21 thèmes —
     /// Arctic 3,90 (vert 1A7A40), surgical 9,36 (gris 0,68), vert système 9,46 (34C759) / 10,39 (30D158).
     /// onAccent échouait (blanc sur vert : Blood, Tokyo, Pearl 2,2). Calcul WCAG, 2026-11-17.
     static var onStatusGreen: Color { .black }
-    static var statusOrange: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appWarning }
-        return isSurgical ? Color(white: 0.55) : .orange
-    }
-    static var statusBlue: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appInfo }
-        return isSurgical ? Color(white: 0.50) : isElectricLight ? Color.appInfo : .blue
-    }
-    static var statusPurple: Color { isSurgical ? Color(white: 0.58) : .purple  }
-    static var statusYellow: Color { isSurgical ? Color(white: 0.62) : .yellow  }
-    static var statusCyan:   Color { isSurgical ? Color(white: 0.52) : isElectricLight ? AppTheme.shared.chartColor(1) : .cyan    }
-    static var statusRed: Color {
-        if AppTheme.shared.selectedTheme == .arctic { return Color.appDanger }
-        return isSurgical ? Color(white: 0.72) : .red
-    }
-
-    private static var isSurgical: Bool {
-        AppTheme.shared.colors.accentDistribution == .surgical
-    }
-
-    private static var isElectricLight: Bool {
-        AppTheme.shared.selectedTheme == .electricLight
-    }
+    /// Texte sur fond plein appSuccess (≥ 4,5:1 sur les 21 thèmes, ThemeIdentityTests). Aucun lecteur encore.
+    static var onSuccess:    Color { status.onSuccess }
+    static var statusOrange: Color { status.orange }
+    static var statusBlue:   Color { status.blue }
+    static var statusPurple: Color { status.purple }
+    static var statusYellow: Color { status.yellow }
+    static var statusCyan:   Color { status.cyan }
+    static var statusRed:    Color { status.red }
 
     // Couleur canonique d'un type de séance — unique source de vérité, surgical-aware
     static func sessionTypeColor(_ type: String) -> Color {

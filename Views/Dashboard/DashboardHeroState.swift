@@ -35,8 +35,7 @@ struct DashboardHeroState: View {
 
     /// Thème monochrome (Sin City) : anneau gris assumé, verdict en couleur principale.
     static var isSurgicalTheme: Bool {
-        let theme = AppTheme.shared.selectedTheme
-        return theme != .arctic && theme.colors.accentDistribution == .surgical
+        AppTheme.shared.desaturatesSemantics
     }
 
     // MARK: Ring readiness
