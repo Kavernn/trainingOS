@@ -28,6 +28,11 @@ def parse_sets(log: dict, tracking: str = "reps") -> list[dict]:
     """Séries lisibles {weight, reps, rir} d'un log (sets_json, sinon reps CSV × charge)."""
     raw = log.get("sets_json") or log.get("sets") or []
     out = []
+    if tracking == "carry":
+        # Porté : distances = reps CSV (sets_json ne garde pas la distance).
+        w = _num(log.get("weight")) or 0.0
+        return [{"weight": w, "reps": 0, "rir": None, "distance": int(n)}
+                for r in str(log.get("reps") or "").split(",") if (n := _num(r.strip())) and n > 0]
     if raw:
         for s in raw:
             reps = _num(s.get("reps")) if isinstance(s, dict) else None
@@ -112,6 +117,7 @@ def record(name: str, today: list[dict], past: list[tuple[str, list[dict]]]) -> 
     if best_today["weight"] > bs["weight"]:
         gain = best_today["weight"] - bs["weight"]
         return {"kind": "weight", "exercise": name, "weight": best_today["weight"], "reps": best_today["reps"],
+                "gain_lbs": gain,
                 "previous_weight": bs["weight"], "previous_reps": bs["reps"], "previous_date": bd,
                 "text": f"{name} : {_lb(best_today['weight'])} lb × {best_today['reps']} "
                         f"(+{_lb(gain)} lb sur ton meilleur)"}
@@ -123,7 +129,7 @@ def record(name: str, today: list[dict], past: list[tuple[str, list[dict]]]) -> 
         pd, ps = max(prior, key=lambda f: (f[1]["reps"], [-ord(c) for c in f[0]]))
         if s["reps"] - ps["reps"] > best_gain:
             best_gain = s["reps"] - ps["reps"]
-            best = {"kind": "reps", "exercise": name, "weight": s["weight"], "reps": s["reps"],
+            best = {"kind": "reps", "exercise": name, "weight": s["weight"], "reps": s["reps"], "gain_lbs": None,
                     "previous_weight": ps["weight"], "previous_reps": ps["reps"], "previous_date": pd,
                     "text": f"{name} : {s['reps']} reps à {_lb(s['weight'])} lb (+{best_gain} reps)"}
     return best

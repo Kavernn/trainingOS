@@ -60,6 +60,21 @@ class TestExerciseTitle:
         assert len(curve) == 3 and curve == sorted(curve) and curve[-1] == r["exercises"][0]["e1rm"]
 
 
+class TestFormats:
+    def test_carry_distances_from_reps_csv(self):
+        assert engine.parse_sets({"weight": 225, "reps": "40,30"}, "carry") == [
+            {"weight": 225.0, "reps": 0, "rir": None, "distance": 40},
+            {"weight": 225.0, "reps": 0, "rir": None, "distance": 30}]
+
+    def test_weight_record_carries_gain(self):
+        rec = engine.record("Bench", _sets_parsed(205, 5), [("2026-12-05", _sets_parsed(195, 8))])
+        assert rec["kind"] == "weight" and rec["gain_lbs"] == 10
+
+
+def _sets_parsed(w, *reps):
+    return [{"weight": float(w), "reps": r, "rir": None} for r in reps]
+
+
 class TestTwoPartSession:
     def test_resumed_exercise_keeps_all_sets(self):
         # Partie 1 : 3 séries ; partie 2 (reprise) : 2 de plus → un seul log, 5 séries.
