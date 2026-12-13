@@ -220,14 +220,14 @@ struct WorkoutSeanceView: View {
     private func isBonus(_ name: String) -> Bool { data.exerciseMeta[name]?.isOptional == true }
 
     /// Séries réduites de la séance du jour pendant une décharge active (vide sinon).
-    @State private var deloadSets: [String: Int] = [:]
+    @State private var deloadSets: [String: DeloadReport.SessionDeload] = [:]
     /// Statut de décharge illisible : séries non réduites, signalé (jamais un repli silencieux).
     @State private var deloadStatusUnavailable = false
 
     private func prescription(for name: String, scheme: String) -> ExercisePrescription? {
         let base = data.prescriptions?[name]
-        guard let sets = deloadSets[name] else { return base }
-        return ExercisePrescription.deload(sets: sets, base: base, scheme: scheme) ?? base
+        guard let d = deloadSets[name] else { return base }
+        return ExercisePrescription.deload(sets: d.sets_deload, base: base, scheme: scheme, note: d.annonce) ?? base
     }
 
     private var trackedExercises: [(String, String)] {

@@ -23,11 +23,16 @@ struct DeloadReport: Codable {
     let fatigueScore: Int
     let streakDays: Int
     let rpeAvg7j: Double?
-    /// Séries de décharge {exercice: {séance: séries}} (deload_prescription[ex].sets_by_session).
-    let deloadSetsBySession: [String: [String: Int]]
+    /// Séries de décharge d'une séance + annonce serveur (« Décharge : 2 séries au lieu de 3 »).
+    struct SessionDeload: Decodable, Equatable {
+        let sets_deload: Int
+        let annonce: String?
+    }
+    /// Séries de décharge {exercice: {séance: …}} (deload_prescription[ex].sets_by_session).
+    let deloadSetsBySession: [String: [String: SessionDeload]]
 
     /// Séries réduites de LA séance du jour, uniquement pendant une décharge ACTIVE.
-    func activeDeloadSets(session: String) -> [String: Int] {
+    func activeDeloadSets(session: String) -> [String: SessionDeload] {
         guard deloadActif else { return [:] }
         return deloadSetsBySession.compactMapValues { $0[session] }
     }
@@ -56,11 +61,10 @@ struct DeloadReport: Codable {
         fatigueRpe   = try c.decodeIfPresent(Bool.self,           forKey: .fatigueRpe)   ?? false
         recommande   = try c.decodeIfPresent(Bool.self,           forKey: .recommande)   ?? false
         poidsDeload  = try c.decodeIfPresent([String: Double].self, forKey: .poidsDeload) ?? [:]
-        struct SessionSets: Decodable { let sets_deload: Int }
-        struct Prescription: Decodable { let sets_by_session: [String: SessionSets]? }
+        struct Prescription: Decodable { let sets_by_session: [String: SessionDeload]? }
         let prescriptions = (try? decoder.container(keyedBy: DeloadPrescriptionKey.self)
             .decode([String: Prescription].self, forKey: .value)) ?? [:]
-        deloadSetsBySession = prescriptions.compactMapValues { $0.sets_by_session?.mapValues(\.sets_deload) }
+        deloadSetsBySession = prescriptions.compactMapValues { $0.sets_by_session }
         fatigueScore = try c.decodeIfPresent(Int.self,            forKey: .fatigueScore) ?? 0
         streakDays   = try c.decodeIfPresent(Int.self,            forKey: .streakDays)   ?? 0
         rpeAvg7j     = try c.decodeIfPresent(Double.self,         forKey: .rpeAvg7j)

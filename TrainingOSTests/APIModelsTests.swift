@@ -867,13 +867,17 @@ final class APIModelsTests: XCTestCase {
             {"deload_actif": \(active), "recommande": false, "poids_deload": {"Back Squat": 180},
              "deload_prescription": {"Back Squat": {"poids_deload": 180,
                 "sets_by_session": {"Mercredi Legs A": {"sets_normaux": 3, "sets_deload": 2},
-                                    "Samedi Legs B": {"sets_normaux": 3, "sets_deload": 1}}}}}
+                                    "Samedi Legs B": {"sets_normaux": 3, "sets_deload": 1,
+                                                      "annonce": "Décharge : 1 série au lieu de 3"}}}}}
             """.utf8))
         }
-        XCTAssertEqual(try report(active: true).activeDeloadSets(session: "Samedi Legs B"), ["Back Squat": 1])
+        let active = try report(active: true).activeDeloadSets(session: "Samedi Legs B")
+        XCTAssertEqual(active.mapValues(\.sets_deload), ["Back Squat": 1])
+        XCTAssertEqual(active["Back Squat"]?.annonce, "Décharge : 1 série au lieu de 3")
         XCTAssertEqual(try report(active: false).activeDeloadSets(session: "Samedi Legs B"), [:])
-        let p = ExercisePrescription.deload(sets: 1, base: nil, scheme: "3x6-8")
+        let p = ExercisePrescription.deload(sets: 1, base: nil, scheme: "3x6-8", note: active["Back Squat"]?.annonce)
         XCTAssertEqual(p?.label, "1×6–8")
+        XCTAssertEqual(p?.note, "Décharge : 1 série au lieu de 3", "la carte affiche l'annonce serveur")
         XCTAssertNil(ExercisePrescription.deload(sets: 1, base: nil, scheme: "1xmax"), "fourchette inconnue → rien")
     }
 

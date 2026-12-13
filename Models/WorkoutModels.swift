@@ -339,9 +339,11 @@ struct ExercisePrescription: Codable {
 
     /// Décharge active : séries réduites de la séance, même fourchette de reps (prescription,
     /// sinon schéma). nil si la fourchette est inconnue (aucune valeur inventée).
-    static func deload(sets: Int, base: ExercisePrescription?, scheme: String) -> ExercisePrescription? {
+    static func deload(sets: Int, base: ExercisePrescription?, scheme: String,
+                       note: String? = nil) -> ExercisePrescription? {
         guard let range = ExerciseCalculator.repRange(scheme: scheme, prescription: base) else { return nil }
-        return ExercisePrescription(sets: sets, repMin: range.lowerBound, repMax: range.upperBound, note: "Décharge")
+        return ExercisePrescription(sets: sets, repMin: range.lowerBound, repMax: range.upperBound,
+                                    note: note ?? "Décharge")
     }
 }
 
