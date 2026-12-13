@@ -448,6 +448,19 @@ extension APIService {
         return try APIService.decoder.decode(SeanceData.self, from: data)
     }
 
+    /// Récap d'une séance enregistrée, calculé par le serveur. `sessionType` nil = toutes les séances
+    /// du jour. Réseau direct (jamais un cache d'avant la fin de séance) ; 404 = aucune séance enregistrée.
+    func fetchSessionRecap(date: String, sessionType: String?) async throws -> SessionRecap {
+        var items = [URLQueryItem(name: "date", value: date)]
+        if let sessionType { items.append(URLQueryItem(name: "session_type", value: sessionType)) }
+        let url = try buildURL(path: "/api/session_recap", queryItems: items)
+        let (data, response) = try await URLSession.authed.data(from: url)
+        guard (200...299).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else {
+            throw URLError(.badServerResponse)
+        }
+        return try APIService.decoder.decode(SessionRecap.self, from: data)
+    }
+
     func fetchSeanceData(sessionName: String) async throws -> SeanceData {
         let url = try buildURL(path: "/api/seance_data",
                                queryItems: [URLQueryItem(name: "session_name", value: sessionName)])

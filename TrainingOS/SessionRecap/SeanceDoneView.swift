@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: - Lot 4 — onglet Séance, séance du jour terminée
-// Présentation seule. Le récap vient de SessionRecapBuilder.build(saved:) (données enregistrées) ;
+// Présentation seule. Le récap vient de GET /api/session_recap (toutes les séances du jour) ;
 // « Demain » de TomorrowPlan.resolve. Une donnée absente = bloc masqué, jamais de valeur de secours.
 
 /// Données de récupération du jour, telles qu'enregistrées (dashboard + recovery_log).
@@ -22,6 +22,8 @@ struct SeanceDoneContent<Continuation: View>: View {
     let sessionName: String
     let date: String
     let recap: SessionRecap?
+    var recapLoading: Bool = false
+    var onRetryRecap: (() -> Void)? = nil
     let unlogged: [(String, String)]
     let recovery: SeanceDoneRecovery
     let tomorrow: TomorrowPlan?
@@ -49,6 +51,10 @@ struct SeanceDoneContent<Continuation: View>: View {
                 if let recap {
                     recapCard(recap)
                     loggedSection(recap.exercises)
+                } else if recapLoading {
+                    ProgressView("Chargement du récap…").frame(maxWidth: .infinity)
+                } else if let onRetryRecap {
+                    RecapUnavailableView(retry: onRetryRecap)
                 } else {
                     Text("Données non disponibles")
                         .font(.appLabel)
@@ -451,28 +457,7 @@ struct TomorrowSessionDetail: View {
 // MARK: - Aperçus (données d'exemple, aucun réseau)
 
 private enum SeanceDonePreview {
-    static var recap: SessionRecap {
-        func s(_ w: Double, _ r: Int) -> RecapSet { RecapSet(weight: w, reps: r, rir: 2) }
-        let exercises = [
-            RecapExerciseInput(name: "Lat Pulldown", tracking: "reps", isBonus: false, todaySets: [s(160, 10), s(160, 9)],
-                               history: [RecapHistoryEntry(date: "2026-11-22", sets: [s(150, 10), s(150, 10)])],
-                               primaryMuscle: "Grand dorsal"),
-            RecapExerciseInput(name: "Cable Row", tracking: "reps", isBonus: false, todaySets: [s(150, 10), s(150, 8)],
-                               history: [RecapHistoryEntry(date: "2026-11-22", sets: [s(150, 10), s(150, 8)])],
-                               primaryMuscle: "Haut du dos"),
-            RecapExerciseInput(name: "Deadhang", tracking: "time", isBonus: false,
-                               todaySets: [RecapSet(weight: 0, reps: 60, rir: nil)], history: [], primaryMuscle: nil),
-            RecapExerciseInput(name: "Farmer's Carry", tracking: "carry", isBonus: false,
-                               todaySets: [RecapSet(weight: 225, reps: 0, rir: nil, distance: 40)], history: [],
-                               primaryMuscle: "Avant-bras"),
-            RecapExerciseInput(name: "Rope Hammer Curl", tracking: "reps", isBonus: false, todaySets: [s(60, 12)],
-                               history: [], primaryMuscle: "Brachial")
-        ]
-        return SessionRecapBuilder.build(SessionRecapInput(
-            sessionName: "Dimanche Pull B", date: "2026-11-29",
-            programExercises: exercises.map(\.name), exercises: exercises, durationMin: 52, sessionRPE: nil,
-            pastSessionMeta: [:]))
-    }
+    static var recap: SessionRecap { .preview }
 
     static let recovery = SeanceDoneRecovery(
         totals: NutritionTotals(calories: 1850, proteines: 142),

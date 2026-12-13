@@ -1,7 +1,8 @@
 import SwiftUI
+import Combine
 
 // MARK: - Lot 3 — écran de récap : page 1 (Verdict) → page 2 (Ce que tu as fait)
-// Présentation seule : toutes les valeurs viennent de SessionRecap (SessionRecapBuilder).
+// Présentation seule : toutes les valeurs viennent de SessionRecap (GET /api/session_recap).
 // Une valeur nil = élément absent, jamais de valeur de secours.
 
 struct SessionRecapSheet: View {
@@ -14,6 +15,65 @@ struct SessionRecapSheet: View {
         NavigationStack {
             RecapVerdictPage(recap: recap, close: { dismiss() }, haptics: haptics)
         }
+    }
+}
+
+/// Charge le récap depuis le serveur. Aucun récap de secours : échec = message explicite + « Réessayer ».
+@MainActor
+final class SessionRecapLoader: ObservableObject {
+    enum State: Equatable { case loading, loaded(SessionRecap), unavailable }
+    @Published private(set) var state: State = .loading
+    var fetch: (String, String?) async throws -> SessionRecap = { try await APIService.shared.fetchSessionRecap(date: $0, sessionType: $1) }
+
+    func load(date: String, sessionType: String?, muscles: [String: ExerciseMuscleMetadata]) async {
+        state = .loading
+        do { state = .loaded(try await fetch(date, sessionType).withMuscles(muscles)) }
+        catch is CancellationError { return }
+        catch { state = .unavailable }
+    }
+
+    var recap: SessionRecap? { if case .loaded(let r) = state { return r }; return nil }
+}
+
+struct SessionRecapRemoteSheet: View {
+    let date: String
+    let sessionType: String?
+    var haptics: Bool = true
+    @StateObject private var loader = SessionRecapLoader()
+    @Environment(\.dismiss) private var dismiss
+
+    private func load() async {
+        await loader.load(date: date, sessionType: sessionType,
+                          muscles: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:])
+    }
+
+    var body: some View {
+        Group {
+            switch loader.state {
+            case .loaded(let recap): SessionRecapSheet(recap: recap, haptics: haptics)
+            case .loading: ProgressView("Chargement du récap…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .unavailable: RecapUnavailableView(retry: { Task { await load() } }, close: { dismiss() })
+            }
+        }
+        .background(Color.appBg.ignoresSafeArea())
+        .task { await load() }
+    }
+}
+
+struct RecapUnavailableView: View {
+    let retry: () -> Void
+    var close: (() -> Void)? = nil
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Récap indisponible")
+                .font(.appTitle).foregroundColor(.appTextPrimary)
+            Text("La séance n'est pas encore enregistrée sur le serveur (hors ligne ?).")
+                .font(.appLabel).foregroundColor(.appTextSecondary).multilineTextAlignment(.center)
+            PrimaryButton(title: "Réessayer", action: retry)
+            if let close { Button("Fermer", action: close).font(.appLabel) }
+        }
+        .padding(.appPagePadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -36,11 +96,44 @@ enum RecapFormat {
     }
 
     static func sets(_ sets: [RecapSet], tracking: String) -> String {
-        SessionRecapBuilder.setsText(sets, tracking: tracking) { units.inputStr($0) }
+        setsText(sets, tracking: tracking) { units.inputStr($0) }
     }
 
     static func groups(_ sets: [RecapSet], tracking: String) -> [String] {
-        SessionRecapBuilder.setsGroups(sets, tracking: tracking) { units.inputStr($0) }
+        setsGroups(sets, tracking: tracking) { units.inputStr($0) }
+    }
+
+    /// Chargé : charges consécutives regroupées — « 195 × 8 · 8 · 6 », « 110 × 10 · 120 × 12 · 12 ».
+    /// Sans charge : reps seules. Chronométré : « 30 s · 30 s ». Jamais « 0 × ». `weight` formate l'unité.
+    static func setsText(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> String {
+        setsGroups(sets, tracking: tracking, weight: weight).joined(separator: " · ")
+    }
+
+    /// Groupes insécables : un par charge consécutive. La vue ne coupe qu'ENTRE deux groupes.
+    static func setsGroups(_ sets: [RecapSet], tracking: String = "reps", weight: (Double) -> String) -> [String] {
+        // Exercice fait mais séries illisibles (ou protocole / mobilité) : « Fait », jamais d'omission.
+        guard !sets.isEmpty else { return ["Fait"] }
+        switch tracking {
+        case "time": return [sets.map { "\($0.reps) s" }.joined(separator: " · ")]
+        case "carry": return [sets.map { "\($0.distance ?? 0) m" }.joined(separator: " · ")]
+        case "protocol", "mobility": return ["Fait"]
+        default: break
+        }
+        if sets.allSatisfy({ $0.weight <= 0 }) { return [sets.map { String($0.reps) }.joined(separator: " · ")] }
+        var groups: [[String]] = []
+        var previous: Double?
+        for set in sets {
+            if set.weight == previous { groups[groups.count - 1].append(String(set.reps)) }
+            else { groups.append(["\(weight(set.weight)) × \(set.reps)"]) }
+            previous = set.weight
+        }
+        return groups.map { $0.joined(separator: " · ") }
+    }
+
+    static func primaryMuscle(_ metadata: ExerciseMuscleMetadata?) -> String? {
+        guard let raw = metadata?.muscleSpecific ?? metadata?.muscleGroup,
+              !raw.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return CatalogueTaxonomy.muscle(raw)
     }
 
     static func effort(_ effort: RecapEffort) -> String {
@@ -52,28 +145,6 @@ enum RecapFormat {
 
     static func decimal(_ v: Double) -> String {
         String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
-    }
-
-    static func badge(_ badge: RecapBadge) -> String {
-        switch badge {
-        case .heavier(let d): return "+" + units.format(d)
-        case .lighter(let d): return "−" + units.format(d)
-        case .moreReps(let n): return "+\(n) reps"
-        case .fewerReps(let n): return "−\(n) reps"
-        case .same: return "="
-        case .new: return "Nouveau"
-        }
-    }
-
-    static func badgeAccessibility(_ badge: RecapBadge) -> String {
-        switch badge {
-        case .heavier(let d): return "\(units.format(d)) de plus que la dernière fois"
-        case .lighter(let d): return "\(units.format(d)) de moins que la dernière fois"
-        case .moreReps(let n): return "\(n) répétitions de plus que la dernière fois"
-        case .fewerReps(let n): return "\(n) répétitions de moins que la dernière fois"
-        case .same: return "Identique à la dernière fois"
-        case .new: return "Nouvel exercice"
-        }
     }
 
     static func comparison(_ row: RecapComparisonRow, _ value: Double) -> String {
@@ -471,15 +542,23 @@ private struct RecapExerciseCard: View {
                     RecapSetsLine(groups: RecapFormat.groups(last, tracking: line.tracking), prefix: "dernière fois ",
                                   font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85), color: .appTextSecondary)
                 }
+                if let subtitle = line.subtitle {
+                    Text(subtitle)
+                        .font(.appCaption)
+                        .foregroundColor(line.trend == .down ? .appDanger : .appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 8) {
-                if line.sparkline.count >= 2 {
-                    RecapSparkline(values: line.sparkline)
+                if line.curve.count >= 2 {
+                    RecapSparkline(values: line.curve)
                         .frame(width: 72, height: 28)
                         .accessibilityHidden(true)
                 }
-                if let badge = line.badge { RecapBadgeView(badge: badge, trend: line.badgeTrend ?? .stable) }
+                if let title = line.title {
+                    RecapBadgeView(text: title, isNew: line.isNew, trend: line.trend ?? .stable)
+                }
             }
         }
         .padding(.appCardInsetH)
@@ -527,10 +606,10 @@ struct RecapSetsLine: View {
 /// 4 états distincts au premier coup d'œil : hausse = plein accent ; neutre = gris ; baisse = rouge
 /// atténué ; « Nouveau » = contour accent sans remplissage.
 private struct RecapBadgeView: View {
-    let badge: RecapBadge
+    let text: String
+    let isNew: Bool
     let trend: RecapTrend
 
-    private var isNew: Bool { badge == .new }
     private var fg: Color {
         if isNew { return .forge }
         switch trend {
@@ -549,14 +628,14 @@ private struct RecapBadgeView: View {
     }
 
     var body: some View {
-        Text(RecapFormat.badge(badge))
+        Text(text)
             .font(.appCaption.weight(.bold))
             .foregroundColor(fg)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(Capsule().fill(fill))
             .overlay(Capsule().stroke(isNew ? Color.forge : .clear, lineWidth: 1.5))
-            .accessibilityLabel(RecapFormat.badgeAccessibility(badge))
+            .accessibilityLabel(trend == .down ? "\(text), en baisse" : text)
     }
 }
 
@@ -589,40 +668,48 @@ private struct RecapSparkline: View {
 
 // MARK: - Aperçus (données d'exemple, aucune séance requise)
 
-private extension SessionRecap {
+extension SessionRecap {
+    /// Payload d'exemple au format de GET /api/session_recap (aperçus et tests de rendu).
     static var preview: SessionRecap {
-        func s(_ w: Double, _ r: Int, _ rir: Int? = 2) -> RecapSet { RecapSet(weight: w, reps: r, rir: rir) }
-        func h(_ d: String, _ sets: [RecapSet]) -> RecapHistoryEntry { RecapHistoryEntry(date: d, sets: sets) }
-        let exercises = [
-            // Record de charge, en hausse
-            RecapExerciseInput(name: "Bench Press", tracking: "reps", isBonus: false,
-                               todaySets: [s(205, 5), s(195, 8), s(195, 6)],
-                               history: [h("2026-11-22", [s(195, 8), s(195, 7), s(195, 6)]),
-                                         h("2026-11-15", [s(190, 8), s(190, 8)]),
-                                         h("2026-11-08", [s(200, 3)])], primaryMuscle: "Pectoraux", zone: .chest),
-            // Record de reps
-            RecapExerciseInput(name: "Overhead Press", tracking: "reps", isBonus: false,
-                               todaySets: [s(115, 10), s(115, 8)],
-                               history: [h("2026-11-22", [s(115, 8), s(115, 8)]),
-                                         h("2026-11-15", [s(115, 7)])], primaryMuscle: "Épaules", zone: .shoulders),
-            // Stable
-            RecapExerciseInput(name: "Dips", tracking: "reps", isBonus: false,
-                               todaySets: [s(0, 12), s(0, 10)],
-                               history: [h("2026-11-22", [s(0, 12), s(0, 10)])], primaryMuscle: "Triceps", zone: .triceps),
-            // En baisse
-            RecapExerciseInput(name: "Incline DB Press", tracking: "reps", isBonus: false,
-                               todaySets: [s(60, 10), s(60, 9)],
-                               history: [h("2026-11-22", [s(65, 10), s(65, 9)])], primaryMuscle: "Pectoraux", zone: .chest),
-            // Nouveau (bonus)
-            RecapExerciseInput(name: "Cable Fly", tracking: "reps", isBonus: true,
-                               todaySets: [s(30, 15), s(30, 12)], history: [], primaryMuscle: "Pectoraux", zone: .chest)
-        ]
-        // Durée inconnue → case masquée dans la grille.
-        return SessionRecapBuilder.build(SessionRecapInput(
-            sessionName: "Push A", date: "2026-11-29",
-            programExercises: ["Bench Press", "Overhead Press", "Dips", "Incline DB Press"],
-            exercises: exercises, durationMin: nil, sessionRPE: nil,
-            pastSessionMeta: ["2026-11-22": RecapSessionMeta(durationMin: 58, rpe: nil)]))
+        let json = """
+        {"date": "2026-11-29", "session_name": "Push A", "volume": 9420, "volume_delta_pct": 4.2,
+         "volume_delta_on_common_exercises": false, "duration_min": null, "rpe": null, "set_count": 11,
+         "exercise_count": 5, "bonus_count": 1, "effort": {"kind": "rir", "value": 2},
+         "records": [{"kind": "weight", "exercise": "Bench Press", "weight": 205, "reps": 5, "gain_lbs": 5,
+                      "previous_weight": 200, "previous_reps": 3, "previous_date": "2026-11-08"}],
+         "exercises": [
+          {"name": "Bench Press", "tracking": "reps", "is_bonus": false, "set_count": 3,
+           "sets": [{"weight": 205, "reps": 5, "rir": 2}, {"weight": 195, "reps": 8, "rir": 2}, {"weight": 195, "reps": 6, "rir": 2}],
+           "last_sets": [{"weight": 195, "reps": 8, "rir": 2}, {"weight": 195, "reps": 7, "rir": 2}],
+           "title": "+10 lb", "subtitle": "8 → 5 reps, sous ta fourchette (6-8) : garde 205 lb jusqu'à 6 reps",
+           "trend": "up", "curve": [240, 245, 239]},
+          {"name": "Overhead Press", "tracking": "reps", "is_bonus": false, "set_count": 2,
+           "sets": [{"weight": 115, "reps": 10, "rir": 2}, {"weight": 115, "reps": 8, "rir": 2}],
+           "last_sets": [{"weight": 115, "reps": 8, "rir": 2}, {"weight": 115, "reps": 8, "rir": 2}],
+           "title": "+2 reps", "subtitle": null, "trend": "up", "curve": [142, 153]},
+          {"name": "Dips", "tracking": "reps", "is_bonus": false, "set_count": 2,
+           "sets": [{"weight": 0, "reps": 12, "rir": 2}, {"weight": 0, "reps": 10, "rir": 2}],
+           "last_sets": [{"weight": 0, "reps": 12, "rir": 2}, {"weight": 0, "reps": 10, "rir": 2}],
+           "title": "Identique", "subtitle": null, "trend": "stable", "curve": []},
+          {"name": "Incline DB Press", "tracking": "reps", "is_bonus": false, "set_count": 2,
+           "sets": [{"weight": 50, "reps": 8, "rir": 2}, {"weight": 50, "reps": 7, "rir": 2}],
+           "last_sets": [{"weight": 65, "reps": 10, "rir": 2}, {"weight": 65, "reps": 9, "rir": 2}],
+           "title": "−15 lb", "subtitle": "↓ 1RM estimé 63 lbs vs 87 lbs (meilleur des 4 dernières séances). Garde 50 lbs, récupère avant d'augmenter.",
+           "trend": "down", "curve": [87, 63]},
+          {"name": "Cable Fly", "tracking": "reps", "is_bonus": true, "set_count": 2,
+           "sets": [{"weight": 30, "reps": 15, "rir": 2}, {"weight": 30, "reps": 12, "rir": 2}],
+           "last_sets": null, "title": "Nouveau", "subtitle": null, "trend": "up", "curve": []}],
+         "comparison": {"previous_date": "2026-11-22", "volume_on_common_exercises": true, "sets_on_common_exercises": true,
+                        "rows": [{"kind": "volume", "previous": 9040, "today": 9420}, {"kind": "sets", "previous": 9, "today": 9}]},
+         "verdict": {"kind": "best", "weeks": null, "title": "Ta meilleure Push A",
+                     "subtitle": "1 record · volume +4 % à exercices égaux"}}
+        """
+        // swiftlint:disable:next force_try
+        var recap = try! JSONDecoder().decode(SessionRecap.self, from: Data(json.utf8))
+        recap.muscles = [RecapMuscleLine(muscle: "Pectoraux", sets: 7), RecapMuscleLine(muscle: "Épaules", sets: 2),
+                         RecapMuscleLine(muscle: "Triceps", sets: 2)]
+        recap.zoneSets = [.chest: 7, .shoulders: 2, .triceps: 2]
+        return recap
     }
 }
 

@@ -80,17 +80,22 @@ struct AlreadyLoggedSeanceView: View {
     /// marche après relance et hors ligne avec le cache ; couvre une reprise « Finir la séance ».
     /// Mémo : le récap n'est recalculé que si l'empreinte des sources change (données du jour,
     /// historique, séance serveur…). body ne fait qu'une lecture.
-    @State private var recapMemo = SessionRecapMemo()
+    @StateObject private var recapLoader = SessionRecapLoader()
 
-    private var recap: SessionRecap? {
-        let dash = APIService.shared.dashboard
-        let muscles = dash?.exerciseMuscleMetadata ?? [:]
-        let sessions = dash?.sessions ?? [:]
-        let session = todaySession
-        let key = SessionRecapBuilder.savedSourceKey(data: data, session: session, muscles: muscles, sessions: sessions)
-        return recapMemo.recap(key: key) {
-            SessionRecapBuilder.build(saved: data, session: session, muscles: muscles, sessions: sessions)
+    private var recap: SessionRecap? { recapLoader.recap }
+
+    /// Rechargé quand la séance enregistrée change (reprise, édition, exercice ajouté).
+    private var recapKey: String {
+        let s = todaySession
+        let todayLogs = data.weights.keys.sorted().map { name in
+            "\(name):" + (data.weights[name]?.history ?? []).filter { $0.date == data.todayDate }.map { $0.reps ?? "" }.joined(separator: ";")
         }
+        return "\(data.todayDate)|\(s?.exos ?? [])|\(s?.durationMin ?? -1)|\(s?.rpe ?? -1)|\(todayLogs)"
+    }
+
+    private func loadRecap() async {
+        await recapLoader.load(date: data.todayDate, sessionType: nil,
+                               muscles: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:])
     }
 
     private var recovery: SeanceDoneRecovery {
@@ -151,7 +156,9 @@ struct AlreadyLoggedSeanceView: View {
 
     var body: some View {
         SeanceDoneContent(
-            sessionName: data.today, date: data.todayDate, recap: recap, unlogged: unloggedExercises,
+            sessionName: data.today, date: data.todayDate, recap: recap,
+            recapLoading: recapLoader.state == .loading, onRetryRecap: { Task { await loadRecap() } },
+            unlogged: unloggedExercises,
             recovery: recovery, tomorrow: tomorrow, tomorrowExercises: tomorrowExercises,
             comment: todaySession?.comment,
             resetDisabled: isResetPending || isResetQueued, resetQueued: isResetQueued, resetError: resetErrorMessage,
@@ -164,6 +171,7 @@ struct AlreadyLoggedSeanceView: View {
         ) {
             if showEveningBlock { eveningContinuationBlock }
         }
+        .task(id: recapKey) { await loadRecap() }
         .sheet(isPresented: $showRecap) {
             // Réouverture : pas de vibration record (elle ne vaut que juste après la séance).
             if let recap { SessionRecapSheet(recap: recap, haptics: false) }

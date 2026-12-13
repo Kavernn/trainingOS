@@ -323,13 +323,9 @@ struct WorkoutSeanceView: View {
     // ponytail: hoisté du sheet builder pour dégager le type-checker (body déjà lourd).
     @ViewBuilder
     private var recapSheetContent: some View {
-        if let snap = recapSnapshot {
-            SessionRecapSheet(recap: SessionRecapBuilder.build(
-                snapshot: snap, data: data,
-                tracking: inventoryTracking.isEmpty ? data.inventoryTracking : inventoryTracking,
-                muscles: APIService.shared.dashboard?.exerciseMuscleMetadata ?? [:],
-                sessions: APIService.shared.dashboard?.sessions ?? [:],
-                sessionType: vm.draftSessionType))
+        // Récap serveur de toute la séance (toutes les parties d'une reprise), lu après l'enregistrement.
+        if recapSnapshot != nil {
+            SessionRecapRemoteSheet(date: data.todayDate, sessionType: vm.draftSessionType)
         }
     }
 
