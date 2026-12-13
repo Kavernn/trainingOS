@@ -9,7 +9,7 @@ Stack : Swift (iOS natif) + Python API (Vercel) + Supabase.
 
 1. **Diagnostic AVANT fix.** Détective d'abord, chirurgien ensuite. Théorie → preuve (fichier:ligne) → fix. Jamais de fix sur une belle théorie non prouvée.
 2. **Vince valide AVANT que le code soit touché.** Tu proposes, Vince approuve, puis tu implémentes. Jamais l'inverse.
-3. **Tu ne lances JAMAIS le build toi-même.** Tu demandes à Vince de builder et de rapporter le résultat.
+3. **Tu ne lances JAMAIS de build sur appareil ni de build pendant que Xcode installe.** xcodebuild test sur simulateur : autorisé uniquement selon la section Tests iOS.
 4. **Zéro modification aux données historiques.** Absolu, sans exception.
 5. **Fix chirurgical** — touche uniquement ce qui est nécessaire.
 6. **Soumets chaque diff avant merge.**
