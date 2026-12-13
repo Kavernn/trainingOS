@@ -42,7 +42,8 @@ struct PrimaryButton: View {
                 .overlay(borderOverlay)
                 .modifier(FilledEffects(style: style, button: themeButton, cornerRadius: cornerRadius))
         }
-        .buttonStyle(SpringButtonStyle(scale: isDisabled || isLoading ? 1.0 : 0.97))
+        .buttonStyle(SpringButtonStyle(scale: isDisabled || isLoading ? 1.0 : 0.97,
+                                       bevel: style == .filled ? themeButton.bevel : nil, bevelRadius: cornerRadius))
         .opacity(isDisabled ? 0.45 : 1.0)
         .disabled(isDisabled || isLoading)
         .frame(minWidth: size == .small ? 44 : nil, minHeight: 44)

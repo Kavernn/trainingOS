@@ -67,6 +67,10 @@ struct FloatingRestTimerCard: View {
                         .accessibilityLabel("Temps de repos restant")
                         .accessibilityValue(restAccessibilityValue(remaining))
 
+                    if let spectrum = AppTheme.shared.identity.restSpectrum, timer.isRunning, !reduceMotion {
+                        RestSpectrumView(colors: spectrum)   // Lecteur
+                    }
+
                     // ponytail: barre horizontale remplace le cercle 160pt d'avant.
                     // Même progress + même ringColor → feedback visuel préservé.
                     // scaleEffect(x: progress, anchor: .leading) évite un GeometryReader

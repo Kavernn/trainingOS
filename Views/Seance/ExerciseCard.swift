@@ -2203,6 +2203,7 @@ struct ExerciseCard: View {
                             // Une ligne qui rétrécit plutôt qu'un mot coupé (« Pendla / y Row »).
                             .lineLimit(isCurrentHero ? 1 : nil)
                             .minimumScaleFactor(isCurrentHero ? 0.6 : 1)
+                            .themeMarquee(isCurrentHero)   // Lecteur : défile au lieu de rétrécir
                             .layoutPriority(isCurrentHero ? 1 : 0)
                         if isReplaced && !isCompletedCompact {
                             Text("remplacé")

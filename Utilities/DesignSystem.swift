@@ -36,7 +36,7 @@ extension Font {
 
     /// 42pt — métriques principales, design et poids lus depuis le thème actif
     static var appHero: Font {
-        themeTitleFont(size: 42) ?? .system(size: 42, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeNumberFont(size: 42) ?? .system(size: 42, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// 22pt — titres de sections, design et poids lus depuis le thème actif
@@ -47,7 +47,7 @@ extension Font {
 
     /// Métrique hero expanded — taille, poids et design lus depuis le thème actif
     static var appCardHero: Font {
-        themeTitleFont(size: AppTheme.shared.heroNumberSize) ?? .system(size: AppTheme.shared.heroNumberSize, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeNumberFont(size: AppTheme.shared.heroNumberSize) ?? .system(size: AppTheme.shared.heroNumberSize, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// Métrique hero compact (preview) — heroNumberSize - 6, mêmes poids/design
@@ -55,7 +55,7 @@ extension Font {
 
     /// appCardMetric réduit (paliers d'ajustement d'une ligne qui ne doit jamais passer à la ligne).
     static func appCardMetric(scale: CGFloat) -> Font {
-        themeTitleFont(size: (AppTheme.shared.heroNumberSize - 6) * scale) ?? .system(size: (AppTheme.shared.heroNumberSize - 6) * scale, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+        themeNumberFont(size: (AppTheme.shared.heroNumberSize - 6) * scale) ?? .system(size: (AppTheme.shared.heroNumberSize - 6) * scale, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
     }
 
     /// 17pt semibold — noms d'exercices, titres de vues
@@ -85,6 +85,12 @@ extension Font {
     /// fixe une (ThemeIdentity.titleFont) ; sinon nil → police système au design du thème (rendu d'avant).
     private static func themeTitleFont(size: CGFloat) -> Font? {
         AppTheme.shared.identity.titleFont?.font(size: size, weight: AppTheme.shared.displayWeight)
+    }
+
+    /// Police des chiffres (appHero, appCardHero, appCardMetric) : ThemeIdentity.numberFont, sinon celle des titres.
+    private static func themeNumberFont(size: CGFloat) -> Font? {
+        guard let number = AppTheme.shared.identity.numberFont else { return themeTitleFont(size: size) }
+        return number.font(size: size, weight: AppTheme.shared.displayWeight)
     }
 }
 
@@ -243,7 +249,12 @@ struct GlassCard: ViewModifier {
                     if let fill = theme.identity.cardFill {
                         RoundedRectangle(cornerRadius: resolvedRadius).fill(fill.linear)
                     } else if theme.identity.material == nil {
-                        RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                        if let inner = theme.identity.cardInnerShadow {
+                            RoundedRectangle(cornerRadius: resolvedRadius)
+                                .fill(Color.appCard.shadow(.inner(color: inner.color, radius: inner.radius, x: inner.x, y: inner.y)))
+                        } else {
+                            RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                        }
                     }
                 }
             }
@@ -254,6 +265,24 @@ struct GlassCard: ViewModifier {
             .shadow(color: shadowColor, radius: theme.cardShadowRadius,
                     x: theme.cardShadowOffset.width, y: theme.cardShadowOffset.height)
             .themeCardHardShadow(cornerRadius: resolvedRadius)
+    }
+}
+
+/// Cadres autour d'une carte (ThemeIdentity.cardOuterFrame), du bord vers l'extérieur, hors du cadre de
+/// mise en page (débordent de la somme des largeurs). Vide = rien.
+struct ThemeOuterFrameView: View {
+    let rings: [(color: Color, width: CGFloat)]
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        // Du plus extérieur au plus intérieur : chaque anneau plein, recouvert par le suivant.
+        let offsets = rings.indices.map { i in rings[...i].reduce(0) { $0 + $1.width } }
+        ZStack {
+            ForEach(rings.indices.reversed(), id: \.self) { i in
+                RoundedRectangle(cornerRadius: cornerRadius + offsets[i]).fill(rings[i].color).padding(-offsets[i])
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -296,10 +325,13 @@ struct ThemeHardShadowShape: View {
 }
 
 extension View {
-    /// Ombre dure du thème (Arcade : 4 pt, 4 pt, lime) — cartes de premier niveau seulement, jamais les éléments
+    /// Ombre dure du thème (Arcade : 4 pt, 4 pt, lime) et cadre extérieur (Lecteur) — cartes de premier niveau seulement, jamais les éléments
     /// imbriqués ni les barres. glassCard la pose ; les cartes de premier niveau sans glassCard l'appellent.
     func themeCardHardShadow(cornerRadius: CGFloat = .appCardRadius) -> some View {
-        background { ThemeHardShadowShape(shadow: AppTheme.shared.identity.cardHardShadow, cornerRadius: cornerRadius) }
+        background {
+            ThemeHardShadowShape(shadow: AppTheme.shared.identity.cardHardShadow, cornerRadius: cornerRadius)
+            ThemeOuterFrameView(rings: AppTheme.shared.identity.cardOuterFrame, cornerRadius: cornerRadius)   // Lecteur
+        }
     }
 
     func glassCard(color: Color = .white, intensity: Double = 0.06, cornerRadius: CGFloat? = nil) -> some View {
@@ -310,13 +342,114 @@ extension View {
 // MARK: - Spring Button Style
 struct SpringButtonStyle: ButtonStyle {
     var scale: CGFloat = 0.97
+    /// Biseau (PrimaryButton plein, Lecteur) : inversé à l'appui, bouton enfoncé de 1 pt. nil = rien.
+    var bevel: ThemeBevel? = nil
+    var bevelRadius: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var motion: ThemeMotion { AppTheme.shared.identity.motion }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .overlay { ThemeBevelView(bevel: bevel, pressed: configuration.isPressed, cornerRadius: bevelRadius) }
+            .offset(y: bevel != nil && configuration.isPressed && !reduceMotion ? 1 : 0)
             .scaleEffect(configuration.isPressed ? motion.pressScale(scale, reduceMotion: reduceMotion) : 1.0)
             .animation(motion.pressAnimation(motion.press, reduceMotion: reduceMotion), value: configuration.isPressed)
+    }
+}
+
+/// Biseau : reflet en haut à gauche, ombre en bas à droite (inversés si `pressed`), coupure nette en diagonale.
+struct ThemeBevelView: View {
+    let bevel: ThemeBevel?
+    let pressed: Bool
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        if let bevel {
+            let (a, b) = pressed ? (bevel.dark, bevel.light) : (bevel.light, bevel.dark)
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(LinearGradient(stops: [.init(color: a, location: 0), .init(color: a, location: 0.5),
+                                                     .init(color: b, location: 0.5), .init(color: b, location: 1)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: bevel.width)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+// MARK: - Lecteur : défilement et analyseur
+
+/// Texte d'une ligne qui défile en boucle s'il ne tient pas (ThemeIdentity.marqueeTitles, Lecteur).
+/// Il tient, ou levier absent, Réduire les animations, horloge figée (galerie) : contenu inchangé.
+struct MarqueeModifier: ViewModifier {
+    var enabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if enabled, AppTheme.shared.identity.marqueeTitles, !reduceMotion, !DisplayClock.isFrozen {
+            ViewThatFits(in: .horizontal) {
+                content.fixedSize(horizontal: true, vertical: false)
+                MarqueeTrack(content: content)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private struct MarqueeTrack<Content: View>: View {
+    let content: Content
+    @State private var width: CGFloat = 0
+    static var speed: Double { 30 }   // pt/s
+    static var gap: CGFloat { 32 }
+
+    var body: some View {
+        TimelineView(.animation) { ctx in
+            let cycle = Double(width + Self.gap)
+            let x = cycle > Self.gap ? -(ctx.date.timeIntervalSinceReferenceDate * Self.speed).truncatingRemainder(dividingBy: cycle) : 0
+            HStack(spacing: Self.gap) {
+                content.fixedSize(horizontal: true, vertical: false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                content.fixedSize(horizontal: true, vertical: false).accessibilityHidden(true)
+            }
+            .offset(x: CGFloat(x))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+    }
+}
+
+extension View {
+    /// Défilement du titre (Lecteur) ; voir MarqueeModifier.
+    func themeMarquee(_ enabled: Bool = true) -> some View { modifier(MarqueeModifier(enabled: enabled)) }
+}
+
+/// Lecteur : mini-analyseur de spectre pendant la minuterie de repos (ThemeIdentity.restSpectrum). Décoratif ;
+/// l'appelant ne le pose pas sous Réduire les animations.
+struct RestSpectrumView: View {
+    let colors: [Color]
+    static let bars = 16
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            Canvas { g, size in
+                let w = size.width / CGFloat(Self.bars)
+                let fill = GraphicsContext.Shading.linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: 0, y: size.height),
+                                                                   endPoint: .zero)
+                for i in 0..<Self.bars {
+                    let level = Self.level(bar: i, time: t)
+                    let h = size.height * CGFloat(level)
+                    g.fill(Path(CGRect(x: CGFloat(i) * w + 1, y: size.height - h, width: w - 2, height: h)), with: fill)
+                }
+            }
+        }
+        .frame(height: 18)
+        .accessibilityHidden(true)
+    }
+
+    /// Hauteur d'une barre (0,15 à 1) : sinus croisés, sans aléa.
+    static func level(bar i: Int, time t: Double) -> Double {
+        let d = Double(i)
+        return 0.15 + 0.85 * abs(sin(t * (2.1 + d * 0.37) + d * 1.7) * sin(t * 1.3 + d))
     }
 }
 
@@ -768,6 +901,12 @@ struct ThemeTextureView: View {
                     ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: lineWidth)), with: .color(color))
                     y += spacing
                 }
+                var x: CGFloat = 0
+                while x < size.width {
+                    ctx.fill(Path(CGRect(x: x, y: 0, width: lineWidth, height: size.height)), with: .color(color))
+                    x += spacing
+                }
+            case .verticalLines(let color, let spacing, let lineWidth):
                 var x: CGFloat = 0
                 while x < size.width {
                     ctx.fill(Path(CGRect(x: x, y: 0, width: lineWidth, height: size.height)), with: .color(color))

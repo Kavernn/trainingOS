@@ -203,6 +203,19 @@ struct ThemePhotoView: View {
         case .dithered(let palette, let blockSize):
             Image(uiImage: Self.dithered(image, columns: Self.columns(image.size, filling: size, blockSize: blockSize), palette: palette))
                 .interpolation(.none).resizable()
+        case .spectrumBars(let colors, let barWidth, let gap):
+            // Lecteur : photo en gris × dégradé vert → jaune → rouge (bas → haut), vue à travers des barres verticales.
+            Image(uiImage: image).resizable().grayscale(1)
+                .overlay(Rectangle().fill(LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top)).blendMode(.multiply))
+                .mask {
+                    Canvas { ctx, size in
+                        var x: CGFloat = 0
+                        while x < size.width {
+                            ctx.fill(Path(CGRect(x: x, y: 0, width: barWidth, height: size.height)), with: .color(.black))
+                            x += barWidth + gap
+                        }
+                    }
+                }
         }
     }
 

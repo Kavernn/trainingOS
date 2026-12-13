@@ -121,3 +121,13 @@ Jetons par thème
 - Bouton : #0F380F, encre #9BBC0F, MAJUSCULES, rayon 4, ombre dure 0 4 pt #306230, libellé préfixé « ▶ » · puces rayon 2
 - tagF #0F380F/#9BBC0F · tagH #9BBC0F/#0F380F
 - Animation : transitions en 4 pas (pas de fondu), curseur ▶ qui clignote sur le bouton principal ; tout coupé par « Réduire les animations ». Photo : tramée (dithering) en 4 verts.
+
+## 10 Lecteur — façade de lecteur hi-fi, écran LCD vert — ajouté le 13 déc. 2026, planche validée par Vince
+- Police : Chakra Petch 400/500/600/700 (titres en MAJUSCULES +0,04 em, texte) · Share Tech Mono 400 (chiffres) — embarquées, licences OFL
+- bg dégradé vertical #3A3D4B → #22242D + stries verticales blanches 2,5 % tous les 3 pt (métal brossé)
+- card #0B0F0C (écran LCD), bord 2 pt #15161C, cadre extérieur 3 pt #5A5F70 puis 1 pt #15161C, ombre intérieure 0 2 6 noir 80 %, rayon 3
+- text #3DFF6E · text2 #8FB89A · accent #FFC21A / encre #14110A
+- warn #FF4D3D · good #3DFF6E · piste #1F2A22 · segment #121813 · icône #1A2220 · séparateur #2C3A30
+- Bouton : dégradé #7C8296 → #4A4F61, encre blanche, MAJUSCULES, bord 1 pt #15161C, biseau (reflet haut-gauche blanc 45 %, ombre bas-droite noir 55 %), libellé préfixé « ▶ » ; enfoncé = biseau inversé
+- tagF #FFC21A/#14110A · tagH #3DFF6E/#06140A · puces rayon 2
+- Animation : titre d'exercice trop long qui défile (marquee), mini-analyseur de spectre pendant la minuterie de repos, bouton qui s'enfonce ; tout coupé par « Réduire les animations ». Photo : barres de spectre (dégradé vert → jaune → rouge sous un masque de barres verticales).

@@ -24,12 +24,13 @@ final class ThemeIdentityTests: XCTestCase {
             ("courbes-expedition", .texture(.contourLines(color: Color(hex: "5E513B").opacity(0.09), spacing: 26, lineWidth: 1))),
             ("patinoire", .texture(.rinkLines(blue: Color(hex: "1F4FA8").opacity(0.16), red: Color(hex: "D0202E").opacity(0.16), lineWidth: 6))),
             ("grille-gameboy", .texture(.pixelGrid(color: Color(hex: "0F380F").opacity(0.07), spacing: 3, lineWidth: 1))),
+            ("stries-lecteur", .texture(.verticalLines(color: Color.white.opacity(0.025), spacing: 3, lineWidth: 1))),
             ("lueur-forge", .radialGlow(color: Color(red: 1, green: 106 / 255, blue: 26 / 255).opacity(0.38), center: .bottom, radius: 0.6)),
         ]
         let bases: [String: Color] = ["balayage-terminal": Color(hex: "030A05"), "points-arcade": Color(hex: "170A33"),
                                       "courbes-expedition": Color(hex: "F1E9D8"), "patinoire": Color(hex: "F3F7FB"),
                                       "lueur-forge": Color(hex: "16100C"), "rayures-ring": .black,
-                                      "grille-gameboy": Color(hex: "9BBC0F")]
+                                      "grille-gameboy": Color(hex: "9BBC0F"), "stries-lecteur": Color(hex: "3A3D4B")]
         let dir = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"].map { URL(fileURLWithPath: $0).appendingPathComponent("textures") }
         if let dir { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         for (name, style) in samples {
@@ -59,8 +60,9 @@ final class ThemeIdentityTests: XCTestCase {
             "Rubik": [400, 500, 600, 700], "Fraunces72pt": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
             "SairaCondensed": [500, 600, 700], "Barlow": [400, 500, 600, 700],
             "Silkscreen": [400, 700], "PixelifySans": [400, 500, 600, 700],
+            "ChakraPetch": [400, 500, 600, 700], "ShareTechMono": [400],
         ]
-        XCTAssertEqual(ThemeFontRegistry.registered.count, 50)
+        XCTAssertEqual(ThemeFontRegistry.registered.count, 55)
         for (family, weights) in spec {
             for w in weights {
                 let weight: Font.Weight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][w]!
@@ -170,9 +172,10 @@ final class ThemeIdentityTests: XCTestCase {
         // Effets de la spec : seul Terminal écrit ses libellés ; trame (Terminal) et grain (Expédition) sur la photo.
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.sectionLabel?.typewriter == true }, [.terminal])
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.photoOverlay != nil }, [.terminal, .expedition])
-        // Titres : MAJUSCULES en Ring, Forge, Patinoire ; −0,02 em en Noir (THEMES_SPEC).
-        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire])
-        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleTrackingEm != 0 }, [.noir])
+        // Titres : MAJUSCULES en Ring, Forge, Patinoire, Lecteur ; −0,02 em en Noir, +0,04 em en Lecteur (THEMES_SPEC).
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire, .lecteur])
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleTrackingEm != 0 }, [.noir, .lecteur])
+        XCTAssertEqual(AppThemeOption.lecteur.identity.titleTrackingEm, 0.04)
         XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
         // Photo hero : pixels Arcade ~8 pt à l'affichage (image 1000 × 1000 en remplissage 370 × 240 → 46 colonnes).
         XCTAssertEqual(ThemePhotoView.columns(CGSize(width: 1000, height: 1000), filling: CGSize(width: 370, height: 240), blockSize: 8), 46)
@@ -212,7 +215,7 @@ final class ThemeIdentityTests: XCTestCase {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(saved) }
         let expected: [AppThemeOption: CGFloat] = [.noir: 4, .ring: 0, .forge: 6, .verre: 22, .terminal: 0,
-                                                   .arcade: 14, .expedition: 10, .patinoire: 18, .gameboy: 4]
+                                                   .arcade: 14, .expedition: 10, .patinoire: 18, .gameboy: 4, .lecteur: 3]
         for t in AppThemeOption.allCases {
             AppTheme.shared.applyTheme(t)
             XCTAssertEqual(CGFloat.appCardRadius, expected[t], t.rawValue)
@@ -271,7 +274,7 @@ final class ThemeIdentityTests: XCTestCase {
     // Bascule 21 → 8 : un test par ancien rawValue (THEMES_SPEC, positions de galerie).
     func testMigrationCoversExactlyTheTwentyOneLegacyThemes() {
         XCTAssertEqual(AppThemeOption.allCases.map(\.rawValue),
-                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire", "gameboy"])
+                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire", "gameboy", "lecteur"])
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: ""), "nouvelle installation → défaut ring dans AppTheme.init")
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: "ring"), "valeur déjà nouvelle : pas de migration")
     }
@@ -342,5 +345,47 @@ final class ThemeIdentityTests: XCTestCase {
         let expected = Set(["0F380F", "306230", "8BAC0F", "9BBC0F"].map { hex in
             stride(from: 0, to: 6, by: 2).map { UInt8(hex.dropFirst($0).prefix(2), radix: 16)! } })
         XCTAssertEqual(seen, expected)
+    }
+
+    /// Lecteur : bouton « ▶ SAISIR » biseauté (inversé à l'appui), chiffres en Share Tech Mono, cadre extérieur
+    /// 3 pt + 1 pt, ombre intérieure, défilement et analyseur — leviers propres au Lecteur, sans effet ailleurs.
+    func testLecteurLevers() throws {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(saved) }
+        let id = AppThemeOption.lecteur.identity
+        XCTAssertEqual(id.button.displayTitle("Saisir"), "▶ SAISIR")
+        XCTAssertFalse(id.button.blinkingPrefix)
+        XCTAssertEqual(AppThemeOption.lecteur.preferredColorScheme, .dark)
+        XCTAssertEqual(AppThemeOption.lecteur.colors.cardStyle, .outlined)
+        XCTAssertEqual(id.cardOuterFrame.map(\.width), [3, 1])
+        XCTAssertEqual(id.cardInnerShadow?.radius, 6); XCTAssertEqual(id.cardInnerShadow?.y, 2)
+        for t in AppThemeOption.allCases where t != .lecteur {
+            let other = t.identity
+            XCTAssertNil(other.button.bevel, t.rawValue); XCTAssertTrue(other.cardOuterFrame.isEmpty, t.rawValue)
+            XCTAssertNil(other.cardInnerShadow, t.rawValue); XCTAssertFalse(other.marqueeTitles, t.rawValue)
+            XCTAssertNil(other.restSpectrum, t.rawValue); XCTAssertNil(other.numberFont, t.rawValue)
+        }
+
+        // Chiffres : Share Tech Mono ; titres : Chakra Petch.
+        AppTheme.shared.applyTheme(.lecteur)
+        XCTAssertEqual(Font.appHero, Font.custom("ShareTechMono-Regular", fixedSize: 42))
+        XCTAssertEqual(Font.appTitle, Font.custom("ChakraPetch-Bold", fixedSize: 22))
+
+        // Biseau : l'appui inverse le reflet (rendus différents) ; sans biseau, rien.
+        func render(_ view: some View) throws -> Data {
+            let r = ImageRenderer(content: view.frame(width: 120, height: 44).background(Color(hex: "4A4F61")))
+            r.scale = 1
+            return try XCTUnwrap(r.cgImage?.dataProvider?.data as Data?)
+        }
+        let bevel = try XCTUnwrap(id.button.bevel)
+        let up = try render(ThemeBevelView(bevel: bevel, pressed: false, cornerRadius: 3))
+        let down = try render(ThemeBevelView(bevel: bevel, pressed: true, cornerRadius: 3))
+        XCTAssertNotEqual(up, down)
+        XCTAssertEqual(try render(ThemeBevelView(bevel: nil, pressed: false, cornerRadius: 3)), try render(Color.clear))
+
+        // Analyseur : hauteurs dans [0,15 ; 1] et qui bougent.
+        let levels = (0..<RestSpectrumView.bars).flatMap { i in stride(from: 0.0, to: 5, by: 0.25).map { RestSpectrumView.level(bar: i, time: $0) } }
+        XCTAssertTrue(levels.allSatisfy { $0 >= 0.15 && $0 <= 1 })
+        XCTAssertGreaterThan(Set(levels.map { ($0 * 100).rounded() }).count, 20)
     }
 }

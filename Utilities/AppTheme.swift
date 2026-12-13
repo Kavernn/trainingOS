@@ -13,6 +13,7 @@ enum AppThemeOption: String, CaseIterable {
     case expedition = "expedition"
     case patinoire = "patinoire"
     case gameboy = "gameboy"
+    case lecteur = "lecteur"
 
     /// Thème enregistré avant la bascule 21 → 8 (8 déc. 2026) → nouveau thème (THEMES_SPEC, positions de galerie ;
     /// « aurora » nommée en L2C6 par la spec → verre, tokyo (L2C6 réel) → terminal). nil = valeur inconnue.
@@ -46,7 +47,7 @@ enum AppThemeOption: String, CaseIterable {
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .expedition, .patinoire, .gameboy: return .light
-        case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
+        case .noir, .ring, .forge, .verre, .terminal, .arcade, .lecteur: return .dark
         }
     }
 
@@ -61,6 +62,7 @@ enum AppThemeOption: String, CaseIterable {
         case .expedition: return "Expédition"
         case .patinoire: return "Patinoire"
         case .gameboy: return "Gameboy"
+        case .lecteur: return "Lecteur"
         }
     }
 
@@ -75,6 +77,7 @@ enum AppThemeOption: String, CaseIterable {
         case .expedition: return Color(hex: "2F5D3A")
         case .patinoire: return Color(hex: "1F4FA8")
         case .gameboy: return Color(hex: "0F380F")
+        case .lecteur: return Color(hex: "3DFF6E")
         }
     }
 
@@ -90,6 +93,7 @@ enum AppThemeOption: String, CaseIterable {
         case .expedition: return .expedition
         case .patinoire: return .patinoire
         case .gameboy: return .gameboy
+        case .lecteur: return .lecteur
         }
     }
 
@@ -172,6 +176,8 @@ enum ThemeTexture {
     case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
     /// Grille de pixels LCD : lignes de `lineWidth` pt tous les `spacing` pt, sur les deux axes (Gameboy : #0F380F 7 %, 3 pt).
     case pixelGrid(color: Color, spacing: CGFloat, lineWidth: CGFloat)
+    /// Stries verticales de `lineWidth` pt tous les `spacing` pt (Lecteur : métal brossé, blanc 2,5 %, 3 pt).
+    case verticalLines(color: Color, spacing: CGFloat, lineWidth: CGFloat)
     /// Grain : points de 1 pt pseudo-aléatoires fixes, `density` points pour 100 pt² (Expédition : grain papier).
     case grain(color: Color, density: Double)
 }
@@ -229,6 +235,9 @@ enum ThemePhotoTreatment {
     case pixelated(Color, blockSize: CGFloat)
     /// Tramage ordonné (Bayer 4 × 4) en blocs de `blockSize` pt, dans `palette` (du plus sombre au plus clair) — Gameboy.
     case dithered([Color], blockSize: CGFloat)
+    /// Barres de spectre : photo en niveaux de gris × dégradé vertical `colors` (du bas vers le haut),
+    /// vue à travers des barres verticales de `barWidth` pt espacées de `gap` pt — Lecteur.
+    case spectrumBars([Color], barWidth: CGFloat, gap: CGFloat)
 }
 
 /// Halo radial qui dérive de `from` à `to` (fond animé de Verre). Rayon en fraction de la plus grande dimension.
@@ -252,6 +261,21 @@ struct ThemeInnerLine {
     var edge: Edge? = .top
     /// Contour intérieur (`edge: nil`) en retrait du bord de la carte (Gameboy : double cadre, sous le bord de 3 pt).
     var inset: CGFloat = 0
+}
+
+/// Biseau d'un bouton (Lecteur) : reflet en haut à gauche, ombre en bas à droite ; enfoncé = inversé.
+struct ThemeBevel {
+    var light: Color
+    var dark: Color
+    var width: CGFloat
+}
+
+/// Ombre intérieure d'une carte (Lecteur : écran LCD encastré, 0 2 6 noir 80 %).
+struct ThemeInnerShadow {
+    var color: Color
+    var radius: CGFloat
+    var x: CGFloat
+    var y: CGFloat
 }
 
 /// Ombre dure : décalée, sans flou.
@@ -285,6 +309,8 @@ struct ThemeButton {
     var labelSuffix = ""
     /// Gameboy : le préfixe (« ▶ ») clignote, comme un curseur (fixe sous Réduire les animations).
     var blinkingPrefix = false
+    /// Lecteur : biseau du style plein, inversé à l'appui. nil = aucun.
+    var bevel: ThemeBevel? = nil
 
     static let standard = ThemeButton()
 
@@ -440,6 +466,18 @@ struct ThemeIdentity {
     var chips: ThemeChipColors? = nil
     /// Piste des anneaux de progression. nil = surfaceInset (Gameboy : #306230, surfaceInset restant un fond de texte).
     var ringTrack: Color? = nil
+    /// Police des chiffres (appHero, appCardHero, appCardMetric) si elle diffère des titres (Lecteur : Share Tech Mono).
+    /// nil = titleFont.
+    var numberFont: ThemeFont? = nil
+    /// Cadres posés AUTOUR des cartes de premier niveau (themeCardHardShadow, glassCard compris), du bord vers l'extérieur (Lecteur : 3 pt #5A5F70 puis 1 pt #15161C).
+    var cardOuterFrame: [(color: Color, width: CGFloat)] = []
+    /// Ombre intérieure des cartes glassCard (Lecteur). nil = aucune.
+    var cardInnerShadow: ThemeInnerShadow? = nil
+    /// Lecteur : titre d'exercice trop long qui défile (MarqueeModifier) au lieu de rétrécir.
+    var marqueeTitles = false
+    /// Lecteur : mini-analyseur de spectre pendant la minuterie de repos (FloatingRestTimerCard), couleurs du bas
+    /// vers le haut. nil = aucun.
+    var restSpectrum: [Color]? = nil
 
     static let standard = ThemeIdentity()
 
@@ -460,6 +498,7 @@ extension AppThemeOption {
         case .expedition: return .expedition
         case .patinoire: return .patinoire
         case .gameboy: return .gameboy
+        case .lecteur: return .lecteur
         }
     }
 
@@ -628,7 +667,7 @@ final class AppTheme {
     }
 }
 
-// MARK: - Les 9 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
+// MARK: - Les 10 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
 // Jetons de la spec → champs : card → surfaceCard ; text → textPrimary / onBackground / onSurface ;
 // text2 → textSecondary ET textMuted (≥ 4,5:1, ThemeContrastTests) ; piste → surfaceInset ;
 // segment → surfaceElevated ; icône → accentMuted ; warn → danger / warning / « ce qui pèse » ;
@@ -952,4 +991,49 @@ extension ThemeIdentity {
         weighsMark: "▼", holdsMark: "▲",
         chips: ThemeChipColors(fill: GB.card, ink: GB.ink, border: GB.ink, borderWidth: 2, activeFill: GB.ink, activeInk: GB.light),
         ringTrack: GB.mid)
+}
+
+// 10 Lecteur — façade hi-fi, écran LCD vert (SOMBRE)
+private enum LC {
+    static let lcd = Color(hex: "0B0F0C")
+    static let edge = Color(hex: "15161C")
+    static let text = Color(hex: "3DFF6E")
+    static let text2 = Color(hex: "8FB89A")
+    static let accent = Color(hex: "FFC21A")
+    static let ink = Color(hex: "14110A")
+    // contraste : warn #FF4D3D sur le fond gris = 3,04:1 → #FF8F85 (4,53:1 ; 5,87:1 déjà sur la carte LCD).
+    static let warn = Color(hex: "FF8F85")
+    /// Spectre (photo, analyseur) : vert → jaune → rouge, du bas vers le haut ; décoratif, pas du texte.
+    static let spectrum = [Color(hex: "3DFF6E"), Color(hex: "FFC21A"), Color(hex: "FF4D3D")]
+}
+extension AppThemeColors {
+    // Bord 2 pt : style .outlined (trait centré doublé, rogné par la carte → 2 pt visibles).
+    static let lecteur: AppThemeColors = .spec(bg: Color(hex: "3A3D4B"), card: LC.lcd, border: LC.edge, borderWidth: 2, radius: 3,
+        text: LC.text, text2: LC.text2, accent: LC.accent, ink: LC.ink, warn: LC.warn, good: LC.text,
+        track: Color(hex: "1F2A22"), segment: Color(hex: "121813"), icon: Color(hex: "1A2220"), separator: Color(hex: "2C3A30"),
+        cardStyle: .outlined)
+}
+extension ThemeIdentity {
+    static let lecteur = ThemeIdentity(
+        status: .spec(text: LC.text, text2: LC.text2, accent: LC.accent, warn: LC.warn, good: LC.text, onGood: Color(hex: "06140A")),
+        background: .layers([
+            .gradient(ThemeGradient(colors: [Color(hex: "3A3D4B"), Color(hex: "22242D")], start: .top, end: .bottom)),
+            .texture(.verticalLines(color: Color.white.opacity(0.025), spacing: 3, lineWidth: 1))]),
+        ambientHalos: false,
+        bodyFont: .custom(family: "ChakraPetch", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: .custom(family: "ChakraPetch", weights: [400, 500, 600, 700], fallback: .default),
+        chipRadius: 2, fieldRadius: 3,
+        // contraste : blanc sur #7C8296 = 3,82:1 → haut du dégradé #717688 (4,52:1).
+        button: ThemeButton(fill: .gradient(ThemeGradient(colors: [Color(hex: "717688"), Color(hex: "4A4F61")], start: .top, end: .bottom)),
+                            ink: .white, border: (LC.edge, 1), radius: 3, textCase: .uppercase, labelPrefix: "▶ ",
+                            bevel: ThemeBevel(light: Color.white.opacity(0.45), dark: Color.black.opacity(0.55), width: 2)),
+        tags: ThemeTagColors(forceBackground: LC.accent, forceInk: LC.ink, hypertrophyBackground: LC.text, hypertrophyInk: Color(hex: "06140A")),
+        weighs: LC.warn, holds: LC.text,
+        sectionLabel: ThemeSectionLabel(color: LC.text2, trackingEm: 0.08),
+        photo: .spectrumBars(LC.spectrum, barWidth: 6, gap: 2),
+        titleCase: .uppercase, titleTrackingEm: 0.04,
+        numberFont: .custom(family: "ShareTechMono", weights: [400], fallback: .monospaced),
+        cardOuterFrame: [(Color(hex: "5A5F70"), 3), (LC.edge, 1)],
+        cardInnerShadow: ThemeInnerShadow(color: Color.black.opacity(0.8), radius: 6, x: 0, y: 2),
+        marqueeTitles: true, restSpectrum: LC.spectrum)
 }
