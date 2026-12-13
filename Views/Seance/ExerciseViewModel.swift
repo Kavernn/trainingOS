@@ -30,7 +30,7 @@ struct SetInput: Identifiable {
     var done: Bool = false
 }
 
-enum LogStatus { case success(Double), stagné, loading, error(String) }
+enum LogStatus { case success(Double), loading, error(String) }
 
 struct ExerciseLogResult {
     var occurrenceKey: String? = nil

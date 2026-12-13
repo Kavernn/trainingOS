@@ -2848,20 +2848,6 @@ struct ExerciseCard: View {
                     Image(systemName: "arrow.up.circle.fill").foregroundColor(Color.appSuccess)
                     Text("Loggé! \(units.format(newW))")
                         .font(.appLabel).fontWeight(.semibold).foregroundColor(Color.appSuccess)
-                case .stagné:
-                    Image(systemName: "equal.circle.fill").foregroundColor(Color.gray)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Stagné — même poids").font(.appLabel).fontWeight(.semibold).foregroundColor(Color.gray)
-                        // Sans RIR saisi, pas de RPE d'exercice : aucun conseil inventé.
-                        if let rpe = evm.exerciseRPE {
-                            if let hint = RPEHelper.progressionHint(for: rpe) {
-                                Text(hint).font(.appCaption).foregroundColor(Color.gray.opacity(0.7))
-                            } else {
-                                Text(RPEHelper.feedback(for: rpe))
-                                    .font(.appCaption).foregroundColor(Color.gray.opacity(0.7))
-                            }
-                        }
-                    }
                 case .loading:
                     ProgressView().tint(Color.forge).scaleEffect(0.8)
                     Text("Envoi...").font(.appLabel).fontWeight(.semibold).foregroundColor(Color.forge)

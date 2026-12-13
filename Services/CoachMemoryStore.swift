@@ -279,16 +279,7 @@ enum CoachMemoryAnalyzer {
             ))
         }
 
-        // 12. RISQUE — stagnation exercice (plateau détecté)
-        let plateauFacts = exercisePlateaus(weights: weights)
-        for (i, fact) in plateauFacts.enumerated() {
-            results.append(CoachMemoryEntry(
-                id: "risk.plateau.\(i)",
-                type: .risk,
-                content: fact,
-                createdAt: today, updatedAt: today, confidence: 0.85
-            ))
-        }
+        // Plateau : plus de calcul local (définition unique serveur, plateau.active_plateaus).
 
         return results
     }
@@ -470,58 +461,5 @@ enum CoachMemoryAnalyzer {
         return "Énergie du matin ≤4 → RPE moy. \(String(format: "%.1f", avgLow)) " +
                "vs énergie ≥7 → RPE moy. \(String(format: "%.1f", avgHigh)) " +
                "(delta +\(String(format: "%.1f", diff))) — l'énergie du matin prédit l'effort perçu"
-    }
-
-    // Parse "8", "8-10", "8/10" → first integer found
-    private static func parseReps(_ s: String?) -> Int? {
-        guard let s else { return nil }
-        return s.components(separatedBy: CharacterSet(charactersIn: "-/ ")).compactMap(Int.init).first
-    }
-
-    private static func exercisePlateaus(weights: [String: WeightData]) -> [String] {
-        // Plateau = mêmes poids ET mêmes reps sur les 3 dernières entrées.
-        // Double progression : poids stable mais reps en hausse → PAS un plateau.
-        var plateaus: [String] = []
-
-        for (name, data) in weights {
-            guard let history = data.history else { continue }
-            let recent = history
-                .compactMap { e -> (weight: Double, reps: Int, date: String)? in
-                    guard let d = e.date, let w = e.weight else { return nil }
-                    // Prefer first set reps; fall back to entry-level reps string
-                    let repsStr = e.sets?.first?.reps ?? e.reps
-                    guard let repsVal = parseReps(repsStr) else { return nil }
-                    return (w, repsVal, d)
-                }
-                .sorted { $0.date > $1.date }
-                .prefix(3)
-
-            guard recent.count == 3 else { continue }
-
-            let weights3 = recent.map { $0.weight }
-            let reps3    = recent.map { $0.reps }
-
-            let weightFlat = (weights3.max() ?? 0) - (weights3.min() ?? 0) < 0.01
-            // Reps stable ou en baisse = vrai plateau; reps en hausse = progression (double progression)
-            let repsProgressing = reps3[0] > reps3[2]  // index 0 = le plus récent
-            let repsFlat = !repsProgressing && ((reps3.max() ?? 0) - (reps3.min() ?? 0) <= 1)
-
-            if weightFlat && repsFlat {
-                plateaus.append(
-                    "Plateau \(name) : \(UnitSettings.shared.format(weights3[0], decimals: 0))×\(reps3[0]) reps — 3 séances sans progression"
-                )
-            }
-        }
-
-        // Limit to 3 most impactful (heaviest weight)
-        return plateaus
-            .sorted { lhs, rhs in
-                let unit = UnitSettings.shared.label
-                let w0 = Double(lhs.components(separatedBy: ":").last?.components(separatedBy: unit).first?.trimmingCharacters(in: .whitespaces) ?? "0") ?? 0
-                let w1 = Double(rhs.components(separatedBy: ":").last?.components(separatedBy: unit).first?.trimmingCharacters(in: .whitespaces) ?? "0") ?? 0
-                return w0 > w1
-            }
-            .prefix(3)
-            .map { $0 }
     }
 }
