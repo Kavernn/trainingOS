@@ -50,8 +50,16 @@ Jamais « build OK », « tests passent » ou « vérifié » sans sortie observ
 
 ## COMMANDES
 
-- Build : (Vince builde dans Xcode — tu ne builds jamais)
+- Build sur appareil : Vince, dans Xcode. Tu lances seulement xcodebuild test sur simulateur, selon la section Tests iOS.
 - API base : `https://training-os-rho.vercel.app`
+
+## Tests iOS — quand lancer quoi
+- Par défaut, avant un push iOS : build + tests ciblés (les fichiers de test qui couvrent les fichiers modifiés, + ThemeGalleryTests si l'UI change). Pas de suite complète.
+- Suite complète UNIQUEMENT si : changement dans un modèle partagé, un service (APIService, cache, persistance), la navigation ou AppTheme ; ou 5 commits iOS poussés depuis la dernière suite complète ; ou demande explicite de Vince.
+- Les commits serveur seuls (api/) : pytest uniquement.
+- Une seule suite xcodebuild à la fois sur la machine (pgrep -x xcodebuild). Supprimer ses DerivedData et .xcresult après lecture. Avant une suite complète : df -h /System/Volumes/Data, < 15 Go = arrêt.
+- Le rapport dit quelle règle a déclenché (ou non) la suite complète.
+- Tests iOS toujours dans un worktree du commit à pousser, jamais dans l'arbre principal partagé.
 
 ---
 
@@ -92,6 +100,8 @@ Disponibilité ≠ autorisation. Les RÈGLES ABSOLUES priment sur tout workflow 
 - **Xcode MCP** : lecture libre (XcodeRead/Grep/LS/Glob, ListSchemes/Targets/TestPlans, GetTestList, GetBuildLog, XcodeRefreshCodeIssuesInFile). **Interdits sans demande explicite de Vince** : BuildProject, RunProject, RunAllTests, RunSomeTests, RunCodeSnippet, RenderPreview, DeviceInteraction*, et tout outil qui écrit (XcodeWrite/Update/RM/MV/MakeDir, UpdateTargetBuildSetting, UpdateFileCompilerFlags, AddEntitlement, AddInfoPlist, StringCatalogEdit, XcodeNewTarget).
 - **Vercel CLI** : uniquement `vercel logs` et `vercel ls`. Aucun déploiement, aucune autre commande, sans go explicite de Vince. (Incident 2026-11-17 : `vercel api …`, inconnu de la CLI 50.39, interprété comme un déploiement du dossier `api` ; tué au timeout, aucun déploiement créé.)
 - **Skills Ruflo génériques** (`verification-quality`, `pair-programming`, `sparc-methodology`, swarm/hive-mind) : non adaptés (auto-rollback, auto-commit, délégation de l'implémentation) → ne pas invoquer sur TrainingOS.
+- **UI/UX** : toute tâche qui change ce que Vince voit ou touche (écran, layout, nav, typo, couleur, accessibilité, Watch) ou demande de critique UI → skill `trainingos-ui-design` (`.claude/skills/`). Problème visuel significatif croisé en cours de tâche → le signaler (1–3 lignes), sans corriger. Évolution majeure du design system = approbation de Vince. Le skill n'élargit aucun droit : les RÈGLES ABSOLUES et les limites Xcode MCP ci-dessus priment.
+- **`frontend-design`** : inspiration esthétique uniquement pour SwiftUI, jamais source de conventions techniques Web. `design:design-critique` / `design:accessibility-review` : doublons génériques, préférer `trainingos-ui-design`.
 
 ## COMPACTION
 
