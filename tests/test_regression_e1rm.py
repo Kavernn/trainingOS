@@ -1,5 +1,5 @@
 """Régression = définition unique (décision Vince 2026-12-13) : meilleur e1RM de la séance
-< 95 % du meilleur e1RM des 4 séances précédentes du même exercice. La force se juge à l'e1RM,
+< 95 % du meilleur e1RM des 4 séances précédentes du même exercice, dans les 60 derniers jours. La force se juge à l'e1RM,
 jamais aux reps ni à la charge seules (double progression)."""
 import sys, unittest
 from pathlib import Path
@@ -61,11 +61,30 @@ class RegressionE1RM(unittest.TestCase):
         self.assertNotEqual("regression", _types(*older, current)[-1])   # 5e séance : hors fenêtre
 
     def test_definition_contract(self):
-        self.assertEqual(200.0, progression.e1rm_regression(189.0, [150, 200, 180, 170]))
-        self.assertIsNone(progression.e1rm_regression(190.0, [200]))      # exactement 95 %
-        self.assertIsNone(progression.e1rm_regression(None, [200]))       # absence ≠ régression
-        self.assertIsNone(progression.e1rm_regression(100.0, []))
-        self.assertIsNone(progression.e1rm_regression(100.0, [None, 0]))
+        d = "2026-12-11"
+        p = lambda *v: [(f"2026-12-0{i + 1}", x) for i, x in enumerate(v)]
+        self.assertEqual(200.0, progression.e1rm_regression(189.0, p(150, 200, 180, 170), d))
+        self.assertIsNone(progression.e1rm_regression(190.0, p(200), d))      # exactement 95 %
+        self.assertIsNone(progression.e1rm_regression(None, p(200), d))       # absence ≠ régression
+        self.assertIsNone(progression.e1rm_regression(100.0, [], d))
+        self.assertIsNone(progression.e1rm_regression(100.0, p(None, 0), d))
+        self.assertIsNone(progression.e1rm_regression(100.0, [(None, 200)], d))  # séance sans date : non jugée
+        with self.assertRaises(ValueError):
+            progression.e1rm_regression(100.0, p(200), None)
+
+    def test_window_60_days(self):
+        # Hack Squat réel : 360×10 (480) le 2026-12-11 vs 450×9 (585) le 2026-05-17 → hors fenêtre.
+        self.assertIsNone(progression.e1rm_regression(480.0, [("2026-05-17", 585.0), ("2026-05-08", 570.0)],
+                                                      "2026-12-11"))
+        self.assertEqual("Reprise après 7 mois",
+                         progression.comeback_label("2026-12-11", ["2026-05-17", "2026-05-08"]))
+        # Dans la fenêtre : toujours détectée (59 jours), même avec une séance plus ancienne hors fenêtre.
+        self.assertEqual(585.0, progression.e1rm_regression(480.0, [("2026-10-13", 585.0), ("2026-05-17", 700.0)],
+                                                            "2026-12-11"))
+        self.assertIsNone(progression.comeback_label("2026-12-11", ["2026-10-13"]))
+        self.assertEqual("Reprise après 9 semaines", progression.comeback_label("2026-12-11", ["2026-10-10"]))
+        # Bulk : écart de 70 jours → pas de suggestion de régression.
+        self.assertNotIn("regression", _types(_log("2026-09-20", 130, 10, 10, 10), _log("2026-11-29", 130, 6, 6, 6)))
 
 
 class RegressionAdvice(unittest.TestCase):

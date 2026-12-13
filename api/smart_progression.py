@@ -324,7 +324,9 @@ def _suggest_for_exercise(
     # Régression — définition unique (progression.e1rm_regression). Monter la charge en
     # redescendant dans la fourchette, ou monter les reps à charge égale, fait monter l'e1RM :
     # jamais une régression.
-    adv = regression_advice([_best_e1rm(r) for r in [log, *(reference or [prev_log])]], cur_max_w)
+    # Fenêtre de 60 jours (progression.e1rm_regression) : chaque séance porte sa date ; sans date → non jugée.
+    adv = regression_advice([(str(r.get("date") or "")[:10], _best_e1rm(r))
+                             for r in [log, *(reference or [prev_log])]], cur_max_w)
     rir = log.get("rir")
     # RIR élevé = réduction intentionnelle (technique, ROM, déload auto-géré) → pas de régression
     if adv is not None and not (rir is not None and float(rir) >= 3):
@@ -626,7 +628,8 @@ def generate_suggestions(
             continue
         history  = history_bulk.get(name, [])
         reference = [h for h in history if str(h.get("date", ""))[:10] < current_session["date"]]
-        s = _suggest_for_exercise(name, log, prev_log, _with_session_scheme(info, schemes.get(name)),
+        s = _suggest_for_exercise(name, {**log, "date": current_session["date"]}, prev_log,
+                                  _with_session_scheme(info, schemes.get(name)),
                                   history, phase=phase,
                                   reference=reference[:1 + REGRESSION_REFERENCE_SESSIONS] or [prev_log])
         if s is None:

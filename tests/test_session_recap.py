@@ -52,6 +52,17 @@ class TestExerciseTitle:
         assert ex["regression"] and ex["trend"] == "down"
         assert "Garde 80 lbs" in ex["subtitle"]
 
+    def test_comeback_after_7_months_never_regression(self):
+        r = engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
+                         sessions=[{"id": "s", "duration_min": 64, "rpe": 7}],
+                         logs=[{"exercise_name": "Hack Squat", "sets_json": _sets(360, 10, 10)}],
+                         tracking={}, schemes={}, past_sessions=[], past_logs={},
+                         histories={"Hack Squat": [{"date": "2026-05-17", "sets": _sets(450, 9, 9)},
+                                                   {"date": "2026-05-08", "sets": _sets(450, 8, 8, 8)}]})
+        ex = r["exercises"][0]
+        assert ex["title"] == "Reprise après 7 mois"
+        assert not ex["regression"] and ex["trend"] == "stable" and ex["subtitle"] is None
+
     def test_curve_is_chronological_e1rm_today_last(self):
         r = _build([{"exercise_name": "Row", "sets_json": _sets(100, 10)}],
                    histories={"Row": [{"date": "2026-12-05", "sets": _sets(95, 10)},

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date as _date
 
-from progression import e1rm_regression, regression_advice, rep_range
+from progression import comeback_label, e1rm_regression, regression_advice, rep_range
 from smart_progression import _best_e1rm
 from volume import calc_exercise_volume
 
@@ -158,12 +158,18 @@ def exercise_line(name: str, tracking: str, is_bonus: bool, today: list[dict], r
     line["best_set"] = {k: _top(today)[k] for k in ("weight", "reps")}
     line["previous_e1rm"] = prior[0] if prior else None
     title, subtitle = exercise_title(today, past[0][1] if past else None, scheme)
-    regressed = e1rm_regression(e1, prior) is not None
+    dated = [(d, v) for (d, _), v in zip(past, prior)]
+    regressed = e1rm_regression(e1, dated, date) is not None
+    comeback = comeback_label(date, [d for d, _ in past])
+    if comeback:
+        # Aucune séance dans les 60 jours : pas de jugement, jamais « régression ».
+        title, subtitle = comeback, None
     if regressed:
-        adv = regression_advice([e1, *prior], _top(today)["weight"])
+        adv = regression_advice([(date, e1), *dated], _top(today)["weight"])
         subtitle = adv["reason"] if adv else subtitle
     line.update(title=title, subtitle=subtitle, regression=regressed,
-                trend="down" if regressed else ("up" if title == "Nouveau" or title.startswith("+") else "stable"),
+                trend="down" if regressed else ("up" if not comeback and (title == "Nouveau" or title.startswith("+"))
+                                                else "stable"),
                 record=record(name, today, past),
                 curve=[v for v in reversed(prior[:CURVE_PRIOR_SESSIONS]) if v] + ([e1] if e1 else []))
     return line

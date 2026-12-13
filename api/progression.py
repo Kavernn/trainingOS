@@ -138,34 +138,68 @@ _RATE_STALL     = 0.5   # below this = stalling
 # reps au bas de la fourchette (110×12 → 130×8) : e1RM en hausse → jamais une régression.
 REGRESSION_E1RM_RATIO = 0.95
 REGRESSION_REFERENCE_SESSIONS = 4
+REGRESSION_WINDOW_DAYS = 60
 
 
-def e1rm_regression(current: float | None, previous: list) -> float | None:
-    """`previous` = e1RM des séances précédentes, la plus récente d'abord (seules les 4 premières
-    comptent). Retourne le meilleur e1RM de référence si la séance est une régression, sinon None.
-    e1RM absent d'un côté → None : aucune régression inventée."""
-    ref = [float(v) for v in previous[:REGRESSION_REFERENCE_SESSIONS] if v]
+def _days_between(earlier, later) -> int | None:
+    try:
+        return (_date_cls.fromisoformat(str(later)[:10]) - _date_cls.fromisoformat(str(earlier)[:10])).days
+    except (TypeError, ValueError):
+        return None
+
+
+def regression_reference(current_date: str, previous: list) -> list:
+    """e1RM de référence : `previous` = [(date, e1RM)] des séances précédentes du même exercise_id,
+    la plus récente d'abord. Ne garde que les 4 dernières séances des 60 jours avant `current_date`.
+    Séance sans date lisible → écartée (jamais jugée hors fenêtre)."""
+    if not current_date:
+        raise ValueError("e1rm_regression : date de la séance jugée requise")
+    ref = []
+    for d, v in previous:
+        days = _days_between(d, current_date)
+        if days is not None and 0 < days <= REGRESSION_WINDOW_DAYS and v:
+            ref.append(float(v))
+    return ref[:REGRESSION_REFERENCE_SESSIONS]
+
+
+def e1rm_regression(current: float | None, previous: list, current_date: str) -> float | None:
+    """Définition unique. `previous` = [(date, e1RM)], la plus récente d'abord. Retourne le meilleur
+    e1RM de référence (4 dernières séances des 60 jours) si la séance est une régression, sinon None.
+    e1RM absent, ou aucune séance dans les 60 jours (reprise) → None : aucune régression inventée."""
+    ref = regression_reference(current_date, previous)
     if not current or not ref:
         return None
     best = max(ref)
     return best if float(current) < REGRESSION_E1RM_RATIO * best else None
 
 
-def regression_advice(e1rms: list, current_weight: float | None) -> dict | None:
-    """Conduite à tenir sur régression (décision Vince 2026-12-13). `e1rms` = e1RM des séances,
-    la séance jugée d'abord puis les précédentes (la plus récente d'abord ; 5 suffisent pour
-    juger aussi la séance d'avant). Pas de régression → None.
-    1 régression → garder la charge ; 2 consécutives → baisser d'environ 5 % (arrondi 0,5 lb)."""
-    if not e1rms or not current_weight:
+def comeback_label(current_date: str, previous_dates: list) -> str | None:
+    """« Reprise après N mois / semaines » quand l'exercice a un historique mais aucune séance dans
+    les 60 jours (pas de jugement de régression) ; None sinon."""
+    gaps = [g for g in (_days_between(d, current_date) for d in previous_dates) if g is not None and g > 0]
+    if not gaps or min(gaps) <= REGRESSION_WINDOW_DAYS:
         return None
-    best = e1rm_regression(e1rms[0], list(e1rms[1:]))
+    days = min(gaps)
+    if days < 91:
+        return f"Reprise après {round(days / 7)} semaines"
+    return f"Reprise après {round(days / 30.44)} mois"
+
+
+def regression_advice(sessions: list, current_weight: float | None) -> dict | None:
+    """Conduite à tenir sur régression (décision Vince 2026-12-13). `sessions` = [(date, e1RM)],
+    la séance jugée d'abord puis les précédentes (la plus récente d'abord). Pas de régression → None.
+    1 régression → garder la charge ; 2 consécutives → baisser d'environ 5 % (arrondi 0,5 lb)."""
+    if not sessions or not current_weight:
+        return None
+    (d0, e0), rest = sessions[0], list(sessions[1:])
+    best = e1rm_regression(e0, rest, d0)
     if best is None:
         return None
     w = float(current_weight)
     w_txt = f"{w:g}"
-    drop = (f"↓ 1RM estimé {float(e1rms[0]):.0f} lbs vs {best:.0f} lbs "
-            f"(meilleur des {REGRESSION_REFERENCE_SESSIONS} dernières séances)")
-    if len(e1rms) > 1 and e1rm_regression(e1rms[1], list(e1rms[2:])) is not None:
+    drop = (f"↓ 1RM estimé {float(e0):.0f} lbs vs {best:.0f} lbs "
+            f"(meilleur des {REGRESSION_REFERENCE_SESSIONS} dernières séances, {REGRESSION_WINDOW_DAYS} jours)")
+    if rest and rest[0][0] and e1rm_regression(rest[0][1], rest[1:], rest[0][0]) is not None:
         new_w = round(w * REGRESSION_E1RM_RATIO * 2) / 2
         return {"weight": new_w, "action": "decrease", "best": best,
                 "reason": f"{drop}, 2 séances de suite. Baisse d'environ 5 % : {new_w:g} lbs."}
@@ -308,8 +342,8 @@ def suggest_next_weight(
         today = _today_mtl()
         prior = sorted((e for e in history if str(e.get("date", ""))[:10] < today),
                        key=lambda e: str(e.get("date", "")), reverse=True)
-        adv = regression_advice([estimate_1rm(current_weight, last_reps)] + [e.get("1rm") for e in prior],
-                                current_weight)
+        adv = regression_advice([(today, estimate_1rm(current_weight, last_reps))]
+                                + [(str(e.get("date", ""))[:10], e.get("1rm")) for e in prior], current_weight)
         if adv and not (action == "decrease" and new_w <= adv["weight"]):
             return adv["weight"], adv["action"]
 
