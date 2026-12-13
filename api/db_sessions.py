@@ -8,6 +8,19 @@ from utils import _today_mtl
 from session_names import canonical_session_name
 
 
+
+# Instantané du contexte d'un log (migration 127) ; NULL = log antérieur.
+SNAPSHOT_KEYS = ("weight_type", "bar_weight", "input_mode")
+
+
+def log_context(exercise_id: str) -> dict:
+    """Équipement + mode de saisie de l'exercice au moment du log (lu en base, rien d'envoyé par l'app)."""
+    from progression import input_mode
+    ex = (db_core._client.table("exercises").select("weight_type, bar_weight")
+          .eq("id", exercise_id).single().execute()).data or {}
+    return {"weight_type": ex.get("weight_type"), "bar_weight": ex.get("bar_weight"),
+            "input_mode": input_mode(ex.get("weight_type"))}
+
 def get_workout_sessions(limit: int = 100, offset: int = 0, since: str | None = None) -> List[dict]:
     """Return list of workout sessions ordered by date DESC.
 
@@ -598,6 +611,7 @@ def upsert_exercise_log_direct(
             db_core.logger.warning("upsert_exercise_log_direct: exercise '%s' unavailable", exercise_name)
             return False
         payload = {
+            **log_context(exercise_id),
             "session_id": session_id,
             "exercise_id": exercise_id,
             "side": "both",
@@ -887,7 +901,8 @@ def get_all_exercise_history(cutoff_days: int = 180, full_history: bool = False)
         while True:
             q = (
                 db_core._client.table("exercise_logs")
-                .select("weight, reps, sets_json, exercises(name), workout_sessions(date, session_type)")
+                .select("weight, reps, sets_json, weight_type, bar_weight, input_mode, exercises(name), "
+                        "workout_sessions(date, session_type)")
             )
             if cutoff:
                 q = q.gte("workout_sessions.date", cutoff)
@@ -910,6 +925,7 @@ def get_all_exercise_history(cutoff_days: int = 180, full_history: bool = False)
                 st = ws.get("session_type")
                 if st:
                     entry["session_type"] = st
+                entry.update({k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None})
                 sets_json = r.get("sets_json")
                 if sets_json:
                     if isinstance(sets_json, str):
@@ -1012,7 +1028,8 @@ def get_exercise_history_bulk(exercise_names: list[str], limit_per: int = 20, *,
 
         resp = (
             db_core._client.table("exercise_logs")
-            .select("exercise_id, weight, reps, sets_json, notes, workout_sessions(date)")
+            .select("exercise_id, weight, reps, sets_json, notes, weight_type, bar_weight, input_mode, "
+                    "workout_sessions(date)")
             .in_("exercise_id", ex_ids)
             .order("workout_sessions(date)", desc=True)
             .execute()
@@ -1035,6 +1052,7 @@ def get_exercise_history_bulk(exercise_names: list[str], limit_per: int = 20, *,
                 entry["sets"] = r.get("sets_json")
             if r.get("notes"):
                 entry["notes"] = r.get("notes")
+            entry.update({k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None})
             lst.append(entry)
         return result
 
@@ -1184,7 +1202,8 @@ def get_exercise_logs_for_session_with_names(session_id: str, *, strict: bool = 
         offset = 0
         while True:
             page = (db_core._client.table("exercise_logs")
-                    .select("id, weight, reps, sets_json, occurrence_key, exercises(name)")
+                    .select("id, weight, reps, sets_json, occurrence_key, weight_type, bar_weight, input_mode, "
+                            "exercises(name)")
                     .eq("session_id", session_id).order("id")
                     .range(offset, offset + 999).execute()).data or []
             rows.extend(page)
@@ -1195,7 +1214,8 @@ def get_exercise_logs_for_session_with_names(session_id: str, *, strict: bool = 
             {"exercise_name": r["exercises"]["name"],
              "occurrence_key": r.get("occurrence_key", ""),
              "weight": r["weight"], "reps": r["reps"],
-             "sets_json": r.get("sets_json") or []}
+             "sets_json": r.get("sets_json") or [],
+             **{k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None}}
             for r in rows if r.get("exercises")
         ]
 

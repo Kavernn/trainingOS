@@ -87,6 +87,39 @@ class RegressionE1RM(unittest.TestCase):
         self.assertNotIn("regression", _types(_log("2026-09-20", 130, 10, 10, 10), _log("2026-11-29", 130, 6, 6, 6)))
 
 
+class SnapshotContext(unittest.TestCase):
+    """Instantané (migration 127) : jamais comparer deux logs de mode / équipement différents."""
+    BAR = ("barbell", 45.0, "per_side")
+    TOTAL = ("barbell", 45.0, "total")
+
+    def test_different_mode_never_compared(self):
+        prev = [("2026-12-04", 200.0, self.TOTAL)]
+        self.assertIsNone(progression.e1rm_regression(150.0, prev, "2026-12-11", self.BAR))
+        self.assertEqual(200.0, progression.e1rm_regression(150.0, [("2026-12-04", 200.0, self.BAR)],
+                                                            "2026-12-11", self.BAR))
+        other_bar = ("barbell", 35.0, "per_side")   # équipement différent (barre)
+        self.assertIsNone(progression.e1rm_regression(150.0, [("2026-12-04", 200.0, other_bar)],
+                                                      "2026-12-11", self.BAR))
+
+    def test_logs_without_snapshot_keep_current_behaviour(self):
+        self.assertEqual(200.0, progression.e1rm_regression(150.0, [("2026-12-04", 200.0, None)],
+                                                            "2026-12-11", self.BAR))
+        self.assertEqual(200.0, progression.e1rm_regression(150.0, [("2026-12-04", 200.0, self.TOTAL)],
+                                                            "2026-12-11", None))
+
+    def test_suggestions_skip_other_mode(self):
+        a, b = _log("2026-12-01", 130, 10, 10, 10), _log("2026-12-04", 130, 6, 6, 6)
+        self.assertEqual(["regression"], _types(a, b))
+        a2 = {**a, "weight_type": "dumbbell", "bar_weight": 0, "input_mode": "total"}
+        b2 = {**b, "weight_type": "dumbbell", "bar_weight": 0, "input_mode": "per_arm"}
+        self.assertNotIn("regression", _types(a2, b2))
+
+    def test_input_mode_from_equipment(self):
+        self.assertEqual(["per_side", "per_side", "per_arm", "per_arm", "total", "total"],
+                         [progression.input_mode(t) for t in
+                          ("barbell", "landmine", "dumbbell", "cable_double", "machine", None)])
+
+
 class RegressionAdvice(unittest.TestCase):
     """Régression : jamais de hausse ; 1 → garder la charge ; 2 consécutives → −5 %."""
 

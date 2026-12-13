@@ -63,6 +63,27 @@ class TestExerciseTitle:
         assert ex["title"] == "Reprise après 7 mois"
         assert not ex["regression"] and ex["trend"] == "stable" and ex["subtitle"] is None
 
+    def test_other_input_mode_never_compared(self):
+        snap = {"weight_type": "dumbbell", "bar_weight": 0}
+        def run(prev_mode):
+            return engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
+                                sessions=[{"id": "s", "duration_min": 50, "rpe": 7}],
+                                logs=[{"exercise_name": "Curl", "sets_json": _sets(30, 8, 8),
+                                       **snap, "input_mode": "per_arm"}],
+                                tracking={}, schemes={}, past_sessions=[], past_logs={},
+                                histories={"Curl": [{"date": "2026-12-04", "sets": _sets(60, 8, 8),
+                                                     **snap, "input_mode": prev_mode}]})["exercises"][0]
+        assert run("per_arm")["regression"] is True          # même contexte : comparé
+        other = run("total")                                   # 60 « total » vs 30 « par bras »
+        assert other["regression"] is False and other["record"] is None and other["last_date"] is None
+        legacy = engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
+                              sessions=[{"id": "s", "duration_min": 50, "rpe": 7}],
+                              logs=[{"exercise_name": "Curl", "sets_json": _sets(30, 8, 8), **snap,
+                                     "input_mode": "per_arm"}],
+                              tracking={}, schemes={}, past_sessions=[], past_logs={},
+                              histories={"Curl": [{"date": "2026-12-04", "sets": _sets(60, 8, 8)}]})
+        assert legacy["exercises"][0]["regression"] is True   # ancien log sans instantané : inchangé
+
     def test_curve_is_chronological_e1rm_today_last(self):
         r = _build([{"exercise_name": "Row", "sets_json": _sets(100, 10)}],
                    histories={"Row": [{"date": "2026-12-05", "sets": _sets(95, 10)},

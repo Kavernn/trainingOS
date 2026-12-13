@@ -148,25 +148,54 @@ def _days_between(earlier, later) -> int | None:
         return None
 
 
-def regression_reference(current_date: str, previous: list) -> list:
+# ── Instantané du contexte d'un log (migration 127) ──────────────────────────────────────
+# Mode de saisie de la charge, déduit de l'équipement utilisé par l'app pour calculer le total
+# (ExerciseCalculator.totalWeight) : barre = par côté + barre, haltères / poulie double = ×2.
+_INPUT_MODES = {"barbell": "per_side", "landmine": "per_side", "dumbbell": "per_arm", "cable_double": "per_arm"}
+
+
+def input_mode(equipment_type: str | None) -> str:
+    return _INPUT_MODES.get(equipment_type or "", "total")
+
+
+def log_snapshot(row: dict | None) -> tuple | None:
+    """(weight_type, bar_weight, input_mode) d'un log ; None = log sans instantané (avant 127)."""
+    row = row or {}
+    wt, bw, im = row.get("weight_type"), row.get("bar_weight"), row.get("input_mode")
+    if wt is None and bw is None and im is None:
+        return None
+    return (wt, float(bw) if bw is not None else None, im)
+
+
+def same_context(a: tuple | None, b: tuple | None) -> bool:
+    """Deux logs se comparent sauf si les DEUX ont un instantané et qu'ils diffèrent."""
+    return a is None or b is None or a == b
+
+
+def regression_reference(current_date: str, previous: list, snapshot: tuple | None = None) -> list:
     """e1RM de référence : `previous` = [(date, e1RM)] des séances précédentes du même exercise_id,
     la plus récente d'abord. Ne garde que les 4 dernières séances des 60 jours avant `current_date`.
     Séance sans date lisible → écartée (jamais jugée hors fenêtre)."""
     if not current_date:
         raise ValueError("e1rm_regression : date de la séance jugée requise")
     ref = []
-    for d, v in previous:
+    for entry in previous:
+        d, v = entry[0], entry[1]
+        if not same_context(snapshot, entry[2] if len(entry) > 2 else None):
+            continue   # mode ou équipement différent : jamais comparé
         days = _days_between(d, current_date)
         if days is not None and 0 < days <= REGRESSION_WINDOW_DAYS and v:
             ref.append(float(v))
     return ref[:REGRESSION_REFERENCE_SESSIONS]
 
 
-def e1rm_regression(current: float | None, previous: list, current_date: str) -> float | None:
-    """Définition unique. `previous` = [(date, e1RM)], la plus récente d'abord. Retourne le meilleur
-    e1RM de référence (4 dernières séances des 60 jours) si la séance est une régression, sinon None.
-    e1RM absent, ou aucune séance dans les 60 jours (reprise) → None : aucune régression inventée."""
-    ref = regression_reference(current_date, previous)
+def e1rm_regression(current: float | None, previous: list, current_date: str,
+                    snapshot: tuple | None = None) -> float | None:
+    """Définition unique. `previous` = [(date, e1RM[, instantané])], la plus récente d'abord. Retourne
+    le meilleur e1RM de référence (4 dernières séances des 60 jours, même contexte de saisie que
+    `snapshot`) si la séance est une régression, sinon None. e1RM absent, ou aucune séance
+    comparable dans les 60 jours (reprise) → None : aucune régression inventée."""
+    ref = regression_reference(current_date, previous, snapshot)
     if not current or not ref:
         return None
     best = max(ref)
@@ -186,20 +215,23 @@ def comeback_label(current_date: str, previous_dates: list) -> str | None:
 
 
 def regression_advice(sessions: list, current_weight: float | None) -> dict | None:
-    """Conduite à tenir sur régression (décision Vince 2026-12-13). `sessions` = [(date, e1RM)],
+    """Conduite à tenir sur régression (décision Vince 2026-12-13). `sessions` = [(date, e1RM[, instantané])],
     la séance jugée d'abord puis les précédentes (la plus récente d'abord). Pas de régression → None.
     1 régression → garder la charge ; 2 consécutives → baisser d'environ 5 % (arrondi 0,5 lb)."""
     if not sessions or not current_weight:
         return None
-    (d0, e0), rest = sessions[0], list(sessions[1:])
-    best = e1rm_regression(e0, rest, d0)
+    d0, e0 = sessions[0][0], sessions[0][1]
+    snap0 = sessions[0][2] if len(sessions[0]) > 2 else None
+    rest = list(sessions[1:])
+    best = e1rm_regression(e0, rest, d0, snap0)
     if best is None:
         return None
     w = float(current_weight)
     w_txt = f"{w:g}"
     drop = (f"↓ 1RM estimé {float(e0):.0f} lbs vs {best:.0f} lbs "
             f"(meilleur des {REGRESSION_REFERENCE_SESSIONS} dernières séances, {REGRESSION_WINDOW_DAYS} jours)")
-    if rest and rest[0][0] and e1rm_regression(rest[0][1], rest[1:], rest[0][0]) is not None:
+    snap1 = rest[0][2] if rest and len(rest[0]) > 2 else None
+    if rest and rest[0][0] and e1rm_regression(rest[0][1], rest[1:], rest[0][0], snap1) is not None:
         new_w = round(w * REGRESSION_E1RM_RATIO * 2) / 2
         return {"weight": new_w, "action": "decrease", "best": best,
                 "reason": f"{drop}, 2 séances de suite. Baisse d'environ 5 % : {new_w:g} lbs."}

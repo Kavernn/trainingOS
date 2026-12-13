@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date as _date
 
-from progression import comeback_label, e1rm_regression, regression_advice, rep_range
+from progression import comeback_label, e1rm_regression, log_snapshot, regression_advice, rep_range, same_context
 from smart_progression import _best_e1rm
 from volume import calc_exercise_volume
 
@@ -142,7 +142,9 @@ def record(name: str, today: list[dict], past: list[tuple[str, list[dict]]]) -> 
 
 
 def exercise_line(name: str, tracking: str, is_bonus: bool, today: list[dict], raw_count: int,
-                  history: list[dict], date: str, scheme: str | None) -> dict:
+                  history: list[dict], date: str, scheme: str | None, snapshot: tuple | None = None) -> dict:
+    # Instantané (127) : un log d'un autre mode de saisie / équipement n'est jamais comparé.
+    history = [h for h in history or [] if same_context(snapshot, log_snapshot(h))]
     past = _by_date(history, date, tracking)
     loaded = tracking == "reps" and bool(today)
     line = {"name": name, "tracking": tracking, "is_bonus": is_bonus, "sets": today,
@@ -259,13 +261,13 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
         name = log["exercise_name"]
         if name not in merged:
             order.append(name)
-            merged[name] = {"sets": [], "raw": 0, "bonus": False}
+            merged[name] = {"sets": [], "raw": 0, "bonus": False, "snapshot": log_snapshot(log)}
         kind = tracking.get(name, "reps")
         merged[name]["sets"] += parse_sets(log, kind)
         merged[name]["raw"] += len(log.get("sets_json") or [])
         merged[name]["bonus"] |= bool(log.get("is_bonus"))
     lines = [exercise_line(n, tracking.get(n, "reps"), merged[n]["bonus"], merged[n]["sets"], merged[n]["raw"],
-                           histories.get(n) or [], date, schemes.get(n)) for n in order]
+                           histories.get(n) or [], date, schemes.get(n), merged[n]["snapshot"]) for n in order]
 
     today_volumes = {l["name"]: _volume(l["sets"]) for l in lines if l["tracking"] == "reps" and l["sets"]}
     loaded_sets = [s for l in lines if l["tracking"] == "reps" for s in l["sets"]]

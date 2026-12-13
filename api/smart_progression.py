@@ -33,7 +33,7 @@ import logging
 from typing import Optional
 
 import db
-from progression import get_increment, estimate_1rm, regression_advice, REGRESSION_REFERENCE_SESSIONS
+from progression import get_increment, estimate_1rm, log_snapshot, regression_advice, REGRESSION_REFERENCE_SESSIONS
 
 logger = logging.getLogger("trainingos.progression")
 
@@ -325,7 +325,8 @@ def _suggest_for_exercise(
     # redescendant dans la fourchette, ou monter les reps à charge égale, fait monter l'e1RM :
     # jamais une régression.
     # Fenêtre de 60 jours (progression.e1rm_regression) : chaque séance porte sa date ; sans date → non jugée.
-    adv = regression_advice([(str(r.get("date") or "")[:10], _best_e1rm(r))
+    # Instantané (127) : un log d'un autre mode / équipement n'est jamais une référence.
+    adv = regression_advice([(str(r.get("date") or "")[:10], _best_e1rm(r), log_snapshot(r))
                              for r in [log, *(reference or [prev_log])]], cur_max_w)
     rir = log.get("rir")
     # RIR élevé = réduction intentionnelle (technique, ROM, déload auto-géré) → pas de régression

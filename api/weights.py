@@ -74,6 +74,10 @@ def load_weights(exercise_names: list[str] | None = None, limit_per: int = 20) -
                 # consommé par restoreLogResults iOS pour filtrer par contexte de séance.
                 if row.get("session_type"):
                     entry["session_type"] = row["session_type"]
+                # Instantané du contexte de saisie (migration 127) : jamais comparer deux contextes.
+                for k in ("weight_type", "bar_weight", "input_mode"):
+                    if row.get(k) is not None:
+                        entry[k] = row[k]
                 # Volume dérivé à la lecture : source unique côté client pour la
                 # cible progressive-overload. Jamais persisté en DB (le schéma
                 # exercise_logs n'a pas de colonne dédiée ; set_volume vit dans

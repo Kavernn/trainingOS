@@ -62,12 +62,17 @@ class TestOccurrenceStorage:
         client = SimpleNamespace(table=lambda _: Query())
         with patch.object(db_sessions.db_core, '_client', client), \
              patch.object(db_sessions.db_core, 'MODE', 'ONLINE'), \
-             patch.object(db_sessions, 'get_or_create_exercise_id', return_value='curl-id'):
+             patch.object(db_sessions, 'get_or_create_exercise_id', return_value='curl-id'), \
+             patch.object(db_sessions, 'log_context', return_value={'weight_type': 'dumbbell', 'bar_weight': 0,
+                                                                    'input_mode': 'per_arm'}):
             for key, weight in [('', 10), ('', 11), ('A', 20), ('B', 30), ('A', 21)]:
                 assert db_sessions.upsert_exercise_log_direct('session-a', 'Curl', weight, '8', occurrence_key=key)
             assert len(rows) == 3
             assert rows[('session-a', 'curl-id', 'both', 'A')]['weight'] == 21
             assert rows[('session-a', 'curl-id', 'both', 'B')]['weight'] == 30
+            # Instantané du contexte écrit avec chaque log (migration 127).
+            assert rows[('session-a', 'curl-id', 'both', 'B')]['input_mode'] == 'per_arm'
+            assert rows[('session-a', 'curl-id', 'both', 'B')]['weight_type'] == 'dumbbell'
             assert db_sessions.upsert_exercise_log_direct('session-b', 'Curl', 40, '8', occurrence_key='A')
             result = db_sessions.get_exercise_logs_for_session_with_names('session-a', strict=True)
             assert {r['occurrence_key'] for r in result} == {'', 'A', 'B'}
