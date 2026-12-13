@@ -10,8 +10,9 @@ def test_sets_are_per_session_and_weight_per_exercise():
     out = calculer_poids_deload(WEIGHTS, ["Back Squat"], "peripheral", session_schemes=SCHEMES)
     squat = out["Back Squat"]
     assert squat["poids_deload"] == 180.0
-    assert squat["sets_by_session"] == {"Mercredi": {"sets_normaux": 4, "sets_deload": 2},
-                                        "Samedi": {"sets_normaux": 2, "sets_deload": 1}}
+    assert squat["sets_by_session"] == {
+        "Mercredi": {"sets_normaux": 4, "sets_deload": 2, "annonce": "Décharge : 2 séries au lieu de 4"},
+        "Samedi": {"sets_normaux": 2, "sets_deload": 1, "annonce": "Décharge : 1 série au lieu de 2"}}
 
 
 def test_no_line_outside_active_program_or_unreadable_scheme():
@@ -43,7 +44,8 @@ def _analyse(active: bool, recommended: bool):
 
 def test_active_deload_prescribes_whole_program_even_if_not_recommended():
     out = _analyse(active=True, recommended=False)
-    assert out["Back Squat"]["sets_by_session"]["Samedi"] == {"sets_normaux": 2, "sets_deload": 1}
+    assert out["Back Squat"]["sets_by_session"]["Samedi"] == {
+        "sets_normaux": 2, "sets_deload": 1, "annonce": "Décharge : 1 série au lieu de 2"}
 
 
 def test_no_active_deload_and_no_recommendation_means_nothing():

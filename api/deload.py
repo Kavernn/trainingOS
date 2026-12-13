@@ -253,8 +253,10 @@ def calculer_poids_deload(weights: dict, exercices: list[str] = None,
         for session, schemes in session_schemes.items():
             parsed = parse_scheme_strict(str(schemes.get(ex))) if ex in schemes else None
             if parsed:
-                by_session[session] = {"sets_normaux": parsed[0],
-                                       "sets_deload": max(1, round(parsed[0] * presc["sets_factor"]))}
+                normaux, reduits = parsed[0], max(1, round(parsed[0] * presc["sets_factor"]))
+                by_session[session] = {"sets_normaux": normaux, "sets_deload": reduits,
+                                       # Texte affiché tel quel par la séance (iOS) : la réduction est annoncée.
+                                       "annonce": f"Décharge : {reduits} série{'s' if reduits > 1 else ''} au lieu de {normaux}"}
         if not by_session:
             continue
         result[ex] = {
