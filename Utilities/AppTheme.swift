@@ -12,6 +12,7 @@ enum AppThemeOption: String, CaseIterable {
     case arcade = "arcade"
     case expedition = "expedition"
     case patinoire = "patinoire"
+    case gameboy = "gameboy"
 
     /// Thème enregistré avant la bascule 21 → 8 (8 déc. 2026) → nouveau thème (THEMES_SPEC, positions de galerie ;
     /// « aurora » nommée en L2C6 par la spec → verre, tokyo (L2C6 réel) → terminal). nil = valeur inconnue.
@@ -44,7 +45,7 @@ enum AppThemeOption: String, CaseIterable {
 
     var preferredColorScheme: ColorScheme? {
         switch self {
-        case .expedition, .patinoire: return .light
+        case .expedition, .patinoire, .gameboy: return .light
         case .noir, .ring, .forge, .verre, .terminal, .arcade: return .dark
         }
     }
@@ -59,6 +60,7 @@ enum AppThemeOption: String, CaseIterable {
         case .arcade: return "Arcade"
         case .expedition: return "Expédition"
         case .patinoire: return "Patinoire"
+        case .gameboy: return "Gameboy"
         }
     }
 
@@ -72,6 +74,7 @@ enum AppThemeOption: String, CaseIterable {
         case .arcade: return Color(hex: "C6FF00")
         case .expedition: return Color(hex: "2F5D3A")
         case .patinoire: return Color(hex: "1F4FA8")
+        case .gameboy: return Color(hex: "0F380F")
         }
     }
 
@@ -86,6 +89,7 @@ enum AppThemeOption: String, CaseIterable {
         case .arcade: return .arcade
         case .expedition: return .expedition
         case .patinoire: return .patinoire
+        case .gameboy: return .gameboy
         }
     }
 
@@ -166,6 +170,8 @@ enum ThemeTexture {
     case contourLines(color: Color, spacing: CGFloat, lineWidth: CGFloat)
     /// Patinoire : lignes bleues aux tiers, ligne rouge au centre (#1F4FA8 / #D0202E à 16 %).
     case rinkLines(blue: Color, red: Color, lineWidth: CGFloat)
+    /// Grille de pixels LCD : lignes de `lineWidth` pt tous les `spacing` pt, sur les deux axes (Gameboy : #0F380F 7 %, 3 pt).
+    case pixelGrid(color: Color, spacing: CGFloat, lineWidth: CGFloat)
     /// Grain : points de 1 pt pseudo-aléatoires fixes, `density` points pour 100 pt² (Expédition : grain papier).
     case grain(color: Color, density: Double)
 }
@@ -211,6 +217,8 @@ enum ThemePhotoTreatment {
     case blur(CGFloat)
     /// Pixelisée en blocs de `blockSize` pt à l'affichage, bichromie `color`.
     case pixelated(Color, blockSize: CGFloat)
+    /// Tramage ordonné (Bayer 4 × 4) en blocs de `blockSize` pt, dans `palette` (du plus sombre au plus clair) — Gameboy.
+    case dithered([Color], blockSize: CGFloat)
 }
 
 /// Halo radial qui dérive de `from` à `to` (fond animé de Verre). Rayon en fraction de la plus grande dimension.
@@ -232,6 +240,8 @@ struct ThemeInnerLine {
     var color: Color
     var width: CGFloat
     var edge: Edge? = .top
+    /// Contour intérieur (`edge: nil`) en retrait du bord de la carte (Gameboy : double cadre, sous le bord de 3 pt).
+    var inset: CGFloat = 0
 }
 
 /// Ombre dure : décalée, sans flou.
@@ -263,6 +273,8 @@ struct ThemeButton {
     /// Libellé encadré (Terminal : « [ saisir ] »). Le libellé d'accessibilité reste le titre seul.
     var labelPrefix = ""
     var labelSuffix = ""
+    /// Gameboy : le préfixe (« ▶ ») clignote, comme un curseur (fixe sous Réduire les animations).
+    var blinkingPrefix = false
 
     static let standard = ThemeButton()
 
@@ -297,6 +309,10 @@ struct ThemeMotion {
     /// Fondu court qui remplace toute apparition quand Réduire les animations est actif.
     static let reducedFade: Animation = .easeOut(duration: 0.15)
     static let standard = ThemeMotion()
+    /// Gameboy : transition en `steps` pas égaux sur `duration` s, sans interpolation entre les pas (aucun fondu continu).
+    static func stepped(_ steps: Int, duration: TimeInterval) -> Animation {
+        Animation(SteppedAnimation(steps: steps, duration: duration))
+    }
 
     func pressAnimation(_ animation: Animation, reduceMotion: Bool) -> Animation? { reduceMotion ? nil : animation }
     func pressScale(_ scale: CGFloat, reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : scale }
@@ -304,6 +320,22 @@ struct ThemeMotion {
     func appearOffset(reduceMotion: Bool) -> CGSize { reduceMotion ? .zero : appearOffset }
     func hotAppearAnimation(delay: Double, reduceMotion: Bool) -> Animation { reduceMotion ? Self.reducedFade : hotAppear.delay(delay) }
     func hotAppearScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : hotAppearScale }
+}
+
+/// Valeur tenue sur chaque pas : 0, 1/steps, 2/steps… puis la valeur finale à `duration`.
+struct SteppedAnimation: CustomAnimation {
+    let steps: Int
+    let duration: TimeInterval
+
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        fraction(at: time).map { value.scaled(by: $0) }
+    }
+
+    /// Part de la valeur tenue à `time` ; nil = animation finie (valeur finale).
+    func fraction(at time: TimeInterval) -> Double? {
+        guard time < duration else { return nil }
+        return (time / duration * Double(steps)).rounded(.down) / Double(steps)
+    }
 }
 
 /// Fond d'écran du thème, posé sur `background` par AmbientBackground.
@@ -391,6 +423,9 @@ struct ThemeIdentity {
     /// Titres (polices appTitle, appHero, appCardHero, appCardMetric ; View.themeTitle) : casse et interlettrage en em.
     var titleCase: Text.Case? = nil
     var titleTrackingEm: CGFloat = 0
+    /// Symbole devant « Ce qui pèse » / « Ce qui tient » quand les deux couleurs se confondent (Gameboy : ▼ / ▲).
+    var weighsMark: String? = nil
+    var holdsMark: String? = nil
 
     static let standard = ThemeIdentity()
 
@@ -410,6 +445,7 @@ extension AppThemeOption {
         case .arcade: return .arcade
         case .expedition: return .expedition
         case .patinoire: return .patinoire
+        case .gameboy: return .gameboy
         }
     }
 
@@ -578,7 +614,7 @@ final class AppTheme {
     }
 }
 
-// MARK: - Les 8 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
+// MARK: - Les 9 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
 // Jetons de la spec → champs : card → surfaceCard ; text → textPrimary / onBackground / onSurface ;
 // text2 → textSecondary ET textMuted (≥ 4,5:1, ThemeContrastTests) ; piste → surfaceInset ;
 // segment → surfaceElevated ; icône → accentMuted ; warn → danger / warning / « ce qui pèse » ;
@@ -589,7 +625,7 @@ extension AppThemeColors {
                      text: Color, text2: Color, accent: Color, ink: Color, warn: Color, good: Color,
                      track: Color, segment: Color, icon: Color, separator: Color,
                      shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
-                     heroSize: CGFloat = 36) -> AppThemeColors {
+                     heroSize: CGFloat = 36, cardStyle: CardStyle? = nil) -> AppThemeColors {
         AppThemeColors(
             accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink,
             selectedControlBackground: accent, selectedControlForeground: ink,
@@ -604,7 +640,7 @@ extension AppThemeColors {
             accentGradientColors: [accent, accent], identityLayer: .none,
             heroFontDesign: .default, titleFontDesign: .default, displayWeight: .bold,
             cardAccentFillOpacity: 0, cardAccentStrokeOpacity: 0,
-            cardStyle: shadow == nil ? .flat : .raised,
+            cardStyle: cardStyle ?? (shadow == nil ? .flat : .raised),
             heroNumberSize: heroSize, sectionTitleTracking: 0, sectionTitleUppercased: true)
     }
 }
@@ -860,4 +896,39 @@ extension ThemeIdentity {
         sectionLabel: ThemeSectionLabel(color: Color(hex: "43566C"), trackingEm: 0.08),
         photo: .tint(Color(hex: "BFD4EA"), amount: 0.85),
         titleCase: .uppercase)
+}
+
+// 09 Gameboy — écran LCD (CLAIR), 4 teintes uniquement
+private enum GB {
+    static let ink = Color(hex: "0F380F")     // texte, accent, statuts
+    static let mid = Color(hex: "306230")     // piste d'anneau, séparateurs, ombre de bouton
+    static let card = Color(hex: "8BAC0F")    // cartes, segments
+    static let light = Color(hex: "9BBC0F")   // fond, encre sur accent
+}
+extension AppThemeColors {
+    // Bord 3 pt : style .outlined (trait centré doublé à 6 pt, rogné par la carte → 3 pt visibles).
+    // icône (non fixée par la spec) = #9BBC0F : pastille claire lisible sur la carte.
+    static let gameboy: AppThemeColors = .spec(bg: GB.light, card: GB.card, border: GB.ink, borderWidth: 3, radius: 4,
+        text: GB.ink, text2: GB.ink, accent: GB.ink, ink: GB.light, warn: GB.ink, good: GB.ink,
+        track: GB.mid, segment: GB.card, icon: GB.light, separator: GB.mid, cardStyle: .outlined)
+}
+extension ThemeIdentity {
+    static let gameboy = ThemeIdentity(
+        status: .spec(text: GB.ink, text2: GB.ink, accent: GB.ink, warn: GB.ink, good: GB.ink, onGood: GB.light),
+        background: .texture(.pixelGrid(color: GB.ink.opacity(0.07), spacing: 3, lineWidth: 1)),
+        ambientHalos: false,
+        bodyFont: .custom(family: "PixelifySans", weights: [400, 500, 600, 700], fallback: .monospaced),
+        titleFont: .custom(family: "Silkscreen", weights: [400, 700], fallback: .monospaced),
+        cardInnerLine: ThemeInnerLine(color: GB.light, width: 2, edge: nil, inset: 3),   // double cadre
+        chipRadius: 2, fieldRadius: 4,
+        button: ThemeButton(ink: GB.light, radius: 4, hardShadow: ThemeHardShadow(color: GB.mid, x: 0, y: 4),
+                            textCase: .uppercase, labelPrefix: "▶ ", blinkingPrefix: true),
+        motion: ThemeMotion(press: ThemeMotion.stepped(4, duration: 0.12), pressQuick: ThemeMotion.stepped(4, duration: 0.1),
+                            appear: ThemeMotion.stepped(4, duration: 0.24), appearOffset: .zero,
+                            hotAppear: ThemeMotion.stepped(4, duration: 0.24), hotAppearScale: 1),
+        tags: ThemeTagColors(forceBackground: GB.ink, forceInk: GB.light, hypertrophyBackground: GB.light, hypertrophyInk: GB.ink),
+        weighs: GB.ink, holds: GB.ink,
+        sectionLabel: ThemeSectionLabel(color: GB.ink, trackingEm: 0.08),
+        photo: .dithered([GB.ink, GB.mid, GB.card, GB.light], blockSize: 3),
+        weighsMark: "▼", holdsMark: "▲")
 }

@@ -23,11 +23,13 @@ final class ThemeIdentityTests: XCTestCase {
             ("points-arcade", .texture(.dotGrid(color: Color(hex: "2E1766"), spacing: 18, diameter: 3))),
             ("courbes-expedition", .texture(.contourLines(color: Color(hex: "5E513B").opacity(0.09), spacing: 26, lineWidth: 1))),
             ("patinoire", .texture(.rinkLines(blue: Color(hex: "1F4FA8").opacity(0.16), red: Color(hex: "D0202E").opacity(0.16), lineWidth: 6))),
+            ("grille-gameboy", .texture(.pixelGrid(color: Color(hex: "0F380F").opacity(0.07), spacing: 3, lineWidth: 1))),
             ("lueur-forge", .radialGlow(color: Color(red: 1, green: 106 / 255, blue: 26 / 255).opacity(0.38), center: .bottom, radius: 0.6)),
         ]
         let bases: [String: Color] = ["balayage-terminal": Color(hex: "030A05"), "points-arcade": Color(hex: "170A33"),
                                       "courbes-expedition": Color(hex: "F1E9D8"), "patinoire": Color(hex: "F3F7FB"),
-                                      "lueur-forge": Color(hex: "16100C"), "rayures-ring": .black]
+                                      "lueur-forge": Color(hex: "16100C"), "rayures-ring": .black,
+                                      "grille-gameboy": Color(hex: "9BBC0F")]
         let dir = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"].map { URL(fileURLWithPath: $0).appendingPathComponent("textures") }
         if let dir { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         for (name, style) in samples {
@@ -56,8 +58,9 @@ final class ThemeIdentityTests: XCTestCase {
             "Manrope": [400, 500, 600, 700], "JetBrainsMono": [400, 500, 700], "PressStart2P": [400],
             "Rubik": [400, 500, 600, 700], "Fraunces72pt": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
             "SairaCondensed": [500, 600, 700], "Barlow": [400, 500, 600, 700],
+            "Silkscreen": [400, 700], "PixelifySans": [400, 500, 600, 700],
         ]
-        XCTAssertEqual(ThemeFontRegistry.registered.count, 44)
+        XCTAssertEqual(ThemeFontRegistry.registered.count, 50)
         for (family, weights) in spec {
             for w in weights {
                 let weight: Font.Weight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][w]!
@@ -209,7 +212,7 @@ final class ThemeIdentityTests: XCTestCase {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(saved) }
         let expected: [AppThemeOption: CGFloat] = [.noir: 4, .ring: 0, .forge: 6, .verre: 22, .terminal: 0,
-                                                   .arcade: 14, .expedition: 10, .patinoire: 18]
+                                                   .arcade: 14, .expedition: 10, .patinoire: 18, .gameboy: 4]
         for t in AppThemeOption.allCases {
             AppTheme.shared.applyTheme(t)
             XCTAssertEqual(CGFloat.appCardRadius, expected[t], t.rawValue)
@@ -268,7 +271,7 @@ final class ThemeIdentityTests: XCTestCase {
     // Bascule 21 → 8 : un test par ancien rawValue (THEMES_SPEC, positions de galerie).
     func testMigrationCoversExactlyTheTwentyOneLegacyThemes() {
         XCTAssertEqual(AppThemeOption.allCases.map(\.rawValue),
-                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire"])
+                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire", "gameboy"])
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: ""), "nouvelle installation → défaut ring dans AppTheme.init")
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: "ring"), "valeur déjà nouvelle : pas de migration")
     }
@@ -293,4 +296,41 @@ final class ThemeIdentityTests: XCTestCase {
     func testMigration_aurora() { XCTAssertEqual(AppThemeOption.migrated(fromLegacy: "aurora"), .verre) }
     func testMigration_brutalist() { XCTAssertEqual(AppThemeOption.migrated(fromLegacy: "brutalist"), .forge) }
     func testMigration_liquidGlass() { XCTAssertEqual(AppThemeOption.migrated(fromLegacy: "liquidGlass"), .patinoire) }
+
+    /// Gameboy : bouton « ▶ SAISIR », transitions en 4 pas, photo tramée dans les 4 verts seulement,
+    /// ▼ / ▲ devant « pèse » / « tient » (même couleur), double cadre, 4 teintes en tout.
+    func testGameboyLevers() throws {
+        let id = AppThemeOption.gameboy.identity
+        XCTAssertEqual(id.button.displayTitle("Saisir"), "▶ SAISIR")
+        XCTAssertTrue(id.button.blinkingPrefix)
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.button.blinkingPrefix }, [.gameboy])
+        XCTAssertEqual(id.weighsMark, "▼"); XCTAssertEqual(id.holdsMark, "▲")
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.weighsMark != nil }, [.gameboy])
+        XCTAssertEqual(AppThemeOption.gameboy.colors.cardStyle, .outlined)
+        XCTAssertEqual(id.cardInnerLine?.inset, 3)
+        XCTAssertEqual(AppThemeOption.gameboy.preferredColorScheme, .light)
+
+        // 4 pas : valeur tenue 0, ¼, ½, ¾ puis fin (nil = valeur finale).
+        let step = SteppedAnimation(steps: 4, duration: 0.24)
+        XCTAssertEqual([0.0, 0.05, 0.07, 0.13, 0.19, 0.23].map { step.fraction(at: $0) }, [0, 0, 0.25, 0.5, 0.75, 0.75])
+        XCTAssertNil(step.fraction(at: 0.24))
+
+        // Tramage : dégradé noir → blanc, chaque pixel dans la palette, les 4 verts présents.
+        guard case .dithered(let palette, let blockSize) = id.photo else { return XCTFail("photo non tramée") }
+        XCTAssertEqual(blockSize, 3)
+        let ramp = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 16)).image { ctx in
+            for x in 0..<64 { UIColor(white: CGFloat(x) / 63, alpha: 1).setFill(); ctx.fill(CGRect(x: x, y: 0, width: 1, height: 16)) }
+        }
+        let out = try XCTUnwrap(ThemePhotoView.dithered(ramp, columns: 64, palette: palette).cgImage)
+        let data = try XCTUnwrap(out.dataProvider?.data as Data?)
+        let bpp = out.bitsPerPixel / 8
+        var seen = Set<[UInt8]>()
+        for y in 0..<out.height { for x in 0..<out.width {
+            let o = y * out.bytesPerRow + x * bpp
+            seen.insert(Array(data[o..<o + 3]))
+        } }
+        let expected = Set(["0F380F", "306230", "8BAC0F", "9BBC0F"].map { hex in
+            stride(from: 0, to: 6, by: 2).map { UInt8(hex.dropFirst($0).prefix(2), radix: 16)! } })
+        XCTAssertEqual(seen, expected)
+    }
 }

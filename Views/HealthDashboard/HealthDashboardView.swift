@@ -477,10 +477,12 @@ private struct HealthRecoveryCard: View {
             if !r.weighs.isEmpty || !r.holds.isEmpty {
                 Divider()
                 if !r.weighs.isEmpty {
-                    HealthRecoveryList(title: "Ce qui pèse aujourd'hui", items: r.weighs, color: HealthTone.color("unfavorable"))
+                    HealthRecoveryList(title: "Ce qui pèse aujourd'hui", items: r.weighs, color: HealthTone.color("unfavorable"),
+                                       mark: AppTheme.shared.identity.weighsMark)
                 }
                 if !r.holds.isEmpty {
-                    HealthRecoveryList(title: "Ce qui tient", items: r.holds, color: HealthTone.color("favorable"))
+                    HealthRecoveryList(title: "Ce qui tient", items: r.holds, color: HealthTone.color("favorable"),
+                                       mark: AppTheme.shared.identity.holdsMark)
                 }
             }
         }
@@ -493,10 +495,11 @@ private struct HealthRecoveryList: View {
     let title: String
     let items: [String]
     let color: Color
+    var mark: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text.marked(title, mark)
                 .font(.appLabel.weight(.semibold))
                 .foregroundColor(color)
             ForEach(items, id: \.self) { item in

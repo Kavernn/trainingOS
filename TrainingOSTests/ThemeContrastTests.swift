@@ -2,14 +2,14 @@ import XCTest
 import SwiftUI
 @testable import TrainingOS
 
-/// THEMES_SPEC, règle commune : texte ≥ 4,5:1 sur sa surface RÉELLE, pour les 8 thèmes.
+/// THEMES_SPEC, règle commune : texte ≥ 4,5:1 sur sa surface RÉELLE, pour les 9 thèmes.
 /// Surfaces réelles = fond du thème composé avec chaque élément de son fond (bandes, balayage, points,
 /// courbes, lignes, lueur, halos d'aurore au maximum d'opacité) ; cartes = remplissage de carte
 /// (translucide ou dégradé) composé sur chacune de ces surfaces. Pire cas retenu.
 @MainActor
 final class ThemeContrastTests: XCTestCase {
 
-    static let specThemes: [AppThemeOption] = [.noir, .ring, .forge, .verre, .terminal, .arcade, .expedition, .patinoire]
+    static let specThemes: [AppThemeOption] = [.noir, .ring, .forge, .verre, .terminal, .arcade, .expedition, .patinoire, .gameboy]
 
     private typealias RGBA = (r: Double, g: Double, b: Double, a: Double)
 
@@ -50,7 +50,7 @@ final class ThemeContrastTests: XCTestCase {
         case .texture(let texture):
             switch texture {
             case .diagonalStripes(let a, let b, _, _): return adding([a, b])
-            case .scanlines(let c, _, _), .dotGrid(let c, _, _), .contourLines(let c, _, _): return adding([c])
+            case .scanlines(let c, _, _), .dotGrid(let c, _, _), .contourLines(let c, _, _), .pixelGrid(let c, _, _): return adding([c])
             case .rinkLines(let blue, let red, _): return adding([blue, red])
             case .grain(let c, _): return adding([c])
             }

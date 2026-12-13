@@ -7,7 +7,7 @@
 
 ## Thèmes disponibles
 
-`AppTheme.swift:6` — enum `AppThemeOption` — **8 cas**, dans l'ordre de la galerie :
+`AppTheme.swift:6` — enum `AppThemeOption` — **9 cas**, dans l'ordre de la galerie :
 
 | Clé | Nom affiché | Schéma |
 |---|---|---|
@@ -19,6 +19,7 @@
 | `.arcade` | Arcade | sombre |
 | `.expedition` | Expédition | clair |
 | `.patinoire` | Patinoire | clair |
+| `.gameboy` | Gameboy | clair (ajouté le 13 déc. 2026) |
 
 `preferredColorScheme` impose `.light` ou `.dark` pour chaque thème.
 
@@ -74,6 +75,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `motion: ThemeMotion` | ressorts d'appui, apparitions (décalage en `CGSize`) | `SpringButtonStyle`, `ScaleButtonStyle`, `appearAnimation`, `hotAppear` |
 | `tags: ThemeTagColors` | badges Force / Hypertrophie (fond, encre) | `CatalogueRow.profileStyle` (`InventaireView.swift:491`) |
 | `weighs` / `holds` | « Ce qui pèse » / « Ce qui tient » | `Color.appWeighs` / `.appHolds` → `HealthTone`, `MorningRevealView` |
+| `weighsMark` / `holdsMark` | symbole devant l'intitulé quand pèse = tient en couleur (Gameboy ▼ / ▲) | `Text.marked` → `HealthRecoveryList`, `RevealReadinessList` |
 | `sectionLabel: ThemeSectionLabel` | couleur, casse, préfixe/suffixe (« > santé_ »), interlettrage em | `SectionLabel` |
 | `titleSize` | taille de `Font.appTitle` (Arcade : 20) | `Font.appTitle` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
@@ -88,7 +90,8 @@ Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu s
 graisse embarquée la plus proche ; police absente → police système `fallback`, journalisée une fois.
 Fichiers : `TrainingOS/Fonts/` (`.ttf` statiques + licences OFL), enregistrés au lancement par
 `ThemeFontRegistry`. Familles : Inter, InterTight, Anton, BarlowCondensed, Barlow, BigShouldersDisplay,
-IBMPlexSans, Sora, Manrope, JetBrainsMono, PressStart2P, Rubik, Fraunces72pt, WorkSans, SairaCondensed.
+IBMPlexSans, Sora, Manrope, JetBrainsMono, PressStart2P, Rubik, Fraunces72pt, WorkSans, SairaCondensed,
+Silkscreen, PixelifySans (Pixelify Sans : instances statiques figées avec fontTools depuis la police variable).
 
 ---
 
@@ -101,6 +104,8 @@ Effets ponctuels : libellés de Terminal qui s'écrivent puis curseur « _ » cl
 `ThemeSectionLabel.typewriter`) — libellé entier et curseur fixe sous Réduire les animations ou horloge figée
 (`DisplayClock.isFrozen`, galerie). Motif sur la photo : `ThemeIdentity.photoOverlay` (trame Terminal, grain
 papier Expédition, statiques).
+Gameboy : transitions en 4 pas (`ThemeMotion.stepped`, `SteppedAnimation`), préfixe « ▶ » du bouton principal qui
+clignote (`ThemeButton.blinkingPrefix`) — fixe sous Réduire les animations ou horloge figée ; apparitions = `reducedFade`.
 Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`.
 
 ---
@@ -108,14 +113,14 @@ Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`.
 ## Contraste
 
 `TrainingOSTests/ThemeContrastTests.swift` : texte ≥ 4,5:1 sur sa surface **réelle** (fond composé avec chaque
-élément du fond, cartes composées dessus), pour les 8 thèmes. Les couleurs de la spec ajustées pour passer
+élément du fond, cartes composées dessus), pour les 9 thèmes. Les couleurs de la spec ajustées pour passer
 sont commentées « contraste : » dans `AppTheme.swift`.
 
 ---
 
 ## Galerie
 
-`TrainingOSTests/ThemeGalleryTests.swift` : 8 thèmes × 3 écrans (Dashboard, Santé, Catalogue), date figée
+`TrainingOSTests/ThemeGalleryTests.swift` : 9 thèmes × 3 écrans (+ photo du hero) (Dashboard, Santé, Catalogue), date figée
 (`DisplayClock`), animations coupées. Lancée seulement si `TEST_RUNNER_THEME_GALLERY_DIR` est défini.
 Comparaison : `scripts/theme_gallery_diff.py <avant> <après>` (seuil 2/255 par canal).
 

@@ -109,3 +109,14 @@ Jetons par thème
 - Bouton : #1F4FA8, encre blanche, MAJUSCULES, rayon 14 · puces pilule
 - tagF #C21B28/#FFFFFF · tagH #1F4FA8/#FFFFFF
 - Titres MAJUSCULES · Animation : glisse latérale, aucun rebond. Photo : désaturée bleu glace.
+
+## 09 Gameboy — écran LCD (CLAIR) — ajouté le 13 déc. 2026, planche validée par Vince
+- Police : Silkscreen 400/700 (titres, chiffres) · Pixelify Sans 400/500/600/700 (texte) — embarquées, licences OFL
+- Palette 4 teintes UNIQUEMENT : #0F380F (texte, accent, statuts) · #306230 (piste d'anneau, séparateurs, ombre de bouton) · #8BAC0F (cartes, segments) · #9BBC0F (fond, encre sur accent)
+- bg #9BBC0F + grille de pixels LCD : lignes #0F380F à 7 % tous les 3 pt, sur les deux axes
+- card #8BAC0F, bord 3 pt #0F380F, filet intérieur 2 pt #9BBC0F (double cadre), rayon 4
+- text #0F380F · text2 #0F380F · accent #0F380F / encre #9BBC0F
+- warn #0F380F · good #0F380F — distingués par symbole ▼ (pèse) / ▲ (tient) en plus de l'intitulé · piste #306230 · segment #8BAC0F · séparateur #306230
+- Bouton : #0F380F, encre #9BBC0F, MAJUSCULES, rayon 4, ombre dure 0 4 pt #306230, libellé préfixé « ▶ » · puces rayon 2
+- tagF #0F380F/#9BBC0F · tagH #9BBC0F/#0F380F
+- Animation : transitions en 4 pas (pas de fondu), curseur ▶ qui clignote sur le bouton principal ; tout coupé par « Réduire les animations ». Photo : tramée (dithering) en 4 verts.

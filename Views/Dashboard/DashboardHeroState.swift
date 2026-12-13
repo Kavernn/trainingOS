@@ -200,7 +200,40 @@ struct ThemePhotoView: View {
             Image(uiImage: Self.downscaled(image, columns: Self.columns(image.size, filling: size, blockSize: blockSize)))
                 .interpolation(.none).resizable()
                 .grayscale(1).colorMultiply(color)
+        case .dithered(let palette, let blockSize):
+            Image(uiImage: Self.dithered(image, columns: Self.columns(image.size, filling: size, blockSize: blockSize), palette: palette))
+                .interpolation(.none).resizable()
         }
+    }
+
+    /// Tramage ordonné Bayer 4 × 4 : image réduite à `columns` pixels, luminance → une des couleurs de `palette`
+    /// (du plus sombre au plus clair). ponytail: recalculé à chaque rendu (≈ 130 × 90 px) ; cache si mesurable.
+    static func dithered(_ image: UIImage, columns: Int, palette: [Color]) -> UIImage {
+        let small = downscaled(image, columns: columns)
+        guard palette.count > 1, let cg = small.cgImage else { return small }
+        let w = cg.width, h = cg.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = ctx.data else { return small }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
+        let levels: [[UInt8]] = palette.map { color in
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return [r, g, b].map { UInt8(($0 * 255).rounded()) }
+        }
+        let bayer: [Double] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+        let steps = Double(levels.count - 1)
+        for y in 0..<h {
+            for x in 0..<w {
+                let i = (y * w + x) * 4
+                let lum = (0.2126 * Double(px[i]) + 0.7152 * Double(px[i + 1]) + 0.0722 * Double(px[i + 2])) / 255
+                let threshold = (bayer[(y % 4) * 4 + x % 4] + 0.5) / 16
+                let level = levels[min(levels.count - 1, Int(lum * steps + threshold))]
+                px[i] = level[0]; px[i + 1] = level[1]; px[i + 2] = level[2]; px[i + 3] = 255
+            }
+        }
+        return ctx.makeImage().map { UIImage(cgImage: $0) } ?? small
     }
 
     /// Colonnes pour des blocs de `blockSize` pt : largeur affichée de l'image en remplissage de `frame`.

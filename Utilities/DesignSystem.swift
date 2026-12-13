@@ -271,8 +271,9 @@ struct ThemeInnerLineView: View {
                 }
                 .allowsHitTesting(false)
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius)
+                RoundedRectangle(cornerRadius: max(0, cornerRadius - line.inset))
                     .strokeBorder(line.color, lineWidth: line.width)
+                    .padding(line.inset)
                     .allowsHitTesting(false)
             }
         }
@@ -761,6 +762,17 @@ struct ThemeTextureView: View {
                 }
                 ctx.fill(Path(CGRect(x: 0, y: size.height / 2 - lineWidth / 2, width: size.width, height: lineWidth)),
                          with: .color(red))
+            case .pixelGrid(let color, let spacing, let lineWidth):
+                var y: CGFloat = 0
+                while y < size.height {
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: lineWidth)), with: .color(color))
+                    y += spacing
+                }
+                var x: CGFloat = 0
+                while x < size.width {
+                    ctx.fill(Path(CGRect(x: x, y: 0, width: lineWidth, height: size.height)), with: .color(color))
+                    x += spacing
+                }
             case .grain(let color, let density):
                 func frac(_ v: Double) -> Double { v - v.rounded(.down) }
                 let count = Int(Double(size.width * size.height) / 100 * density)

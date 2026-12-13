@@ -447,3 +447,12 @@ extension Dictionary where Key == String, Value == Any {
         return nil
     }
 }
+
+extension Text {
+    /// Intitulé précédé du symbole du thème (Gameboy : « ▼ Ce qui pèse » / « ▲ Ce qui tient »,
+    /// ThemeIdentity.weighsMark / holdsMark). Lecteur d'écran : intitulé seul. nil = Text(title) tel quel.
+    static func marked(_ title: String, _ mark: String?) -> Text {
+        guard let mark else { return Text(title) }
+        return (Text(mark + " ") + Text(title)).accessibilityLabel(title)
+    }
+}

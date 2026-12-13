@@ -280,10 +280,10 @@ struct MorningRevealView: View {
                             .foregroundColor(accentColor)
                     }
                     if let weighs = brief.readinessWeighs, !weighs.isEmpty {
-                        RevealReadinessList(title: "Ce qui pèse", items: weighs, color: .appWeighs)
+                        RevealReadinessList(title: "Ce qui pèse", items: weighs, color: .appWeighs, mark: AppTheme.shared.identity.weighsMark)
                     }
                     if let holds = brief.readinessHolds, !holds.isEmpty {
-                        RevealReadinessList(title: "Ce qui tient", items: holds, color: .appHolds)
+                        RevealReadinessList(title: "Ce qui tient", items: holds, color: .appHolds, mark: AppTheme.shared.identity.holdsMark)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -461,10 +461,11 @@ private struct RevealReadinessList: View {
     let title: String
     let items: [String]
     let color: Color
+    var mark: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
+            Text.marked(title.uppercased(), mark)
                 .font(.appCaption.weight(.bold))
                 .tracking(1.5)
                 .foregroundColor(color)

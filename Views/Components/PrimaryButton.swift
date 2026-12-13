@@ -12,6 +12,8 @@ struct PrimaryButton: View {
     var isDisabled: Bool = false
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     enum Style {
         case filled      // Color.forge background, texte blanc
         case outlined    // border Color.forge, texte Color.forge
@@ -66,7 +68,7 @@ struct PrimaryButton: View {
                             .font(buttonFont)
                     }
                     if !title.isEmpty {
-                        Text(themeButton.displayTitle(title))
+                        titleText
                             .font(buttonFont)
                             .lineLimit(nil)
                             .multilineTextAlignment(.center)
@@ -77,6 +79,22 @@ struct PrimaryButton: View {
         }
         .padding(.vertical, verticalPadding)
         .padding(.horizontal, size == .small ? 16 : 0)
+    }
+
+    /// Libellé du thème ; Gameboy : préfixe « ▶ » qui clignote (0,5 s), fixe sous Réduire les animations
+    /// ou horloge figée (galerie).
+    @ViewBuilder
+    private var titleText: some View {
+        let shown = themeButton.displayTitle(title)
+        if themeButton.blinkingPrefix, !themeButton.labelPrefix.isEmpty, !reduceMotion, !DisplayClock.isFrozen {
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                let on = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                Text(themeButton.labelPrefix).foregroundColor(on ? nil : .clear)
+                    + Text(String(shown.dropFirst(themeButton.labelPrefix.count)))
+            }
+        } else {
+            Text(shown)
+        }
     }
 
     // MARK: - Styling
