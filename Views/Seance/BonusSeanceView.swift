@@ -316,8 +316,7 @@ struct BonusSeanceView: View {
     private func trustedScheme(for name: String, configuration: BonusRecoveryConfiguration?) -> String? {
         if let historical = vm.logResults[name]?.scheme { return historical }
         if pushedNames.contains(name) { return pushedSchemes[name] }
-        // ExercisePickerSheet also supplies "3x8-12" when the catalogue is absent.
-        // Its returned local value alone is therefore not provenance.
+        // A local value alone (manual add) is not provenance: it must match the catalogue.
         if let catalogue = inventorySchemes[name], catalogue == localExercises[name] { return catalogue }
         if let configuration,
            vm.seanceData?.fullProgram.values.contains(where: { $0[name]?.value == configuration.scheme }) == true {
@@ -333,7 +332,7 @@ struct BonusSeanceView: View {
         let isPushed = pushedNames.contains(name)
         ExerciseCard(
             name: name,
-            scheme: configuration?.scheme ?? localExercises[name] ?? "3x8-12",
+            scheme: configuration?.scheme ?? localExercises[name] ?? "",   // absent → erreur visible sur la carte
             weightData: vm.seanceData?.weights[name],
             equipmentType: configuration?.equipment ?? inventoryTypes[name] ?? "machine",
             trackingType: configuration?.tracking ?? inventoryTracking[name] ?? "reps",
@@ -849,9 +848,9 @@ struct BonusSeanceView: View {
                 localExercises.removeValue(forKey: name)
                 exerciseOrder.removeAll { $0 == name }
             }
-            // Ajoute les nouveaux pushed (scheme depuis bonus payload, fallback 3x8-12).
+            // Ajoute les nouveaux pushed (scheme depuis bonus payload ; absent → erreur visible sur la carte).
             for name in newPushed.subtracting(oldPushed) {
-                let scheme = bonusPlan[name]?.value ?? "3x8-12"
+                let scheme = bonusPlan[name]?.value ?? ""
                 localExercises[name] = scheme
                 if !exerciseOrder.contains(name) {
                     exerciseOrder.insert(name, at: 0)  // pushed en tête, manuels après

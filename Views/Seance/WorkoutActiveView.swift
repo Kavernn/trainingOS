@@ -1824,7 +1824,7 @@ struct WorkoutSeanceView: View {
                 existingNames: inventory,
                 originalMuscles: inventoryMuscles[pending] ?? [],
                 originalPattern: inventoryPatterns[pending] ?? "",
-                originalScheme: localProgram[pending] ?? "3x8-12",
+                originalScheme: localProgram[pending] ?? "",
                 originalCategory: "",
                 onCreated: { newName in
                     // Refresh inventory then perform swap
@@ -2783,7 +2783,7 @@ struct WorkoutSeanceView: View {
     }
 
     func performSwap(original: String, replacement: String) async {
-        let scheme = localProgram[original] ?? "3x8-12"
+        let scheme = localProgram[original] ?? ""   // absent → erreur visible sur la carte
         let originalType = inventoryTypes[original] ?? "machine"
         let replacementType = inventoryTypes[replacement] ?? "machine"
         let originalWeight = data.weights[original]?.currentWeight ?? 0

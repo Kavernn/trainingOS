@@ -1187,7 +1187,7 @@ extension ProgrammeViewModel {
     func durationBlock(_ unit: RowUnit) -> DayComposerDuration.Block {
         let sets = unit.rows.map {
             ExerciseCalculator.effectiveSetsCount(scheme: $0.scheme, prescription: nil,
-                                                  tracking: inventoryTracking[$0.exercise] ?? "reps")
+                                                  tracking: inventoryTracking[$0.exercise] ?? "reps") ?? 0
         }
         return DayComposerDuration.block(sets: sets, unilateral: unit.rows.map { inventoryUnilateral[$0.exercise] ?? false },
                                          rest: unit.isSuperset ? unit.supersetRest : unit.rows[0].restSeconds,

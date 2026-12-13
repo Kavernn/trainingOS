@@ -1094,6 +1094,43 @@ final class SeanceViewModelTests: XCTestCase {
         }
     }
 
+    /// 2026-12-13 : la séance affiche EXACTEMENT la prescription de CETTE séance du programme.
+    /// Cas réel Pull A : Machine Chest Supported Row 3x6-10 (affichée 4x6-10 avant correctif) ;
+    /// le même exercice en Push B (2x8-12) garde la sienne.
+    func testSameExerciseInTwoSessionsShowsEachSessionPrescription() throws {
+        func decode(_ today: String) throws -> SeanceData {
+            try JSONDecoder().decode(SeanceData.self, from: Data(#"""
+            {"today":"\#(today)","today_date":"2026-12-13","already_logged":false,"schedule":{},
+             "full_program":{"Pull A":{"Machine Chest Supported Row":"3x6-10"},
+                             "Push B":{"Machine Chest Supported Row":"2x8-12"}},
+             "weights":{},"week":1,"inventory_types":{},"exercise_order":{},
+             "prescriptions_by_session":{
+               "Pull A":{"Machine Chest Supported Row":{"sets":3,"rep_min":6,"rep_max":10,"note":null}},
+               "Push B":{"Machine Chest Supported Row":{"sets":2,"rep_min":8,"rep_max":12,"note":null}}}}
+            """#.utf8))
+        }
+        for (today, sets, label) in [("Pull A", 3, "3×6–10"), ("Push B", 2, "2×8–12")] {
+            let data = try decode(today)
+            let name = "Machine Chest Supported Row"
+            let vm = ExerciseViewModel(name: name, scheme: data.fullProgram[today]?[name]?.value ?? "",
+                                       weightData: nil, prescription: data.prescriptions?[name])
+            XCTAssertEqual(vm.setsCount, sets, today)
+            XCTAssertFalse(vm.schemeUnreadable, today)
+            XCTAssertEqual(data.prescriptions?[name]?.label, label, today)
+        }
+    }
+
+    /// Schéma absent ou illisible : erreur visible, jamais 3 séries (ni 3x8-12) inventées.
+    func testUnreadableSchemeIsExplicitErrorNeverThreeSets() {
+        XCTAssertNil(ExerciseCalculator.setsCount(scheme: "", prescription: nil))
+        XCTAssertNil(ExerciseCalculator.setsCount(scheme: "beaucoup", prescription: nil))
+        XCTAssertEqual(ExerciseCalculator.setsCount(scheme: "1xmax", prescription: nil), 1)
+        let vm = ExerciseViewModel(name: "Row", scheme: "", weightData: nil)
+        XCTAssertTrue(vm.schemeUnreadable)
+        XCTAssertEqual(vm.setsCount, 0)
+        XCTAssertFalse(ExerciseCard.unreadableSchemeMessage.isEmpty)
+    }
+
     func testIntrinsicTimeAndPlyoMetadataRoundTrip() throws {
         for mode in ["time", "plyo"] {
             let date = "metadata-special-\(UUID().uuidString)"

@@ -343,8 +343,9 @@ enum DayComposerDuration {
 
     static func blocks(_ unit: DayComposerUnit, in snapshot: DayComposerSnapshot) -> [Block] {
         func sets(_ item: DayComposerItem) -> Int {
+            // ponytail: schéma illisible = 0 série dans l'estimation ; la carte de séance affiche l'erreur.
             ExerciseCalculator.effectiveSetsCount(scheme: item.scheme, prescription: snapshot.prescriptions[item.id],
-                                                  tracking: item.tracking)
+                                                  tracking: item.tracking) ?? 0
         }
         if unit.group != nil {
             return [block(sets: unit.items.map(sets), unilateral: unit.items.map(\.unilateral), rest: unit.rest, superset: true)]

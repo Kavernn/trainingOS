@@ -310,18 +310,18 @@ enum ExerciseCalculator {
 
     /// Séries effectivement proposées en séance : mobilité = 1 (checklist), sinon setsCount.
     /// Source unique pour l'exécution et la durée estimée de Ma journée.
-    static func effectiveSetsCount(scheme: String, prescription: ExercisePrescription?, tracking: String) -> Int {
+    static func effectiveSetsCount(scheme: String, prescription: ExercisePrescription?, tracking: String) -> Int? {
         tracking == "mobility" ? 1 : setsCount(scheme: scheme, prescription: prescription)
     }
 
-    static func setsCount(scheme: String, prescription: ExercisePrescription?) -> Int {
+    /// Séries = prescription de la séance (serveur), sinon nombre avant « x » du schéma.
+    /// nil = schéma absent ou illisible : l'appelant affiche l'erreur, jamais de 3 inventé.
+    static func setsCount(scheme: String, prescription: ExercisePrescription?) -> Int? {
         if let p = prescription { return max(1, min(p.sets, 12)) }
         let s = scheme.lowercased()
-        if let x = s.firstIndex(of: "x") {
-            let before = String(s[s.startIndex..<x])
-            if let n = Int(before) { return max(1, min(n, 12)) }
-        }
-        return 3
+        guard let x = s.firstIndex(of: "x"),
+              let n = Int(s[s.startIndex..<x].trimmingCharacters(in: .whitespaces)) else { return nil }
+        return max(1, min(n, 12))
     }
 
     /// Fourchette de reps du jour (source unique : « cible » Focus, reps proposées) :
@@ -707,7 +707,9 @@ final class ExerciseViewModel: ObservableObject {
     var lastReps: String { weightData?.lastReps ?? "—" }
     var isFirstTime: Bool { weightData?.history?.isEmpty ?? true }
 
-    var setsCount: Int { ExerciseCalculator.effectiveSetsCount(scheme: scheme, prescription: prescription, tracking: trackingType) }
+    /// Schéma absent ou illisible → aucune série proposée ; la carte affiche l'erreur (schemeUnreadable).
+    var setsCount: Int { ExerciseCalculator.effectiveSetsCount(scheme: scheme, prescription: prescription, tracking: trackingType) ?? 0 }
+    var schemeUnreadable: Bool { ExerciseCalculator.effectiveSetsCount(scheme: scheme, prescription: prescription, tracking: trackingType) == nil }
 
     var avgWeight: Double? {
         var sum = 0.0; var count = 0

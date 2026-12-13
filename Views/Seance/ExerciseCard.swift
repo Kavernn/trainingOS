@@ -1366,9 +1366,12 @@ struct ExerciseCard: View {
         return "\(units.format(totalLbs, decimals: 0)) · \(units.inputStr(side))\(suffix)"
     }
 
-    /// Prescription du jour (séries ajoutées par la progression) sinon schéma du programme (E point 2).
-    /// Même source que le nombre de séries (ExerciseCalculator.setsCount) : jamais « 3x5-8 » au-dessus de 4 séries.
-    private var displayedScheme: String { prescription?.label ?? scheme }
+    /// Prescription de CETTE séance du programme, sinon son schéma ; même source que le nombre de
+    /// séries (ExerciseCalculator.setsCount). Schéma absent ou illisible → erreur visible, jamais de valeur inventée.
+    static let unreadableSchemeMessage = "Schéma absent ou illisible — corrige la séance dans Programme"
+    private var displayedScheme: String {
+        evm.schemeUnreadable ? Self.unreadableSchemeMessage : (prescription?.label ?? scheme)
+    }
 
     /// Placeholder reps (E point 3) : valeur de la même série la dernière fois ; sinon (série ajoutée
     /// par la progression) bas de la fourchette prescrite ; sinon dernière valeur connue ; 1 en dernier recours.
