@@ -288,14 +288,14 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                         ex_id = ex_join.get("id")
                         if not name:
                             continue
-                        exercises[name] = r.get("scheme", "3x8-12")
+                        exercises[name] = r.get("scheme")  # absent = None : iOS affiche l'erreur, aucun repli
                         if ex_id:
                             exercise_ids[name] = ex_id
                         # Valeurs propres de l'exercice de programme (migration 111).
                         exercise_meta[name] = {k: r.get(k) for k in PROGRAM_EXERCISE_META}
                         exercise_meta[name]["is_optional"] = bool(r.get("is_optional"))
                         rows.append({"id": r.get("id"), "exercise": name, "exercise_id": ex_id,
-                                     "scheme": r.get("scheme", "3x8-12"),
+                                     "scheme": r.get("scheme"),
                                      **{k: r.get(k) for k in PROGRAM_EXERCISE_META},
                                      "is_optional": bool(r.get("is_optional")),
                                      "superset_group": r.get("superset_group"),

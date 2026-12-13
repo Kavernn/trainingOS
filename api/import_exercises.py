@@ -136,7 +136,7 @@ def parse_exercise(item: dict, existing: dict) -> tuple[str, dict]:
         "level":          level,
         "increment":      existing.get(name, {}).get("increment", 5.0),
         "bar_weight":     existing.get(name, {}).get("bar_weight", bar_weight),
-        "default_scheme": existing.get(name, {}).get("default_scheme", "3x8-12"),
+        "default_scheme": existing.get(name, {}).get("default_scheme"),
         "muscles":        muscles,
         "tips":           tips,
     }

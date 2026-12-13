@@ -363,15 +363,10 @@ load_hiit_log_local = load_hiit_log
 
 # ── Scheme / Muscle helpers ───────────────────────────────────
 
-def _parse_scheme(scheme: str) -> tuple[int, int, int]:
-    """Parse '3x8-10' or '4×6' → (sets, rep_min, rep_max). Defaults: (3, 8, 12)."""
-    m = _re.match(r'(\d+)\s*[xX×]\s*(\d+)(?:\s*[-–]\s*(\d+))?', scheme or "")
-    if m:
-        sets = max(1, min(int(m.group(1)), 8))
-        rmin = int(m.group(2))
-        rmax = int(m.group(3)) if m.group(3) else rmin
-        return sets, rmin, rmax
-    return 3, 8, 12
+def scheme_is_readable(scheme) -> bool:
+    """Nombre de séries lisible (« 3x8-12 », « 1xmax », « 2x30s »). Sinon le schéma
+    est absent ou illisible : l'appelant échoue explicitement, jamais de repli."""
+    return bool(isinstance(scheme, str) and _re.match(r'\s*\d+\s*[xX×]\s*\S', scheme))
 
 
 _UNIT_SCHEME = _re.compile(r'\s*\d+\s*[xX×]\s*\d+(?:\s*-\s*\d+)?\s*(?:s|sec|min|m|km)\s*', _re.I)
@@ -383,11 +378,13 @@ def scheme_has_unit(scheme: str | None) -> bool:
 
 
 def parse_scheme_strict(scheme: str) -> tuple[int, int, int] | None:
-    """Comme _parse_scheme, mais None si le schéma est illisible (« 1xmax ») :
-    jamais de 3×8-12 inventé."""
-    if not _re.match(r'\s*\d+\s*[xX×]\s*\d+', scheme or ""):
+    """'3x8-10' / '4×6' → (séries, reps min, reps max), tel quel (aucun plafond).
+    None si illisible (« 1xmax ») : jamais de 3×8-12 inventé."""
+    m = _re.match(r'\s*(\d+)\s*[xX×]\s*(\d+)(?:\s*[-–]\s*(\d+))?', scheme or "")
+    if not m:
         return None
-    return _parse_scheme(scheme)
+    rmin = int(m.group(2))
+    return int(m.group(1)), rmin, int(m.group(3)) if m.group(3) else rmin
 
 
 def prescriptions_by_session(flat_program: dict) -> dict:

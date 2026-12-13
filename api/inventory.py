@@ -43,7 +43,7 @@ def rename_inventory_exercise(old_name: str, new_name: str, info: dict = None):
     renamed = db.rename_exercise_table(old_name, new_name)
     if not renamed:
         # old_name not in Supabase — upsert new_name directly
-        entry = info or {"type": "machine", "increment": 5, "default_scheme": "3x8-12"}
+        entry = info or {"type": "machine", "increment": 5}  # sans défaut de catalogue inventé
         db.upsert_exercise({**entry, "name": new_name})
 
 

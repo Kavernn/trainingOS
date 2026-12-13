@@ -142,6 +142,7 @@ def api_programme():
                         upsert_block, remove_block, reorder_blocks,
                         find_blocks_containing, find_add_target_block)
     from inventory import load_inventory, add_exercise, rename_inventory_exercise
+    from utils import scheme_is_readable
     data       = (request.get_json(silent=True) or {})
     action     = data.get("action")
     jour       = data.get("jour")
@@ -337,7 +338,9 @@ def api_programme():
         if find_blocks_containing(blks, exercise):
             return jsonify({"error": "Déjà dans le programme"}), 400
         inv    = load_inventory() or {}
-        scheme = data.get("scheme") or inv.get(exercise, {}).get("default_scheme", "3x8-12")
+        scheme = data.get("scheme") or inv.get(exercise, {}).get("default_scheme")
+        if not scheme_is_readable(scheme):
+            return jsonify({"error": "Schéma requis (séries x reps, ex. 3x8-12)"}), 400
         target = find_add_target_block(blks)
         if target is None:
             target = make_strength_block({}, order=len(blks))
@@ -377,6 +380,8 @@ def api_programme():
     if action == "scheme":
         exercise   = data.get("exercise")
         new_scheme = data.get("scheme")
+        if not scheme_is_readable(new_scheme):
+            return jsonify({"error": "Schéma requis (séries x reps, ex. 3x8-12)"}), 400
         matched = find_blocks_containing(blks, exercise)
         if not matched:
             return jsonify({"error": "Exercice introuvable dans la séance"}), 404
@@ -388,10 +393,13 @@ def api_programme():
     if action == "replace":
         old_ex = data.get("old_exercise")
         new_ex = data.get("new_exercise")
-        scheme = data.get("scheme", "3x8-12")
         matched = find_blocks_containing(blks, old_ex)
         if not matched:
             return jsonify({"error": "Exercice introuvable dans la séance"}), 404
+        # Sans schéma fourni : le remplaçant hérite de la prescription du créneau dans CETTE séance.
+        scheme = data.get("scheme") or matched[0].get("exercises", {}).get(old_ex)
+        if not scheme_is_readable(scheme):
+            return jsonify({"error": "Schéma requis (séries x reps, ex. 3x8-12)"}), 400
         # Le créneau garde son statut bonus et son RIR cible ; le repos repart du défaut
         # de bibliothèque du nouvel exercice (comme un ajout).
         old_meta = next((b.get("exercise_meta", {}).get(old_ex) for b in matched

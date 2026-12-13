@@ -306,12 +306,13 @@ class TestAddInheritInventoryScheme(BaseRouteTest):
         })
         self.assertEqual("4x10", _strength_exos(self.store, "Upper A")["Cable Fly"])
 
-    def test_add_no_scheme_unknown_exercise_defaults_to_3x8_12(self):
-        self.post("/api/programme", {
+    def test_add_no_scheme_unknown_exercise_is_rejected_never_3x8_12(self):
+        r = self.post("/api/programme", {
             "action": "add", "jour": "Upper A",
             "exercise": "Brand New Move", "rest_seconds": 90,
         })
-        self.assertEqual("3x8-12", _strength_exos(self.store, "Upper A")["Brand New Move"])
+        self.assertEqual(400, r.status_code)
+        self.assertNotIn("Brand New Move", _strength_exos(self.store, "Upper A"))
 
 
 class TestSchemeNoFuzzyMatch(BaseRouteTest):
