@@ -373,7 +373,7 @@ struct AddNutritionSheet: View {
                             }
                         }.listRowBackground(Color.appCard)
 
-                        Section("MACROS (g) — optionnel") {
+                        Section(themed: "MACROS (g) — optionnel") {
                             TextField("Protéines", text: $manProt).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                             TextField("Glucides",  text: $manGluc).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                             TextField("Lipides",   text: $manLip).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)

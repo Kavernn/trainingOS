@@ -11,18 +11,18 @@ struct HealthDataSettingsView: View {
             AmbientBackground(color: .pink)
 
             List {
-                Section("HealthKit") {
+                Section(themed: "HealthKit") {
                     Button(action: openHealthSettings) {
                         HStack(spacing: 12) {
                             settingsIcon("heart.text.square.fill", color: .pink)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Permissions HealthKit").font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                                Text("Gérer depuis les Réglages iOS > Santé > Accès aux apps").font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                                Text("Gérer depuis les Réglages iOS > Santé > Accès aux apps").font(.appCaption).foregroundColor(.appTextSecondary)
                             }
                             Spacer()
                             Image(systemName: "arrow.up.right.square")
                                 .font(.system(size: 14))
-                                .foregroundColor(.gray.opacity(0.5))
+                                .foregroundColor(.appTextSecondary)
                         }
                         .padding(.vertical, 3)
                         .contentShape(Rectangle())
@@ -32,13 +32,13 @@ struct HealthDataSettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Données") {
+                Section(themed: "Données") {
                     Button { Task { await exportData() } } label: {
                         HStack(spacing: 12) {
                             settingsIcon("square.and.arrow.up.fill", color: .statusBlue)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Exporter mes données").font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                                Text("Créer une copie de mes données").font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                                Text("Créer une copie de mes données").font(.appCaption).foregroundColor(.appTextSecondary)
                             }
                             Spacer()
                             if isExporting {
@@ -47,7 +47,7 @@ struct HealthDataSettingsView: View {
                             } else {
                                 Image(systemName: "chevron.right")
                                     .font(.appCaption)
-                                    .foregroundColor(.gray.opacity(0.4))
+                                    .foregroundColor(.appTextSecondary)
                             }
                         }
                         .padding(.vertical, 3)

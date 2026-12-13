@@ -109,7 +109,7 @@ struct NotificationCenterView: View {
     // MARK: - Sections
 
     private var authorizationSection: some View {
-        Section("Autorisation système") {
+        Section(themed: "Autorisation système") {
             HStack(spacing: 12) {
                 Image(systemName: authorizationDetails.icon)
                     .font(.appBody.weight(.semibold))
@@ -180,7 +180,7 @@ struct NotificationCenterView: View {
     }
 
     private var seanceSection: some View {
-        Section("Séance") {
+        Section(themed: "Séance") {
             notifToggle(icon: "dumbbell.fill", color: .statusBlue,
                         title: "Vendredi Full Body",
                         subtitle: "Rappel hebdomadaire — heure adaptée",
@@ -202,7 +202,7 @@ struct NotificationCenterView: View {
     }
 
     private var rituelSection: some View {
-        Section("Engagements") {
+        Section(themed: "Engagements") {
             notifToggle(icon: "sunrise.fill", color: Color.appDanger,
                         title: "Rappel matin",
                         subtitle: "Déclare ta guerre",
@@ -235,7 +235,7 @@ struct NotificationCenterView: View {
     }
 
     private var recoverySection: some View {
-        Section("Récupération & Suivi") {
+        Section(themed: "Récupération & Suivi") {
             notifToggle(icon: "waveform.path.ecg", color: .statusCyan,
                         title: "HRV du matin",
                         subtitle: "Rappel quotidien — reste allongé pour mesurer",
@@ -275,7 +275,7 @@ struct NotificationCenterView: View {
     }
 
     private var intelligenceSection: some View {
-        Section("Intelligence") {
+        Section(themed: "Intelligence") {
             notifToggle(icon: "bird.fill", color: Color(hex: "FF6B00"),
                         title: "Évolutions Phoenix",
                         subtitle: "Quand ton score change de catégorie",
@@ -297,7 +297,7 @@ notifToggle(icon: "staroflife.fill", color: .indigo,
     }
 
     private var warRoomSection: some View {
-        Section("War Room") {
+        Section(themed: "War Room") {
             notifToggle(icon: "shield.fill", color: Color.forge,
                         title: "Check-in War Room",
                         subtitle: warRoomFunctionalEnabled

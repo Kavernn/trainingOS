@@ -60,12 +60,12 @@ struct DisplaySettingsView: View {
                 .listRowBackground(Color.appCard.id(theme.selectedTheme))
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Unités de mesure") {
+                Section(themed: "Unités de mesure") {
                     HStack(spacing: 12) {
                         settingsIcon("scalemass.fill", color: .statusCyan)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Unité de poids").font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                            Text("Appliqué à tous les exercices et métriques").font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                            Text("Appliqué à tous les exercices et métriques").font(.appCaption).foregroundColor(.appTextSecondary)
                         }
                         Spacer()
                         Picker("", selection: Binding(

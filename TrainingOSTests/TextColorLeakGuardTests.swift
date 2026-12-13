@@ -5,7 +5,7 @@ import XCTest
 /// Cliquet : le plafond ne fait que baisser (abaissé à la valeur réelle à chaque lot), 0 à la fin du chantier.
 final class TextColorLeakGuardTests: XCTestCase {
 
-    static let ceiling = 1159
+    static let ceiling = 1135
 
     static let pattern = #"\.foreground(Color|Style)\(((Color)?\.(gray|secondary|tertiary|white|black|red|orange|yellow|green|blue|purple|pink|cyan|mint|teal|indigo|brown)\b|[^)]*\.opacity\()"#
 

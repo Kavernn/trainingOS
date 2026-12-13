@@ -1336,7 +1336,7 @@ struct EditProfileSheet: View {
             ZStack {
                 Color.appBg.ignoresSafeArea()
                 Form {
-                    Section("Identité") {
+                    Section(themed: "Identité") {
                         LabeledContent("Nom") {
                             TextField("Nom", text: $name)
                                 .multilineTextAlignment(.trailing).foregroundColor(.appTextPrimary)
@@ -1352,7 +1352,7 @@ struct EditProfileSheet: View {
                     }
                     .listRowBackground(Color.appCard).foregroundColor(.gray)
 
-                    Section("Mesures") {
+                    Section(themed: "Mesures") {
                         LabeledContent("Poids (\(units.label))") {
                             TextField("0.0", text: $weight).keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing).foregroundColor(.appTextPrimary)
@@ -1364,7 +1364,7 @@ struct EditProfileSheet: View {
                     }
                     .listRowBackground(Color.appCard).foregroundColor(.gray)
 
-                    Section("Programme") {
+                    Section(themed: "Programme") {
                         Picker("Objectif", selection: $goal) {
                             ForEach(Goal.options, id: \.key) { opt in
                                 Text(opt.label).tag(opt.key)

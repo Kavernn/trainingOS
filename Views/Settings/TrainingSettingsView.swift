@@ -37,7 +37,7 @@ struct TrainingSettingsView: View {
             AmbientBackground(color: Color.forge)
 
             List {
-                Section("Séances") {
+                Section(themed: "Séances") {
                     Toggle(isOn: $autoStartTimer) {
                         settingsLabel(icon: "timer", color: Color.forge,
                                       title: "Repos automatique entre les séries",
@@ -60,7 +60,7 @@ struct TrainingSettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Progression") {
+                Section(themed: "Progression") {
                     if units.isKg {
                         stepperRow(icon: "arrow.up", color: .statusBlue,
                                    title: "Incrément upper body",
@@ -92,13 +92,13 @@ struct TrainingSettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Échauffement") {
+                Section(themed: "Échauffement") {
                     warmupRow(label: "Set 1", pct: $warmupPct1, range: 10...70)
                     warmupRow(label: "Set 2", pct: $warmupPct2, range: 20...85)
                     warmupRow(label: "Set 3", pct: $warmupPct3, range: 40...95)
                     Text("Appliqués sur le poids de travail actuel pour générer les sets d'échauffement.")
                         .font(.system(size: 12))
-                        .foregroundColor(.gray.opacity(0.6))
+                        .foregroundColor(.appTextSecondary)
                         .listRowBackground(Color.clear)
                 }
                 .listRowBackground(Color.appCard)
@@ -125,7 +125,7 @@ struct TrainingSettingsView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                Text(subtitle).font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                Text(subtitle).font(.appCaption).foregroundColor(.appTextSecondary)
             }
         }
         .padding(.vertical, 3)
@@ -146,7 +146,7 @@ struct TrainingSettingsView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                Text(subtitle).font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                Text(subtitle).font(.appCaption).foregroundColor(.appTextSecondary)
             }
             Spacer()
             Stepper(

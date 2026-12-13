@@ -32,7 +32,7 @@ struct WarRoomSettingsView: View {
                 }
                 .listRowBackground(Color.appCard)
             } else if config != nil {
-                Section("Intégrations") {
+                Section(themed: "Intégrations") {
                     Toggle("Phoenix Score", isOn: binding(\.integrationPhoenix))
                         .tint(Color.forge)
                         .disabled(pendingKeys.contains("integration_phoenix"))

@@ -6,7 +6,7 @@ struct SettingsView: View {
             AmbientBackground(color: .statusPurple)
 
             List {
-                Section("Personnalisation") {
+                Section(themed: "Personnalisation") {
                     MoreRow(icon: "paintpalette.fill", color: .statusCyan,
                             title: "Affichage",
                             subtitle: "Thèmes, atmosphère et unités") { DisplaySettingsView() }
@@ -14,7 +14,7 @@ struct SettingsView: View {
                 .listRowBackground(glassRowBG(.statusCyan))
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Activité & Santé") {
+                Section(themed: "Activité & Santé") {
                     MoreRow(icon: "dumbbell.fill", color: Color.forge,
                             title: "Entraînement",
                             subtitle: "Séances, progression et échauffement") { TrainingSettingsView() }
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 .listRowBackground(glassRowBG(Color.forge))
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Application") {
+                Section(themed: "Application") {
                     MoreRow(icon: "bell.badge.fill", color: .statusRed,
                             title: "Notifications",
                             subtitle: "Rappels et alertes") { NotificationCenterView() }
@@ -61,7 +61,7 @@ struct HealthRecoverySettingsView: View {
             AmbientBackground(color: .statusGreen)
 
             List {
-                Section("Récupération") {
+                Section(themed: "Récupération") {
                     MoreRow(icon: "moon.zzz.fill", color: .statusPurple,
                             title: "Sommeil & HRV",
                             subtitle: "Objectif sommeil, sensibilité HRV et horaires") {
@@ -71,7 +71,7 @@ struct HealthRecoverySettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Cardio") {
+                Section(themed: "Cardio") {
                     MoreRow(icon: "figure.run", color: .statusCyan,
                             title: "Cardio & objectifs",
                             subtitle: "FC max et objectifs cardio") {
@@ -81,7 +81,7 @@ struct HealthRecoverySettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Activité") {
+                Section(themed: "Activité") {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
                             Image(systemName: "figure.walk")
@@ -96,7 +96,7 @@ struct HealthRecoverySettingsView: View {
                                     .foregroundColor(.appTextPrimary)
                                 Text("Affiché dans le tableau de bord santé")
                                     .font(.appCaption)
-                                    .foregroundColor(.gray.opacity(0.6))
+                                    .foregroundColor(.appTextSecondary)
                             }
 
                             Spacer()

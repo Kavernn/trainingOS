@@ -207,7 +207,7 @@ struct SimpleAddNutritionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Macros (g)") {
+                Section(themed: "Macros (g)") {
                     macroField("Protéines", text: $pStr)
                     macroField("Lipides",   text: $lStr)
                     macroField("Glucides",  text: $gStr)
@@ -221,7 +221,7 @@ struct SimpleAddNutritionSheet: View {
                 if let saveError {
                     Section { Text(saveError).foregroundColor(.appDanger) }
                 }
-                Section("Nom (optionnel)") {
+                Section(themed: "Nom (optionnel)") {
                     TextField("Repas", text: $name)
                 }
                 Section {

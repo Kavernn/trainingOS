@@ -24,12 +24,12 @@ struct RecoverySettingsView: View {
             AmbientBackground(color: .indigo)
 
             List {
-                Section("Sommeil") {
+                Section(themed: "Sommeil") {
                     HStack(spacing: 12) {
                         settingsIcon("moon.zzz.fill", color: .indigo)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Objectif de sommeil").font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                            Text("Score 100% quand atteint").font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                            Text("Score 100% quand atteint").font(.appCaption).foregroundColor(.appTextSecondary)
                         }
                         Spacer()
                         Stepper(
@@ -47,7 +47,7 @@ struct RecoverySettingsView: View {
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)
 
-                Section("Sensibilité HRV") {
+                Section(themed: "Sensibilité HRV") {
                     ForEach(sensitivityOptions, id: \.id) { option in
                         Button {
                             let old = hrvSensitivity
@@ -72,7 +72,7 @@ struct RecoverySettingsView: View {
                                 )
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(option.label).font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                                    Text(option.subtitle).font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                                    Text(option.subtitle).font(.appCaption).foregroundColor(.appTextSecondary)
                                 }
                                 Spacer()
                                 if hrvSensitivity == option.id {
@@ -89,7 +89,7 @@ struct RecoverySettingsView: View {
                     }
                     Text("Influence les alertes HRV (vert / orange / rouge) dans le tableau de bord.")
                         .font(.system(size: 12))
-                        .foregroundColor(.gray.opacity(0.6))
+                        .foregroundColor(.appTextSecondary)
                         .listRowBackground(Color.clear)
                 }
                 .listRowBackground(Color.appCard)

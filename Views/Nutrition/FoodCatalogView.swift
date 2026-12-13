@@ -188,7 +188,7 @@ struct FoodItemFormView: View {
             ZStack {
                 Color.appBg.ignoresSafeArea()
                 Form {
-                    Section("ALIMENT") {
+                    Section(themed: "ALIMENT") {
                         TextField("Nom", text: $name)
                             .foregroundColor(.appTextPrimary)
                             .focused($foodFocus, equals: .name)
@@ -197,7 +197,7 @@ struct FoodItemFormView: View {
                     }
                     .listRowBackground(Color.appCard)
 
-                    Section("QUANTITÉ DE RÉFÉRENCE") {
+                    Section(themed: "QUANTITÉ DE RÉFÉRENCE") {
                         HStack {
                             TextField("Quantité", text: $refQty)
                                 .keyboardType(.decimalPad)
@@ -218,7 +218,7 @@ struct FoodItemFormView: View {
                     }
                     .listRowBackground(Color.appCard)
 
-                    Section("MACROS POUR CETTE QUANTITÉ") {
+                    Section(themed: "MACROS POUR CETTE QUANTITÉ") {
                         HStack {
                             TextField("Calories", text: $calories)
                                 .keyboardType(.decimalPad).focused($foodFocus, equals: .calories).foregroundColor(.appTextPrimary)

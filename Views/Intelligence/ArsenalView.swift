@@ -128,12 +128,12 @@ struct AddArsenalView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Arme") {
+                Section(themed: "Arme") {
                     TextField("Ex : Appeler Mathieu", text: $label)
                 }
                 .listRowBackground(Color.appCard)
 
-                Section("Catégorie") {
+                Section(themed: "Catégorie") {
                     Picker("Catégorie", selection: $category) {
                         ForEach(ArsenalCategory.allCases, id: \.self) { c in
                             Label(c.label, systemImage: c.icon).tag(c)

@@ -11,7 +11,7 @@ struct CardioSettingsView: View {
             AmbientBackground(color: .teal)
 
             List {
-                Section("Fréquence cardiaque") {
+                Section(themed: "Fréquence cardiaque") {
                     Button {
                         maxHRInput = "\(maxHR)"
                         showMaxHRAlert = true
@@ -20,7 +20,7 @@ struct CardioSettingsView: View {
                             settingsIcon("heart.fill", color: .statusRed)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("FC max personnelle").font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
-                                Text("Utilisée pour calculer vos zones cardio").font(.appCaption).foregroundColor(.gray.opacity(0.55))
+                                Text("Utilisée pour calculer vos zones cardio").font(.appCaption).foregroundColor(.appTextSecondary)
                             }
                             Spacer()
                             Text("\(maxHR) bpm")
@@ -28,7 +28,7 @@ struct CardioSettingsView: View {
                                 .foregroundColor(Color.forge)
                             Image(systemName: "chevron.right")
                                 .font(.appCaption)
-                                .foregroundColor(.gray.opacity(0.4))
+                                .foregroundColor(.appTextSecondary)
                         }
                         .padding(.vertical, 3)
                     }
@@ -38,7 +38,7 @@ struct CardioSettingsView: View {
                         settingsIcon("info.circle.fill", color: .gray)
                         Text("Mesurée en sprint max ou test d'effort.\nFormule 220 − âge = estimation seulement.")
                             .font(.system(size: 12))
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(.appTextSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, 2)

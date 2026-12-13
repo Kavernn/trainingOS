@@ -580,6 +580,14 @@ struct SectionLabel: View {
     }
 }
 
+/// En-tête de section de List au libellé du thème (police, couleur, casse) au lieu du gris système.
+/// `.textCase(nil)` : la List imposerait sinon la majuscule (Terminal écrit ses titres en minuscules).
+extension Section where Parent == AnyView, Footer == EmptyView, Content: View {
+    init(themed title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { AnyView(SectionLabel(title: title).textCase(nil)) })
+    }
+}
+
 // MARK: - Glow Text (no-op — removed flashy shadow effect)
 struct GlowText: ViewModifier {
     let color: Color

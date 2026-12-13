@@ -673,10 +673,10 @@ struct Seance3BonusStrip: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
-                .background(Color.gray.opacity(0.12))
-                .foregroundColor(.gray)
+                .background(Color.appSurfaceInset)
+                .foregroundColor(.appTextSecondary)
                 .cornerRadius(.appFieldRadius)
-                .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(Color.gray.opacity(0.2), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).stroke(Color.appSeparator, lineWidth: 1))
             }
             .disabled(isCreating)
             .buttonStyle(SpringButtonStyle())
@@ -745,16 +745,16 @@ struct TomorrowPreviewStrip: View {
                 HStack(spacing: 6) {
                     Text("DEMAIN")
                         .font(.appMicro.weight(.bold)).tracking(1.5)
-                        .foregroundColor(.gray)
+                        .foregroundColor(.appTextSecondary)
                     Text(isRest ? "Repos" : "\(tomorrowName) · \(tomorrowExos.count) exo\(tomorrowExos.count > 1 ? "s" : "")")
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.75))
+                        .foregroundColor(.appOnSurface)
                         .lineLimit(1)
                     Spacer()
                     if !isRest {
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                             .font(.appMicro.weight(.semibold))
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(.appTextSecondary)
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
@@ -769,14 +769,14 @@ struct TomorrowPreviewStrip: View {
                         HStack(spacing: 10) {
                             Text("\(idx + 1)")
                                 .font(.appCaption.weight(.black))
-                                .foregroundColor(.gray.opacity(0.5))
+                                .foregroundColor(.appTextSecondary)
                                 .frame(width: 16)
                             Text(item.0)
                                 .font(.appLabel).foregroundColor(.appTextPrimary)
                                 .lineLimit(1)
                             Spacer()
                             Text(item.1)
-                                .font(.appCaption).foregroundColor(.gray)
+                                .font(.appCaption).foregroundColor(.appTextSecondary)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 6)
                         if idx < tomorrowExos.prefix(5).count - 1 {
@@ -787,7 +787,7 @@ struct TomorrowPreviewStrip: View {
                     }
                     if tomorrowExos.count > 5 {
                         Text("+ \(tomorrowExos.count - 5) exercices")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(.appTextSecondary)
                             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 4)
                     }
                 }

@@ -54,9 +54,73 @@ struct DashboardHeroState: View {
                 .themeTitle(size: 22).font(.appTitle.weight(.bold))
                 .foregroundColor(.appTextPrimary)
                 .shadow(color: hasPhoto ? Color.appCard.opacity(0.7) : .clear, radius: 6)
+                .padding([.horizontal, .top], 14)
             if hasPhoto { Spacer(minLength: 56) }
 
-            // Bande compacte, dimensionnée au contenu, sur le dégradé bas.
+            bottomBlock
+                .padding([.horizontal, .bottom], 14)
+                .padding(.top, hasPhoto ? 4 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Texte jamais sur la photo : zone unie du thème (fond + carte, opaque même en Verre / Terminal),
+                // précédée d'un fondu photo → zone unie. Thèmes clairs : zone claire, texte foncé (jetons).
+                .background {
+                    if hasPhoto {
+                        Self.scrim
+                            .overlay(alignment: .top) {
+                                Self.scrim
+                                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
+                                    .frame(height: 32)
+                                    .offset(y: -32)
+                            }
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if let moodImage {
+                GeometryReader { geometry in
+                    ZStack {
+                        Color.appCard
+                        ThemePhotoView(image: moodImage, treatment: AppTheme.shared.identity.photo, size: geometry.size)
+                            .scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .clipped()
+                        if let overlay = AppTheme.shared.identity.photoOverlay {
+                            ThemeTextureView(texture: overlay)   // trame (Terminal), grain papier (Expédition)
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .clipped()
+                        }
+                        // Haut (~20 %) : carte → transparent, pour le titre sur une photo chargée.
+                        LinearGradient(
+                            gradient: Gradient(stops: [
+                                .init(color: Color.appCard.opacity(0.75), location: 0.00),
+                                .init(color: Color.appCard.opacity(0.0), location: 0.20)
+                            ]),
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            } else {
+                Color.appCard
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: .appCardRadius)
+                .stroke(Color.appSeparator, lineWidth: .appHairline)
+        )
+        .cornerRadius(.appCardRadius)
+        .themeCardHardShadow()   // carte de premier niveau du Dashboard
+    }
+
+    /// Zone unie sous le texte : fond du thème puis carte (opaque même si la carte est translucide).
+    private static var scrim: some View { ZStack { Color.appBg; Color.appCard } }
+
+    /// Anneau, verdict, semaines, HRV / sommeil, check-in et résumé.
+    private var bottomBlock: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Button(action: onRingTap) {
                     ProgressRing(progress: ringProgress, color: ringColor, size: 64, lineWidth: 7,
@@ -106,58 +170,9 @@ struct DashboardHeroState: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if let moodImage {
-                GeometryReader { geometry in
-                    ZStack {
-                        Color.appCard
-                        ThemePhotoView(image: moodImage, treatment: AppTheme.shared.identity.photo, size: geometry.size)
-                            .scaledToFill()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .clipped()
-                        if let overlay = AppTheme.shared.identity.photoOverlay {
-                            ThemeTextureView(texture: overlay)   // trame (Terminal), grain papier (Expédition)
-                                .frame(width: geometry.size.width, height: geometry.size.height)
-                                .clipped()
-                        }
-                        // Haut (~20 %) : carte → transparent, pour le titre sur une photo chargée.
-                        LinearGradient(
-                            gradient: Gradient(stops: [
-                                .init(color: Color.appCard.opacity(0.75), location: 0.00),
-                                .init(color: Color.appCard.opacity(0.0), location: 0.20)
-                            ]),
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        // Bas (~45 %) : transparent → carte du thème.
-                        LinearGradient(
-                            gradient: Gradient(stops: [
-                                .init(color: Color.appCard.opacity(0.0), location: 0.40),
-                                .init(color: Color.appCard.opacity(0.88), location: 0.62),
-                                .init(color: Color.appCard.opacity(0.96), location: 1.00)
-                            ]),
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            } else {
-                Color.appCard
-            }
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(Color.appSeparator, lineWidth: .appHairline)
-        )
-        .cornerRadius(.appCardRadius)
-        .themeCardHardShadow()   // carte de premier niveau du Dashboard
     }
 
-    /// Une ligne : icône + valeur + libellé (≥ appCaption sur la photo).
+    /// Une ligne : icône + valeur + libellé (≥ appCaption, sur la zone unie).
     private func statCell(icon: String, value: String, label: String?) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
@@ -170,7 +185,9 @@ struct DashboardHeroState: View {
                 Text(label)
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)                 // jamais coupé : retour à la ligne, sinon réduction
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

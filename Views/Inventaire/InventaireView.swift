@@ -1084,13 +1084,13 @@ struct ExerciseFormSheet: View {
     private func form(_ o: ExerciseFormOptions) -> some View {
         let movementLabel = o.movements.flatMap(\.options).first { $0.key == v.movement }?.label
         return Form {
-            Section("Nom") {
+            Section(themed: "Nom") {
                 TextField("Nom de l'exercice", text: $v.name)
                 TextField("Autre nom (optionnel)", text: $v.alias)
             }
             .listRowBackground(Color.appCard)
 
-            Section("Mouvement") {
+            Section(themed: "Mouvement") {
                 Menu {
                     ForEach(o.movements, id: \.self) { f in
                         Section(f.family) {
@@ -1101,7 +1101,7 @@ struct ExerciseFormSheet: View {
             }
             .listRowBackground(Color.appCard)
 
-            Section("Muscles") {
+            Section(themed: "Muscles") {
                 Menu {
                     ForEach(o.muscles, id: \.self) { g in
                         Section(g.group) {
@@ -1140,7 +1140,7 @@ struct ExerciseFormSheet: View {
             }
             .listRowBackground(Color.appCard)
 
-            Section("Équipement") {
+            Section(themed: "Équipement") {
                 Picker("Équipement", selection: $v.equipment) {
                     Text("Choisir…").tag("")
                     ForEach(o.equipment, id: \.self) { e in Text(e.label).tag(e.key) }
@@ -1158,7 +1158,7 @@ struct ExerciseFormSheet: View {
             }
             .listRowBackground(Color.appCard)
 
-            Section("Mesure et prescription") {
+            Section(themed: "Mesure et prescription") {
                 Picker("Mesure", selection: $v.tracking) {
                     ForEach(o.tracking, id: \.self) { t in Text(t.label).tag(t.key) }
                 }
@@ -1184,7 +1184,7 @@ struct ExerciseFormSheet: View {
             }
             .listRowBackground(Color.appCard)
 
-            Section("Déduit automatiquement") {
+            Section(themed: "Déduit automatiquement") {
                 if let d = deduction {
                     ForEach(d.items, id: \.self) { StatRow(label: $0.label, value: $0.value) }
                     ForEach(d.errors, id: \.self) { e in
@@ -1197,7 +1197,7 @@ struct ExerciseFormSheet: View {
             }
             .listRowBackground(Color.appCard)
 
-            Section("Notes") {
+            Section(themed: "Notes") {
                 TextField("Repères techniques", text: $v.notes, axis: .vertical).lineLimit(2...6)
             }
             .listRowBackground(Color.appCard)

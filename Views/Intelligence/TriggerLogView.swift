@@ -123,7 +123,7 @@ struct TriggerLogView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Contexte") {
+                Section(themed: "Contexte") {
                     Picker("Type", selection: $context) {
                         ForEach(TriggerContext.allCases, id: \.self) { c in
                             Text(c.label).tag(c)
@@ -136,7 +136,7 @@ struct TriggerLogView: View {
                 }
                 .listRowBackground(Color.appCard)
 
-                Section("Intensité  \(intensity)/5") {
+                Section(themed: "Intensité  \(intensity)/5") {
                     Slider(value: Binding(
                         get: { Double(intensity) },
                         set: { intensity = Int($0) }

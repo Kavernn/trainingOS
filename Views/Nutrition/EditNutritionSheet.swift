@@ -43,7 +43,7 @@ struct EditNutritionSheet: View {
                 Color.appBg.ignoresSafeArea()
                 Form {
                     // N-D10: editable mealType
-                    Section("Repas") {
+                    Section(themed: "Repas") {
                         Picker("", selection: $mealType) {
                             Text("Matin").tag("matin")
                             Text("Midi").tag("midi")
@@ -53,11 +53,11 @@ struct EditNutritionSheet: View {
                         .pickerStyle(.segmented)
                         .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                     }.listRowBackground(Color.appCard)
-                    Section("Aliment") {
+                    Section(themed: "Aliment") {
                         TextField("Nom", text: $name).foregroundColor(.appTextPrimary)
                         TextField("Calories (kcal)", text: $calories).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                     }.listRowBackground(Color.appCard)
-                    Section("Macros (g)") {
+                    Section(themed: "Macros (g)") {
                         TextField("Protéines", text: $proteines).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                         TextField("Glucides",  text: $glucides).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                         TextField("Lipides",   text: $lipides).keyboardType(.decimalPad).foregroundColor(.appTextPrimary)

@@ -13,7 +13,7 @@ struct CrisisResourcesView: View {
                 }
             }
 
-            Section("Lignes d'aide — Québec") {
+            Section(themed: "Lignes d'aide — Québec") {
                 CrisisResourceRow(
                     name: "Centre de prévention du suicide",
                     number: "1-866-APPELLE (277-3553)",
@@ -40,7 +40,7 @@ struct CrisisResourcesView: View {
                 )
             }
 
-            Section("Exercices anti-panique") {
+            Section(themed: "Exercices anti-panique") {
                 AntiPanicCard(
                     title: "Technique 5-4-3-2-1",
                     steps: [

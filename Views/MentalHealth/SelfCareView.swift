@@ -244,10 +244,10 @@ private struct SelfCareAddHabitSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Habitude") {
+                Section(themed: "Habitude") {
                     TextField("Ex. Marcher 20 min", text: $name)
                 }
-                Section("Icône") {
+                Section(themed: "Icône") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(icons, id: \.self) { ic in
@@ -263,7 +263,7 @@ private struct SelfCareAddHabitSheet: View {
                         }
                     }
                 }
-                Section("Catégorie") {
+                Section(themed: "Catégorie") {
                     Picker("Catégorie", selection: $category) {
                         ForEach(categories, id: \.self) { Text($0.capitalized).tag($0) }
                     }

@@ -25,7 +25,7 @@ struct MoreView: View {
                                         .foregroundColor(.appTextPrimary)
                                     Text("Voir le profil")
                                         .font(.appCaption)
-                                        .foregroundColor(.gray.opacity(0.6))
+                                        .foregroundColor(.appTextSecondary)
                                 }
                                 Spacer()
                             }
@@ -35,7 +35,7 @@ struct MoreView: View {
                     .listRowBackground(glassRowBG(.statusPurple))
                     .listRowSeparatorTint(Color.appSeparator)
 
-                    Section("Quotidien") {
+                    Section(themed: "Quotidien") {
                         // RitualView a son propre NavigationStack — fullScreenCover évite la collision
                         Button {
                             showRitual = true
@@ -53,7 +53,7 @@ struct MoreView: View {
                     .listRowBackground(glassRowBG(Color.appDanger))
                     .listRowSeparatorTint(Color.appSeparator)
 
-                    Section("Entraînement") {
+                    Section(themed: "Entraînement") {
                         MoreRow(icon: "shippingbox.fill", color: .gray,   title: "Catalogue")    { CatalogueView() }
                         MoreRow(icon: "calendar",              color: .statusCyan,              title: "Historique") { HistoriqueView() }
                         MoreRow(icon: "chart.bar.fill",        color: .statusBlue,              title: "Stats")      { StatsView() }
@@ -64,7 +64,7 @@ struct MoreView: View {
                     .listRowBackground(glassRowBG(.statusBlue))
                     .listRowSeparatorTint(Color.appSeparator)
 
-                    Section("Corps & Santé") {
+                    Section(themed: "Corps & Santé") {
                         MoreRow(icon: "scalemass.fill",         color: .appSuccess,    title: "Composition")           { BodyCompView() }
                         MoreRow(icon: "figure.run",             color: .statusCyan,    title: "Cardio")                { CardioView() }
                         MoreRow(icon: "wallet.pass.fill",       color: Color.forge,    title: "Budget & Finances")     { BudgetView() }
@@ -74,14 +74,14 @@ struct MoreView: View {
                     .listRowBackground(glassRowBG(.appSuccess))
                     .listRowSeparatorTint(Color.appSeparator)
 
-                    Section("Esprit & Identité") {
+                    Section(themed: "Esprit & Identité") {
                         MoreRow(icon: "lock.shield.fill",     color: Color.forge,                   title: "War Room",   subtitle: "Résistance aux habitudes difficiles") { WarRoomGateView() }
                         MoreRow(icon: "star.fill",            color: .statusYellow,                 title: "XP & Niveau")   { XPView() }
                     }
                     .listRowBackground(glassRowBG(.statusPurple))
                     .listRowSeparatorTint(Color.appSeparator)
 
-                    Section("Réglages") {
+                    Section(themed: "Réglages") {
                         MoreRow(icon: "gearshape.fill",   color: .statusPurple, title: "Paramètres",
                                 subtitle: "Affichage, entraînement, santé et notifications") { SettingsView() }
                     }
@@ -121,7 +121,7 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
                 if let sub = subtitle {
-                    Text(sub).font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                    Text(sub).font(.appCaption).foregroundColor(.appTextSecondary)
                 }
             }
         }
