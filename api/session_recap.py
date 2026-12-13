@@ -39,8 +39,14 @@ def parse_sets(log: dict, tracking: str = "reps") -> list[dict]:
             if not reps or reps <= 0:
                 continue
             rir = _num(s.get("rir"))
-            out.append({"weight": _num(s.get("weight")) or 0.0, "reps": int(reps),
-                        "rir": int(rir) if rir is not None else None})
+            entry = {"weight": _num(s.get("weight")) or 0.0, "reps": int(reps),
+                     "rir": int(rir) if rir is not None else None}
+            # Chronométré unilatéral : secondes par côté, quand la série les porte (depuis 2026-08).
+            left, right = (_num((s.get(k) or {}).get("time")) if isinstance(s.get(k), dict) else None
+                           for k in ("left", "right"))
+            if left is not None and right is not None:
+                entry.update(left=int(left), right=int(right))
+            out.append(entry)
         return out
     if tracking != "reps":
         return []

@@ -66,6 +66,13 @@ class TestFormats:
             {"weight": 225.0, "reps": 0, "rir": None, "distance": 40},
             {"weight": 225.0, "reps": 0, "rir": None, "distance": 30}]
 
+    def test_unilateral_timed_sides_when_stored(self):
+        sides = engine.parse_sets({"sets_json": [{"reps": "40", "weight": 0, "left": {"time": 20},
+                                                  "right": {"time": 20}}]}, "time")
+        assert sides == [{"weight": 0.0, "reps": 40, "rir": None, "left": 20, "right": 20}]
+        old = engine.parse_sets({"sets_json": [{"reps": "30", "weight": 0}]}, "time")
+        assert "left" not in old[0], "ancienne séance sans côtés : inchangée"
+
     def test_weight_record_carries_gain(self):
         rec = engine.record("Bench", _sets_parsed(205, 5), [("2026-12-05", _sets_parsed(195, 8))])
         assert rec["kind"] == "weight" and rec["gain_lbs"] == 10
