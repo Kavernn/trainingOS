@@ -138,6 +138,7 @@ extension Color {
     static var appTextSecondary:   Color { AppTheme.shared.textSecondary }
     static var appTextTertiary:    Color { AppTheme.shared.textMuted }
     static var appTextMuted:       Color { AppTheme.shared.textMuted }
+    static var appTextDisabled:    Color { AppTheme.shared.textDisabled }
     static var onAccent:           Color { AppTheme.shared.onAccent }
     static var selectedControlBackground: Color { AppTheme.shared.selectedControlBackground }
     static var selectedControlForeground: Color { AppTheme.shared.selectedControlForeground }
@@ -154,6 +155,8 @@ extension Color {
     static let voidBg          = Color(red: 0.020, green: 0.031, blue: 0.063)  // Fond de mood fixe — NE suit pas le thème, intentionnel
 static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
     static let ritualEveningBg = Color(hex: "0D0906")  // Fond de mood fixe — NE suit pas le thème, intentionnel (cf .voidBg)
+    /// Texte secondaire sur les fonds de mood fixes (voidBg, pssBg, ritualEveningBg) : fixe, ≥ 4,5:1 (ThemeContrastTests).
+    static let moodTextSecondary = Color(hex: "A8A8B8")
 
     // Couleurs sémantiques : jetons du thème, voir ThemeStatusColors
     static var statusGreen: Color { status.green }

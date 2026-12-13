@@ -75,7 +75,7 @@ final class ThemeContrastTests: XCTestCase {
             }
             let text: [(String, Color)] = [
                 ("texte", c.textPrimary), ("texte sur fond", c.onBackground), ("texte sur carte", c.onSurface),
-                ("text2", c.textSecondary), ("textMuted", c.textMuted), ("pèse", .appWeighs), ("tient", .appHolds),
+                ("text2", c.textSecondary), ("textMuted", c.textMuted), ("textDisabled", c.textDisabled), ("pèse", .appWeighs), ("tient", .appHolds),
                 ("libellé de section", id.sectionLabel?.color ?? .clear),
                 ("vert", .statusGreen), ("orange", .statusOrange), ("bleu", .statusBlue), ("violet", .statusPurple),
                 ("jaune", .statusYellow), ("cyan", .statusCyan), ("rouge", .statusRed),
@@ -113,5 +113,13 @@ final class ThemeContrastTests: XCTestCase {
             report.append("\(t.rawValue) min \(String(format: "%.2f", worst))")
         }
         print("CONTRASTE " + report.joined(separator: " · "))
+    }
+
+    /// Fonds de mood fixes (ne suivent pas le thème) : texte secondaire fixe ≥ 4,5:1.
+    func testMoodTextSecondaryMeetsWCAGOnFixedMoodBackgrounds() {
+        for (label, bg) in [("voidBg", Color.voidBg), ("pssBg", Color.pssBg), ("ritualEveningBg", Color.ritualEveningBg)] {
+            let b = rgba(bg, .noir), fg = over(rgba(.moodTextSecondary, .noir), b)
+            XCTAssertGreaterThanOrEqual(ratio(fg, b), 4.5, "moodTextSecondary / \(label) \(String(format: "%.2f", ratio(fg, b))):1")
+        }
     }
 }

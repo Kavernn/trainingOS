@@ -16,7 +16,7 @@ struct AppSectionHeader<Trailing: View>: View {
                 .font(.appCaption.weight(.bold))
                 .tracking(1.5)
                 .textCase(.uppercase)
-                .foregroundColor(.appTextSecondary.opacity(0.70))
+                .foregroundColor(.appTextSecondary)
             Spacer()
             trailing()
         }

@@ -167,7 +167,7 @@ struct MoreRow<Destination: View>: View {
                     if let sub = subtitle {
                         Text(sub)
                             .font(.appCaption)
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(.appTextSecondary)
                     }
                 }
                 if badge {

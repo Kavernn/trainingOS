@@ -523,6 +523,8 @@ struct AppThemeColors {
     let onSurface:       Color   // texte sur les cards
     let textSecondary:   Color
     let textMuted:       Color
+    /// Texte d'un élément désactivé = text2 (≥ 4,5:1). Le désactivé se distingue par la forme, jamais par une couleur plus pâle.
+    let textDisabled:    Color
     let separator:       Color
     let separatorSubtle: Color
     let separatorStrong: Color
@@ -632,6 +634,7 @@ final class AppTheme {
     var onSurface:       Color { colors.onSurface }
     var textSecondary:   Color { colors.textSecondary }
     var textMuted:       Color { colors.textMuted }
+    var textDisabled:    Color { colors.textDisabled }
     var separator:       Color { colors.separator }
     var separatorSubtle: Color { colors.separatorSubtle }
     var separatorStrong: Color { colors.separatorStrong }
@@ -684,7 +687,7 @@ extension AppThemeColors {
             accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink,
             selectedControlBackground: accent, selectedControlForeground: ink,
             background: bg, surfaceCard: card, surfaceElevated: segment, surfaceInset: track,
-            textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2,
+            textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2, textDisabled: text2,
             separator: separator, separatorSubtle: separator, separatorStrong: separator,
             danger: warn, success: good, warning: warn, info: accent,
             cardCornerRadius: radius, cardBorderWidth: borderWidth, cardBorderColor: border,

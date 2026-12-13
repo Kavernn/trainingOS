@@ -73,11 +73,11 @@ enum RPEHelper {
     // MARK: - Color
 
     static func color(for rpe: Double) -> Color {
-        if rpe >= 9.5 { return Color(hex: "FF3B30") }
-        if rpe >= 8.5 { return Color(hex: "FF6B35") }
-        if rpe >= 7.5 { return Color(hex: "FF9500") }
-        if rpe >= 6.5 { return Color(hex: "FFCC00") }
-        return Color(hex: "34C759")
+        // Jetons de statut du thème (lisibles sur carte, ThemeContrastTests), jamais d'hex en dur.
+        if rpe >= 9.5 { return .statusRed }
+        if rpe >= 7.5 { return .statusOrange }
+        if rpe >= 6.5 { return .statusYellow }
+        return .statusGreen
     }
 
     // MARK: - Feedback contextuel

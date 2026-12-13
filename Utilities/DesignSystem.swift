@@ -747,7 +747,8 @@ enum ThemeNavigationBar {
         let pt = size * (id.titleSize ?? 22) / 22
         let base = (id.titleFont ?? .system(theme.titleFontDesign)).uiFont(size: pt, weight: theme.displayWeight)
         let font = UIFontMetrics(forTextStyle: style).scaledFont(for: base)
-        return [.font: font, .kern: id.titleTrackingEm * font.pointSize]
+        return [.font: font, .kern: id.titleTrackingEm * font.pointSize,
+                .foregroundColor: UIColor(theme.onBackground)]   // titre sur le fond : jeton du thème, jamais noir/blanc système
     }
 
     private static func update(_ view: UIView, large: [NSAttributedString.Key: Any], inline: [NSAttributedString.Key: Any]) {
