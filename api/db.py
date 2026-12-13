@@ -86,7 +86,6 @@ from db_sessions import (
     get_exercise_info,
     get_exercises_info_bulk,
     update_exercise_default_scheme,
-    normalize_schemes_max_sets,
     bulk_set_rest_seconds,
     upsert_exercise_log,
     upsert_exercise_log_by_type,
