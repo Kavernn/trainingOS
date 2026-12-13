@@ -134,6 +134,7 @@ def api_log():
             _scheme = ((active_program_session_schemes() or {}).get(session_name) or {}).get(exercise)
         _scheme = _scheme or _exo_row.get("default_scheme")
         status    = progression_status(reps, _scheme)
+        rpe_sent  = rpe
         if rpe is None and not _is_mobility:
             last_entry = weights.get(exercise, {}).get("history", [{}])[0] if weights.get(exercise, {}).get("history") else {}
             rpe = last_entry.get("rpe")
@@ -257,6 +258,11 @@ def api_log():
 
         sid = (stub or {}).get("id")
         if sid:
+            # RPE non envoyé : un log déjà en base garde SON RPE (reprise « Finir la séance ») ; celui de
+            # la séance précédente ne sert qu'à un nouveau log.
+            _slot = "bonus" if is_bonus_session else ("evening" if is_evening else "morning")
+            if rpe_sent is None and _db.get_exercise_log_sets_json(today, _slot, exercise) is not None:
+                rpe = None
             ok = _db.upsert_exercise_log_direct(
                 sid, exercise, round(weight, 1), reps,
                 occurrence_key=occurrence_key,
