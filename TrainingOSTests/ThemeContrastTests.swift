@@ -87,11 +87,8 @@ final class ThemeContrastTests: XCTestCase {
             }
             // Piste (surfaceInset) : fond des champs et des puces, posé sur la carte ou le fond.
             let insets = (cards + bgs).map { over(rgba(c.surfaceInset, t), $0) }
-            // Dette connue, hors périmètre (2026-12-13) : Verre texte / piste 4,45:1, text2 / piste 3,47:1 (blanc 18 % sur l'aurore).
-            if t != .verre {
-                check("texte / piste", c.textPrimary, insets)
-                check("text2 / piste", c.textSecondary, insets)
-            }
+            check("texte / piste", c.textPrimary, insets)
+            check("text2 / piste", c.textSecondary, insets)
             if let chips = id.chips {
                 check("puce", chips.ink, (cards + bgs).map { over(rgba(chips.fill, t), $0) })
                 check("puce active", chips.activeInk, [rgba(chips.activeFill, t)])

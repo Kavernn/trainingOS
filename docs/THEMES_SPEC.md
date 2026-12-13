@@ -61,12 +61,13 @@ Jetons par thème
 - Police : Sora 500/600/700 (titres, chiffres) · Manrope 400/500/600/700 (texte)
 - bg #120E2E + aurore : violet #6D4BFF (haut gauche), rose #FF4FA3 (milieu droit), cyan #1EC8FF (bas)
 - card rgba(20,14,50,0.42) + flou Material, bord 1 px blanc 22 %, rayon 22, ombre douce
-- text #FFFFFF · text2 blanc 80 % · accent #FFFFFF / encre #1B1440
-- warn #FFB4D9 · good #A8F0FF · piste blanc 18 % · segment blanc 12 % · icône blanc 14 % · séparateur blanc 14 %
+- text #FFFFFF · text2 blanc 92 % (était 80 %) · accent #FFFFFF / encre #1B1440
+- warn #FFB4D9 · good #A8F0FF · piste blanc 12 % (était 18 %) · segment blanc 12 % · icône blanc 14 % · séparateur blanc 14 %
 - Bouton : blanc 92 %, encre #1B1440, rayon pilule · puces pilule
 - tagF #FFB4D9/#2A0F22 · tagH #A8F0FF/#0B2530
 - Animation : aurore qui dérive (cycle 30 s), ressorts souples. Photo : floutée.
 - À surveiller : opacité minimale des cartes fixée pour tenir 4,5:1 sur la zone d'aurore la plus claire.
+- Contraste (13 déc. 2026) : sur la piste posée sur l'aurore cyan, texte 4,45:1 et text2 3,47:1 → piste 18 → 12 % (5,08:1), text2 80 → 92 % (4,58:1).
 
 ## 05 Terminal — phosphore
 - Police : JetBrains Mono 400/500/700 partout

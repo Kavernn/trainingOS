@@ -759,14 +759,16 @@ extension ThemeIdentity {
 // 04 Verre
 extension AppThemeColors {
     static let verre: AppThemeColors = .spec(bg: Color(hex: "120E2E"), card: Color(hex: "140E32").opacity(0.42), border: Color.white.opacity(0.22), radius: 22,
-        text: .white, text2: Color.white.opacity(0.8), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFC5E2"),
-        good: Color(hex: "A8F0FF"), track: Color.white.opacity(0.18), segment: Color.white.opacity(0.12),
+        // contraste : sur la piste (fond des champs et puces) posée sur l'aurore cyan, texte 4,45:1 et text2 3,47:1
+        // → piste blanc 18 % → 12 % (texte 5,08:1) et text2 blanc 80 % → 92 % (4,58:1).
+        text: .white, text2: Color.white.opacity(0.92), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFC5E2"),
+        good: Color(hex: "A8F0FF"), track: Color.white.opacity(0.12), segment: Color.white.opacity(0.12),
         icon: Color.white.opacity(0.14), separator: Color.white.opacity(0.14),
         shadow: (Color.black.opacity(0.25), 20, CGSize(width: 0, height: 8)))
 }
 extension ThemeIdentity {
     static let verre = ThemeIdentity(
-        status: .spec(text: .white, text2: Color.white.opacity(0.8), accent: .white, warn: Color(hex: "FFC5E2"),
+        status: .spec(text: .white, text2: Color.white.opacity(0.92), accent: .white, warn: Color(hex: "FFC5E2"),
                       good: Color(hex: "A8F0FF"), onGood: Color(hex: "0B2530")),
         // contraste : aurore à 45 % au plus (text2 blanc 80 % ≥ 4,5:1 sur la zone la plus claire, cyan).
         background: .blobs([
