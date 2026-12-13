@@ -1100,20 +1100,24 @@ def get_session_exercise_logs(session_date: str) -> List[dict]:
 
 
 def get_previous_session_by_name(current_date: str, session_name: str) -> Optional[dict]:
-    """Return the most recent workout_session strictly before current_date whose name is the
-    same séance au sens canonique (« Lundi Push A » ≡ « Push A », session_names.canonical_session_name).
+    return next(iter(get_previous_sessions_by_name(current_date, session_name, limit=1)), None)
+
+
+def get_previous_sessions_by_name(current_date: str, session_name: str, limit: int = 8) -> List[dict]:
+    """Séances passées du même nom canonique, plus récente d'abord (au plus `limit`),
+    strictement avant current_date : même séance au sens canonique (« Lundi Push A » ≡ « Push A », session_names.canonical_session_name).
 
     Requête par suffixe (ilike « %Push A ») puis filtre exact sur le nom canonique : l'historique
     n'est jamais réécrit, la comparaison ignore le jour des deux côtés.
     """
     if db_core._client is None or db_core.MODE == "OFFLINE":
-        return None
+        return []
     wanted = canonical_session_name(session_name)
     if not wanted:
-        return None
+        return []
     pattern = "%" + wanted.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-    def _do() -> Optional[dict]:
+    def _do() -> List[dict]:
         resp = (
             db_core._client.table("workout_sessions")
             .select("id,date,rpe,comment,duration_min,energy_pre,session_name,is_second,session_type,completed,logged_at")
@@ -1123,9 +1127,9 @@ def get_previous_session_by_name(current_date: str, session_name: str) -> Option
             .limit(50)
             .execute()
         )
-        # ponytail: 50 suffixes candidats suffisent (le plus récent qui matche gagne).
-        return next((r for r in (resp.data or [])
-                     if canonical_session_name(r.get("session_name")) == wanted), None)
+        # ponytail: 50 suffixes candidats suffisent (les plus récents qui matchent gagnent).
+        return [r for r in (resp.data or [])
+                if canonical_session_name(r.get("session_name")) == wanted][:limit]
 
     try:
         return _do()
@@ -1135,9 +1139,9 @@ def get_previous_session_by_name(current_date: str, session_name: str) -> Option
                 return _do()
             except Exception as e2:
                 db_core.logger.error("get_previous_session_by_name(%s,%s) retry error: %s", current_date, session_name, e2)
-                return None
+                return []
         db_core.logger.error("get_previous_session_by_name(%s,%s) error: %s", current_date, session_name, e)
-        return None
+        return []
 
 
 def get_workout_session_by_type(date: str, session_type: str) -> Optional[dict]:
@@ -1405,7 +1409,7 @@ def get_exercises_info_bulk(exercise_names: list[str], *, strict: bool = False) 
     def _do() -> dict[str, dict]:
         resp = (
             db_core._client.table("exercises")
-            .select("name, type, current_weight, category, load_profile, default_scheme, muscles, muscle_group, muscle_specific, secondary_muscles, movement_pattern, weight_type")
+            .select("name, type, current_weight, category, load_profile, default_scheme, muscles, muscle_group, muscle_specific, secondary_muscles, movement_pattern, weight_type, tracking_type")
             .in_("name", names)
             .is_("deleted_at", "null")
             .execute()

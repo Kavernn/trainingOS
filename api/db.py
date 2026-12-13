@@ -78,6 +78,7 @@ from db_sessions import (
     get_exercise_history_bulk,
     get_session_exercise_logs,
     get_previous_session_by_name,
+    get_previous_sessions_by_name,
     get_workout_session_by_type,
     get_exercise_logs_for_session_with_names,
     get_exercise_logs_since,
