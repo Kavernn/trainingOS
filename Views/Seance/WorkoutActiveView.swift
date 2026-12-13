@@ -1072,7 +1072,8 @@ struct WorkoutSeanceView: View {
             prescription: prescription(for: name, scheme: scheme),
             suggestion: data.exerciseSuggestions?[name],
             hint: inventoryHints[name],
-            logResult: $vm.logResults[name],
+            logResult: Binding(get: { vm.logResults[name] },
+                               set: { vm.logResults[name] = vm.mergingRestoredSets($0, name: name) }),
             onLogged: {
                 // 4.4c : Transition, sortie manuelle — 4.4d : seulement à la fin réelle de la paire.
                 if presentation == .focus && pendingPartner(of: name) == nil {
@@ -1128,6 +1129,10 @@ struct WorkoutSeanceView: View {
                 }
             },
             sessionDate: data.todayDate,
+            recoveredInitialState: vm.restoredHydration(name: name, equipment: equipmentType(for: name),
+                                                        tracking: trackingType(for: name),
+                                                        unilateral: isUnilateral(for: name),
+                                                        displayWeight: UnitSettings.shared.display),
             onSkippedChanged: { skipped in
                 if skipped {
                     skippedExercises.insert(name)

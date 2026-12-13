@@ -13,6 +13,78 @@ import SwiftUI
 @MainActor
 final class SeanceViewModelTests: XCTestCase {
 
+    // MARK: Reprise « Finir la séance » — aucune série de la partie 1 perdue
+
+    private final class ReprisePayloadSpy: SeanceViewModel {
+        var sent: [ExerciseLogResult] = []
+        override func sendExerciseForFinish(_ result: ExerciseLogResult) async throws -> ExerciseSaveOutcome {
+            sent.append(result)
+            return .confirmed(LogExerciseResponse(success: true, newWeight: nil, oneRM: nil,
+                                                  isPR: false, baselineCount: nil, confidence: nil))
+        }
+    }
+
+    private func repriseData(_ date: String) throws -> SeanceData {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
+            todayDate: date, alreadyLogged: true, historyDate: date, historyWeight: 185, historyReps: "8,8,8"))
+            as? [String: Any])
+        var weights = try XCTUnwrap(json["weights"] as? [String: Any])
+        var bench = try XCTUnwrap(weights["Bench Press"] as? [String: Any])
+        bench["history"] = [["date": date, "weight": 185, "reps": "8,8,8", "session_type": "morning",
+                             "sets": [["weight": 185, "reps": "8", "rir": 3, "rpe": 7, "set_volume": 1480],
+                                      ["weight": 185, "reps": "8", "rir": 2, "rpe": 8, "set_volume": 1480],
+                                      ["weight": 185, "reps": "8", "rir": 1, "rpe": 9, "set_volume": 1480]]]]
+        weights["Bench Press"] = bench
+        json["weights"] = weights
+        return try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    func testRepriseRestoresPart1SetsAndCardRehydrates() throws {
+        let date = "reprise-hydrate-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let data = try repriseData(date)
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        vm.seanceData = data
+        vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: true)
+        let restored = try XCTUnwrap(vm.logResults["Bench Press"])
+        XCTAssertEqual(restored.sets.count, 3)
+        XCTAssertEqual(restored.sets.map { $0["rpe"] as? Double }, [7, 8, 9])   // RPE par série conservé
+        XCTAssertNil(restored.sets[0]["set_volume"])                               // recalculé par le serveur
+        let hydration = try XCTUnwrap(vm.restoredHydration(name: "Bench Press", equipment: "machine",
+                                                           tracking: "reps", unilateral: false, displayWeight: { $0 }))
+        XCTAssertEqual(hydration.sets.map(\.reps), ["8", "8", "8"])
+        // Carte réhydratée : elle montre déjà la partie 1 → aucun ajout.
+        let edited = ExerciseLogResult(name: "Bench Press", weight: 185, reps: "8,8,8,6",
+                                       sets: restored.sets + [["weight": 185.0, "reps": "6"]])
+        XCTAssertEqual(vm.mergingRestoredSets(edited, name: "Bench Press")?.reps, "8,8,8,6")
+    }
+
+    func testReprisePart2KeepsPart1SetsAndResendDoesNotDouble() async throws {
+        let date = "reprise-merge-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let data = try repriseData(date)
+        let vm = ReprisePayloadSpy(draftSessionType: "morning")
+        vm.seanceData = data
+        vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: true)
+        // Format non réhydratable (câble simple) : la carte rouverte n'a que les nouvelles séries.
+        XCTAssertNil(vm.restoredHydration(name: "Bench Press", equipment: "cable_single",
+                                          tracking: "reps", unilateral: false, displayWeight: { $0 }))
+        let part2 = ExerciseLogResult(name: "Bench Press", weight: 185, reps: "6,6",
+                                      sets: [["weight": 185.0, "reps": "6"], ["weight": 185.0, "reps": "6"]])
+        vm.logResults["Bench Press"] = vm.mergingRestoredSets(part2, name: "Bench Press")
+        XCTAssertEqual(vm.logResults["Bench Press"]?.reps, "8,8,8,6,6")
+        // Réécriture du même log (renvoi, binding) : rien ne double.
+        vm.logResults["Bench Press"] = vm.mergingRestoredSets(vm.logResults["Bench Press"], name: "Bench Press")
+        XCTAssertEqual(vm.logResults["Bench Press"]?.sets.count, 5)
+        // « Finir la séance » : le renvoi porte toutes les séries, deux fois de suite sans doublon.
+        _ = await vm.saveExercisesForFinish()
+        _ = await vm.saveExercisesForFinish()
+        let sent = try XCTUnwrap(vm.sent.last)
+        XCTAssertEqual(sent.reps, "8,8,8,6,6")
+        XCTAssertTrue(vm.sent.allSatisfy { $0.sets.count == 5 })
+    }
+
+
     func testSkippedExerciseRealCardCompactRendering() throws {
         let previousTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(previousTheme) }

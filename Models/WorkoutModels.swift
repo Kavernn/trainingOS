@@ -781,9 +781,10 @@ struct WeightHistoryEntry: Codable {
         let totalWeight: Double?
         let setVolume: Double?
         let rir: Int?
+        let rpe: Double?
 
         enum CodingKeys: String, CodingKey {
-            case weight, reps, rir
+            case weight, reps, rir, rpe
             case totalWeight = "total_weight"
             case setVolume   = "set_volume"
         }
@@ -808,6 +809,8 @@ struct WeightHistoryEntry: Codable {
                 ?? (try? c.decode(Int.self, forKey: .setVolume)).map(Double.init)
             rir = (try? c.decode(Int.self, forKey: .rir))
                 ?? (try? c.decode(Double.self, forKey: .rir)).map(Int.init)
+            rpe = (try? c.decode(Double.self, forKey: .rpe))
+                ?? (try? c.decode(Int.self, forKey: .rpe)).map(Double.init)
         }
     }
 

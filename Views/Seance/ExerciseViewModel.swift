@@ -2030,6 +2030,58 @@ class SeanceViewModel: ObservableObject {
 
     /// Completion must describe the source session, not merely the existence of a log.
     /// Unknown completion preserves the draft; callers must supply the source context.
+    /// Reprise : séries de la partie 1 relues depuis le serveur, par exercice.
+    private(set) var restoredServerSets: [String: [[String: Any]]] = [:]
+    /// Exercices dont la carte rouverte affiche ces séries (réhydratation, comme le bonus) : aucune fusion.
+    private(set) var hydratedRestoredNames: Set<String> = []
+
+    /// Séries brutes relues {weight, reps, rir?, rpe?} ; une série illisible ou des reps incohérentes → [].
+    static func restorableSets(_ entries: [WeightHistoryEntry.SetEntry]?, reps: String) -> [[String: Any]] {
+        guard let entries, !entries.isEmpty,
+              entries.allSatisfy({ $0.weight.isFinite && $0.weight >= 0 && (Int($0.reps) ?? 0) > 0 }),
+              entries.map(\.reps).joined(separator: ",") == reps else { return [] }
+        return entries.map { e in
+            var set: [String: Any] = ["weight": e.weight, "reps": e.reps]
+            if let rir = e.rir { set["rir"] = rir }
+            if let rpe = e.rpe { set["rpe"] = rpe }
+            return set
+        }
+    }
+
+    /// Carte rouverte à la reprise : réhydratée avec les séries de la partie 1 (mécanisme du bonus).
+    /// nil = format non relisible → la carte part vide et `mergingRestoredSets` garde la partie 1.
+    func restoredHydration(name: String, equipment: String, tracking: String, unilateral: Bool,
+                           displayWeight: (Double) -> Double) -> ExerciseRecoveryHydration? {
+        guard restoredServerSets[name] != nil, var log = logResults[name] else { return nil }
+        log.equipmentType = equipment
+        guard let hydration = ExerciseRecoveryHydration.make(log, equipment: equipment, tracking: tracking,
+                                                             unilateral: unilateral, displayWeight: displayWeight)
+        else { return nil }
+        hydratedRestoredNames.insert(name)
+        return hydration
+    }
+
+    /// Reprise sans réhydratation : la carte ne montre que les nouvelles séries ; le log garde la partie 1
+    /// en tête. Idempotent : la partie 1 est relue de `restoredServerSets`, jamais du log déjà fusionné.
+    func mergingRestoredSets(_ log: ExerciseLogResult?, name: String) -> ExerciseLogResult? {
+        guard let log, !hydratedRestoredNames.contains(name), let part1 = restoredServerSets[name],
+              !log.sets.isEmpty, !Self.startsWith(log.sets, part1) else { return log }
+        let all = part1 + log.sets
+        return ExerciseLogResult(occurrenceKey: log.occurrenceKey, name: log.name, weight: log.weight,
+                                 reps: all.compactMap { $0.repsString() }.joined(separator: ","),
+                                 rpe: log.rpe, sets: all, isSecond: log.isSecond, isBonus: log.isBonus,
+                                 equipmentType: log.equipmentType, painZone: log.painZone, notes: log.notes,
+                                 trackingType: log.trackingType, barWeight: log.barWeight, scheme: log.scheme,
+                                 isUnilateral: log.isUnilateral)
+    }
+
+    /// Log déjà complet (renvoi, réécriture du binding) : il commence par les séries de la partie 1.
+    private static func startsWith(_ a: [[String: Any]], _ b: [[String: Any]]) -> Bool {
+        a.count >= b.count && zip(a, b).allSatisfy {
+            ($0["weight"] as? Double) == ($1["weight"] as? Double) && $0.repsString() == $1.repsString()
+        }
+    }
+
     func restoreLogResults(from data: SeanceData, serverSessionType: String, serverCompleted: Bool?) {
         guard !isDayComposerLocal else { return }
         // Restoration is not an edit, including legacy/undecodable recovery state.
@@ -2037,6 +2089,8 @@ class SeanceViewModel: ObservableObject {
         defer { restoringProtectedLogs = false }
         let program = data.fullProgram[data.today] ?? [:]
         var restored: [String: ExerciseLogResult] = [:]
+        restoredServerSets = [:]
+        hydratedRestoredNames = []
         // Restauration depuis l'historique serveur : UNIQUEMENT en session matin.
         // En séance 2 (evening) ou bonus, les exos du matin ne doivent PAS remonter
         // dans logResults — sinon finish() les ré-poste vides sur la nouvelle session
@@ -2057,7 +2111,13 @@ class SeanceViewModel: ObservableObject {
                         $0.date == data.todayDate && ($0.sessionType ?? "morning") == "morning"
                    }),
                    let w = first.weight, let r = first.reps {
-                    restored[exerciseName] = ExerciseLogResult(name: exerciseName, weight: w, reps: r)
+                    // Reprise : les vraies séries de la partie 1 (reps, non unilatéral : le seul format
+                    // relu sans perte), sinon aucune — le serveur garde alors les séries en base.
+                    let sets = (data.inventoryTracking[exerciseName] ?? "reps") == "reps"
+                        && !(data.inventoryUnilateral[exerciseName] ?? false)
+                        ? Self.restorableSets(first.sets, reps: r) : []
+                    restored[exerciseName] = ExerciseLogResult(name: exerciseName, weight: w, reps: r, sets: sets)
+                    if !sets.isEmpty { restoredServerSets[exerciseName] = sets }
                 }
             }
         }
