@@ -52,7 +52,7 @@ def api_log():
     try:
         from weights import load_weights
         from progression import (estimate_1rm, progression_status, parse_reps,
-                                  suggest_next_weight, prescribe_volume)
+                                  suggest_next_weight)
         from goals import check_goals_achieved
         from deload import get_cached_fatigue_score
         from volume import calc_set_volume, calc_exercise_volume

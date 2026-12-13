@@ -24,9 +24,7 @@ def api_seance_data():
                          get_suggested_weights_for_today, get_today_evening, sessions_for_date)
     from inventory import load_inventory
     from blocks import get_strength_exercises, get_strength_exercise_ids, get_strength_exercise_meta
-    from progression import prescribe_volume
-    from deload import get_cached_fatigue_score
-    from utils import _parse_scheme, get_current_week, get_mesocycle_info
+    from utils import get_current_week, get_mesocycle_info
     import db as _db
 
     program_id_param = request.args.get("program_id") or None
@@ -130,23 +128,8 @@ def api_seance_data():
     from weights import coaching_references, restore_coaching_schemes, overlay_coaching_weights
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
     restore_coaching_schemes(flat_program, full_program, refs, program_id_param or _db.get_active_program_id())
-    fatigue_score = get_cached_fatigue_score()
-    prescriptions = {}
-    for session_exos in flat_program.values():
-        for ex_name, scheme in session_exos.items():
-            base_sets, rmin, rmax = _parse_scheme(str(scheme))
-            ex_history = weights.get(ex_name, {}).get("history", [])
-            prescriptions[ex_name] = prescribe_volume(
-                exercise=ex_name,
-                base_sets=base_sets,
-                rep_min=rmin,
-                rep_max=rmax,
-                fatigue_score=fatigue_score,
-                history=ex_history,
-            )
-    # Clé historique `prescriptions` conservée telle quelle pour les apps installées.
     from utils import prescriptions_by_session
-    by_session = prescriptions_by_session(flat_program, weights, fatigue_score)
+    by_session = prescriptions_by_session(flat_program)
 
     import smart_progression as _sp
     exercise_suggestions = {}
@@ -186,7 +169,6 @@ def api_seance_data():
         "inventory_muscle_groups": inventory_muscle_groups,
         "exercise_order": exercise_order,
         "exercise_supersets": exercise_supersets,
-        "prescriptions": prescriptions,
         "prescriptions_by_session": by_session,
         "exercise_suggestions": exercise_suggestions,
         "logged_today_names": sorted(logged_today_names),
@@ -218,9 +200,7 @@ def api_seance_soir_data():
     from weights import load_weights
     from inventory import load_inventory
     from blocks import get_strength_exercises, get_strength_exercise_ids, get_strength_exercise_meta
-    from utils import get_current_week, _parse_scheme, get_mesocycle_info
-    from progression import prescribe_volume
-    from deload import get_cached_fatigue_score
+    from utils import get_current_week, get_mesocycle_info
     import smart_progression as _sp
 
     weights      = load_weights()
@@ -296,18 +276,9 @@ def api_seance_soir_data():
     from weights import coaching_references, restore_coaching_schemes, overlay_coaching_weights
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
     restore_coaching_schemes(flat_program, full_program, refs, _db.get_active_program_id())
-    fatigue_score = get_cached_fatigue_score()
-    prescriptions = {}
     today_soir_plan = flat_program.get(today_soir) or {}
-    for ex_name, scheme in today_soir_plan.items():
-        base_sets, rmin, rmax = _parse_scheme(str(scheme))
-        ex_history = weights.get(ex_name, {}).get("history", [])
-        prescriptions[ex_name] = prescribe_volume(
-            exercise=ex_name, base_sets=base_sets, rep_min=rmin, rep_max=rmax,
-            fatigue_score=fatigue_score, history=ex_history,
-        )
     from utils import prescriptions_by_session
-    by_session = prescriptions_by_session({today_soir: today_soir_plan} if today_soir else {}, weights, fatigue_score)
+    by_session = prescriptions_by_session({today_soir: today_soir_plan} if today_soir else {})
 
     # Exercise suggestions : sur les exos du SOIR (mêmes que prescriptions).
     today_soir_exercises = list(today_soir_plan.keys())
@@ -349,7 +320,6 @@ def api_seance_soir_data():
         "inventory_muscle_groups": inventory_muscle_groups,
         "exercise_order": exercise_order,
         "exercise_supersets": exercise_supersets,
-        "prescriptions": prescriptions,
         "prescriptions_by_session": by_session,
         "exercise_suggestions": exercise_suggestions,
         "logged_today_names": sorted(logged_today_names),

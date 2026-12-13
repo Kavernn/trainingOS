@@ -277,58 +277,6 @@ def suggest_next_weight(
     return new_w, action
 
 
-def prescribe_volume(
-    exercise: str,
-    base_sets: int = 3,
-    rep_min: int = 8,
-    rep_max: int = 12,
-    fatigue_score: int | None = None,
-    history: list[dict] | None = None,
-    hrv_zone: str | None = None,
-) -> dict:
-    """
-    Prescribe sets × rep range for next session, adjusting for fatigue, HRV, and trend.
-
-    Returns {sets, rep_min, rep_max, note}.
-    base_sets comes from the programme scheme (e.g. "3x8-10" → 3).
-
-    HRV override (applied before fatigue cap) :
-      hrv_zone == 'red' → -1 set (≈ 20% volume reduction), message contextuel
-    """
-    MAX_SETS = 4
-    sets  = min(base_sets, MAX_SETS)
-    notes: list[str] = []
-
-    # HRV red zone — volume réduit ~20% (1 set)
-    if hrv_zone == "red":
-        sets = max(2, sets - 1)
-        notes.append("HRV rouge → volume -20%")
-
-    # Fatigue adjustment: reduce volume when fatigued
-    if fatigue_score is not None:
-        if fatigue_score >= 70:
-            sets = max(2, sets - 2)
-            notes.append(f"fatigue élevée → {sets} sets")
-        elif fatigue_score >= 50:
-            sets = max(2, sets - 1)
-            notes.append(f"fatigue modérée → {sets} sets")
-
-    # Trend: ride a wave of positive progression → add a set (max 4)
-    # Skip if HRV is red — ne pas augmenter le volume en récupération compromise
-    rate = compute_progression_rate(history) if history else None
-    if rate is not None and rate >= 1.0 and hrv_zone != "red":
-        if fatigue_score is None or fatigue_score < 50:
-            sets = min(MAX_SETS, sets + 1)
-            notes.append("progression ↑ +1 set")
-
-    return {
-        "sets":    sets,
-        "rep_min": rep_min,
-        "rep_max": rep_max,
-        "note":    " · ".join(notes) if notes else None,
-    }
-
-
 # ── Legacy helpers ─────────────────────────────────────────────────────────
 
 def next_weight(exercise: str, current_weight: float) -> float:

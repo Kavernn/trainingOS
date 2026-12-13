@@ -51,7 +51,7 @@ class TestSeanceExplicitSelection(BaseRouteTest):
         with patch("weights.load_weights", return_value={}) as load_weights:
             data = self.assert_body(self.read("&session_name=B"), "B", ["B1", "B2", "B3"])
             self.assertTrue({"B1", "B2", "B3"}.issubset(load_weights.call_args.args[0]))
-        self.assertTrue({"B1", "B2", "B3"}.issubset(data["prescriptions"]))
+        self.assertTrue({"B1", "B2", "B3"}.issubset(data["prescriptions_by_session"]["B"]))
         fixture = json.loads((Path(__file__).parent / "fixtures/seance_explicit_selection.json").read_text())
         for key in ("today", "today_date", "already_logged", "full_program", "exercise_order", "session_type"):
             self.assertEqual(fixture[key], data[key], key)
