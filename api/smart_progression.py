@@ -467,27 +467,6 @@ def _suggest_for_exercise(
         }
 
 
-def generate_exercise_suggestion(exercise_name: str) -> Optional[dict]:
-    """
-    Generate a progression suggestion for a single exercise based on its
-    two most recent logs, regardless of session.
-    Returns None for maintain (silent) or when data is insufficient.
-    """
-    history = db.get_exercise_history(exercise_name, limit=6)
-    if len(history) < 2:
-        return None
-
-    info = db.get_exercise_info(exercise_name)
-    if not info or not info.get("load_profile"):
-        return None
-
-    s = _suggest_for_exercise(exercise_name, history[0], history[1], info, history)
-    # Suppress maintain — shown only when actionable
-    if s and s["suggestion_type"] == "maintain":
-        return None
-    return s
-
-
 def _session_schemes(program_id, session_name: str, *, strict: bool = False) -> dict:
     """{exercice: scheme} de LA SÉANCE (program_block_exercises) — la progression raisonne
     sur ce scheme, jamais sur le défaut de bibliothèque (build 3, migration 112)."""
@@ -513,7 +492,7 @@ def generate_exercise_suggestions_bulk(
     session_schemes: dict,
 ) -> dict:
     """
-    Batch version of generate_exercise_suggestion that uses pre-loaded data.
+    Suggestions from pre-loaded data; scheme = prescription of THIS session (session_schemes).
 
     Args:
         exercise_names:     list of exercise names to evaluate
