@@ -10,8 +10,10 @@ Graduated RPE scale:
   ≥ 9.0   → decrease full increment
 
 Trend-modulated maintain zone:
-  régression (e1rm_regression)  → full increment nudge
   rate <  0.5 lbs/week → stalling    → half increment nudge
+
+Régression (regression_advice, prioritaire) : jamais de hausse — garder la charge ;
+2 régressions consécutives → baisser d'environ 5 %.
   rate >= 0.5 lbs/week → progressing → no nudge
 
 Fatigue cap (post-processing):
@@ -148,6 +150,28 @@ def e1rm_regression(current: float | None, previous: list) -> float | None:
     best = max(ref)
     return best if float(current) < REGRESSION_E1RM_RATIO * best else None
 
+
+def regression_advice(e1rms: list, current_weight: float | None) -> dict | None:
+    """Conduite à tenir sur régression (décision Vince 2026-12-13). `e1rms` = e1RM des séances,
+    la séance jugée d'abord puis les précédentes (la plus récente d'abord ; 5 suffisent pour
+    juger aussi la séance d'avant). Pas de régression → None.
+    1 régression → garder la charge ; 2 consécutives → baisser d'environ 5 % (arrondi 0,5 lb)."""
+    if not e1rms or not current_weight:
+        return None
+    best = e1rm_regression(e1rms[0], list(e1rms[1:]))
+    if best is None:
+        return None
+    w = float(current_weight)
+    w_txt = f"{w:g}"
+    drop = (f"↓ 1RM estimé {float(e1rms[0]):.0f} lbs vs {best:.0f} lbs "
+            f"(meilleur des {REGRESSION_REFERENCE_SESSIONS} dernières séances)")
+    if len(e1rms) > 1 and e1rm_regression(e1rms[1], list(e1rms[2:])) is not None:
+        new_w = round(w * REGRESSION_E1RM_RATIO * 2) / 2
+        return {"weight": new_w, "action": "decrease", "best": best,
+                "reason": f"{drop}, 2 séances de suite. Baisse d'environ 5 % : {new_w:g} lbs."}
+    return {"weight": w, "action": "maintain", "best": best,
+            "reason": f"{drop}. Garde {w_txt} lbs, récupère avant d'augmenter."}
+
 # Legacy aliases
 _RPE_INCREASE = _RPE_INCREASE_FULL
 _RPE_DECREASE = _RPE_DECREASE_FULL
@@ -226,14 +250,7 @@ def _suggest_uncapped(
             return (round(current_weight + inc * 0.5, 1), "increase")
 
         elif rpe < _RPE_DECREASE_HALF:
-            # Maintain zone — régression (définition unique) puis tendance 4 semaines
-            if history:
-                from utils import _today_mtl
-                today = _today_mtl()
-                prior = sorted((e for e in history if str(e.get("date", ""))[:10] < today),
-                               key=lambda e: str(e.get("date", "")), reverse=True)
-                if e1rm_regression(estimate_1rm(current_weight, last_reps), [e.get("1rm") for e in prior]):
-                    return (round(current_weight + inc, 1), "increase")
+            # Maintain zone — tendance 4 semaines (la régression est traitée dans suggest_next_weight)
             rate = compute_progression_rate(history) if history else None
             if rate is not None:
                 if rate < _RATE_STALL:
@@ -283,6 +300,18 @@ def suggest_next_weight(
     """
     inc = _get_increment(exercise, inventory)
     new_w, action = _suggest_uncapped(exercise, current_weight, last_reps, rpe, inc, history, avg_rir, scheme)
+
+    # Régression (définition unique) : jamais de hausse. Une baisse RPE plus forte reste.
+    # RIR ≥ 3 = réduction intentionnelle → pas de régression (même règle que smart_progression).
+    if history and not (avg_rir is not None and avg_rir >= 3):
+        from utils import _today_mtl
+        today = _today_mtl()
+        prior = sorted((e for e in history if str(e.get("date", ""))[:10] < today),
+                       key=lambda e: str(e.get("date", "")), reverse=True)
+        adv = regression_advice([estimate_1rm(current_weight, last_reps)] + [e.get("1rm") for e in prior],
+                                current_weight)
+        if adv and not (action == "decrease" and new_w <= adv["weight"]):
+            return adv["weight"], adv["action"]
 
     # HRV red zone — block weight increase regardless of RPE
     if hrv_zone == "red" and action == "increase":

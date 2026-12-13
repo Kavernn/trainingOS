@@ -485,11 +485,53 @@ def _rebound(deload_type: str, plateau_weeks: int, pss: dict) -> dict:
 
 # ── DB persistence ────────────────────────────────────────────────────────────
 
-def _persist(alert: dict) -> Optional[str]:
-    """Insert alert to DB; return existing id if a live alert already exists."""
+_LIVE_STATUSES   = ("pending", "accepted", "active")
+_CLOSED_STATUSES = ("dismissed", "completed")
+
+
+def _persist(alert: dict) -> tuple[Optional[str], str]:
+    """(id, statut) de l'alerte en base. Alerte vivante → son id et SON statut (jamais « pending »
+    forcé). Écartée / terminée depuis moins de 21 j (fenêtre de détection) → respectée, rien
+    d'inséré. Sinon nouvel épisode → insertion « pending ». Base illisible → (None, "pending")."""
     cli = db._client
     if not cli:
-        return None
+        return None, "pending"
+
+    ex = alert["exercise_name"]
+    try:
+        last = (cli.table("plateau_alerts")
+                .select("id, status, dismissed_at, completed_at")
+                .eq("exercise_name", ex)
+                .order("detected_at", desc=True)
+                .limit(1)
+                .execute().data)
+        if last:
+            row = last[0]
+            if row.get("status") in _LIVE_STATUSES:
+                return row["id"], row["status"]
+            closed_at = row.get("dismissed_at") or row.get("completed_at")
+            window_start = (date.fromisoformat(_today_mtl()) - timedelta(days=21)).isoformat()
+            if row.get("status") in _CLOSED_STATUSES and closed_at and str(closed_at)[:10] >= window_start:
+                return row["id"], row["status"]
+
+        row = {
+            "exercise_name":   ex,
+            "plateau_score":   alert["plateau_score"],
+            "plateau_weeks":   alert["plateau_weeks"],
+            "root_cause":      alert["root_cause"],
+            "severity":        alert["severity"],
+            "deload_type":     alert.get("deload_type"),
+            "deload_plan":     alert.get("deload_plan"),
+            "rebound_days_min": alert.get("rebound_days_min"),
+            "rebound_days_max": alert.get("rebound_days_max"),
+            "status": "pending",
+        }
+        result = cli.table("plateau_alerts").insert(row).execute()
+        if result.data:
+            return result.data[0]["id"], "pending"
+    except Exception as e:
+        logger.warning("Failed to persist plateau alert for %s: %s", ex, e)
+    return None, "pending"
 
     ex = alert["exercise_name"]
     try:
@@ -603,8 +645,7 @@ def detect(force: bool = False) -> dict:
         }
 
         if score >= 60:
-            alert_id   = _persist(alert)
-            alert["id"] = alert_id
+            alert["id"], alert["status"] = _persist(alert)
 
         alerts.append(alert)
 

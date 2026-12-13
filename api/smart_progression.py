@@ -33,7 +33,7 @@ import logging
 from typing import Optional
 
 import db
-from progression import get_increment, estimate_1rm, e1rm_regression, REGRESSION_REFERENCE_SESSIONS
+from progression import get_increment, estimate_1rm, regression_advice, REGRESSION_REFERENCE_SESSIONS
 
 logger = logging.getLogger("trainingos.progression")
 
@@ -301,8 +301,8 @@ def _suggest_for_exercise(
     Run the full progression logic for a single exercise.
     `log` and `prev_log` are exercise_log rows (weight, reps, sets_json).
     `history` is the full recent history used for plateau detection.
-    `reference` = séances précédentes (la plus récente d'abord, séance courante exclue) : base
-    de la régression e1RM. Absent → [prev_log].
+    `reference` = séances précédentes (la plus récente d'abord, séance courante exclue ; 5 pour
+    juger aussi la séance d'avant) : base de la régression e1RM. Absent → [prev_log].
     Returns a suggestion dict, or None when no suggestion can be made
     (e.g. no load_profile, no valid scheme).
     """
@@ -324,22 +324,19 @@ def _suggest_for_exercise(
     # Régression — définition unique (progression.e1rm_regression). Monter la charge en
     # redescendant dans la fourchette, ou monter les reps à charge égale, fait monter l'e1RM :
     # jamais une régression.
-    cur_e1rm = _best_e1rm(log)
-    best_ref = e1rm_regression(cur_e1rm, [_best_e1rm(r) for r in (reference or [prev_log])])
+    adv = regression_advice([_best_e1rm(r) for r in [log, *(reference or [prev_log])]], cur_max_w)
     rir = log.get("rir")
     # RIR élevé = réduction intentionnelle (technique, ROM, déload auto-géré) → pas de régression
-    if best_ref is not None and not (rir is not None and float(rir) >= 3):
+    if adv is not None and not (rir is not None and float(rir) >= 3):
         return {
             "exercise_name":   name,
             "load_profile":    load_profile,
             "suggestion_type": "regression",
             "current_weight":  cur_max_w,
-            "suggested_weight": cur_max_w,
+            "suggested_weight": adv["weight"],
             "current_scheme":  default_scheme,
             "suggested_scheme": None,
-            "reason":          (f"↓ 1RM estimé {cur_e1rm:.0f} lbs vs {best_ref:.0f} lbs "
-                                f"(meilleur des {REGRESSION_REFERENCE_SESSIONS} dernières séances). "
-                                "Récupère avant d'augmenter."),
+            "reason":          adv["reason"],
             "fatigue_warning": False,
         }
 
@@ -507,7 +504,7 @@ def generate_exercise_suggestions_bulk(
         logs = [{**h, "sets_json": h.get("sets")} for h in history_entries]
         s = _suggest_for_exercise(ex_name, logs[0], logs[1],
                                   _with_session_scheme(info, session_schemes.get(ex_name)), logs,
-                                  reference=logs[1:1 + REGRESSION_REFERENCE_SESSIONS])
+                                  reference=logs[1:2 + REGRESSION_REFERENCE_SESSIONS])
         if s and s.get("suggestion_type") != "maintain":
             results[ex_name] = s
     return results
@@ -631,7 +628,7 @@ def generate_suggestions(
         reference = [h for h in history if str(h.get("date", ""))[:10] < current_session["date"]]
         s = _suggest_for_exercise(name, log, prev_log, _with_session_scheme(info, schemes.get(name)),
                                   history, phase=phase,
-                                  reference=reference[:REGRESSION_REFERENCE_SESSIONS] or [prev_log])
+                                  reference=reference[:1 + REGRESSION_REFERENCE_SESSIONS] or [prev_log])
         if s is None:
             continue
         if s["suggestion_type"] == "regression":

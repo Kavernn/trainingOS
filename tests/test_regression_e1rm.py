@@ -68,6 +68,84 @@ class RegressionE1RM(unittest.TestCase):
         self.assertIsNone(progression.e1rm_regression(100.0, [None, 0]))
 
 
+class RegressionAdvice(unittest.TestCase):
+    """Régression : jamais de hausse ; 1 → garder la charge ; 2 consécutives → −5 %."""
+
+    def _suggest(self, *sessions):
+        info = {"Curl": {"load_profile": "isolation", "category": "pull"}}
+        history = list(reversed(sessions))
+        with patch("deload.effective_load_profile", side_effect=lambda n, s=None: s):
+            return sp.generate_exercise_suggestions_bulk(["Curl"], {"Curl": {"history": history}},
+                                                         info, {"Curl": "3x8-12"}).get("Curl")
+
+    def test_single_regression_keeps_load(self):
+        s = self._suggest(_log("2026-12-01", 130, 10, 10, 10), _log("2026-12-04", 130, 6, 6, 6))
+        self.assertEqual(("regression", 130), (s["suggestion_type"], s["suggested_weight"]))
+        self.assertIn("Garde 130 lbs", s["reason"])
+
+    def test_two_consecutive_regressions_drop_5pct(self):
+        s = self._suggest(_log("2026-11-28", 130, 10, 10, 10), _log("2026-12-01", 130, 6, 6, 6),
+                          _log("2026-12-04", 130, 5, 5, 5))
+        self.assertEqual(("regression", 123.5), (s["suggestion_type"], s["suggested_weight"]))
+        self.assertIn("Baisse d'environ 5 % : 123.5 lbs", s["reason"])
+
+    def test_suggest_next_weight_never_increases_on_regression(self):
+        hist = [{"date": "2026-12-01", "1rm": 173.3}]
+        with patch("utils._today_mtl", return_value="2026-12-04"):
+            # RPE 5 → hausse pleine sans régression ; 130×6 (156) < 95 % × 173.3 → garder
+            self.assertEqual((130, "maintain"),
+                             progression.suggest_next_weight("Curl", 130, "6,6,6", 5.0, scheme="3x8-12",
+                                                             history=hist))
+            # 2 régressions consécutives → −5 %
+            hist2 = [{"date": "2026-12-01", "1rm": 156.0}, {"date": "2026-11-28", "1rm": 173.3}]
+            self.assertEqual((123.5, "decrease"),
+                             progression.suggest_next_weight("Curl", 130, "5,5,5", 5.0, scheme="3x8-12",
+                                                             history=hist2))
+            # Pas de régression → comportement RPE inchangé (hausse)
+            self.assertEqual("increase", progression.suggest_next_weight(
+                "Curl", 130, "10,10,10", 5.0, scheme="3x8-12", history=hist)[1])
+
+
+class PlateauStatus(unittest.TestCase):
+    """detect() rend le statut stocké : une alerte écartée (< 21 j) ne revient pas."""
+
+    def _client(self, last_rows):
+        from unittest.mock import MagicMock
+        cli = MagicMock()
+        q = cli.table.return_value.select.return_value.eq.return_value.order.return_value.limit.return_value
+        q.execute.return_value.data = last_rows
+        cli.table.return_value.insert.return_value.execute.return_value.data = [{"id": "new"}]
+        return cli
+
+    def _persist(self, rows):
+        import plateau
+        cli = self._client(rows)
+        alert = {"exercise_name": "Curl", "plateau_score": 70, "plateau_weeks": 3, "root_cause": "x",
+                 "severity": "warning"}
+        with patch.object(plateau.db, "_client", cli), patch.object(plateau, "_today_mtl", return_value="2026-12-13"):
+            return plateau._persist(alert), cli.table.return_value.insert.called
+
+    def test_recent_dismissal_respected(self):
+        (aid, status), inserted = self._persist([{"id": "a1", "status": "dismissed",
+                                                  "dismissed_at": "2026-12-10T08:00:00-05:00"}])
+        self.assertEqual(("a1", "dismissed", False), (aid, status, inserted))
+
+    def test_old_dismissal_is_new_episode(self):
+        (aid, status), inserted = self._persist([{"id": "a1", "status": "dismissed",
+                                                  "dismissed_at": "2026-11-01T08:00:00-05:00"}])
+        self.assertEqual(("new", "pending", True), (aid, status, inserted))
+
+    def test_live_status_kept(self):
+        (aid, status), inserted = self._persist([{"id": "a2", "status": "accepted"}])
+        self.assertEqual(("a2", "accepted", False), (aid, status, inserted))
+
+    def test_dismissed_alert_not_active(self):
+        import plateau
+        alert = {"exercise_name": "Curl", "severity": "warning", "status": "dismissed"}
+        with patch.object(plateau, "detect", return_value={"alerts": [alert]}):
+            self.assertEqual([], plateau.active_plateaus())
+
+
 class PlateauUnique(unittest.TestCase):
     """Plateau = plateau.active_plateaus (score e1RM 21 j) ; D4, /api/insights et phoenix rebranchés."""
 
