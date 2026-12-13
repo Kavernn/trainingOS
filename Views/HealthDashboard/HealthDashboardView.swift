@@ -440,7 +440,7 @@ private struct HealthRecoveryCard: View {
             HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .stroke(Color.appSurfaceInset, lineWidth: 6)
+                        .stroke(Color.appRingTrack, lineWidth: 6)
                     Circle()
                         .trim(from: 0, to: r.score.map { CGFloat($0) / 100 } ?? 0)
                         .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))

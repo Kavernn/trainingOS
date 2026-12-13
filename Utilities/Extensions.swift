@@ -123,6 +123,8 @@ extension Color {
     static var appCard:            Color { AppTheme.shared.surfaceCard }
     static var appBgSecondary:     Color { AppTheme.shared.surfaceElevated }
     static var appSurfaceInset:    Color { AppTheme.shared.surfaceInset }
+    /// Piste des anneaux de progression (ThemeIdentity.ringTrack, défaut surfaceInset).
+    static var appRingTrack:       Color { AppTheme.shared.identity.ringTrack ?? AppTheme.shared.surfaceInset }
     static var forge:     Color { AppTheme.shared.accent }
     static var forgeDeep: Color { AppTheme.shared.accentLight }
     static var appAccentUltraLight:Color { AppTheme.shared.accentMuted }

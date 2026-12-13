@@ -73,7 +73,7 @@ struct TimerView: View {
                 // Ring
                 ZStack {
                     Circle()
-                        .stroke(Color.appSurfaceInset, lineWidth: 14)
+                        .stroke(Color.appRingTrack, lineWidth: 14)
                         .frame(width: 200, height: 200)
 
                     Circle()

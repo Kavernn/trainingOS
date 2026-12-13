@@ -309,6 +309,16 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(AppThemeOption.gameboy.colors.cardStyle, .outlined)
         XCTAssertEqual(id.cardInnerLine?.inset, 3)
         XCTAssertEqual(AppThemeOption.gameboy.preferredColorScheme, .light)
+        // #306230 réservé au non-textuel : piste d'anneau, séparateurs, ombre du bouton, graphiques — jamais un fond de texte.
+        let mid = Color(hex: "306230"), gb = AppThemeOption.gameboy.colors
+        XCTAssertEqual(id.ringTrack, mid)
+        XCTAssertEqual(id.button.hardShadow?.color, mid)
+        XCTAssertEqual(gb.separator, mid)
+        XCTAssertEqual(gb.surfaceInset, Color(hex: "8BAC0F"))
+        let textSurfaces = [gb.background, gb.surfaceCard, gb.surfaceInset, gb.surfaceElevated, gb.accentMuted, gb.accent,
+                            id.chips!.fill, id.chips!.activeFill, id.tags!.forceBackground, id.tags!.hypertrophyBackground]
+        XCTAssertFalse(textSurfaces.contains(mid))
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.chips != nil || $0.identity.ringTrack != nil }, [.gameboy])
 
         // 4 pas : valeur tenue 0, ¼, ½, ¾ puis fin (nil = valeur finale).
         let step = SteppedAnimation(steps: 4, duration: 0.24)

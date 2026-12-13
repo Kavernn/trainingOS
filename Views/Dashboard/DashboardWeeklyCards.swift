@@ -66,7 +66,7 @@ struct WeeklyReportView: View {
                         let scoreColor: Color = score >= 75 ? .statusGreen : score >= 50 ? .statusOrange : .appDanger
                         HStack(spacing: 20) {
                             ZStack {
-                                Circle().stroke(Color.appSurfaceInset, lineWidth: 8).frame(width: 70, height: 70)
+                                Circle().stroke(Color.appRingTrack, lineWidth: 8).frame(width: 70, height: 70)
                                 Circle()
                                     .trim(from: 0, to: CGFloat(score) / 100)
                                     .stroke(scoreColor, style: StrokeStyle(lineWidth: 8, lineCap: .round))

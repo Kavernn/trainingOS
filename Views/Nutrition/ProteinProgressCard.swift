@@ -34,7 +34,7 @@ struct ProteinProgressCard: View {
                 // Grand anneau
                 ZStack {
                     Circle()
-                        .stroke(Color.appSurfaceInset, lineWidth: 10)
+                        .stroke(Color.appRingTrack, lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: pct)
                         .stroke(ringColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))

@@ -1173,16 +1173,37 @@ struct ChipButton: View {
                 .font(.system(size: fontSize, weight: .semibold))
                 .padding(.horizontal, hPadding)
                 .padding(.vertical, vPadding)
-                .background(isSelected ? color.opacity(0.2) : Color.appSurfaceInset)
-                .foregroundColor(isSelected ? color : Color.appTextSecondary)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(isSelected ? color.opacity(0.5) : Color.clear, lineWidth: 1))
+                .modifier(ThemeChipStyle(isSelected: isSelected, tint: color))
         }
     }
 
     private var fontSize: CGFloat  { size == .small ? 12 : 13 }
     private var hPadding: CGFloat  { size == .small ? 12 : 14 }
     private var vPadding: CGFloat  { size == .small ? 6  : 7  }
+}
+
+/// Fond, encre et contour d'une puce (ChipButton, menuChip du Catalogue). Thème sans `chips` : rendu d'avant
+/// (teinte à 20 % / surfaceInset, capsule) ; Gameboy : couleurs pleines, bord, rayon `chipRadius`.
+struct ThemeChipStyle: ViewModifier {
+    let isSelected: Bool
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        if let chips = AppTheme.shared.identity.chips {
+            let shape = RoundedRectangle(cornerRadius: .appPillRadius)
+            content
+                .background(isSelected ? chips.activeFill : chips.fill)
+                .foregroundColor(isSelected ? chips.activeInk : chips.ink)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(isSelected ? chips.activeFill : chips.border, lineWidth: chips.borderWidth))
+        } else {
+            content
+                .background(isSelected ? tint.opacity(0.2) : Color.appSurfaceInset)
+                .foregroundColor(isSelected ? tint : Color.appTextSecondary)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(isSelected ? tint.opacity(0.5) : Color.clear, lineWidth: 1))
+        }
+    }
 }
 
 // MARK: - LoadingSkeleton

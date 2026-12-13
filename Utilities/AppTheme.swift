@@ -184,6 +184,16 @@ struct ThemeTagColors {
     var hypertrophyInk: Color
 }
 
+/// Puces de filtre (ChipButton, menuChip du Catalogue) en couleurs pleines, rayon `chipRadius` (Gameboy).
+struct ThemeChipColors {
+    var fill: Color
+    var ink: Color
+    var border: Color
+    var borderWidth: CGFloat
+    var activeFill: Color
+    var activeInk: Color
+}
+
 /// Libellé de section : couleur, casse, encadrement (Terminal « > santé_ »), interlettrage en em.
 struct ThemeSectionLabel {
     var color: Color
@@ -426,6 +436,10 @@ struct ThemeIdentity {
     /// Symbole devant « Ce qui pèse » / « Ce qui tient » quand les deux couleurs se confondent (Gameboy : ▼ / ▲).
     var weighsMark: String? = nil
     var holdsMark: String? = nil
+    /// Puces de filtre. nil = teinte de la puce à 20 % (active) / surfaceInset (inactive), capsule.
+    var chips: ThemeChipColors? = nil
+    /// Piste des anneaux de progression. nil = surfaceInset (Gameboy : #306230, surfaceInset restant un fond de texte).
+    var ringTrack: Color? = nil
 
     static let standard = ThemeIdentity()
 
@@ -625,7 +639,7 @@ extension AppThemeColors {
                      text: Color, text2: Color, accent: Color, ink: Color, warn: Color, good: Color,
                      track: Color, segment: Color, icon: Color, separator: Color,
                      shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
-                     heroSize: CGFloat = 36, cardStyle: CardStyle? = nil) -> AppThemeColors {
+                     heroSize: CGFloat = 36, cardStyle: CardStyle? = nil, chart: [Color]? = nil) -> AppThemeColors {
         AppThemeColors(
             accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink,
             selectedControlBackground: accent, selectedControlForeground: ink,
@@ -636,7 +650,7 @@ extension AppThemeColors {
             cardCornerRadius: radius, cardBorderWidth: borderWidth, cardBorderColor: border,
             cardShadowColor: shadow?.color ?? .clear, cardShadowRadius: shadow?.radius ?? 0,
             cardShadowOffset: shadow?.offset ?? .zero, cardGlowColor: .clear, cardGlowRadius: 0,
-            chartPalette: [accent, good, warn, text2, track],
+            chartPalette: chart ?? [accent, good, warn, text2, track],
             accentGradientColors: [accent, accent], identityLayer: .none,
             heroFontDesign: .default, titleFontDesign: .default, displayWeight: .bold,
             cardAccentFillOpacity: 0, cardAccentStrokeOpacity: 0,
@@ -908,9 +922,12 @@ private enum GB {
 extension AppThemeColors {
     // Bord 3 pt : style .outlined (trait centré doublé à 6 pt, rogné par la carte → 3 pt visibles).
     // icône (non fixée par la spec) = #9BBC0F : pastille claire lisible sur la carte.
+    // contraste : #306230 réservé au non-textuel (aucun texte n'y atteint 4,5:1) → surfaceInset, fond des champs et
+    // puces, = #8BAC0F ; la piste d'anneau #306230 passe par ThemeIdentity.ringTrack, les graphiques gardent #306230.
     static let gameboy: AppThemeColors = .spec(bg: GB.light, card: GB.card, border: GB.ink, borderWidth: 3, radius: 4,
         text: GB.ink, text2: GB.ink, accent: GB.ink, ink: GB.light, warn: GB.ink, good: GB.ink,
-        track: GB.mid, segment: GB.card, icon: GB.light, separator: GB.mid, cardStyle: .outlined)
+        track: GB.card, segment: GB.card, icon: GB.light, separator: GB.mid, cardStyle: .outlined,
+        chart: [GB.ink, GB.ink, GB.ink, GB.ink, GB.mid])
 }
 extension ThemeIdentity {
     static let gameboy = ThemeIdentity(
@@ -930,5 +947,7 @@ extension ThemeIdentity {
         weighs: GB.ink, holds: GB.ink,
         sectionLabel: ThemeSectionLabel(color: GB.ink, trackingEm: 0.08),
         photo: .dithered([GB.ink, GB.mid, GB.card, GB.light], blockSize: 3),
-        weighsMark: "▼", holdsMark: "▲")
+        weighsMark: "▼", holdsMark: "▲",
+        chips: ThemeChipColors(fill: GB.card, ink: GB.ink, border: GB.ink, borderWidth: 2, activeFill: GB.ink, activeInk: GB.light),
+        ringTrack: GB.mid)
 }

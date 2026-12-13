@@ -327,10 +327,7 @@ struct CatalogueView: View {
         .font(.system(size: 12, weight: .semibold))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(isSelected ? Color.forge.opacity(0.2) : Color.appSurfaceInset)
-        .foregroundColor(isSelected ? Color.forge : Color.appTextSecondary)
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(isSelected ? Color.forge.opacity(0.5) : Color.clear, lineWidth: 1))
+        .modifier(ThemeChipStyle(isSelected: isSelected, tint: Color.forge))
     }
 
     private var countLabel: some View {
