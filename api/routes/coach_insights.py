@@ -47,12 +47,8 @@ def api_daily_insight():
 
     # ── P1b — Plateau actif (severity critical ou warning) ───────────────────
     try:
-        from plateau import detect
-        active = [
-            a for a in (detect().get("alerts") or [])
-            if a.get("severity") in ("critical", "warning")
-            and a.get("status") not in ("dismissed", "completed")
-        ]
+        from plateau import active_plateaus
+        active = active_plateaus()
         if active:
             p = active[0]
             ex = p.get("exercise_name", "exercice")

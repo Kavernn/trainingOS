@@ -10,7 +10,7 @@ Graduated RPE scale:
   ≥ 9.0   → decrease full increment
 
 Trend-modulated maintain zone:
-  rate <  0.0 lbs/week → regressing  → full increment nudge
+  régression (e1rm_regression)  → full increment nudge
   rate <  0.5 lbs/week → stalling    → half increment nudge
   rate >= 0.5 lbs/week → progressing → no nudge
 
@@ -128,7 +128,25 @@ _RPE_DECREASE_FULL = 9.0
 
 # Trend thresholds (lbs/week of 1RM gain)
 _RATE_STALL     = 0.5   # below this = stalling
-_RATE_REGRESS   = 0.0   # below this = regressing
+
+# Régression — définition UNIQUE (décision Vince 2026-12-13), utilisée par smart_progression
+# et _suggest_uncapped : e1RM de la séance < 95 % du meilleur e1RM des 4 séances précédentes du
+# même exercise_id. 5 % = seuil déjà utilisé par progression_comparison ; absorbe l'écart
+# Epley/Brzycki et la variation d'un jour (~1 rep sur une série de 10). Charge en hausse avec
+# reps au bas de la fourchette (110×12 → 130×8) : e1RM en hausse → jamais une régression.
+REGRESSION_E1RM_RATIO = 0.95
+REGRESSION_REFERENCE_SESSIONS = 4
+
+
+def e1rm_regression(current: float | None, previous: list) -> float | None:
+    """`previous` = e1RM des séances précédentes, la plus récente d'abord (seules les 4 premières
+    comptent). Retourne le meilleur e1RM de référence si la séance est une régression, sinon None.
+    e1RM absent d'un côté → None : aucune régression inventée."""
+    ref = [float(v) for v in previous[:REGRESSION_REFERENCE_SESSIONS] if v]
+    if not current or not ref:
+        return None
+    best = max(ref)
+    return best if float(current) < REGRESSION_E1RM_RATIO * best else None
 
 # Legacy aliases
 _RPE_INCREASE = _RPE_INCREASE_FULL
@@ -208,13 +226,17 @@ def _suggest_uncapped(
             return (round(current_weight + inc * 0.5, 1), "increase")
 
         elif rpe < _RPE_DECREASE_HALF:
-            # Maintain zone — use 4-week trend magnitude
+            # Maintain zone — régression (définition unique) puis tendance 4 semaines
+            if history:
+                from utils import _today_mtl
+                today = _today_mtl()
+                prior = sorted((e for e in history if str(e.get("date", ""))[:10] < today),
+                               key=lambda e: str(e.get("date", "")), reverse=True)
+                if e1rm_regression(estimate_1rm(current_weight, last_reps), [e.get("1rm") for e in prior]):
+                    return (round(current_weight + inc, 1), "increase")
             rate = compute_progression_rate(history) if history else None
             if rate is not None:
-                if rate < _RATE_REGRESS:
-                    # Regressing → full increment nudge
-                    return (round(current_weight + inc, 1), "increase")
-                elif rate < _RATE_STALL:
+                if rate < _RATE_STALL:
                     # Stalling → half increment nudge
                     return (round(current_weight + inc * 0.5, 1), "increase")
             return (current_weight, "maintain")

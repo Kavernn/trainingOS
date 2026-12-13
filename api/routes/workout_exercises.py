@@ -56,6 +56,12 @@ def api_save_exercise():
         "alternate_name": lambda v: v or None,
     }
     given = {k: clean.get(k, lambda v: v)(data[k]) for k in defaults if k in data}
+    # Règle A : un équipement = un historique. Changer l'équipement d'un exercice déjà loggé
+    # mélangerait deux historiques sous le même id → refus, l'utilisateur crée une variante.
+    if current is not None and "weight_type" in given \
+            and given["weight_type"] != current.get("weight_type") \
+            and _db.get_exercise_logs_by_ids([exercise_id]):
+        return jsonify({"error": "Cet exercice a un historique : crée un nouvel exercice pour cet équipement"}), 409
     if current is None:
         given = {**defaults, **given}
     merged = {**(current or {}), **given}
@@ -269,7 +275,9 @@ def api_exercise_card(exercise_id):
     if catalogue is None:
         return jsonify({"error": "Catalogue indisponible"}), 503
     name = row["name"]
-    replaced = [r for r in _db.get_replaced_exercises() if r.get("replaced_by") == exercise_id]
+    # Historique additionné seulement à équipement identique (règle A : barre ≠ EZ).
+    replaced = [r for r in _db.get_replaced_exercises()
+                if r.get("replaced_by") == exercise_id and r.get("weight_type") == row.get("weight_type")]
     logs = _db.get_exercise_logs_by_ids([exercise_id] + [r["id"] for r in replaced])
     from catalogue_view import prescription
     active_id = _db.get_active_program_id()

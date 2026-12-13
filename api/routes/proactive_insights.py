@@ -216,58 +216,25 @@ _PUSH_MUSCLES = {"chest", "triceps", "deltoids"}
 _PULL_MUSCLES = {"lats", "biceps", "rear delt", "trapezius"}
 
 
-def _recent_exercise_weights(days: int = 42) -> dict:
-    """Return {exercise_name: [{date, weight}]} newest-first for recent sessions."""
-    try:
-        import db_core
-        cutoff = (date_cls.fromisoformat(_today()) - timedelta(days=days)).isoformat()
-        resp = (
-            db_core._client.table("exercise_logs")
-            .select("weight, exercises!inner(name), workout_sessions!inner(date)")
-            .gte("workout_sessions.date", cutoff)
-            .not_.is_("weight", "null")
-            .execute()
-        )
-        result: dict = {}
-        for r in (resp.data or []):
-            name = (r.get("exercises") or {}).get("name")
-            date = str((r.get("workout_sessions") or {}).get("date", ""))[:10]
-            w = r.get("weight")
-            if name and date and w:
-                result.setdefault(name, []).append({"date": date, "weight": float(w)})
-        for name in result:
-            result[name].sort(key=lambda x: x["date"], reverse=True)
-        return result
-    except Exception as e:
-        logger.warning("_recent_exercise_weights error: %s", e)
-    return {}
-
-
 # ── D4 — Plateau de force ──────────────────────────────────────────────────────
 
-def _check_d4(ex_weights: dict) -> dict | None:
-    """D4: strongest stagnant exercise ≥ 3 sessions over 2+ weeks."""
-    best: tuple | None = None
-    best_weeks = 0
-    for name, entries in ex_weights.items():
-        if len(entries) < 4:
-            continue
-        recent_max = max(e["weight"] for e in entries[:3])
-        prior_max  = max((e["weight"] for e in entries[3:min(7, len(entries))]), default=0.0)
-        if prior_max > 0 and recent_max <= prior_max:
-            oldest_recent = entries[2]["date"]
-            weeks = round((date_cls.fromisoformat(_today()) - date_cls.fromisoformat(oldest_recent)).days / 7)
-            if weeks >= 2 and weeks > best_weeks:
-                best_weeks = weeks
-                best = (name, recent_max, weeks)
-    if not best:
+def _check_d4() -> dict | None:
+    """D4 : premier plateau actif (plateau.active_plateaus, définition unique e1RM)."""
+    try:
+        from plateau import active_plateaus
+        active = active_plateaus()
+    except Exception as e:
+        logger.warning("D4 plateau indisponible: %s", e)
         return None
-    name, weight, weeks = best
+    if not active:
+        return None
+    p = active[0]
+    name, weight, weeks = p["exercise_name"], float(p.get("working_weight_lbs") or 0), p.get("plateau_weeks") or 0
     return {
         "dimension": "plateau_force",
         "level": 3,
         "title": f"Plateau — {name}",
-        "message": f"Stagne à {weight:.0f}lbs depuis {weeks} sem. Envisage décharge ou changement de schéma.",
+        "message": f"1RM estimé sans progression depuis {weeks} sem. Envisage décharge ou changement de schéma.",
         "data": {"exercise": name, "weight": weight, "weeks": weeks},
         "action": "open_stats",
         "icon": "arrow.up.right.and.arrow.down.left",
@@ -510,12 +477,11 @@ def api_intelligence_insights():
         sessions   = get_workout_sessions(limit=90)
         nutrition  = get_nutrition_daily_full(days=30)
         recovery   = _recent_recovery(days=7)
-        ex_weights = _recent_exercise_weights(days=42)
         cutoff_28  = (date_cls.fromisoformat(_today()) - timedelta(days=28)).isoformat()
         ex_logs    = get_exercise_logs_since(cutoff_28)
 
         insights = [c for c in [
-            _check_d4(ex_weights),
+            _check_d4(),
             _check_d5(sessions, nutrition),
             _check_d8(ex_logs),
             _check_d9(sessions),

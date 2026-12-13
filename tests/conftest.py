@@ -233,7 +233,8 @@ def make_store():
         return None
 
     def get_replaced_exercises():
-        return [{"id": info.get("id"), "name": n, "replaced_by": info["replaced_by"]}
+        return [{"id": info.get("id"), "name": n, "replaced_by": info["replaced_by"],
+                 "weight_type": info.get("weight_type")}
                 for n, info in store.get("archived_exercises", {}).items() if info.get("replaced_by")]
 
     def get_exercise_logs_by_ids(exercise_ids):

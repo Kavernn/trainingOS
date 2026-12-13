@@ -213,10 +213,10 @@ def find_exercise_name_conflict(name: str) -> Optional[dict]:
 
 
 def get_replaced_exercises() -> list[dict]:
-    """Archivés rattachés à un remplaçant (migration 121) : [{id, name, replaced_by}]. Lève si illisible."""
+    """Archivés rattachés à un remplaçant (migration 121) : [{id, name, replaced_by, weight_type}]. Lève si illisible."""
     if db_core._client is None or db_core.MODE == "OFFLINE":
         raise RuntimeError("Supabase indisponible")
-    resp = (db_core._client.table("exercises").select("id, name, replaced_by")
+    resp = (db_core._client.table("exercises").select("id, name, replaced_by, weight_type")
             .not_.is_("replaced_by", "null").execute())
     if resp.data is None:
         raise RuntimeError("exercises (replaced_by) illisible")

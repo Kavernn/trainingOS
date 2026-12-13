@@ -524,6 +524,16 @@ def _persist(alert: dict) -> Optional[str]:
 
 # ── Main entry ────────────────────────────────────────────────────────────────
 
+def active_plateaus() -> list[dict]:
+    """Plateaux actifs — définition UNIQUE (décision Vince 2026-12-13) : score e1RM sur 21 j
+    (_score, pente + jours sans hausse) ≥ 60, sévérité critical/warning, non écarté. Monter les
+    reps à charge égale ou la charge en baissant les reps fait monter l'e1RM : jamais un plateau.
+    Lecteurs : coach_insights P1b, proactive_insights D4, /api/insights, phoenix."""
+    return [a for a in (detect().get("alerts") or [])
+            if a.get("severity") in ("critical", "warning")
+            and a.get("status") not in ("dismissed", "completed")]
+
+
 def detect(force: bool = False) -> dict:
     """Detect plateaus on all compound exercises. 2h cache."""
     global _CACHE

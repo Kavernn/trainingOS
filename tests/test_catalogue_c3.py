@@ -19,7 +19,8 @@ class _Base(BaseRouteTest):
                            "default_scheme": "3x5", "load_profile": None, "tracking_type": "plyo",
                            "muscle_group": "Quadriceps"}
         self.store["archived_exercises"] = {
-            "Old Bench": {"id": str(uuid.uuid4()), "deleted_at": "2026-12-07", "replaced_by": BENCH_ID}}
+            "Old Bench": {"id": str(uuid.uuid4()), "deleted_at": "2026-12-07", "replaced_by": BENCH_ID,
+                          "weight_type": "barbell"}}
 
 
 class TestCatalogueList(_Base):
@@ -113,6 +114,27 @@ class TestExerciseCard(_Base):
         attrs = {a["label"]: a["value"] for a in d["attributes"]}
         self.assertEqual("Pectoral moyen · secondaires : Triceps", attrs["Muscles"])
         self.assertEqual("3×8-10 · Lower · repos 2 min", attrs["Prescription"])
+
+    def test_card_keeps_other_equipment_history_separate(self):
+        # Règle A (Skull Crusher barre → EZ) : remplacé d'un autre équipement = historique séparé.
+        self.store["archived_exercises"]["Old Bench"]["weight_type"] = "ez_bar"
+        d = self.json(self.card(BENCH_ID))
+        self.assertIsNone(d["merged"])
+        self.assertEqual([None], [s["from_name"] for s in d["last_sessions"]])
+
+    def test_equipment_change_with_history_409(self):
+        r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "weight_type": "dumbbell"})
+        self.assertEqual(409, r.status_code)
+        self.assertEqual("Cet exercice a un historique : crée un nouvel exercice pour cet équipement",
+                         self.json(r)["error"])
+        self.assertEqual("barbell", self.store["inventory"]["Bench Press"]["weight_type"])
+
+    def test_equipment_unchanged_or_no_history_ok(self):
+        same = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "weight_type": "barbell"})
+        self.assertEqual(200, same.status_code, self.json(same))
+        self.store["exercise_logs_by_id"] = []
+        r = self.post("/api/save_exercise", {"id": BENCH_ID, "name": "Bench Press", "weight_type": "dumbbell"})
+        self.assertEqual(200, r.status_code, self.json(r))
 
     def test_archived_replaced_redirects(self):
         r = self.card(self.old_id)

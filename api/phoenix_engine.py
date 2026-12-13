@@ -32,16 +32,15 @@ def _window(offset: int, span: int = 7) -> set[str]:
 
 # ── Axes ──────────────────────────────────────────────────────────────────────
 
-def _find_stagnant_exercise(history: dict) -> str | None:
-    """Return the name of the first exercise with identical weight on 3+ consecutive sessions."""
-    for name, entries in history.items():
-        if len(entries) < 3:
-            continue
-        last3 = entries[:3]
-        weights = [float(e.get("weight") or 0) for e in last3]
-        if weights[0] > 0 and len(set(weights)) == 1:
-            return name
-    return None
+def _find_stagnant_exercise() -> str | None:
+    """Premier plateau actif (plateau.active_plateaus, définition unique e1RM)."""
+    try:
+        from plateau import active_plateaus
+        active = active_plateaus()
+    except Exception as e:
+        logger.warning("phoenix: plateau indisponible: %s", e)
+        return None
+    return active[0]["exercise_name"] if active else None
 
 
 def _workout_axis(last7: set[str], prior7: set[str]) -> tuple[float, dict]:
@@ -64,7 +63,7 @@ def _workout_axis(last7: set[str], prior7: set[str]) -> tuple[float, dict]:
             elif d in prior7:
                 prior_vol += ev
 
-    stagnant = _find_stagnant_exercise(history)
+    stagnant = _find_stagnant_exercise()
     details = {
         "last_sessions":     len(last_sessions),
         "prior_sessions":    len(prior_sessions),
@@ -252,7 +251,7 @@ def _guidance_workout(details: dict) -> str:
 
     # Priority 3: stagnant exercise
     if stagnant:
-        return (f"{stagnant} stagne depuis 3 sessions. "
+        return (f"{stagnant} : 1RM estimé sans progression récente. "
                 "Revois la charge à ta prochaine séance.")
 
     return "Entraînement sur la bonne trajectoire. Continue."

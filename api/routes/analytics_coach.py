@@ -48,18 +48,21 @@ def api_insights():
                 "message": f"RPE moyen {avg7:.1f}/10 cette semaine vs {avg30:.1f}/10 sur 30 jours. Envisage de réduire l'intensité."
             })
 
-    # 2. STAGNATION — même poids 4+ séances consécutives
-    for ex, data in weights.items():
-        hist = [e for e in (data.get("history") or []) if e.get("weight") and e.get("date")]
-        if len(hist) < 4: continue
-        ws = [e["weight"] for e in hist[-4:]]
-        if max(ws) == min(ws) and ws[0] > 0:
-            insights.append({
-                "type": "stagnation", "level": "info",
-                "icon": "chart.line.flattrend.xyaxis", "title": f"Plateau — {ex}",
-                "message": f"Même poids depuis 4 séances. Essaie un schéma différent ou une surcharge progressive."
-            })
-            break
+    # 2. STAGNATION — plateau actif (plateau.active_plateaus, définition unique e1RM)
+    try:
+        from plateau import active_plateaus
+        active = active_plateaus()
+    except Exception as e:
+        logger.warning("insights: plateau indisponible: %s", e)
+        active = []
+    if active:
+        p = active[0]
+        weeks = p.get("plateau_weeks") or 0
+        insights.append({
+            "type": "stagnation", "level": "info",
+            "icon": "chart.line.flattrend.xyaxis", "title": f"Plateau — {p['exercise_name']}",
+            "message": f"1RM estimé sans progression depuis {weeks} sem. Essaie un schéma différent ou une décharge."
+        })
 
     # 3. PR PROCHE — current dans les 5% du PR historique
     if not any(i["type"] == "stagnation" for i in insights):
