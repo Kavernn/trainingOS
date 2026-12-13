@@ -6,6 +6,7 @@ enum CacheInvalidation {
 
     // MARK: - Workout
     case exerciseLogged(isSecond: Bool, isBonus: Bool)
+    case exerciseQueued           // log mis en file hors ligne : le récap mis en cache n'est plus à jour
     case sessionLogged(isSecond: Bool, isBonus: Bool)
     case sessionMutated           // delete / update / edit
     case hiitLogged
@@ -83,6 +84,8 @@ enum CacheInvalidation {
             // Étape 3b — seance_data + seance_soir_data portent maintenant pushed_to_evening
             // (source unique post-SeanceSplitStore), doivent invalider après move/clear override.
             return ["historique_data", "dashboard", "seance_data", "seance_soir_data", "morning_brief"]
+        case .exerciseQueued:
+            return []
         case .hiitLogged:
             return ["dashboard", "hiit_data"]
         case .programmeMutated:
@@ -164,6 +167,8 @@ enum CacheInvalidation {
 
     var prefixesToClear: [String] {
         switch self {
+        // session_recap_<date>_<slot> : toute reprise / tout log de séance rend le récap mis en cache périmé.
+        case .exerciseLogged, .exerciseQueued, .sessionMutated: return ["session_recap"]
         case .pssSubmitted:   return ["life_stress_trend"]
         case .nutritionLogged: return ["life_stress_trend", "health_weekly"]
         case .wearableSynced: return ["energy_daily", "energy_history", "health_weekly"]
@@ -174,7 +179,7 @@ enum CacheInvalidation {
         // log change les suggestions ; une mutation de programme change la liste
         // de séances. exerciseLogged NON : les suggestions ciblent la prochaine
         // séance, pas la courante — pas de refresh en cours de log.
-        case .sessionLogged:     return ["progression_suggestions", "health_weekly"]
+        case .sessionLogged:     return ["progression_suggestions", "health_weekly", "session_recap"]
         case .programmeMutated, .progressionApplied: return ["progression_suggestions"]
         default: return []
         }

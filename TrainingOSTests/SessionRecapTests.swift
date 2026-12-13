@@ -50,6 +50,13 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertEqual(r.comparison?.rows.map(\.kind), [.volume, .sets])
     }
 
+    func testDecodesUnilateralSides() throws {
+        let json = #"[{"weight": 0, "reps": 40, "rir": null, "left": 20, "right": 20}, {"weight": 0, "reps": 30, "rir": null}]"#
+        let sets = try APIService.decoder.decode([RecapSet].self, from: Data(json.utf8))
+        XCTAssertEqual(sets[0].left, 20); XCTAssertEqual(sets[0].right, 20)
+        XCTAssertNil(sets[1].left, "ancienne séance : pas de côté inventé")
+    }
+
     func testMissingVerdictAndComparisonAreHiddenNotInvented() throws {
         let r = try recap([("Bench", 3)])
         XCTAssertNil(r.verdictTitle)
@@ -73,6 +80,43 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertNil(asked?.1, "onglet Séance : toutes les séances du jour")
     }
 
+    // MARK: Cache hors ligne (daté, invalidé à tout log)
+
+    @MainActor
+    func testOfflineServesCachedRecapWithTimeAndAnyLogInvalidatesIt() async throws {
+        let date = "2098-01-\(Int.random(in: 10...28))"
+        let key = APIService.sessionRecapCacheKey(date: date, sessionType: "morning")
+        defer { CacheService.shared.clear(for: key) }
+        var offline = false
+        let api = APIService(cacheTransport: { req in
+            if offline { throw URLError(.notConnectedToInternet) }
+            return (Data(SessionRecap.previewJSON.utf8),
+                    HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        })
+        let fresh = try await api.fetchSessionRecap(date: date, sessionType: "morning")
+        XCTAssertNil(fresh.cachedAt, "réponse fraîche : aucune mention hors ligne")
+        offline = true
+        let cached = try await api.fetchSessionRecap(date: date, sessionType: "morning")
+        XCTAssertNotNil(cached.cachedAt)
+        XCTAssertEqual(cached.verdictTitle, fresh.verdictTitle)
+        XCTAssertTrue(RecapFormat.freshness(cached.cachedAt)?.hasPrefix("Mis à jour à ") ?? false)
+        // Une reprise / un log (même mis en file hors ligne) rend le cache périmé : plus de récap ancien.
+        CacheInvalidation.exerciseQueued.invalidate()
+        do { _ = try await api.fetchSessionRecap(date: date, sessionType: "morning"); XCTFail("cache non invalidé") }
+        catch { XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet) }
+        offline = false
+        _ = try await api.fetchSessionRecap(date: date, sessionType: "morning")
+        CacheInvalidation.exerciseLogged(isSecond: false, isBonus: false).invalidate()
+        XCTAssertNil(CacheService.shared.loadIncludingStale(for: key).data)
+    }
+
+    func testFreshnessNeverPresentsOldRecapAsToday() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(RecapFormat.freshness(nil, now: now))
+        XCTAssertTrue(RecapFormat.freshness(now.addingTimeInterval(-600), now: now)?.contains("hors ligne") ?? false)
+        XCTAssertEqual(RecapFormat.freshness(now.addingTimeInterval(-86_400), now: now), "Données d'hier — hors ligne")
+    }
+
     // MARK: Formatage (aucun calcul)
 
     func testSetsText() {
@@ -81,6 +125,8 @@ final class SessionRecapTests: XCTestCase {
         XCTAssertEqual(RecapFormat.setsText([s(110, 10), s(120, 12), s(120, 12)], weight: f), "110 × 10 · 120 × 12 · 12")
         XCTAssertEqual(RecapFormat.setsText([s(0, 12), s(0, 10)], weight: f), "12 · 10", "jamais « 0 × »")
         XCTAssertEqual(RecapFormat.setsText([s(0, 30), s(0, 30)], tracking: "time", weight: f), "30 s · 30 s")
+        XCTAssertEqual(RecapFormat.setsText([RecapSet(weight: 0, reps: 40, rir: nil, left: 20, right: 20)],
+                                            tracking: "time", weight: f), "G 20 s · D 20 s")
         XCTAssertEqual(RecapFormat.setsText([RecapSet(weight: 100, reps: 0, rir: nil, distance: 40)],
                                             tracking: "carry", weight: f), "40 m")
         XCTAssertEqual(RecapFormat.setsText([], weight: f), "Fait")

@@ -114,7 +114,11 @@ enum RecapFormat {
         // Exercice fait mais séries illisibles (ou protocole / mobilité) : « Fait », jamais d'omission.
         guard !sets.isEmpty else { return ["Fait"] }
         switch tracking {
-        case "time": return [sets.map { "\($0.reps) s" }.joined(separator: " · ")]
+        case "time":
+            return [sets.map { set in
+                if let l = set.left, let r = set.right { return "G \(l) s · D \(r) s" }
+                return "\(set.reps) s"
+            }.joined(separator: " · ")]
         case "carry": return [sets.map { "\($0.distance ?? 0) m" }.joined(separator: " · ")]
         case "protocol", "mobility": return ["Fait"]
         default: break
@@ -141,6 +145,20 @@ enum RecapFormat {
         case .rir(let v): return "RIR " + decimal(v)
         case .rpe(let v): return "RPE " + RPEHelper.display(v)
         }
+    }
+
+    private static let hour: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_CA")
+        f.timeZone = Calendar.mtl.timeZone
+        f.dateFormat = "H' h 'mm"
+        return f
+    }()
+
+    /// Récap venu du cache (réseau en échec) : jamais présenté comme frais (même règle que Santé).
+    static func freshness(_ cachedAt: Date?, now: Date = DisplayClock.now) -> String? {
+        guard let cachedAt else { return nil }
+        return OfflineDayLabel.text(savedAt: cachedAt, now: now) ?? "Mis à jour à \(hour.string(from: cachedAt)) · hors ligne"
     }
 
     static func decimal(_ v: Double) -> String {
@@ -284,6 +302,9 @@ struct RecapVerdictPage: View {
                 .font(.appLabel)
                 .foregroundColor(.appTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let freshness = RecapFormat.freshness(recap.cachedAt) {
+                Text(freshness).font(.appCaption).foregroundColor(.appTextSecondary)
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -671,7 +692,15 @@ private struct RecapSparkline: View {
 extension SessionRecap {
     /// Payload d'exemple au format de GET /api/session_recap (aperçus et tests de rendu).
     static var preview: SessionRecap {
-        let json = """
+        // swiftlint:disable:next force_try
+        var recap = try! JSONDecoder().decode(SessionRecap.self, from: Data(previewJSON.utf8))
+        recap.muscles = [RecapMuscleLine(muscle: "Pectoraux", sets: 7), RecapMuscleLine(muscle: "Épaules", sets: 2),
+                         RecapMuscleLine(muscle: "Triceps", sets: 2)]
+        recap.zoneSets = [.chest: 7, .shoulders: 2, .triceps: 2]
+        return recap
+    }
+
+    static let previewJSON = """
         {"date": "2026-11-29", "session_name": "Push A", "volume": 9420, "volume_delta_pct": 4.2,
          "volume_delta_on_common_exercises": false, "duration_min": null, "rpe": null, "set_count": 11,
          "exercise_count": 5, "bonus_count": 1, "effort": {"kind": "rir", "value": 2},
@@ -704,13 +733,6 @@ extension SessionRecap {
          "verdict": {"kind": "best", "weeks": null, "title": "Ta meilleure Push A",
                      "subtitle": "1 record · volume +4 % à exercices égaux"}}
         """
-        // swiftlint:disable:next force_try
-        var recap = try! JSONDecoder().decode(SessionRecap.self, from: Data(json.utf8))
-        recap.muscles = [RecapMuscleLine(muscle: "Pectoraux", sets: 7), RecapMuscleLine(muscle: "Épaules", sets: 2),
-                         RecapMuscleLine(muscle: "Triceps", sets: 2)]
-        recap.zoneSets = [.chest: 7, .shoulders: 2, .triceps: 2]
-        return recap
-    }
 }
 
 #Preview("Récap · Verdict") {

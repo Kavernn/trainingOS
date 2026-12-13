@@ -14,6 +14,8 @@ struct RecapSet: Equatable, Decodable {
     let reps: Int        // reps, ou secondes pour un chronométré ; 0 si sans objet
     let rir: Int?
     var distance: Int? = nil  // porté : mètres
+    var left: Int? = nil      // chronométré unilatéral : secondes côté gauche (si enregistré)
+    var right: Int? = nil     // … côté droit
 }
 
 enum RecapTrend: String, Equatable, Decodable { case up, stable, down }
@@ -116,6 +118,8 @@ struct SessionRecap: Equatable, Decodable {
     var muscles: [RecapMuscleLine] = []
     var zoneSets: [MuscleZone: Int] = [:]
     var musclesWithoutZone: [String] = []
+    /// Heure de la réponse mise en cache quand le réseau a échoué ; nil = réponse fraîche.
+    var cachedAt: Date? = nil
 
     private struct Verdict: Decodable { let title: String; let subtitle: String }
     private enum K: String, CodingKey {

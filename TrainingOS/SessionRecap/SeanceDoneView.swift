@@ -130,6 +130,9 @@ struct SeanceDoneContent<Continuation: View>: View {
         Button(action: onOpenRecap) {
             VStack(alignment: .leading, spacing: 14) {
                 sectionTitle("TON RÉCAP")
+                if let freshness = RecapFormat.freshness(recap.cachedAt) {
+                    Text(freshness).font(.appCaption).foregroundColor(.appTextSecondary)
+                }
                 if let title = recap.verdictTitle {
                     Text(title)
                         .font(.appHeadline)

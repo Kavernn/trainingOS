@@ -449,16 +449,29 @@ extension APIService {
     }
 
     /// Récap d'une séance enregistrée, calculé par le serveur. `sessionType` nil = toutes les séances
-    /// du jour. Réseau direct (jamais un cache d'avant la fin de séance) ; 404 = aucune séance enregistrée.
+    /// du jour. Réseau d'abord ; en échec, dernière réponse mise en cache pour cette date (`cachedAt`
+    /// = son heure, affichée « Mis à jour à … »). Cache vidé à toute reprise / tout log (CacheInvalidation).
+    @MainActor
     func fetchSessionRecap(date: String, sessionType: String?) async throws -> SessionRecap {
         var items = [URLQueryItem(name: "date", value: date)]
         if let sessionType { items.append(URLQueryItem(name: "session_type", value: sessionType)) }
         let url = try buildURL(path: "/api/session_recap", queryItems: items)
-        let (data, response) = try await URLSession.authed.data(from: url)
-        guard (200...299).contains((response as? HTTPURLResponse)?.statusCode ?? 0) else {
-            throw URLError(.badServerResponse)
+        let key = Self.sessionRecapCacheKey(date: date, sessionType: sessionType)
+        do {
+            let data = try await fetchWithCacheDated(url: url, key: key, forceRefresh: true).data
+            return try APIService.decoder.decode(SessionRecap.self, from: data)
+        } catch {
+            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+            let stored = CacheService.shared.loadIncludingStale(for: key)
+            guard !cancelled, let data = stored.data, let savedAt = stored.savedAt,
+                  var recap = try? APIService.decoder.decode(SessionRecap.self, from: data) else { throw error }
+            recap.cachedAt = savedAt
+            return recap
         }
-        return try APIService.decoder.decode(SessionRecap.self, from: data)
+    }
+
+    static func sessionRecapCacheKey(date: String, sessionType: String?) -> String {
+        "session_recap_\(date)_\(sessionType ?? "all")"
     }
 
     func fetchSeanceData(sessionName: String) async throws -> SeanceData {
@@ -500,6 +513,8 @@ extension APIService {
         }
         if case .confirmed = outcome, invalidate {
             CacheInvalidation.exerciseLogged(isSecond: isSecond, isBonus: isBonus).invalidate()
+        } else if case .queuedOffline = outcome {
+            CacheInvalidation.exerciseQueued.invalidate()
         }
         return outcome
     }
