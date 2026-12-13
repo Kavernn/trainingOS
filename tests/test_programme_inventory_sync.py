@@ -499,13 +499,11 @@ class TestProgrammeDataInventorySync(BaseRouteTest):
         self.assertIn("Barbell Row", self.store["inventory"])
 
     def test_programme_data_seeds_correct_scheme(self):
-        """Le scheme hérité est celui du programme, cappé par cap_scheme_sets
-        (max_sets=3). Barbell Row programme = "4x6-8" → cappé à "3x6-8"."""
+        """Le scheme hérité est EXACTEMENT celui du programme (plus de plafond à 3
+        séries, 2026-12-13). Barbell Row programme = "4x6-8"."""
         del self.store["inventory"]["Barbell Row"]
         self.get("/api/programme_data")
-        # cap_scheme_sets (utils.py:101) plafonne à 3 sets. Le seed hérite le
-        # scheme cappé, pas la valeur brute du programme.
-        self.assertEqual("3x6-8", self.store["inventory"]["Barbell Row"]["default_scheme"])
+        self.assertEqual("4x6-8", self.store["inventory"]["Barbell Row"]["default_scheme"])
 
     def test_programme_data_does_not_overwrite_existing_entry(self):
         """Exercice déjà dans l'inventaire → ses données ne sont pas écrasées."""

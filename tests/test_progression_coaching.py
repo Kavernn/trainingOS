@@ -219,13 +219,5 @@ class DatabaseContracts(unittest.TestCase):
         weights={'X':{'current_weight':110,'history':[{'weight':100}]}};suggestions=[dict(exercise='X',display='old')]
         weights_module.overlay_coaching_weights(weights,suggestions,refs)
         self.assertEqual(weights['X']['current_weight'],0);self.assertEqual(weights['X']['history'],[{'weight':100}]);self.assertIn('0 lbs',suggestions[0]['display'])
-    def test_approved_scheme_uncapped_only_in_its_programme_and_without_override(self):
-        w=self.weights_module();blocks=types.ModuleType('blocks');blocks.get_strength_exercises=lambda value:value
-        sys.modules['utils'].cap_scheme_sets=lambda s:'3x12' if s=='4x12' else s
-        refs={'X':{'progression_schemes':{'p1/A':'4x12'}}};full={'A':{'X':'4x12'}}
-        with patch.dict(sys.modules,{'blocks':blocks}):
-            flat={'A':{'X':'3x12'}};w.restore_coaching_schemes(flat,full,refs,'p1');self.assertEqual(flat['A']['X'],'4x12')
-            flat={'A':{'X':'3x12'}};w.restore_coaching_schemes(flat,full,refs,'p2');self.assertEqual(flat['A']['X'],'3x12')
-            flat={'A':{'X':'2x12'}};w.restore_coaching_schemes(flat,full,refs,'p1');self.assertEqual(flat['A']['X'],'2x12')
 
 if __name__=='__main__': unittest.main()

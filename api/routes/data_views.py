@@ -375,7 +375,6 @@ def api_dashboard_context():
                              get_relational_week_schedule, get_evening_week_schedule)
     # get_planning_changes passe par la façade db (comme effective_days).
     from blocks import get_strength_exercises
-    from utils import cap_scheme_sets
 
     date = request.args.get("date", "")
     try:
@@ -390,9 +389,7 @@ def api_dashboard_context():
         program = get_full_program(active, strict=True)
         schedule = get_relational_week_schedule(strict=True, program_id=active)
         evening = get_evening_week_schedule(strict=True, program_id=active)
-        flat = {name: {ex: cap_scheme_sets(scheme)
-                       for ex, scheme in get_strength_exercises(session).items()}
-                for name, session in program.items()}
+        flat = {name: dict(get_strength_exercises(session)) for name, session in program.items()}
         from planner import effective_days, planning_window
         start, end = planning_window(date)
         response = jsonify({"schema_version": 1, "date": date,
@@ -435,11 +432,10 @@ def api_programme_data():
     inventory    = load_inventory()
     programs     = _db.get_all_programs()
     all_sessions = _db.get_all_session_names()
-    from utils import cap_scheme_sets
 
     # Aplatit la structure bloc → {seance: {exercice: scheme}} pour le client iOS
     flat_program = {
-        seance: {ex: cap_scheme_sets(s) for ex, s in get_strength_exercises(session_def).items()}
+        seance: dict(get_strength_exercises(session_def))
         for seance, session_def in full_program.items()
     }
     # Sync: ajoute dans l'inventaire tout exercice du programme qui en est absent.
@@ -476,7 +472,7 @@ def api_programme_data():
     session_rows = {
         seance: {"session_id": sdef.get("session_id"),
                  "session_type": sdef.get("session_type"),
-                 "rows": [{**row, "scheme": cap_scheme_sets(row["scheme"]), "block_type": b.get("type")}
+                 "rows": [{**row, "block_type": b.get("type")}
                           for b in sorted(sdef.get("blocks", []), key=lambda b: b.get("order", 0))
                           for row in b.get("rows", [])]}
         for seance, sdef in full_program.items() if sdef.get("session_id")

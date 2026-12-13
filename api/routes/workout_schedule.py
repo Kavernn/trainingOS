@@ -61,10 +61,8 @@ def api_seance_data():
                     logged_today_names.add(n)
     except Exception:
         pass
-
-    from utils import cap_scheme_sets
     flat_program = {
-        seance: {ex: cap_scheme_sets(s) for ex, s in get_strength_exercises(session_def).items()}
+        seance: dict(get_strength_exercises(session_def))
         for seance, session_def in full_program.items()
     }
 
@@ -80,9 +78,7 @@ def api_seance_data():
               and today_str == evening_name else "morning")
     use_day_plan = not session_name_override or today_str in (morning_name, evening_name)
     if use_day_plan and today_str and today_str in flat_program:
-        flat_program[today_str] = {
-            ex: cap_scheme_sets(s) for ex, s in _day_plan[source].items()
-        }
+        flat_program[today_str] = dict(_day_plan[source])
 
     today_exercises = list((flat_program.get(today_str) or {}).keys())
     # Union planifiés matin ∪ soir ∪ bonus ∪ loggés du jour. Sans quoi les
@@ -125,9 +121,8 @@ def api_seance_data():
     exercise_order  = {seance: list(exs.keys()) for seance, exs in flat_program.items()}
     exercise_supersets = _db.get_session_supersets(program_id_param or _db.get_active_program_id())
 
-    from weights import coaching_references, restore_coaching_schemes, overlay_coaching_weights
+    from weights import coaching_references, overlay_coaching_weights
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
-    restore_coaching_schemes(flat_program, full_program, refs, program_id_param or _db.get_active_program_id())
     from utils import prescriptions_by_session
     by_session = prescriptions_by_session(flat_program)
 
@@ -227,17 +222,13 @@ def api_seance_soir_data():
         _virtual_soir = True
 
     already_logged = _db.get_workout_session_second(today_date) is not None
-
-    from utils import cap_scheme_sets
     flat_program = {
-        seance: {ex: cap_scheme_sets(s) for ex, s in get_strength_exercises(session_def).items()}
+        seance: dict(get_strength_exercises(session_def))
         for seance, session_def in full_program.items()
     }
 
     # Applique le plan evening post-overrides sur today_soir (réel OU pseudo).
-    flat_program[today_soir] = {
-        ex: cap_scheme_sets(s) for ex, s in _day_plan["evening"].items()
-    }
+    flat_program[today_soir] = dict(_day_plan["evening"])
 
     inv = inventory if isinstance(inventory, dict) else {}
     from inventory import attach_load_metadata
@@ -271,11 +262,8 @@ def api_seance_soir_data():
         pass
 
     # Prescriptions : scope au plan du SOIR uniquement (exos affichés côté iOS).
-    # Divergence assumée avec le matin (L103-115) qui itère tout flat_program —
-    # le matin garde son comportement historique, le soir n'a pas besoin de ce sur-calcul.
-    from weights import coaching_references, restore_coaching_schemes, overlay_coaching_weights
+    from weights import coaching_references, overlay_coaching_weights
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
-    restore_coaching_schemes(flat_program, full_program, refs, _db.get_active_program_id())
     today_soir_plan = flat_program.get(today_soir) or {}
     from utils import prescriptions_by_session
     by_session = prescriptions_by_session({today_soir: today_soir_plan} if today_soir else {})
@@ -352,7 +340,7 @@ def api_seance_bonus_data():
     from weights import load_weights
     from inventory import load_inventory
     from blocks import get_strength_exercises, get_strength_exercise_ids, get_strength_exercise_meta
-    from utils import get_current_week, cap_scheme_sets
+    from utils import get_current_week
 
     weights      = load_weights()
     full_program = load_program()
@@ -371,10 +359,10 @@ def api_seance_bonus_data():
     already_logged = bool((_bonus_session or {}).get("completed"))
 
     flat_program = {
-        seance: {ex: cap_scheme_sets(s) for ex, s in get_strength_exercises(session_def).items()}
+        seance: dict(get_strength_exercises(session_def))
         for seance, session_def in full_program.items()
     }
-    flat_program[today_bonus] = {ex: cap_scheme_sets(s) for ex, s in _bonus_plan.items()}
+    flat_program[today_bonus] = dict(_bonus_plan)
 
     inv = inventory if isinstance(inventory, dict) else {}
     from inventory import attach_load_metadata

@@ -147,17 +147,6 @@ def coaching_references(names):
     return {r["name"]:r for r in rows}
 
 
-def restore_coaching_schemes(flat_program, full_program, references, program_id):
-    """Keep dated overrides and other programmes intact; uncap only approved schemes."""
-    from blocks import get_strength_exercises
-    from utils import cap_scheme_sets
-    for session, definition in full_program.items():
-        for name, scheme in get_strength_exercises(definition).items():
-            approved = references.get(name, {}).get("progression_schemes", {}).get(f"{program_id}/{session}")
-            if approved == scheme and flat_program.get(session, {}).get(name) == cap_scheme_sets(scheme):
-                flat_program[session][name] = scheme
-
-
 def overlay_coaching_weights(weights, suggestions, references):
     """Run after automatic suggestions: an accepted reference owns the prefill."""
     for name, ref in references.items():

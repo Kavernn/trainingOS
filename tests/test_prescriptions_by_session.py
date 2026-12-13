@@ -63,3 +63,9 @@ class TestSeanceDataPrescriptionsBySession(BaseRouteTest):
                              {"sets": 3, "rep_min": 6, "rep_max": 10, "note": None}, fatigue)
             self.assertEqual(by["Push B"]["Machine Chest Supported Row"]["sets"], 2, fatigue)
             self.assertEqual(data["full_program"]["Pull A"]["Machine Chest Supported Row"], "3x6-10")
+
+    def test_four_sets_in_programme_are_not_capped_to_three(self):
+        self._program({"Lundi": {"Bench Press": "4x6-8"}})
+        data = self.json(self.get("/api/seance_data?date=2088-09-25"))
+        self.assertEqual(data["full_program"]["Lundi"]["Bench Press"], "4x6-8")
+        self.assertEqual(data["prescriptions_by_session"]["Lundi"]["Bench Press"]["sets"], 4)
