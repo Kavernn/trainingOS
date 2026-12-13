@@ -469,7 +469,8 @@ struct ThemeIdentity {
     /// Police des chiffres (appHero, appCardHero, appCardMetric) si elle diffère des titres (Lecteur : Share Tech Mono).
     /// nil = titleFont.
     var numberFont: ThemeFont? = nil
-    /// Cadres posés AUTOUR des cartes de premier niveau (themeCardHardShadow, glassCard compris), du bord vers l'extérieur (Lecteur : 3 pt #5A5F70 puis 1 pt #15161C).
+    /// Cadre des cartes de premier niveau (themeCardHardShadow, glassCard compris) : anneaux du bord vers l'INTÉRIEUR,
+    /// sans débordement (Lecteur : 1 pt #15161C, 3 pt #5A5F70, puis le bord 2 pt #15161C de l'écran).
     var cardOuterFrame: [(color: Color, width: CGFloat)] = []
     /// Ombre intérieure des cartes glassCard (Lecteur). nil = aucune.
     var cardInnerShadow: ThemeInnerShadow? = nil
@@ -1007,8 +1008,9 @@ private enum LC {
     static let spectrum = [Color(hex: "3DFF6E"), Color(hex: "FFC21A"), Color(hex: "FF4D3D")]
 }
 extension AppThemeColors {
-    // Bord 2 pt : style .outlined (trait centré doublé, rogné par la carte → 2 pt visibles).
-    static let lecteur: AppThemeColors = .spec(bg: Color(hex: "3A3D4B"), card: LC.lcd, border: LC.edge, borderWidth: 2, radius: 3,
+    // Cadre + bord dessinés vers l'intérieur par ThemeIdentity.cardOuterFrame ; bord de palette 1 pt #15161C (.outlined)
+    // = premier anneau du cadre, pour les composants qui lisent cardBorder*.
+    static let lecteur: AppThemeColors = .spec(bg: Color(hex: "3A3D4B"), card: LC.lcd, border: LC.edge, borderWidth: 1, radius: 3,
         text: LC.text, text2: LC.text2, accent: LC.accent, ink: LC.ink, warn: LC.warn, good: LC.text,
         track: Color(hex: "1F2A22"), segment: Color(hex: "121813"), icon: Color(hex: "1A2220"), separator: Color(hex: "2C3A30"),
         cardStyle: .outlined)
@@ -1033,7 +1035,7 @@ extension ThemeIdentity {
         photo: .spectrumBars(LC.spectrum, barWidth: 6, gap: 2),
         titleCase: .uppercase, titleTrackingEm: 0.04,
         numberFont: .custom(family: "ShareTechMono", weights: [400], fallback: .monospaced),
-        cardOuterFrame: [(Color(hex: "5A5F70"), 3), (LC.edge, 1)],
+        cardOuterFrame: [(LC.edge, 1), (Color(hex: "5A5F70"), 3), (LC.edge, 2)],
         cardInnerShadow: ThemeInnerShadow(color: Color.black.opacity(0.8), radius: 6, x: 0, y: 2),
         marqueeTitles: true, restSpectrum: LC.spectrum)
 }

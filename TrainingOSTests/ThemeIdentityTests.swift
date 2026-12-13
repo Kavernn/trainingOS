@@ -357,9 +357,11 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertFalse(id.button.blinkingPrefix)
         XCTAssertEqual(AppThemeOption.lecteur.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeOption.lecteur.colors.cardStyle, .outlined)
-        XCTAssertEqual(id.cardOuterFrame.map(\.width), [3, 1])
+        XCTAssertEqual(id.cardOuterFrame.map(\.width), [1, 3, 2])
         XCTAssertEqual(id.cardInnerShadow?.radius, 6); XCTAssertEqual(id.cardInnerShadow?.y, 2)
         for t in AppThemeOption.allCases where t != .lecteur {
+            AppTheme.shared.applyTheme(t)
+            XCTAssertEqual(Font.appCardMetricTitle, Font.appCardMetric, "\(t.rawValue) : titre d'exercice inchangé")
             let other = t.identity
             XCTAssertNil(other.button.bevel, t.rawValue); XCTAssertTrue(other.cardOuterFrame.isEmpty, t.rawValue)
             XCTAssertNil(other.cardInnerShadow, t.rawValue); XCTAssertFalse(other.marqueeTitles, t.rawValue)
@@ -370,6 +372,21 @@ final class ThemeIdentityTests: XCTestCase {
         AppTheme.shared.applyTheme(.lecteur)
         XCTAssertEqual(Font.appHero, Font.custom("ShareTechMono-Regular", fixedSize: 42))
         XCTAssertEqual(Font.appTitle, Font.custom("ChakraPetch-Bold", fixedSize: 22))
+        let metric = AppTheme.shared.heroNumberSize - 6
+        XCTAssertEqual(Font.appCardMetric, Font.custom("ShareTechMono-Regular", fixedSize: metric))
+        XCTAssertEqual(Font.appCardMetricTitle, Font.custom("ChakraPetch-Bold", fixedSize: metric), "titre d'exercice en cours")
+
+        // Cadre dessiné vers l'intérieur : la carte rendue garde sa taille ; bord 1 pt #15161C, puis 3 pt #5A5F70.
+        let card = ImageRenderer(content: Color.clear.frame(width: 80, height: 60).glassCard())
+        card.scale = 1
+        let cg = try XCTUnwrap(card.cgImage)
+        XCTAssertEqual([cg.width, cg.height], [80, 60], "aucun débordement")
+        let px = try XCTUnwrap(cg.dataProvider?.data as Data?)
+        func rgb(_ x: Int, _ y: Int) -> String {
+            let o = y * cg.bytesPerRow + x * cg.bitsPerPixel / 8
+            return px[o..<o + 3].map { String(format: "%02X", $0) }.joined()
+        }
+        XCTAssertEqual(rgb(40, 0), "15161C"); XCTAssertEqual(rgb(40, 2), "5A5F70"); XCTAssertEqual(rgb(0, 30), "15161C")
 
         // Biseau : l'appui inverse le reflet (rendus différents) ; sans biseau, rien.
         func render(_ view: some View) throws -> Data {

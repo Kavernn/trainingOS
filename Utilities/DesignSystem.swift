@@ -87,6 +87,12 @@ extension Font {
         AppTheme.shared.identity.titleFont?.font(size: size, weight: AppTheme.shared.displayWeight)
     }
 
+    /// Titre à la taille d'appCardMetric (exercice en cours) : police des titres, jamais celle des chiffres.
+    /// Identique à appCardMetric sans numberFont (9 thèmes) ; Lecteur : Chakra Petch au lieu de Share Tech Mono.
+    static var appCardMetricTitle: Font {
+        themeTitleFont(size: AppTheme.shared.heroNumberSize - 6) ?? .system(size: AppTheme.shared.heroNumberSize - 6, weight: AppTheme.shared.displayWeight, design: AppTheme.shared.heroFontDesign)
+    }
+
     /// Police des chiffres (appHero, appCardHero, appCardMetric) : ThemeIdentity.numberFont, sinon celle des titres.
     private static func themeNumberFont(size: CGFloat) -> Font? {
         guard let number = AppTheme.shared.identity.numberFont else { return themeTitleFont(size: size) }
@@ -250,8 +256,12 @@ struct GlassCard: ViewModifier {
                         RoundedRectangle(cornerRadius: resolvedRadius).fill(fill.linear)
                     } else if theme.identity.material == nil {
                         if let inner = theme.identity.cardInnerShadow {
-                            RoundedRectangle(cornerRadius: resolvedRadius)
+                            // Ombre intérieure sur l'écran, à l'intérieur du cadre (cardOuterFrame).
+                            let inset = theme.identity.cardOuterFrame.reduce(0) { $0 + $1.width }
+                            RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
+                            RoundedRectangle(cornerRadius: max(0, resolvedRadius - inset))
                                 .fill(Color.appCard.shadow(.inner(color: inner.color, radius: inner.radius, x: inner.x, y: inner.y)))
+                                .padding(inset)
                         } else {
                             RoundedRectangle(cornerRadius: resolvedRadius).fill(Color.appCard)
                         }
@@ -268,18 +278,19 @@ struct GlassCard: ViewModifier {
     }
 }
 
-/// Cadres autour d'une carte (ThemeIdentity.cardOuterFrame), du bord vers l'extérieur, hors du cadre de
-/// mise en page (débordent de la somme des largeurs). Vide = rien.
+/// Cadre d'une carte (ThemeIdentity.cardOuterFrame) : anneaux du bord vers l'intérieur, DANS le cadre de mise en
+/// page (aucun débordement sur la carte voisine). Vide = rien.
 struct ThemeOuterFrameView: View {
     let rings: [(color: Color, width: CGFloat)]
     let cornerRadius: CGFloat
 
     var body: some View {
-        // Du plus extérieur au plus intérieur : chaque anneau plein, recouvert par le suivant.
-        let offsets = rings.indices.map { i in rings[...i].reduce(0) { $0 + $1.width } }
+        let insets = rings.indices.map { i in rings[..<i].reduce(0) { $0 + $1.width } }
         ZStack {
-            ForEach(rings.indices.reversed(), id: \.self) { i in
-                RoundedRectangle(cornerRadius: cornerRadius + offsets[i]).fill(rings[i].color).padding(-offsets[i])
+            ForEach(rings.indices, id: \.self) { i in
+                RoundedRectangle(cornerRadius: max(0, cornerRadius - insets[i]))
+                    .strokeBorder(rings[i].color, lineWidth: rings[i].width)
+                    .padding(insets[i])
             }
         }
         .allowsHitTesting(false)
@@ -325,13 +336,11 @@ struct ThemeHardShadowShape: View {
 }
 
 extension View {
-    /// Ombre dure du thème (Arcade : 4 pt, 4 pt, lime) et cadre extérieur (Lecteur) — cartes de premier niveau seulement, jamais les éléments
+    /// Ombre dure du thème (Arcade : 4 pt, 4 pt, lime) et cadre intérieur (Lecteur) — cartes de premier niveau seulement, jamais les éléments
     /// imbriqués ni les barres. glassCard la pose ; les cartes de premier niveau sans glassCard l'appellent.
     func themeCardHardShadow(cornerRadius: CGFloat = .appCardRadius) -> some View {
-        background {
-            ThemeHardShadowShape(shadow: AppTheme.shared.identity.cardHardShadow, cornerRadius: cornerRadius)
-            ThemeOuterFrameView(rings: AppTheme.shared.identity.cardOuterFrame, cornerRadius: cornerRadius)   // Lecteur
-        }
+        background { ThemeHardShadowShape(shadow: AppTheme.shared.identity.cardHardShadow, cornerRadius: cornerRadius) }
+            .overlay { ThemeOuterFrameView(rings: AppTheme.shared.identity.cardOuterFrame, cornerRadius: cornerRadius) }   // Lecteur
     }
 
     func glassCard(color: Color = .white, intensity: Double = 0.06, cornerRadius: CGFloat? = nil) -> some View {

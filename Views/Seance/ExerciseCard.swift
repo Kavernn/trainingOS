@@ -2188,7 +2188,7 @@ struct ExerciseCard: View {
                     }
                     HStack(spacing: 8) {
                         let titleFont: Font = isCurrentHero
-                            ? .appCardMetric
+                            ? .appCardMetricTitle   // police des titres (Lecteur : pas la police des chiffres)
                             : (cardExpanded ? .appTitle : ((isUpcomingCompact || isCompletedCompact) ? .appBody : .appHeadline))
                         let titleWeight: Font.Weight = cardExpanded ? .heavy : (isCompletedCompact ? .semibold : .bold)
                         // Titre du thème (casse, interlettrage) quand la police est appCardMetric ou appTitle.
