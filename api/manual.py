@@ -8,7 +8,7 @@ Méthode : celle des corrélations V3, réutilisée telle quelle (correlations.e
 p, BH sur la famille des énoncés du Manuel, stabilité par moitiés, groupes et écart pratique).
 Séries : correlations.load_series (180 jours, nutrition estimée exclue à la source,
 db_stats.get_nutrition_daily_full), plus readiness, War Room, poids, force (e1RM canonique
-metric_semantics.best_e1rm_for_exposure, expositions en décharge exclues : is_deload_day).
+metric_semantics.best_e1rm_for_exposure).
 
 Classes :
   waiting     n < n_required (31, CONFIRM_MIN_N) ;
@@ -20,7 +20,8 @@ Seuil n ≥ 31 = CONFIRM_MIN_N de V3 (correlations.py:363) : sous 31, V3 ne conf
 une piste dès 20) ; le Manuel n'affiche une classe qu'à partir de ce seuil.
 Retrait : un épisode non reconfirmé (classe established / to_confirm) depuis 8 semaines est retiré
 (retired_reason rempli) ; il reste en base, et le calcul suivant rouvre un épisode.
-Exclusion : les jours couverts par un événement exclude_from_manual sortent de TOUTES les séries.
+Exclusion uniforme : les jours de décharge et ceux d'un événement exclude_from_manual sortent de
+TOUTES les séries (force, HRV, sommeil, nutrition…), un seul mécanisme (_excluded).
 """
 from __future__ import annotations
 
@@ -34,8 +35,8 @@ from zoneinfo import ZoneInfo
 import correlations as corr
 import db
 import db_core
-from analytics_adapter import fetch_raw_analytics_rows, is_deload_day
-from correlations import CONFIRM_MIN_N, Pair
+from analytics_adapter import fetch_raw_analytics_rows
+from correlations import CONFIRM_MIN_N, Q_MAX, Pair
 from metric_semantics import DateWindow, best_e1rm_for_exposure
 from utils import _today_mtl
 
@@ -76,13 +77,29 @@ def fmt(v: float, unit: str) -> str:
     return _fr(v, 1)
 
 
+_DIFF_DECIMALS = {"share": 0, "index": 1, "h": 1}
+
+
 def fmt_diff(v: float, unit: str) -> str:
+    """Écart signé ; « nul » quand il s'arrondit à zéro à l'affichage."""
+    dec = _DIFF_DECIMALS.get(unit, 0)
+    mag = abs(v) * 100 if unit == "share" else abs(v)
+    if round(mag, dec) == 0:
+        return "nul"
     sign = "+" if v >= 0 else "−"
     if unit == "share":
-        return f"{sign}{_fr(abs(v) * 100, 0)} points"
+        return f"{sign}{_fr(mag, 0)} points"
     if unit == "index":
-        return f"{sign}{_fr(abs(v), 0)} %"
-    return f"{sign}{fmt(abs(v), unit)}"
+        return f"{sign}{_fr(mag, 1)} %"
+    return f"{sign}{fmt(mag, unit)}"
+
+
+_SINGULAR = {"jours": "jour", "séances": "séance", "jours d'événement": "jour d'événement"}
+
+
+def count(n: int, label: str) -> str:
+    """« 0 jour », « 1 séance », « 21 jours » : singulier sous 2."""
+    return f"{n} {label if n >= 2 else _SINGULAR.get(label, label)}"
 
 
 # ── Catalogue ─────────────────────────────────────────────────────────────────
@@ -99,7 +116,8 @@ class Spec:
     y_unit: str
     x_unit: str
     n_label: str = "jours"
-    plural: bool = False      # « tes charges … sont »
+    plural: bool = False      # accord du verbe (« tes charges … sont », « tes jambes … progressent »)
+    subject: str | None = None  # énoncés de progression : « Ton haut du corps », jamais « effet »
     confounder: Callable[[dict, dict], str | None] | None = None
 
 
@@ -175,13 +193,13 @@ CATALOGUE: tuple[Spec, ...] = (
     Spec("progress_upper", "Progression du haut du corps", "entraînement",
          Pair("progress_upper", "day_index", "strength_upper", 0, None, 5.0, min_diff_pct=True),
          "Sur la seconde moitié de la période", "sur la première",
-         "tes charges du haut du corps (e1RM)", "index", "day", n_label="séances", plural=True,
-         confounder=_program_change_confounder),
+         "tes charges du haut du corps (e1RM)", "index", "day", n_label="séances",
+         subject="Ton haut du corps", confounder=_program_change_confounder),
     Spec("progress_lower", "Progression du bas du corps et du dos", "entraînement",
          Pair("progress_lower", "day_index", "strength_lower", 0, None, 5.0, min_diff_pct=True),
          "Sur la seconde moitié de la période", "sur la première",
          "tes charges du bas du corps et du dos (e1RM)", "index", "day", n_label="séances", plural=True,
-         confounder=_program_change_confounder),
+         subject="Tes jambes et ton dos", confounder=_program_change_confounder),
     Spec("weight_strength", "Poids de corps et force", "poids",
          Pair("weight_strength", "body_weight", "strength_all", 0, None, 5.0, min_diff_pct=True),
          "Quand tu pèses {t} ou plus", "quand tu pèses moins",
@@ -277,6 +295,11 @@ def detect_auto_events(today: str) -> list[dict]:
 
 # ── Séries ────────────────────────────────────────────────────────────────────
 
+def _excluded(e: dict) -> bool:
+    """Jour exclu de tout calcul du Manuel : décharge, ou événement coché « exclure »."""
+    return e.get("type") == "deload" or bool(e.get("exclude_from_manual"))
+
+
 def _event_days(events: list[dict], today: str, pred) -> set[str]:
     out, t = set(), date.fromisoformat(today)
     for e in events:
@@ -290,14 +313,15 @@ def _event_days(events: list[dict], today: str, pred) -> set[str]:
     return out
 
 
-def strength_series(rows: list[dict], periods: list[dict]) -> dict[str, dict[str, float]]:
+def strength_series(rows: list[dict]) -> dict[str, dict[str, float]]:
     """Indice de force du jour par région = moyenne, sur les expositions du jour, de
-    e1RM / médiane de l'exercice sur la fenêtre. e1RM canonique ; décharges exclues."""
+    e1RM / médiane de l'exercice sur la fenêtre. e1RM canonique. Les jours exclus (décharge
+    comprise) sont retirés ensuite, comme pour toutes les séries."""
     per_ex: dict[str, list[tuple[str, float, str]]] = {}
     for r in rows:
         ex = r.get("exercises") or {}
         day = str((r.get("workout_sessions") or {}).get("date") or "")[:10]
-        if not day or not ex.get("name") or is_deload_day(date.fromisoformat(day), periods):
+        if not day or not ex.get("name"):
             continue
         sets = r.get("sets_json")
         e1 = best_e1rm_for_exposure(tracking_type=ex.get("tracking_type"),
@@ -331,9 +355,8 @@ def build_series(today: str, events: list[dict]) -> tuple[dict, dict]:
                          for r in corr._strict_rows("war_room_battles", "date, status", cutoff)
                          if r.get("status") in ("victory", "lost")}
     s["train"] = {d: 1.0 if d in s.get("volume", {}) else 0.0 for d in dates}
-    periods = _deload_periods()
     raw = fetch_raw_analytics_rows(_client(), period=DateWindow(start=start, end=t))
-    s.update(strength_series(raw, periods))
+    s.update(strength_series(raw))
     weights = sorted((str(r["date"])[:10], float(r["weight"]))
                      for r in corr._strict_rows("body_weight_logs", "date, weight",
                                                 (start - timedelta(days=WEIGHT_CARRY_DAYS)).isoformat())
@@ -347,7 +370,7 @@ def build_series(today: str, events: list[dict]) -> tuple[dict, dict]:
     life = _event_days(events, today, lambda e: e.get("type") not in CONTEXT_EVENT_TYPES
                        and not e.get("exclude_from_manual"))
     s["life_event"] = {d: 1.0 if d in life else 0.0 for d in dates}
-    excluded = _event_days(events, today, lambda e: e.get("exclude_from_manual"))
+    excluded = _event_days(events, today, _excluded)
     s = {k: {d: v for d, v in vals.items() if d not in excluded} for k, vals in s.items()}
     ctx = {"_program_starts": sorted(str(e["start_date"])[:10] for e in events
                                      if e.get("type") == "program"),
@@ -382,14 +405,57 @@ def _threshold_text(spec: Spec, thr: float) -> str:
     return fmt(thr, spec.x_unit)
 
 
+def missed_criteria(row: dict, n_label: str) -> str:
+    """Critères « confirmée » de V3 réellement manqués par une piste (correlations.evaluate)."""
+    out = []
+    if row.get("q") is not None and row["q"] > Q_MAX:
+        out.append(f"elle ne passe pas la correction pour tests multiples (q {_fr(row['q'], 2)}, "
+                   f"au-dessus de {_fr(Q_MAX, 2)})")
+    if not row.get("stable"):
+        r1, r2 = row.get("rho_first_half"), row.get("rho_second_half")
+        halves = (f" (ρ {_fr(r1, 2)} puis {_fr(r2, 2)})" if r1 is not None and r2 is not None else "")
+        out.append(f"elle n'est pas stable sur les deux moitiés de la période{halves}")
+    if row["n"] < N_REQUIRED:
+        out.append(f"il faut {count(N_REQUIRED, n_label)} (n {row['n']})")
+    return "Pas encore établi : " + " et ".join(out) + "." if out else ""
+
+
+def _progress_texts(spec: Spec, cls: str, reason: str | None, row: dict, n: int,
+                    confounder: str | None) -> str:
+    """Énoncés de progression : progression ou stagnation, jamais « effet »."""
+    g = row["groups"]
+    pct = fmt_diff(g["diff_pct"], "index")
+    first = date.fromisoformat(row["points"][0][0])
+    last = date.fromisoformat(row["points"][-1][0])
+    months = max(1, round((last - first).days / 30.44))
+    hi, lo = fmt(g["high_mean"], "index"), fmt(g["low_mean"], "index")
+    pl = spec.plural
+    measured = f"Mesuré sur {count(n, spec.n_label)}"
+    if cls == "no_effect":
+        verb = "ne progressent pas" if pl else "ne progresse pas"
+        amount = "écart nul" if pct == "nul" else pct
+        return f"{spec.subject} {verb} depuis {months} mois ({amount}). {measured}."
+    down = g["diff_pct"] < 0
+    verb = ("régressent" if down else "progressent") if pl else ("régresse" if down else "progresse")
+    detail = f"{pct} sur {months} mois ({hi} sur la seconde moitié, contre {lo} sur la première)"
+    stats = f"{measured} (ρ {_fr(row['rho'], 2)}, q {_fr(row['q'], 2)})."
+    if cls == "established":
+        return f"{spec.subject} {verb} : {detail}. {stats}"
+    seem = ("semblent " if pl else "semble ") + ("régresser" if down else "progresser")
+    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label)
+    return f"{spec.subject} {seem} : {detail}. {why} À confirmer. {stats}"
+
+
 def write_texts(spec: Spec, cls: str, reason: str | None, row: dict | None, n: int,
                 confounder: str | None) -> str:
     if cls == "waiting":
-        return f"En attente de données : {n} {spec.n_label} sur {N_REQUIRED} nécessaires."
+        return f"En attente de données : {count(n, spec.n_label)} sur {N_REQUIRED} nécessaires."
+    if spec.subject:
+        return _progress_texts(spec, cls, reason, row, n, confounder)
     g = row["groups"]
     hi, lo = fmt(g["high_mean"], spec.y_unit), fmt(g["low_mean"], spec.y_unit)
     cond = spec.cond_high.format(t=_threshold_text(spec, g["threshold"]))
-    measured = f"Mesuré sur {n} {spec.n_label}"
+    measured = f"Mesuré sur {count(n, spec.n_label)}"
     if cls == "no_effect":
         diff = g["diff_pct"] if spec.pair.min_diff_pct else g["diff"]
         return (f"Pas d'effet mesurable. {cond}, {spec.y_label} : {hi} en moyenne, contre {lo} "
@@ -400,8 +466,7 @@ def write_texts(spec: Spec, cls: str, reason: str | None, row: dict | None, n: i
     stats = f"{measured} (ρ {_fr(row['rho'], 2)}, q {_fr(row['q'], 2)})."
     if cls == "established":
         return f"{constat} {stats}"
-    why = {"confounder": confounder,
-           "piste": f"La tendance (p {_fr(row['p'], 2)}) ne passe pas encore la correction pour tests multiples."}[reason]
+    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label)
     return f"{constat} {why} À confirmer. {stats}"
 
 
@@ -410,11 +475,11 @@ def _monday(today: str) -> str:
     return (t - timedelta(days=t.weekday())).isoformat()
 
 
-def _evidence(spec: Spec, row: dict | None, series: dict) -> dict:
-    pts = row["points"] if row else corr.paired(series, spec.pair)
+def _evidence(spec: Spec, row: dict) -> dict:
+    pts = row["points"]
     return {"x_unit": spec.x_unit, "y_unit": spec.y_unit, "y_label": spec.y_label,
             "cond_high": spec.cond_high, "cond_low": spec.cond_low,
-            "groups": row.get("groups") if row else None,
+            "groups": row.get("groups"),
             "points": [[d, round(x, 3), round(y, 3)] for d, x, y in pts[-200:]]}
 
 
@@ -441,18 +506,19 @@ def compute(today: str | None = None) -> dict:
             cls, reason = classify(row, n, confounder)
             active = db.get_active_statement(spec.key)
             history = [h for h in (active or {}).get("history_json") or [] if h.get("week") != week]
-            history.append({"week": week, "n": n, "rho": row["rho"] if row else None,
-                            "q": row.get("q") if row else None, "class": cls})
+            stat = row if cls != "waiting" else None      # en attente : seulement n / n_required
+            history.append({"week": week, "n": n, "rho": stat["rho"] if stat else None,
+                            "q": stat.get("q") if stat else None, "class": cls})
             last_confirmed = today if cls in ("established", "to_confirm") else (active or {}).get("last_confirmed")
-            g = (row or {}).get("groups")
+            g = (stat or {}).get("groups")
             effect = (g["diff_pct"] if spec.pair.min_diff_pct else g["diff"]) if g else None
             db.save_statement(spec.key, {
                 "title": spec.title, "body": write_texts(spec, cls, reason, row, n, confounder),
                 "domain": spec.domain, "class": cls, "method": method_text(spec),
                 "n": n, "n_required": N_REQUIRED, "effect": effect,
-                "rho": row["rho"] if row else None, "p": row["p"] if row else None,
-                "q": row.get("q") if row else None,
-                "evidence_json": _evidence(spec, row, series), "history_json": history,
+                "rho": stat["rho"] if stat else None, "p": stat["p"] if stat else None,
+                "q": stat.get("q") if stat else None,
+                "evidence_json": _evidence(spec, stat) if stat else {}, "history_json": history,
                 "last_confirmed": last_confirmed, "computed_at": now}, today)
             if last_confirmed and (date.fromisoformat(today) - date.fromisoformat(str(last_confirmed)[:10])).days > RETIRE_AFTER_DAYS:
                 db.retire_statement(spec.key, today,
@@ -481,14 +547,24 @@ def ensure_current(today: str | None = None) -> None:
 
 # ── Lecture (routes) ──────────────────────────────────────────────────────────
 
+_STATS = ("effect", "rho", "p", "q")
+
+
 def _public(s: dict) -> dict:
-    return {k: s.get(k) for k in ("key", "title", "body", "domain", "class", "n", "n_required",
-                                  "effect", "first_seen", "last_confirmed", "retired_at",
-                                  "retired_reason")}
+    out = {k: s.get(k) for k in ("key", "title", "body", "domain", "class", "n", "n_required",
+                                 "effect", "first_seen", "last_confirmed", "retired_at",
+                                 "retired_reason")}
+    if s.get("class") == "waiting":                   # en attente : n / n_required seulement
+        out.pop("effect")
+    return out
 
 
-def manual_payload(today: str | None = None) -> dict:
-    ensure_current(today)
+def manual_payload(today: str | None = None, refresh: bool = False) -> dict:
+    """refresh=True : recalcul immédiat (comme /api/insights/correlations?refresh=1)."""
+    if refresh:
+        compute(today)
+    else:
+        ensure_current(today)
     active = db.list_statements()
     retired = [s for s in db.list_statements(include_retired=True) if s.get("retired_at")]
     sections = []
@@ -510,10 +586,13 @@ def statement_detail(key: str, today: str | None = None) -> dict | None:
     pts = (current.get("evidence_json") or {}).get("points") or []
     today = today or _today_mtl()
     start = pts[0][0] if pts else str(current["first_seen"])[:10]
-    return {**_public(current), "class_title": CLASS_TITLES[current["class"]],
-            "method": current.get("method"), "rho": current.get("rho"), "p": current.get("p"),
-            "q": current.get("q"), "computed_at": current.get("computed_at"),
-            "evidence": current.get("evidence_json") or {},
-            "history": current.get("history_json") or [],
+    waiting = current["class"] == "waiting"
+    stats = {} if waiting else {k: current.get(k) for k in ("rho", "p", "q")}
+    history = [{k: v for k, v in h.items() if not (waiting and k in _STATS)}
+               for h in current.get("history_json") or []]
+    return {**_public(current), **stats, "class_title": CLASS_TITLES[current["class"]],
+            "method": current.get("method"), "computed_at": current.get("computed_at"),
+            "evidence": {} if waiting else (current.get("evidence_json") or {}),
+            "history": history,
             "episodes": [_public(e) for e in episodes],
             "events": db.list_life_events(start, today)}

@@ -84,13 +84,51 @@ def test_texts_for_each_class():
         "En attente de données : 12 jours sur 31 nécessaires."
 
 
-def test_progress_texts_use_percent_of_median():
-    spec = m._BY_KEY["progress_upper"]
-    row = _row("confirmed")
-    row["groups"].update(high_mean=1.12, low_mean=0.89)
-    txt = m.write_texts(spec, "established", None, row, 40, None)
-    assert txt.startswith("Sur la seconde moitié de la période, tes charges du haut du corps (e1RM) sont "
-                          "en moyenne de 112 % de ta médiane, contre 89 % de ta médiane sur la première.")
+def _prog_row(cls, diff_pct, hi, lo, q=0.0, stable=True):
+    row = _row(cls, n=94, rho=0.7, p=0.0, q=q, diff_pct=diff_pct)
+    row["points"] = [("2026-06-15", 0.0, 1.0), ("2026-12-12", 179.0, 1.0)]
+    row["groups"].update(high_mean=hi, low_mean=lo, diff_pct=diff_pct)
+    row["stable"] = stable
+    row["rho_first_half"], row["rho_second_half"] = 0.05, 0.62
+    return row
+
+
+def test_progress_texts_speak_of_progression_never_effect():
+    up = m._BY_KEY["progress_upper"]
+    low = m._BY_KEY["progress_lower"]
+    est = m.write_texts(up, "established", None, _prog_row("confirmed", 15.94, 1.11, 0.95), 94, None)
+    assert est.startswith("Ton haut du corps progresse : +15,9 % sur 6 mois "
+                          "(111 % de ta médiane sur la seconde moitié, contre 95 % de ta médiane sur la première).")
+    flat = m.write_texts(low, "no_effect", None, _prog_row(None, 2.897, 1.01, 0.98), 69, None)
+    assert flat == "Tes jambes et ton dos ne progressent pas depuis 6 mois (+2,9 %). Mesuré sur 69 séances."
+    zero = m.write_texts(low, "no_effect", None, _prog_row(None, 0.02, 1.0, 1.0), 69, None)
+    assert "(écart nul)" in zero
+    for txt in (est, flat, zero):
+        assert "effet" not in txt
+
+
+def test_piste_text_names_the_missed_criterion():
+    up = m._BY_KEY["progress_upper"]
+    unstable = m.write_texts(up, "to_confirm", "piste", _prog_row("piste", 15.94, 1.11, 0.95, q=0.0, stable=False), 94, None)
+    assert "pas stable sur les deux moitiés de la période (ρ 0,05 puis 0,62)" in unstable
+    assert "correction" not in unstable
+    spec = m._BY_KEY["hrv_j2_after_heavy"]
+    bh = _row("piste", q=0.2)
+    txt = m.write_texts(spec, "to_confirm", "piste", bh, 40, None)
+    assert "ne passe pas la correction pour tests multiples (q 0,20, au-dessus de 0,10)" in txt
+    assert "stable" not in txt
+
+
+def test_singular_counts_and_null_gap():
+    spec = m._BY_KEY["life_events_hrv"]
+    assert m.write_texts(spec, "waiting", None, None, 0, None) == \
+        "En attente de données : 0 jour d'événement sur 31 nécessaires."
+    assert m.write_texts(m._BY_KEY["weight_strength"], "waiting", None, None, 1, None).startswith(
+        "En attente de données : 1 séance sur")
+    wr = m._BY_KEY["sleep_war_room"]
+    row = _row(None, diff=-0.004)
+    row["groups"].update(high_mean=0.56, low_mean=0.564, threshold=6.8)
+    assert "(écart nul)" in m.write_texts(wr, "no_effect", None, row, 118, None)
 
 
 # ── Calcul complet (données synthétiques) ─────────────────────────────────────
@@ -190,6 +228,16 @@ def test_excluded_event_days_leave_every_series(client):
     assert series["hrv"].get(DATES[151]) is not None
 
 
+def test_deload_days_excluded_from_every_series_even_unticked(client):
+    events = [{"id": "d", "start_date": DATES[60], "end_date": DATES[66], "type": "deload",
+               "source": "auto", "auto_key": "deload:x", "exclude_from_manual": False}]
+    with _env(client, _base_series()):
+        series, ctx = m.build_series(TODAY, events)
+    assert ctx["excluded_days"] == 7
+    for name, values in series.items():
+        assert not set(DATES[60:67]) & set(values), name
+
+
 def test_excluded_days_change_the_statement_sample(client):
     with _env(client, _base_series()):
         m.compute(TODAY)
@@ -280,6 +328,32 @@ def test_route_manual_sections_and_detail(app_client):
     assert detail["evidence"]["points"] and detail["history"] and detail["episodes"]
     assert detail["method"].startswith("Corrélation de Spearman")
     assert http.get("/api/manual/inconnu").status_code == 404
+
+
+def test_waiting_statement_exposes_only_n(app_client):
+    http, client = app_client
+    data = http.get("/api/manual").get_json()
+    waiting = [i for sec in data["sections"] if sec["class"] == "waiting" for i in sec["items"]]
+    assert waiting
+    for item in waiting:
+        assert "effect" not in item and {"n", "n_required"} <= set(item)
+    d = http.get("/api/manual/life_events_hrv").get_json()
+    assert d["class"] == "waiting"
+    assert not {"effect", "rho", "p", "q"} & set(d) and d["evidence"] == {}
+    assert all(not {"rho", "q"} & set(h) for h in d["history"])
+    [row] = _active(client, "life_events_hrv")
+    assert (row["effect"], row["rho"], row["p"], row["q"]) == (None, None, None, None)
+
+
+def test_refresh_recomputes_even_if_current(app_client):
+    http, _ = app_client
+    http.get("/api/manual")
+    calls = []
+    with patch.object(m, "compute", lambda today=None: calls.append("compute")), \
+         patch.object(m, "ensure_current", lambda today=None: calls.append("ensure")):
+        http.get("/api/manual")
+        http.get("/api/manual?refresh=1")
+    assert calls == ["ensure", "compute"]
 
 
 def test_routes_life_events_crud(app_client):

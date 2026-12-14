@@ -16,9 +16,10 @@ def _unavailable(e: Exception, what: str):
 
 @manual_bp.route("/api/manual", methods=["GET"])
 def api_manual():
+    """?refresh=1 recalcule tout de suite (sinon : une fois par semaine, au premier appel après lundi)."""
     import manual
     try:
-        return jsonify(manual.manual_payload())
+        return jsonify(manual.manual_payload(refresh=request.args.get("refresh") == "1"))
     except Exception as e:
         return _unavailable(e, "manual")
 
