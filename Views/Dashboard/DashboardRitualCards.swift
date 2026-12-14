@@ -34,7 +34,7 @@ struct QuickWarRoomTriggerSheet: View {
                                 } label: {
                                     Text(ctx.label)
                                         .font(.appCaption.weight(selectedContext == ctx ? .bold : .regular))
-                                        .foregroundColor(selectedContext == ctx ? .black : Color.appOnSurface)
+                                        .foregroundColor(selectedContext == ctx ? Color.onDanger : Color.appOnSurface)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 9)
                                         .background(selectedContext == ctx ? Color.appDanger : Color.appSurfaceInset)
@@ -55,7 +55,7 @@ struct QuickWarRoomTriggerSheet: View {
                             Spacer()
                             Text("\(Int(intensity))/10")
                                 .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundColor(intensity >= 7 ? Color.appDanger : .white)
+                                .foregroundColor(intensity >= 7 ? Color.appDanger : Color.appTextPrimary)
                         }
                         Slider(value: $intensity, in: 1...10, step: 1)
                             .tint(Color.appDanger)
@@ -132,7 +132,7 @@ struct QuickWarRoomTriggerSheet: View {
                     } label: {
                         HStack(spacing: 8) {
                             if isSaving {
-                                ProgressView().tint(.onAccent)
+                                ProgressView().tint(.onDanger)
                             } else if saved {
                                 Image(systemName: "checkmark")
                             } else {
@@ -141,7 +141,7 @@ struct QuickWarRoomTriggerSheet: View {
                                     .font(.appBody.weight(.bold))
                             }
                         }
-                        .foregroundColor(.white)
+                        .foregroundColor(.onDanger)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
                         .background(Color.appDanger)

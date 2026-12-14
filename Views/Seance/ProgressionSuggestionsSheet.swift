@@ -226,24 +226,8 @@ private struct SuggestionRow: View {
                             ProgressView().tint(.statusCyan)
                                 .padding(.horizontal, 14)
                         } else {
-                            Button(action: onApply) {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "checkmark")
-                                        .font(.appCaption.weight(.bold))
-                                    if let sug = suggestion.suggestedWeight {
-                                        Text("Appliquer · \(UnitSettings.shared.format(sug))")
-                                            .font(.appLabel.weight(.semibold))
-                                    } else {
-                                        Text("Appliquer")
-                                            .font(.appLabel.weight(.semibold))
-                                    }
-                                }
-                                .foregroundColor(.black)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
-                                .background(typeColor)
-                                .cornerRadius(10)
-                            }
+                            PrimaryButton(title: suggestion.suggestedWeight.map { "Appliquer · \(UnitSettings.shared.format($0))" } ?? "Appliquer",
+                                          icon: "checkmark", size: .small, action: onApply)
                         }
                     }
                 }

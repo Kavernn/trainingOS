@@ -148,10 +148,10 @@ struct WeeklyReportView: View {
                     ShareLink(item: shareText) {
                         Label("Partager ce rapport", systemImage: "square.and.arrow.up")
                             .font(.appLabel.weight(.semibold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.onAccent)   // ShareLink : apparence PrimaryButton (accent + onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
-                            .background(Color.statusPurple.opacity(0.7))
+                            .background(Color.forge)
                             .cornerRadius(.appCardRadius)
                     }
                 }

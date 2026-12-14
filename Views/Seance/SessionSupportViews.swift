@@ -547,11 +547,7 @@ struct SpecialSeanceView: View {
                     }
                     .padding(16).background(Color.appCard).cornerRadius(14).padding(.horizontal, 16)
 
-                    Button(action: logSession) {
-                        Text("Enregistrer \(sessionType)")
-                            .font(.appBody).fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 14)
-                            .background(color).foregroundColor(.white).cornerRadius(14)
-                    }
+                    PrimaryButton(title: "Enregistrer \(sessionType)", action: logSession)
                     .padding(.horizontal, 16).padding(.bottom, 24)
                 }
             }

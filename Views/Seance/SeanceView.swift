@@ -419,16 +419,8 @@ struct PostSessionEditSheet: View {
                                 .padding(.horizontal, 16)
                         }
 
-                        Button(action: save) {
-                            HStack {
-                                if isSaving { ProgressView().tint(.onAccent).scaleEffect(0.8) }
-                                Text(isSaving ? "Enregistrement…" : (saveError != nil ? "Réessayer" : "Sauvegarder les modifications"))
-                                    .font(.appBody.weight(.bold))
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 14)
-                            .background(Color.statusBlue).foregroundColor(.white).cornerRadius(14)
-                        }
-                        .disabled(isSaving)
+                        PrimaryButton(title: saveError != nil ? "Réessayer" : "Sauvegarder les modifications",
+                                      isLoading: isSaving, action: save)
                         .padding(.horizontal, 16).padding(.bottom, 24)
                     }
                     .padding(.top, 12)

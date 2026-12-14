@@ -96,6 +96,7 @@ final class ThemeContrastTests: XCTestCase {
             check("encre / accent", c.onAccent, [rgba(c.accent, t)])
             check("encre / contrôle choisi", c.selectedControlForeground, [rgba(c.selectedControlBackground, t)])
             check("onSuccess / succès", .onSuccess, [rgba(c.success, t)])
+            check("onDanger / danger", c.onDanger, [rgba(c.danger, t)])
             if let tags = id.tags {
                 check("tagF", tags.forceInk, [rgba(tags.forceBackground, t)])
                 check("tagH", tags.hypertrophyInk, [rgba(tags.hypertrophyBackground, t)])

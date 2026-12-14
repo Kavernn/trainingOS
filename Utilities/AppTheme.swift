@@ -512,6 +512,8 @@ struct AppThemeColors {
     let accentLight:     Color
     let accentMuted:     Color
     let onAccent:        Color
+    /// Texte sur fond plein danger (≥ 4,5:1, ThemeContrastTests) : le fond du thème dans les 10 thèmes.
+    let onDanger:        Color
     let selectedControlBackground: Color
     let selectedControlForeground: Color
     let background:      Color
@@ -634,6 +636,7 @@ final class AppTheme {
     var onSurface:       Color { colors.onSurface }
     var textSecondary:   Color { colors.textSecondary }
     var textMuted:       Color { colors.textMuted }
+    var onDanger:        Color { colors.onDanger }
     var textDisabled:    Color { colors.textDisabled }
     var separator:       Color { colors.separator }
     var separatorSubtle: Color { colors.separatorSubtle }
@@ -684,7 +687,7 @@ extension AppThemeColors {
                      shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
                      heroSize: CGFloat = 36, cardStyle: CardStyle? = nil, chart: [Color]? = nil) -> AppThemeColors {
         AppThemeColors(
-            accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink,
+            accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink, onDanger: bg,
             selectedControlBackground: accent, selectedControlForeground: ink,
             background: bg, surfaceCard: card, surfaceElevated: segment, surfaceInset: track,
             textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2, textDisabled: text2,

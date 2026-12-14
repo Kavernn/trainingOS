@@ -84,17 +84,8 @@ struct AddCardioSheet: View {
                         }
                         .padding(14).background(Color.appCard).cornerRadius(14)
 
-                        Button(action: submit) {
-                            HStack {
-                                if isLogging { ProgressView().tint(.onAccent) }
-                                else { Image(systemName: "checkmark.circle.fill") }
-                                Text("Enregistrer Cardio").font(.appBody.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity).padding(.vertical, 14)
-                            .background(durationMin.isEmpty ? Color.gray.opacity(0.3) : Color.statusBlue)
-                            .foregroundColor(.white).cornerRadius(14)
-                        }
-                        .disabled(isLogging || durationMin.isEmpty)
+                        PrimaryButton(title: "Enregistrer Cardio", icon: "checkmark.circle.fill",
+                                      isLoading: isLogging, isDisabled: durationMin.isEmpty, action: submit)
                         .padding(.bottom, 24)
                     }
                     .padding(.horizontal, 16).padding(.top, 16)

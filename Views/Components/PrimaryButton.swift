@@ -17,7 +17,7 @@ struct PrimaryButton: View {
     enum Style {
         case filled      // Color.forge background, texte blanc
         case outlined    // border Color.forge, texte Color.forge
-        case destructive // fond rouge, texte blanc
+        case destructive // fond danger, texte onDanger
         case ghost       // texte seul, Color.forge
     }
 
@@ -40,11 +40,11 @@ struct PrimaryButton: View {
                 .foregroundColor(foregroundColor)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .overlay(borderOverlay)
-                .modifier(FilledEffects(style: style, button: themeButton, cornerRadius: cornerRadius))
+                .modifier(FilledEffects(style: isDisabled ? .outlined : style, button: themeButton, cornerRadius: cornerRadius))
         }
         .buttonStyle(SpringButtonStyle(scale: isDisabled || isLoading ? 1.0 : 0.97,
-                                       bevel: style == .filled ? themeButton.bevel : nil, bevelRadius: cornerRadius))
-        .opacity(isDisabled ? 0.45 : 1.0)
+                                       bevel: style == .filled && !isDisabled ? themeButton.bevel : nil, bevelRadius: cornerRadius))
+        // Désactivé : contour text2, fond transparent, texte text2 — distingué par la forme, jamais par une opacité.
         .disabled(isDisabled || isLoading)
         .frame(minWidth: size == .small ? 44 : nil, minHeight: 44)
         .fixedSize(horizontal: false, vertical: true)
@@ -102,6 +102,9 @@ struct PrimaryButton: View {
 
     @ViewBuilder
     private var backgroundFill: some View {
+        if isDisabled {
+            Color.clear
+        } else {
         switch style {
         case .filled:
             switch themeButton.fill {
@@ -117,11 +120,15 @@ struct PrimaryButton: View {
         case .outlined, .ghost:
             Color.clear
         }
+        }
     }
 
     @ViewBuilder
     private var borderOverlay: some View {
-        if style == .outlined {
+        if isDisabled {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Color.appTextDisabled, lineWidth: 1.5)
+        } else if style == .outlined {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .stroke(Color.forge, lineWidth: 1.5)
         } else if style == .filled, let border = themeButton.border {
@@ -131,9 +138,10 @@ struct PrimaryButton: View {
     }
 
     private var foregroundColor: Color {
+        if isDisabled { return .appTextDisabled }
         switch style {
         case .filled:      return themeButton.ink ?? AppTheme.shared.onAccent
-        case .destructive: return .white
+        case .destructive: return .onDanger
         case .outlined, .ghost: return Color.forge
         }
     }

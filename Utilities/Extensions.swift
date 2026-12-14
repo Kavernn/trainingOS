@@ -140,6 +140,7 @@ extension Color {
     static var appTextMuted:       Color { AppTheme.shared.textMuted }
     static var appTextDisabled:    Color { AppTheme.shared.textDisabled }
     static var onAccent:           Color { AppTheme.shared.onAccent }
+    static var onDanger:           Color { AppTheme.shared.onDanger }
     static var selectedControlBackground: Color { AppTheme.shared.selectedControlBackground }
     static var selectedControlForeground: Color { AppTheme.shared.selectedControlForeground }
     static var appSeparator:       Color { AppTheme.shared.separator }
