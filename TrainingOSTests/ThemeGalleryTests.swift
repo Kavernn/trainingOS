@@ -67,6 +67,10 @@ final class ThemeGalleryTests: XCTestCase {
         // soit le jour réel du lancement ; animations coupées par transaction (fond animé à sa phase finale).
         DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
         defer { DisplayClock.fixed = nil }
+        let moodKey = HeroMoodPreference.storageKey
+        let savedMood = UserDefaults.standard.string(forKey: moodKey)
+        UserDefaults.standard.set(HeroMood.mountainDiscipline.rawValue, forKey: moodKey)
+        defer { UserDefaults.standard.set(savedMood, forKey: moodKey) }
 
         var written = 0
         for theme in AppThemeOption.allCases {
@@ -77,6 +81,9 @@ final class ThemeGalleryTests: XCTestCase {
                 ("3-catalogue", AnyView(CatalogueView())),
                 // Photo d'ambiance du hero traitée par le thème (la fixture Dashboard n'a pas de photo).
                 ("4-photo", AnyView(Self.heroPhoto(theme))),
+                // Carte hero réelle avec photo : texte sur zone unie, statut HRV long (retour à la ligne).
+                ("5-hero", AnyView(Self.heroCard())),
+                ("6-parametres", AnyView(NavigationStack { SettingsView() })),
             ]
             for (name, view) in screens {
                 let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
@@ -101,7 +108,7 @@ final class ThemeGalleryTests: XCTestCase {
                 written += 1
             }
         }
-        XCTAssertEqual(written, AppThemeOption.allCases.count * 4)
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 6)
         XCTAssertEqual(ThemeGalleryNetwork.nonGET, [], "aucune écriture attendue")
         // Preuve que les fixtures ont bien servi Santé et Catalogue (sinon : écrans d'erreur).
         XCTAssertTrue(ThemeGalleryNetwork.served.isSuperset(of: ["/api/health/today", "/api/catalogue"]),
@@ -117,6 +124,21 @@ final class ThemeGalleryTests: XCTestCase {
             .clipped()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBg)
+    }
+
+    /// DashboardHeroState avec photo (préférence posée par le test), valeurs du serveur figées.
+    private static func heroCard() -> some View {
+        func decode<T: Decodable>(_ json: String) -> T { try! JSONDecoder().decode(T.self, from: Data(json.utf8)) }
+        let recovery: HealthTodayRecovery = decode(#"{"score":82,"verdict":"go","verdict_label":"Prêt","weighs":[],"holds":[]}"#)
+        let hrv: HealthNormalItem = decode(#"{"key":"hrv","name":"HRV","unit":"ms","value_text":"58 ms","status_text":"Au-dessus de ta normale"}"#)
+        let sleep: HealthNormalItem = decode(#"{"key":"sleep_hours","name":"Sommeil","unit":"h","value_text":"7 h 40","status_text":"Dans ta normale"}"#)
+        return ScrollView {
+            DashboardHeroState(recovery: recovery, hrv: hrv, sleep: sleep,
+                               message: "Bonne récupération : séance prévue maintenue.",
+                               offlineLabel: nil, weeklyStreak: 6, userName: "Vince")
+                .padding(16)
+        }
+        .background(Color.appBg)
     }
 
     private nonisolated static func dashboardReply(_ request: URLRequest) -> (Data, URLResponse) {
