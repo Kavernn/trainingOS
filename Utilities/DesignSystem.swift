@@ -421,7 +421,9 @@ private struct MarqueeTrack<Content: View>: View {
             }
             .offset(x: CGFloat(x))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // minWidth 0 : sans lui, le cadre prend la largeur du titre entier (fixedSize ×2) et pousse toute la page
+        // Séance hors de l'écran (contenu décalé à gauche, titres coupés).
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
     }
 }
