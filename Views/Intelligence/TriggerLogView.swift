@@ -20,17 +20,29 @@ struct TriggerHistoryView: View {
                     .padding(16)
             }
 
-            if vm.triggers.isEmpty {
+            if vm.triggers.isEmpty && !(vm.patterns?.enoughData ?? false) {
                 Spacer()
                 Text("Aucun journal")
                     .font(.system(size: 14))
                     .foregroundStyle(Color.appTextSecondary)
                 Spacer()
             } else {
-                List(vm.triggers) { t in
-                    TriggerRow(trigger: t)
-                        .listRowBackground(Color.appCard)
-                        .listRowSeparatorTint(Color.appSeparator)
+                List {
+                    if let p = vm.patterns, p.enoughData, !p.insights.isEmpty {
+                        Section {
+                            ForEach(p.insights) { PatternInsightRow(insight: $0) }
+                                .listRowBackground(Color.appCard)
+                                .listRowSeparatorTint(Color.appSeparator)
+                        } header: {
+                            Text("Régularités · \(p.totalTriggers) entrées").font(.appCaption.weight(.bold))
+                                .foregroundStyle(Color.appTextSecondary)
+                        }
+                    }
+                    ForEach(vm.triggers) { t in
+                        TriggerRow(trigger: t)
+                            .listRowBackground(Color.appCard)
+                            .listRowSeparatorTint(Color.appSeparator)
+                    }
                 }
                 .listStyle(.plain)
                 .background(Color.appBg)

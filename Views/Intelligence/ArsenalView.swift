@@ -206,3 +206,167 @@ struct AddArsenalView: View {
         }
     }
 }
+
+// MARK: - Coup de main (maquette War Room : « Respire. Choisis une arme. »)
+
+/// Déployer une arme programme « Tu as tenu ? » à +10 min (NotificationService.WarRoomHold) ;
+/// la réponse (ici ou depuis la notification) note la tentation liée à l'arme, déclencheur facultatif.
+struct CoupDeMainView: View {
+    @ObservedObject var vm: WarRoomViewModel
+    var loads = true
+    @State private var deployingId: String?
+    @State private var trigger: TriggerContext?
+    @State private var answering = false
+
+    static let triggers: [TriggerContext] = [.boredom, .celebration, .stress, .exhaustion, .custom]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: .appCardSpacing + 4) {
+                Text("Respire. Choisis une arme.")
+                    .font(.appTitle)
+                    .foregroundStyle(Color.appTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if vm.arsenal.isEmpty {
+                    Text("Arsenal vide : ajoute tes armes dans l’onglet Arsenal.")
+                        .font(.appBody)
+                        .foregroundStyle(Color.appTextSecondary)
+                } else {
+                    ForEach(vm.arsenal) { item in weaponButton(item) }
+                }
+
+                if let pending = vm.holdPending { holdCard(pending) }
+
+                Text("Une notification te pose la question 10 minutes après le déploiement : la tentation est notée sans que tu aies à y penser.")
+                    .font(.appCaption)
+                    .foregroundStyle(Color.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.appPagePadding)
+        }
+        .background(Color.appBg)
+        .themeNavigationTitle("Coup de main")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if loads { await vm.loadArsenal() } }
+    }
+
+    private func weaponButton(_ item: WarRoomArsenalItem) -> some View {
+        let selected = vm.holdPending?.weaponLabel == item.label
+        return Button {
+            Task {
+                deployingId = item.id
+                await vm.deployWeapon(item)
+                deployingId = nil
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.label)
+                    .font(.appHeadline)
+                    .foregroundStyle(Color.appTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(item.subtitle ?? item.category.label)
+                    .font(.appCaption)
+                    .foregroundStyle(selected ? Color.accentOnSurface : Color.appTextSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(16)
+            .background(Color.appCard, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(selected ? Color.forge : Color.appSeparator, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(deployingId != nil)
+        .accessibilityHint("Déploie l’arme ; on te demandera dans 10 minutes si tu as tenu")
+    }
+
+    private func holdCard(_ pending: NotificationService.WarRoomHold.Pending) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("ARME DÉPLOYÉE · \(pending.weaponLabel.uppercased())")
+                .font(.appLabel.weight(.bold))
+                .tracking(1.2)
+                .foregroundStyle(Color.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Tu as tenu ?")
+                .font(.appHeadline)
+                .foregroundStyle(Color.appTextPrimary)
+            HStack(spacing: 10) {
+                PrimaryButton(title: "J’ai tenu", size: .medium, isLoading: answering) { answer(held: true) }
+                PrimaryButton(title: "J’ai cédé", style: .outlined, size: .medium, isDisabled: answering) { answer(held: false) }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Qu’est-ce qui l’a déclenché ? (facultatif)")
+                    .font(.appCaption)
+                    .foregroundStyle(Color.appTextSecondary)
+                WarRoomChipFlow(items: Self.triggers, selected: $trigger)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+
+    private func answer(held: Bool) {
+        Task {
+            answering = true
+            await vm.answerHold(held: held, context: trigger)
+            trigger = nil
+            answering = false
+        }
+    }
+}
+
+/// Puces de déclencheur, retour à la ligne (jamais de débordement horizontal).
+struct WarRoomChipFlow: View {
+    let items: [TriggerContext]
+    @Binding var selected: TriggerContext?
+
+    var body: some View {
+        WarRoomFlowLayout(spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                let on = selected == item
+                Button { selected = on ? nil : item } label: {
+                    Text(item.label)
+                        .font(.appLabel)
+                        .foregroundStyle(on ? Color.onAccent : Color.appTextPrimary)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(on ? Color.forge : Color.appCard))
+                        .overlay(Capsule().strokeBorder(on ? Color.forge : Color.appSeparator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Disposition en lignes (Layout natif) : les éléments passent à la ligne suivante.
+struct WarRoomFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            x += size.width + spacing
+            maxX = max(maxX, x - spacing)
+            row = max(row, size.height)
+        }
+        return CGSize(width: min(maxX, width), height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
+    }
+}

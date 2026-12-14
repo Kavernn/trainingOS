@@ -62,6 +62,25 @@ extension APIService {
         return resp.summary
     }
 
+    /// QG War Room (calculs et textes serveur). force : après une mutation.
+    func getWarRoomHQ(force: Bool = false) async throws -> WarRoomHQ {
+        let url  = try buildURL(path: "/api/war_room")
+        let data = try await fetchWithCache(url: url, key: "war_room_hq", forceRefresh: force)
+        return try APIService.decoder.decode(WarRoomHQ.self, from: data)
+    }
+
+    /// Journée du QG (Victoire / Pas aujourd'hui) : renvoie le Moment de victoire du serveur (nil sinon).
+    /// Hors ligne : APIError.queuedOffline (rejouée par SyncManager, pas de moment).
+    func logWarRoomDay(status: BattleStatus) async throws -> WarRoomMoment? {
+        let body: [String: Any] = ["date": DateFormatter.isoDate.string(from: Date()), "status": status.rawValue]
+        let data = try await offlinePost(endpoint: "/api/war_room/battle", payload: body)
+        CacheInvalidation.warRoomBattleLogged.invalidate()
+        guard let data else { throw APIError.queuedOffline }
+        let resp = try APIService.decoder.decode(BattleUpsertResponse.self, from: data)
+        if resp.ok { await WarRoomProgressStore.shared.invalidate() }
+        return resp.moment
+    }
+
     // MARK: Triggers
 
     func getWarRoomTriggers(limit: Int = 90) async throws -> [WarRoomTrigger] {
@@ -147,9 +166,10 @@ extension APIService {
 
 // MARK: - Private response types
 
-private struct BattleUpsertResponse: Codable {
+private struct BattleUpsertResponse: Decodable {
     let ok: Bool
     let summary: WarRoomSummary
+    let moment: WarRoomMoment?
 }
 
 private struct TriggerLogResponse: Codable {

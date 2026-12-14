@@ -458,6 +458,80 @@ enum NotificationService {
         }
     }
 
+    // MARK: - War Room coup de main (« Tu as tenu ? » 10 min après le déploiement d'une arme)
+
+    enum WarRoomHold {
+        static let category      = "WAR_ROOM_HOLD"
+        static let heldAction    = "WAR_ROOM_HELD"
+        static let yieldedAction = "WAR_ROOM_YIELDED"
+        static let delay: TimeInterval = 600
+        static var defaults: UserDefaults = .standard
+        private static let pendingKey = "war_room_hold_pending"
+
+        /// Question en attente : une seule (un nouveau déploiement remplace la précédente).
+        struct Pending: Codable, Equatable {
+            let weaponLabel: String
+            let deployedAt: Date
+            let notificationId: String
+        }
+
+        static var pending: Pending? {
+            get { defaults.data(forKey: pendingKey).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) } }
+            set {
+                if let newValue, let data = try? JSONEncoder().encode(newValue) { defaults.set(data, forKey: pendingKey) }
+                else { defaults.removeObject(forKey: pendingKey) }
+            }
+        }
+
+        /// Catégorie à actions (J'ai tenu / J'ai cédé). Enregistrée au lancement (TrainingOSApp.init).
+        static func registerCategory() {
+            let held    = UNNotificationAction(identifier: heldAction, title: "J’ai tenu", options: [])
+            let yielded = UNNotificationAction(identifier: yieldedAction, title: "J’ai cédé", options: [])
+            UNUserNotificationCenter.current().setNotificationCategories([
+                UNNotificationCategory(identifier: category, actions: [held, yielded], intentIdentifiers: [])
+            ])
+        }
+
+        /// Déploiement d'une arme : question en attente + notification à +10 min.
+        @discardableResult
+        static func deployed(weaponLabel: String, now: Date = Date()) -> Pending {
+            let center = UNUserNotificationCenter.current()
+            if let old = pending { center.removePendingNotificationRequests(withIdentifiers: [old.notificationId]) }
+            let next = Pending(weaponLabel: weaponLabel, deployedAt: now,
+                               notificationId: "war_room.hold.\(UUID().uuidString)")
+            pending = next
+            guard !globalDisabled else { return next }
+            let content = UNMutableNotificationContent()
+            content.title = "Tu as tenu ?"
+            content.body  = "Arme déployée : \(weaponLabel)"
+            content.sound = .default
+            content.categoryIdentifier = category
+            content.userInfo = ["weapon_label": weaponLabel]
+            center.add(UNNotificationRequest(identifier: next.notificationId, content: content,
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
+            return next
+        }
+
+        /// Réponse (notification ou app) : tentation liée à l'arme, déclencheur facultatif (.custom sinon).
+        /// Hors ligne : mise en file (SyncManager) = réponse prise en compte.
+        static func answer(held: Bool, context: TriggerContext = .custom, weaponLabel: String,
+                           log: (TriggerContext, Bool, String) async throws -> Void = { context, yielded, label in
+                               _ = try await APIService.shared.logTrigger(context: context, intensity: 3,
+                                                                          yielded: yielded, heldWith: [label])
+                           }) async throws {
+            do {
+                try await log(context, !held, weaponLabel)
+            } catch APIError.queuedOffline {
+                // file hors ligne : rejouée plus tard, la question est close
+            }
+            if let p = pending, p.weaponLabel == weaponLabel {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [p.notificationId])
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [p.notificationId])
+                pending = nil
+            }
+        }
+    }
+
     // MARK: - Ritual Morning Reminder (B1 — adaptive, defaults to 07:00)
 
     static func scheduleRitualMorningReminder(hour: Int = 7, minute: Int = 0) {

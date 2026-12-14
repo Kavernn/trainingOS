@@ -46,6 +46,18 @@ private final class AppNotificationDelegate: NSObject, UNUserNotificationCenterD
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let id = response.notification.request.identifier
+        // Coup de main : « J'ai tenu / J'ai cédé » depuis la notification (app possiblement en arrière-plan).
+        let action = response.actionIdentifier
+        if response.notification.request.content.categoryIdentifier == NotificationService.WarRoomHold.category,
+           action == NotificationService.WarRoomHold.heldAction || action == NotificationService.WarRoomHold.yieldedAction {
+            let label = response.notification.request.content.userInfo["weapon_label"] as? String ?? ""
+            Task { @MainActor in
+                try? await NotificationService.WarRoomHold.answer(held: action == NotificationService.WarRoomHold.heldAction,
+                                                                  weaponLabel: label)
+                completionHandler()
+            }
+            return
+        }
         DispatchQueue.main.async {
             if id.hasPrefix("event.phoenix") || id.hasPrefix("event.dna")
                 || id.hasPrefix("event.season") || id.hasPrefix("event.capsule")
@@ -96,6 +108,12 @@ struct TrainingOSApp: App {
     @AppStorage("onboarding_completed") private var onboardingCompleted = false
 
     private static let swiftDataLog = Logger(subsystem: "TrainingOS", category: "SwiftData")
+
+    init() {
+        // Au lancement, y compris en arrière-plan sur une action de notification (« J'ai tenu »).
+        UNUserNotificationCenter.current().delegate = AppNotificationDelegate.shared
+        NotificationService.WarRoomHold.registerCategory()
+    }
 
     // Optional so the app never crashes if SwiftData is broken at the OS level.
     // Views using @Query will see empty results rather than crashing.

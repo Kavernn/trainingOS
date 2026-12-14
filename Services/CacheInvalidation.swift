@@ -142,9 +142,9 @@ enum CacheInvalidation {
         case .warRoomConfigUpdated:
             return ["war_room_config"]
         case .warRoomBattleLogged:
-            return ["war_room_summary", "war_room_battles", "war_room_today_status"]
+            return ["war_room_summary", "war_room_battles", "war_room_today_status", "war_room_hq"]
         case .warRoomTriggerLogged:
-            return ["war_room_triggers", "war_room_today_status"]
+            return ["war_room_triggers", "war_room_today_status", "war_room_patterns"]
         case .warRoomArsenalMutated:
             return ["war_room_arsenal"]
         case .oathUpdated:

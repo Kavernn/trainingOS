@@ -1,91 +1,32 @@
 import SwiftUI
 
-struct PatternReportView: View {
-    @ObservedObject var vm: WarRoomViewModel
+/// Régularités des tentations (GET /api/war_room/patterns), affichées dans l'historique des tentations
+/// seulement si le critère serveur est atteint (enough_data). L'onglet Patterns a été retiré.
+struct PatternInsightRow: View {
+    let insight: WarRoomInsight
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if vm.patterns == nil {
-                    ProgressView().tint(Color.forge).padding(.top, 60)
-                } else if let p = vm.patterns {
-                    if !p.enoughData {
-                        insufficientDataView(p.totalTriggers)
-                    } else {
-                        insightsList(p)
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .background(Color.appBg)
-        .task { await vm.loadPatterns() }
-    }
-
-    private func insufficientDataView(_ count: Int) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: "chart.xyaxis.line")
-                .font(.system(size: 36))
-                .foregroundStyle(Color.appTextSecondary)
-            Text("Données insuffisantes.")
-                .font(.appBody.weight(.semibold))
-            Text("Il faut au moins 3 entrées dans les 90 derniers jours.\n\(count) enregistrée(s) pour l'instant.")
-                .font(.appLabel)
-                .foregroundStyle(Color.appTextSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(40)
-    }
-
-    private func insightsList(_ p: WarRoomPatterns) -> some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text("PATTERNS — \(p.totalTriggers) entrées")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.appTextSecondary)
-                    .tracking(2)
-                Spacer()
-            }
-
-            ForEach(p.insights) { insight in
-                insightCard(insight)
-            }
-        }
-    }
-
-    private func insightCard(_ insight: WarRoomInsight) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: iconFor(insight.type))
-                    .foregroundStyle(Color.forge)
-                    .font(.system(size: 14))
-                Text(insight.title.uppercased())
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.forge)
-                    .tracking(2)
-            }
-
+        VStack(alignment: .leading, spacing: 6) {
+            Label(insight.title.uppercased(), systemImage: Self.icon(insight.type))
+                .font(.appCaption.weight(.bold))
+                .tracking(1.2)
+                .foregroundStyle(Color.accentOnSurface)
             Text(insight.body)
                 .font(.appBody.weight(.semibold))
-                .foregroundStyle(Color.primary)
-
+                .foregroundStyle(Color.appTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             if let detail = insight.detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.appCaption)
                     .foregroundStyle(Color.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color.appCard, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(Color.forge.opacity(0.12), lineWidth: 1)
-        )
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
-    private func iconFor(_ type: String) -> String {
+    static func icon(_ type: String) -> String {
         switch type {
         case "context_dominant":    return "chart.pie.fill"
         case "workout_correlation": return "figure.strengthtraining.traditional"
