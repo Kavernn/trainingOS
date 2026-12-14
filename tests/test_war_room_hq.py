@@ -315,5 +315,52 @@ class RouteTests(unittest.TestCase):
             self.assertIsNone(resp.get_json()["moment"])
 
 
+class CoupDeMainRouteTests(unittest.TestCase):
+    def setUp(self):
+        from flask import Flask
+        from routes.war_room import war_room_bp
+        self.addCleanup(patch.stopall)
+        patch("routes.war_room._today_mtl", return_value=TODAY.isoformat()).start()
+        app = Flask(__name__); app.register_blueprint(war_room_bp)
+        self.client = app.test_client()
+        self.db = MagicMock()
+        self.db.get_war_room_today_status.return_value = {"has_temptation": True}
+        self.db.insert_war_room_trigger.return_value = {"id": "new"}
+        patch.dict(sys.modules, {"db": self.db}).start()
+
+    def post(self, **kw):
+        return self.client.post("/api/war_room/trigger", json=kw)
+
+    def test_weapon_trigger_allowed_after_daily_one(self):
+        self.db.get_war_room_triggers.return_value = []
+        r = self.post(context="boredom", yielded=False, held_with=["Pouvoir aller au gym"])
+        self.assertEqual(r.get_json(), {"ok": True, "id": "new"})
+        payload = self.db.insert_war_room_trigger.call_args[0][0]
+        self.assertEqual((payload["context"], payload["yielded"], payload["held_with"]),
+                         ("boredom", False, ["Pouvoir aller au gym"]))
+        # Sans arme : la limite d'une tentation par jour reste en place.
+        self.assertEqual(self.post(context="stress").status_code, 409)
+
+    def test_replay_within_30_min_is_not_duplicated(self):
+        from datetime import datetime, timezone, timedelta
+        recent = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+        old = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
+        self.db.get_war_room_triggers.return_value = [
+            {"id": "t1", "date": TODAY.isoformat(), "logged_at": recent, "held_with": ["Gym"]}]
+        self.assertEqual(self.post(held_with=["Gym"], yielded=True).get_json()["id"], "t1")
+        self.db.insert_war_room_trigger.assert_not_called()
+        self.db.get_war_room_triggers.return_value = [
+            {"id": "t1", "date": TODAY.isoformat(), "logged_at": old, "held_with": ["Gym"]}]
+        self.assertEqual(self.post(held_with=["Gym"]).get_json()["id"], "new")
+
+    def test_arsenal_subtitle(self):
+        self.db.get_war_room_arsenal.return_value = [
+            {"id": "a", "label": "Gym", "category": "physical", "use_count": 0},
+            {"id": "b", "label": "X", "category": "environment", "use_count": 2}]
+        items = self.client.get("/api/war_room/arsenal").get_json()
+        self.assertEqual([i["subtitle"] for i in items],
+                         ["Environnement · déployée 2 fois", "Physique · déployée 0 fois"])
+
+
 if __name__ == "__main__":
     unittest.main()

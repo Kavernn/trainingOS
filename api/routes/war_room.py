@@ -204,12 +204,38 @@ def api_wr_triggers():
     return jsonify(db.get_war_room_triggers(limit=limit) or [])
 
 
+_WEAPON_DEDUP_MINUTES = 30
+
+
+def _recent_weapon_trigger(triggers: list[dict], trigger_date: str, held_with: list[str]) -> dict | None:
+    """Tentation du même jour, avec la même arme, notée il y a moins de 30 min → même réponse."""
+    from datetime import datetime, timezone, timedelta
+    now = datetime.now(timezone.utc)
+    for t in triggers:
+        if str(t.get("date"))[:10] != trigger_date or sorted(t.get("held_with") or []) != sorted(held_with):
+            continue
+        try:
+            logged = datetime.fromisoformat(str(t.get("logged_at")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if logged.tzinfo and now - logged < timedelta(minutes=_WEAPON_DEDUP_MINUTES):
+            return t
+    return None
+
+
 @war_room_bp.route("/api/war_room/trigger", methods=["POST"])
 def api_wr_trigger_log():
     import db
     data         = request.get_json(silent=True) or {}
     trigger_date = data.get("date") or _today_mtl()
-    today_status = db.get_war_room_today_status(trigger_date)
+    held_with    = [str(x) for x in (data.get("held_with") or []) if str(x).strip()]
+    # Coup de main (« Tu as tenu ? » lié à une arme) : plusieurs par jour possibles ; un rejeu
+    # (file hors ligne, double réponse notification + app) ne crée pas de doublon.
+    if held_with:
+        dup = _recent_weapon_trigger(db.get_war_room_triggers(limit=20) or [], trigger_date, held_with)
+        if dup:
+            return jsonify({"ok": True, "id": dup.get("id"), "duplicate": True})
+    today_status = {} if held_with else db.get_war_room_today_status(trigger_date)
     if today_status.get("has_temptation"):
         return jsonify({
             "error":     "already_logged",
@@ -232,7 +258,7 @@ def api_wr_trigger_log():
         "context_note": (data.get("context_note") or "").strip() or None,
         "intensity":    intensity,
         "yielded":      yielded,
-        "held_with":    data.get("held_with") or [],
+        "held_with":    held_with,
     }
     row = db.insert_war_room_trigger(payload)
     if not row:
@@ -246,7 +272,15 @@ def api_wr_trigger_log():
 def api_wr_arsenal():
     import db
     items = db.get_war_room_arsenal() or []
+    for it in items:
+        n = int(it.get("use_count") or 0)
+        it["subtitle"] = (f"{_CATEGORY_LABELS.get(it.get('category'), 'Autre')} · "
+                          f"déployée {n} fois")
     return jsonify(sorted(items, key=lambda x: (-x.get("use_count", 0), x.get("sort_order", 0))))
+
+
+_CATEGORY_LABELS = {"call": "Appel", "physical": "Physique", "breath": "Respiration",
+                    "mental": "Mental", "environment": "Environnement", "other": "Autre"}
 
 
 @war_room_bp.route("/api/war_room/arsenal", methods=["POST"])
