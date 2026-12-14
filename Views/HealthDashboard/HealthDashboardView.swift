@@ -407,7 +407,7 @@ private struct HealthSectionUnavailable: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .glassCard()
+        .glassCard(windowTitle: title)
         .accessibilityElement(children: .combine)
     }
 }
@@ -555,7 +555,7 @@ private struct HealthAdviceCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .glassCard()
+            .glassCard(windowTitle: "Conseils du jour")
         }
     }
 }
@@ -588,7 +588,7 @@ private struct HealthNormalsCard: View {
                 }
             }
             .padding(14)
-            .glassCard()
+            .glassCard(windowTitle: "Comparé à ta normale")
         }
     }
 }
@@ -701,7 +701,7 @@ private struct HealthEnergyCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .glassCard()
+            .glassCard(windowTitle: "Bilan énergétique")
         }
     }
 }

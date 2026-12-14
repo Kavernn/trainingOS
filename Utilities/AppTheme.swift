@@ -414,6 +414,23 @@ enum ThemeBackground {
     case animated(base: ThemeGradient, overlay: ThemeGradient, period: Double)
 }
 
+/// Barre de titre de fenêtre (ThemeCardChrome.windowTitleBar) : dégradé de gauche à droite, titre, 3 mini-boutons
+/// décoratifs (non interactifs, masqués au lecteur d'écran).
+struct ThemeWindowBar {
+    var colors: [Color]
+    var titleColor: Color
+    var titleFont: ThemeFont
+    var titleSize: CGFloat = 10
+    var buttonFill: Color
+    var buttonBorder: Color
+    var height: CGFloat = 20
+}
+enum ThemeCardChrome { case plain, windowTitleBar(ThemeWindowBar) }
+enum ThemeSessionDisplay { case standard, lcdPlayer }
+/// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
+enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
+enum ThemeHealthIndicatorsStyle { case standard, equalizer }
+
 struct ThemeIdentity {
     var status: ThemeStatusColors = .system
     var background: ThemeBackground = .solid
@@ -479,6 +496,14 @@ struct ThemeIdentity {
     /// Lecteur : mini-analyseur de spectre pendant la minuterie de repos (FloatingRestTimerCard), couleurs du bas
     /// vers le haut. nil = aucun.
     var restSpectrum: [Color]? = nil
+    /// Habillage des cartes glassCard (Lecteur : barre de titre de fenêtre). .plain = rien.
+    var cardChrome: ThemeCardChrome = .plain
+    /// Haut de la séance active en liste (Lecteur : afficheur LCD + transport). .standard = en-tête collant + puces.
+    var sessionDisplay: ThemeSessionDisplay = .standard
+    /// Liste des exercices de la séance (Lecteur : playlist numérotée, piste en cours surlignée).
+    var listStyle: ThemeListStyle = .standard
+    /// Santé › Comparé à ta normale (Lecteur : égaliseur, curseurs verticaux).
+    var healthIndicatorsStyle: ThemeHealthIndicatorsStyle = .standard
 
     static let standard = ThemeIdentity()
 
@@ -1015,6 +1040,9 @@ private enum LC {
     static let warn = Color(hex: "FF8F85")
     /// Spectre (photo, analyseur) : vert → jaune → rouge, du bas vers le haut ; décoratif, pas du texte.
     static let spectrum = [Color(hex: "3DFF6E"), Color(hex: "FFC21A"), Color(hex: "FF4D3D")]
+    /// Barre de titre des fenêtres (dégradé) ; barStart = surlignage de la piste en cours.
+    static let barStart = Color(hex: "1C2A6B")
+    static let barEnd = Color(hex: "5B6FB8")
 }
 extension AppThemeColors {
     // Cadre + bord dessinés vers l'intérieur par ThemeIdentity.cardOuterFrame ; bord de palette 1 pt #15161C (.outlined)
@@ -1046,5 +1074,12 @@ extension ThemeIdentity {
         numberFont: .custom(family: "ShareTechMono", weights: [400], fallback: .monospaced),
         cardOuterFrame: [(LC.edge, 1), (Color(hex: "5A5F70"), 3), (LC.edge, 2)],
         cardInnerShadow: ThemeInnerShadow(color: Color.black.opacity(0.8), radius: 6, x: 0, y: 2),
-        marqueeTitles: true, restSpectrum: LC.spectrum)
+        marqueeTitles: true, restSpectrum: LC.spectrum,
+        // contraste : blanc sur #1C2A6B 13,4:1, sur #5B6FB8 4,77:1 (ThemeContrastTests).
+        cardChrome: .windowTitleBar(ThemeWindowBar(colors: [LC.barStart, LC.barEnd], titleColor: .white,
+            titleFont: .custom(family: "Silkscreen", weights: [400, 700], fallback: .monospaced),
+            buttonFill: Color(hex: "9AA0B4"), buttonBorder: LC.edge)),
+        sessionDisplay: .lcdPlayer,
+        listStyle: .playlist(highlight: LC.barStart, highlightInk: .white),
+        healthIndicatorsStyle: .equalizer)
 }

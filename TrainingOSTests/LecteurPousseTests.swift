@@ -1,0 +1,111 @@
+import XCTest
+import SwiftUI
+@testable import TrainingOS
+
+/// Lecteur poussé (planche 10b) : capacités de thème lues par les vues ; seul Lecteur les active.
+@MainActor
+final class LecteurPousseTests: XCTestCase {
+
+    func testPushedCapabilitiesOnlyOnLecteur() {
+        for t in AppThemeOption.allCases {
+            let id = t.identity, on = t == .lecteur
+            if case .windowTitleBar = id.cardChrome { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
+            XCTAssertEqual(id.sessionDisplay == .lcdPlayer, on, t.rawValue)
+            if case .playlist = id.listStyle { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
+            XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
+        }
+    }
+
+    /// Barre de fenêtre : titre en Silkscreen embarqué, 3 mini-boutons masqués au lecteur d'écran.
+    func testWindowBarUsesEmbeddedPixelFont() throws {
+        guard case .windowTitleBar(let bar) = AppThemeOption.lecteur.identity.cardChrome else { return XCTFail("Lecteur sans barre") }
+        XCTAssertEqual(bar.titleFont.font(size: 10, weight: .regular), Font.custom("Silkscreen-Regular", fixedSize: 10))
+        XCTAssertEqual(bar.colors.count, 2)
+    }
+}
+
+/// Galerie Lecteur (Dashboard, Santé, Séance en liste, Séance repos en pause) à 320, 375 et 402 pt + débordement
+/// horizontal. Ne tourne que si THEME_GALLERY_DIR est défini. Fixtures et réseau : ceux de ThemeGalleryTests.
+@MainActor
+final class LecteurGalleryTests: XCTestCase {
+
+    func testLecteurGalleryHasNoHorizontalOverflow() async throws {
+        let dirPath = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"]
+        try XCTSkipIf(dirPath == nil, "THEME_GALLERY_DIR absent : galerie non demandée")
+        let dir = URL(fileURLWithPath: dirPath!)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        ThemeGalleryNetwork.nonGET = []
+        UnitTestURLProtocol.handler = ThemeGalleryNetwork.reply
+        defer { UnitTestURLProtocol.handler = nil }
+        DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
+        defer { DisplayClock.fixed = nil }
+
+        let suite = "LecteurGallery.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let api = APIService(dashboardDefaults: defaults)
+        let loaded = await api.fetchDashboard(now: { DateFormatter.isoDate.date(from: "2026-09-28")! },
+                                              transport: { ThemeGalleryTests.dashboardReply($0) })
+        XCTAssertTrue(loaded)
+
+        let today = DateFormatter.isoDate.string(from: ThemeGalleryNetwork.frozenNow)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with:
+            Fixtures.seanceDataJSON(today: "Pull B", todayDate: today, exerciseName: "T-Bar Row")) as? [String: Any])
+        json["full_program"] = ["Pull B": ["T-Bar Row": "3x6-10", "Deadhang": "3x8-12",
+                                           "Chest Supported Dumbbell Row (Incline Bench)": "3x10-12", "Face Pull": "3x12-15"]]
+        let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+
+        let oldTheme = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(oldTheme); RestTimerManager.shared.isVisible = false }
+        AppTheme.shared.applyTheme(.lecteur)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+
+        func seance() -> AnyView {
+            let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
+            owner.seanceData = data
+            owner.startSession()
+            owner.logResults["T-Bar Row"] = ExerciseLogResult(name: "T-Bar Row", weight: 85, reps: "10,10,10")
+            owner.currentPlanningLoader = { _, _ in ("stale", data) }
+            return AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })
+        }
+        var overflow: [String] = []
+        for width in [320.0, 375.0, 402.0] {
+            let size = CGSize(width: width, height: 874)
+            let screens: [(String, () -> AnyView, Bool)] = [
+                ("40-dashboard", { AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } }) }, false),
+                ("41-sante", { AnyView(HealthDashboardView()) }, false),
+                ("42-seance", seance, false),
+                // Repos affiché mais en pause (aucun minuteur lancé, aucune notification) : « PAUSE », bouton ⏯.
+                ("43-seance-repos", seance, true),
+            ]
+            for (name, make, resting) in screens {
+                RestTimerManager.shared.isVisible = resting
+                let host = UIHostingController(rootView: make().transaction { $0.animation = nil; $0.disablesAnimations = true })
+                host.overrideUserInterfaceStyle = .dark
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(origin: .zero, size: size)
+                window.overrideUserInterfaceStyle = .dark
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                for _ in 0..<12 {
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    host.view.layoutIfNeeded()
+                }
+                func scrolls(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrolls) }
+                for s in scrolls(host.view) where s.contentSize.width > size.width + 0.5 && s.frame.width >= size.width - 1
+                    && !s.isPagingEnabled && s.alwaysBounceHorizontal == false && s.contentSize.height > s.contentSize.width {
+                    overflow.append("\(name) : contenu \(Int(s.contentSize.width)) pt > \(Int(width)) pt")
+                }
+                let image = UIGraphicsImageRenderer(size: size).image { _ in
+                    host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+                }
+                window.isHidden = true
+                window.rootViewController = nil
+                try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent("10-lecteur-\(name)-\(Int(width)).png"))
+            }
+        }
+        print("LECTEUR-DEBORDEMENT \(overflow)")
+        XCTAssertEqual(overflow, [], "débordement horizontal")
+        XCTAssertEqual(ThemeGalleryNetwork.nonGET, [], "aucune écriture attendue")
+    }
+}

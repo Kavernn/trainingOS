@@ -380,7 +380,8 @@ final class ThemeIdentityTests: XCTestCase {
         let card = ImageRenderer(content: Color.clear.frame(width: 80, height: 60).glassCard())
         card.scale = 1
         let cg = try XCTUnwrap(card.cgImage)
-        XCTAssertEqual([cg.width, cg.height], [80, 60], "aucun débordement")
+        // Hauteur : contenu + barre de titre de fenêtre (20 pt) posée sous le cadre (1 + 3 + 2 pt) ; largeur inchangée.
+        XCTAssertEqual([cg.width, cg.height], [80, 60 + 20 + 6], "aucun débordement")
         let px = try XCTUnwrap(cg.dataProvider?.data as Data?)
         func rgb(_ x: Int, _ y: Int) -> String {
             let o = y * cg.bytesPerRow + x * cg.bitsPerPixel / 8

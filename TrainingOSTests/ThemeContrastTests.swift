@@ -123,6 +123,13 @@ final class ThemeContrastTests: XCTestCase {
             case .gradient(let g): buttonFills = g.colors
             }
             check("bouton", buttonInk, (cards + bgs).flatMap { s in buttonFills.map { over(rgba($0, t), s) } })
+            // Barre de titre de fenêtre (Lecteur) : titre sur chaque arrêt du dégradé ; piste en cours de la playlist.
+            if case .windowTitleBar(let bar) = id.cardChrome {
+                check("titre de fenêtre", bar.titleColor, bar.colors.map { rgba($0, t) })
+            }
+            if case .playlist(let highlight, let ink) = id.listStyle {
+                check("piste en cours", ink, [rgba(highlight, t)])
+            }
             report.append("\(t.rawValue) min \(String(format: "%.2f", worst))")
         }
         print("CONTRASTE " + report.joined(separator: " · "))

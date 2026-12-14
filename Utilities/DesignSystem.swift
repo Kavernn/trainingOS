@@ -232,9 +232,26 @@ struct GlassCard: ViewModifier {
     var color: Color = .white   // kept for call-site compatibility, unused
     var intensity: Double = 0.06
     var cornerRadius: CGFloat? = nil  // nil = use AppTheme.cardCornerRadius
+    /// Titre de la barre de fenêtre (ThemeIdentity.cardChrome, Lecteur) ; ignoré sans barre. nil = barre sans titre.
+    var windowTitle: String? = nil
 
     private var resolvedRadius: CGFloat {
         cornerRadius ?? AppTheme.shared.cardCornerRadius
+    }
+
+    /// Barre de titre posée au-dessus du contenu, dans le cadre de la carte ; .plain = contenu inchangé.
+    @ViewBuilder private func chromed(_ content: Content) -> some View {
+        if case .windowTitleBar(let bar) = AppTheme.shared.identity.cardChrome {
+            let inset = AppTheme.shared.identity.cardOuterFrame.reduce(0) { $0 + $1.width }
+            content
+                .environment(\.cardWindowTitle, windowTitle)
+                .padding(.top, bar.height + inset)
+                .overlay(alignment: .top) {
+                    ThemeWindowTitleBar(bar: bar, title: windowTitle).padding([.top, .horizontal], inset)
+                }
+        } else {
+            content
+        }
     }
 
     func body(content: Content) -> some View {
@@ -244,7 +261,7 @@ struct GlassCard: ViewModifier {
         let glowColor  = style == .floating ? theme.cardGlowColor   : .clear
         let shadowColor = (style == .floating || style == .raised) ? theme.cardShadowColor : .clear
         let borderCol  = theme.cardBorderColor
-        return content
+        return chromed(content)
             .background {
                 // Dégradé du thème, sinon matière (ThemeIdentity.material), sinon remplissage surfaceCard.
                 // Verre : matière ET voile coloré (cardFill) superposés.
@@ -343,8 +360,48 @@ extension View {
             .overlay { ThemeOuterFrameView(rings: AppTheme.shared.identity.cardOuterFrame, cornerRadius: cornerRadius) }   // Lecteur
     }
 
-    func glassCard(color: Color = .white, intensity: Double = 0.06, cornerRadius: CGFloat? = nil) -> some View {
-        modifier(GlassCard(color: color, intensity: intensity, cornerRadius: cornerRadius))
+    func glassCard(color: Color = .white, intensity: Double = 0.06, cornerRadius: CGFloat? = nil,
+                   windowTitle: String? = nil) -> some View {
+        modifier(GlassCard(color: color, intensity: intensity, cornerRadius: cornerRadius, windowTitle: windowTitle))
+    }
+}
+
+extension EnvironmentValues {
+    /// Titre porté par la barre de fenêtre de la carte englobante (Lecteur) : l'AppSectionHeader de même titre
+    /// s'efface pour ne pas le répéter. nil hors barre de fenêtre.
+    @Entry var cardWindowTitle: String? = nil
+}
+
+/// Barre de titre de fenêtre (ThemeWindowBar) : titre à gauche, 3 mini-boutons décoratifs à droite.
+struct ThemeWindowTitleBar: View {
+    let bar: ThemeWindowBar
+    let title: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let title {
+                Text(title)
+                    .font(bar.titleFont.font(size: bar.titleSize, weight: .regular))
+                    .textCase(.uppercase)
+                    .tracking(bar.titleSize * 0.08)
+                    .foregroundColor(bar.titleColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 3) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Rectangle().fill(bar.buttonFill)
+                        .frame(width: 10, height: 9)
+                        .overlay(Rectangle().strokeBorder(bar.buttonBorder, lineWidth: 1))
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: bar.height, maxHeight: bar.height)
+        .background(LinearGradient(colors: bar.colors, startPoint: .leading, endPoint: .trailing))
     }
 }
 
