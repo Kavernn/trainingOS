@@ -146,10 +146,11 @@ struct CreateVariantSheet: View {
                 } label: {
                     Text("Prévisualiser")
                         .font(.appBody.weight(.bold))
-                        .foregroundColor(canPreview ? Color.onAccent : Color(white: 0.4))
+                        .foregroundColor(canPreview ? Color.onAccent : Color.appTextDisabled)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(canPreview ? Color.forge : Color.gray)
+                        .background(canPreview ? Color.forge : Color.clear)
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(canPreview ? Color.clear : Color.appTextDisabled, lineWidth: 1.5))   // Désactivé : contour, jamais une couleur plus pâle.
                         .cornerRadius(14)
                 }
                 .buttonStyle(.plain)

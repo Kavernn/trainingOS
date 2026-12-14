@@ -30,7 +30,7 @@ struct SyncDiscardsBanner: View {
                     Button {
                         sync.clearAllDiscards()
                     } label: {
-                        Text("Tout effacer").font(.appMicro).foregroundColor(.gray)
+                        Text("Tout effacer").font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -64,7 +64,7 @@ struct SyncDiscardsBanner: View {
                     .foregroundColor(Color.appTextPrimary)
                 Text(detailLine(d))
                     .font(.appMicro)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
@@ -73,7 +73,7 @@ struct SyncDiscardsBanner: View {
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 16))
-                    .foregroundColor(.gray.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(.horizontal, 12)

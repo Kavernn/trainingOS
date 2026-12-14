@@ -109,7 +109,7 @@ struct BodyCompView: View {
                     NavigationLink(destination: NavyCalculatorView()) {
                         Image(systemName: "ruler.fill")
                             .font(.appBody.weight(.semibold))
-                            .foregroundColor(.teal)
+                            .foregroundColor(Color.statusCyan)
                     }
                 }
             }
@@ -129,7 +129,7 @@ struct BodyCompView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("POIDS ACTUEL")
-                        .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                        .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                     if let w = latest?.weight {
                         Text(units.format(w, decimals: 1))
                             .font(.system(size: 44, weight: .black))
@@ -137,7 +137,7 @@ struct BodyCompView: View {
                             .contentTransition(.numericText())
                     } else {
                         Text("— \(units.label)")
-                            .font(.system(size: 44, weight: .black)).foregroundColor(.gray)
+                            .font(.system(size: 44, weight: .black)).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Spacer()
@@ -153,10 +153,10 @@ struct BodyCompView: View {
                                 Text("\(diff >= 0 ? "+" : "")\(units.format(diff, decimals: 1))")
                                     .font(.appCaption.weight(.semibold))
                             }
-                            .foregroundColor(diff >= 0 ? Color.statusOrange.opacity(0.8) : Color.statusGreen.opacity(0.8))
+                            .foregroundColor(diff >= 0 ? Color.statusOrange : Color.statusGreen)
                             Text("vs hier")
                                 .font(.appMicro)
-                                .foregroundColor(.gray.opacity(0.5))
+                                .foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -182,7 +182,7 @@ struct BodyCompView: View {
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("HISTORIQUE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
             if !queuedDeletes.isEmpty {
                 Text("\(queuedDeletes.count) suppression\(queuedDeletes.count > 1 ? "s" : "") en attente — hors ligne")
@@ -269,7 +269,7 @@ struct CompChip: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label)
                 .font(.appMicro.weight(.black)).tracking(1)
-                .foregroundColor(color.opacity(0.7))
+                .foregroundColor(color)
             Text(value)
                 .font(.appBody.weight(.bold)).foregroundColor(.appTextPrimary)
         }
@@ -296,7 +296,7 @@ struct CompositionChartCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("COMPOSITION")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 HStack(spacing: 12) {
                     LegendDot(color: .statusGreen, label: "Masse maigre")
@@ -364,7 +364,7 @@ struct CompositionChartCard: View {
                     Spacer()
                     Text("Maigre \(units.format(last.weight * (1 - bf/100), decimals: 1))")
                         .font(.appCaption.weight(.semibold)).foregroundColor(.statusGreen)
-                    Text("·").foregroundColor(.gray)
+                    Text("·").foregroundColor(Color.appTextSecondary)
                     Text("Gras \(units.format(last.weight * bf/100, decimals: 1))")
                         .font(.appCaption.weight(.semibold)).foregroundColor(.statusBlue)
                     Spacer()
@@ -382,7 +382,7 @@ struct LegendDot: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(label).font(.appCaption).foregroundColor(.gray)
+            Text(label).font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
     }
 }
@@ -406,7 +406,7 @@ struct WHRCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("RATIO TAILLE / HANCHES")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text(statusLabel)
                     .font(.appCaption.weight(.bold)).foregroundColor(statusColor)
@@ -417,7 +417,7 @@ struct WHRCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(String(format: "%.2f", ratio))
                     .font(.system(size: 40, weight: .black)).foregroundColor(statusColor)
-                Text("WHR").font(.appLabel.weight(.semibold)).foregroundColor(.gray)
+                Text("WHR").font(.appLabel.weight(.semibold)).foregroundColor(Color.appTextSecondary)
             }
 
             // Jauge colorée
@@ -443,7 +443,7 @@ struct WHRCard: View {
             .frame(height: 18)
 
             Text("Référence \(isMale ? "H" : "F") : < \(String(format: "%.2f", thresholds.good)) optimal · < \(String(format: "%.2f", thresholds.ok)) acceptable")
-                .font(.appCaption).foregroundColor(.gray)
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .padding(16)
         .background(Color.appCard)
@@ -497,10 +497,10 @@ struct MeasurementsCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("MENSURATIONS cm")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if !periodLabel.isEmpty {
-                    Text(periodLabel).font(.appCaption).foregroundColor(.gray)
+                    Text(periodLabel).font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
 
@@ -600,20 +600,20 @@ struct ComparisonTableCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Header
                 HStack {
-                    Text("ÉVOLUTION").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    Text("ÉVOLUTION").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                     Spacer()
                 }
                 // Column labels
                 HStack {
                     Text("").frame(maxWidth: .infinity, alignment: .leading)
                     Text(monthLabel(o.date))
-                        .font(.appCaption.weight(.semibold)).foregroundColor(.gray)
+                        .font(.appCaption.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                         .frame(width: 68, alignment: .center)
                     Text(monthLabel(n.date))
                         .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
                         .frame(width: 68, alignment: .center)
                     Text("Δ")
-                        .font(.appCaption.weight(.semibold)).foregroundColor(.gray)
+                        .font(.appCaption.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                         .frame(width: 52, alignment: .trailing)
                 }
                 Divider().background(Color.appSeparatorStrong)
@@ -624,7 +624,7 @@ struct ComparisonTableCard: View {
                             .font(.appCaption.weight(.medium)).foregroundColor(.appTextPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(row.old ?? "—")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             .frame(width: 68, alignment: .center)
                         Text(row.new ?? "—")
                             .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
@@ -635,7 +635,7 @@ struct ComparisonTableCard: View {
                                 Text("\(d >= 0 ? "+" : "")\(d, specifier: abs(d) < 10 ? "%.1f" : "%.0f")")
                                     .foregroundColor(good ? .statusGreen : .statusOrange)
                             } else {
-                                Text("=").foregroundColor(.gray)
+                                Text("=").foregroundColor(Color.appTextSecondary)
                             }
                         }
                         .font(.appCaption.weight(.semibold))
@@ -665,7 +665,7 @@ struct BodyWeightRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.date)
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 if let bf = entry.bodyFat {
                     Text("\(bf, specifier: "%.1f")% gras")
                         .font(.appCaption)
@@ -699,7 +699,7 @@ struct BodyWeightRow: View {
                     .font(.appLabel.weight(.semibold))
                     .frame(width: 32, height: 32)
                     .background(Color.statusRed.opacity(0.1))
-                    .foregroundColor(Color.statusRed.opacity(0.8))
+                    .foregroundColor(Color.statusRed)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
@@ -761,10 +761,10 @@ struct BodyWeightSheet: View {
                                     Text(isLoadingHK ? "Lecture Health..." : "Remplir depuis Apple Santé")
                                         .font(.appLabel.weight(.semibold))
                                 }
-                                .foregroundColor(.white)
+                                .foregroundColor(.onDanger)   // rouge = warn = danger (spec)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(Color.statusRed.opacity(0.85))
+                                .background(Color.statusRed)
                                 .cornerRadius(12)
                             }
                             .disabled(isLoadingHK)
@@ -777,7 +777,7 @@ struct BodyWeightSheet: View {
                                 Text("POIDS (LBS)")
                                     .font(.appCaption.weight(.bold))
                                     .tracking(2)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                 TextField("0.0", text: $weightStr)
                                     .keyboardType(.decimalPad)
                                     .focused($bodyFocus, equals: .weight)
@@ -791,7 +791,7 @@ struct BodyWeightSheet: View {
                                 Text("% GRAS")
                                     .font(.appCaption.weight(.bold))
                                     .tracking(2)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                 let fatInvalid = !bodyFatStr.isEmpty && {
                                     let v = Double(bodyFatStr.replacingOccurrences(of: ",", with: ".")) ?? -1
                                     return v < 3 || v > 60
@@ -799,7 +799,7 @@ struct BodyWeightSheet: View {
                                 TextField("—", text: $bodyFatStr)
                                     .keyboardType(.decimalPad)
                                     .focused($bodyFocus, equals: .bodyFat)
-                                    .foregroundColor(fatInvalid ? .statusRed : .white)
+                                    .foregroundColor(fatInvalid ? .statusRed : Color.appTextPrimary)
                                     .themeTitle(size: 22).font(.appTitle)
                                     .padding(12)
                                     .background(Color.appSurfaceInset)
@@ -810,7 +810,7 @@ struct BodyWeightSheet: View {
                                     )
                                 if fatInvalid {
                                     Text("Valeur entre 3% et 60%")
-                                        .font(.appCaption).foregroundColor(Color.statusRed.opacity(0.8))
+                                        .font(.appCaption).foregroundColor(Color.statusRed)
                                 }
                             }
                         }
@@ -820,7 +820,7 @@ struct BodyWeightSheet: View {
                             Text("MENSURATIONS cm — optionnel")
                                 .font(.appCaption.weight(.bold))
                                 .tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                                 MesureField(label: "TAILLE", placeholder: "82", text: $waistStr)
                                 MesureField(label: "COU",    placeholder: "38", text: $neckStr)
@@ -841,16 +841,17 @@ struct BodyWeightSheet: View {
             .safeAreaInset(edge: .bottom) {
                 Button(action: save) {
                     HStack(spacing: 8) {
-                        if isSaving { ProgressView().tint(weightStr.isEmpty ? .white : Color.onAccent).scaleEffect(0.85) }
+                        if isSaving { ProgressView().tint(Color.onAccent).scaleEffect(0.85) }
                         Text(isEdit ? "Enregistrer les modifications" : "Enregistrer")
                             .font(.appBody.weight(.semibold))
-                            .foregroundColor(weightStr.isEmpty ? Color(white: 0.4) : Color.onAccent)
+                            .foregroundColor(weightStr.isEmpty ? Color.appTextDisabled : Color.onAccent)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)
-                .background(weightStr.isEmpty ? Color.gray.opacity(0.3) : Color.forge)
+                .background(weightStr.isEmpty ? Color.clear : Color.forge)
                 .cornerRadius(14)
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(weightStr.isEmpty ? Color.appTextDisabled : Color.clear, lineWidth: 1.5))   // Désactivé : contour, jamais une couleur plus pâle.
                 .disabled(weightStr.isEmpty || isSaving)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
@@ -960,7 +961,7 @@ struct MesureField: View {
     @Binding var text: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
             TextField(placeholder, text: $text)
                 .keyboardType(.decimalPad).foregroundColor(.appTextPrimary)
                 .padding(10).background(Color.appSurfaceInset).cornerRadius(8)
@@ -998,14 +999,14 @@ struct WeightChartView: View {
                     Text("POIDS CORPOREL")
                         .font(.appCaption.weight(.bold))
                         .tracking(2)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     HStack(alignment: .lastTextBaseline, spacing: 4) {
                         Text(String(format: "%.1f", units.display(current)))
                             .font(.system(size: 28, weight: .black))
                             .foregroundColor(.appTextPrimary)
                         Text(units.label)
                             .font(.appLabel.weight(.regular))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Spacer()
@@ -1015,7 +1016,7 @@ struct WeightChartView: View {
                         Text("SUR LA PÉRIODE")
                             .font(.appMicro.weight(.bold))
                             .tracking(1)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                         HStack(spacing: 3) {
                             Image(systemName: delta < -0.2 ? "arrow.down" : delta > 0.2 ? "arrow.up" : "minus")
                                 .font(.appCaption.weight(.bold))
@@ -1026,7 +1027,7 @@ struct WeightChartView: View {
                         if let bf = entries.last?.bodyFat {
                             Text(String(format: "%.1f%% BF", bf))
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -1050,7 +1051,7 @@ struct WeightChartView: View {
                         .stroke(Color.appSurfaceInset, lineWidth: 1)
                         Text(String(format: "%.0f", units.display(val)))
                             .font(.system(size: 8))
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(Color.appTextSecondary)
                             .position(x: 16, y: y - 6)
                     }
 
@@ -1102,13 +1103,13 @@ struct WeightChartView: View {
             if entries.count >= 2 {
                 HStack {
                     Text(entries.first.map { shortDate($0.date) } ?? "")
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text("\(entries.count) entrées")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.5))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text(entries.last.map { shortDate($0.date) } ?? "")
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
             }
         }

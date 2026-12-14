@@ -133,7 +133,7 @@ struct CatalogueView: View {
                                     .foregroundColor(Color.forge)
                                 Text("\(gapsCount)")
                                     .font(.appMicro.weight(.black))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(.onDanger)
                                     .padding(2)
                                     .background(Color.appDanger)
                                     .clipShape(Circle())
@@ -232,13 +232,13 @@ struct CatalogueView: View {
 
     private var searchBar: some View {
         HStack {
-            Image(systemName: "magnifyingglass").foregroundColor(.gray)
+            Image(systemName: "magnifyingglass").foregroundColor(Color.appTextSecondary)
             TextField("Rechercher...", text: $searchText)
                 .foregroundColor(.appTextPrimary)
                 .tint(Color.forge)
             if !searchText.isEmpty {
                 Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
+                    Image(systemName: "xmark.circle.fill").foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -1336,7 +1336,7 @@ struct AddExerciseToProgramSheet: View {
                                     HStack(spacing: 14) {
                                         Image(systemName: "dumbbell.fill")
                                             .font(.appLabel)
-                                            .foregroundColor(.gray)
+                                            .foregroundColor(Color.appTextSecondary)
                                             .frame(width: 28)
                                         Text(seance)
                                             .font(.appLabel.weight(.semibold))
@@ -1359,7 +1359,7 @@ struct AddExerciseToProgramSheet: View {
                         } header: {
                             Text("Ajouter à quelle séance ?")
                                 .font(.appCaption.weight(.semibold))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .textCase(nil)
                         }
                         }
@@ -1372,7 +1372,7 @@ struct AddExerciseToProgramSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }.foregroundColor(.gray)
+                    Button("Annuler") { dismiss() }.foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -1500,7 +1500,7 @@ struct ClassificationGapsSheet: View {
                             .foregroundColor(.appTextPrimary)
                         Text("Tous les exercices ont un groupe musculaire et un muscle spécifique.")
                             .font(.appBody)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
                     }
@@ -1509,7 +1509,7 @@ struct ClassificationGapsSheet: View {
                         Section {
                             Text("Ces exercices ont des suggestions basées sur leur nom. Applique-les un à un ou passe.")
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .listRowBackground(Color.appBg)
                         }
                         ForEach(visible) { gap in
@@ -1526,7 +1526,7 @@ struct ClassificationGapsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer") { dismiss() }.foregroundColor(.gray)
+                    Button("Fermer") { dismiss() }.foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -1590,7 +1590,7 @@ struct ClassificationGapsSheet: View {
                 } label: {
                     Text("Passer")
                         .font(.appLabel)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background(Color.appSurfaceInset)
@@ -1623,10 +1623,10 @@ struct ClassificationGapsSheet: View {
                 .foregroundColor(color)
             Text("\(label): ")
                 .font(.appCaption)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
             + Text(value)
                 .font(.appCaption.weight(.semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.85))
+                .foregroundColor(Color.appOnSurface)
         }
     }
 

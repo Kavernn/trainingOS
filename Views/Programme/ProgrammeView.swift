@@ -432,13 +432,13 @@ struct ProgrammeView: View {
             VStack(spacing: 8) {
                 Image(systemName: "list.bullet.clipboard")
                     .font(.system(size: 40))
-                    .foregroundColor(.gray.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                 Text("Aucun programme actif.")
                     .font(.appBody.weight(.semibold))
-                    .foregroundColor(Color.appOnBackground.opacity(0.75))
+                    .foregroundColor(Color.appOnBackground)
                 Text("Crée un programme ou démarre une séance libre.")
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, .appPagePadding)
             }
@@ -1061,7 +1061,7 @@ struct ProgrammeView: View {
             VStack(spacing: 8) {
                 Image(systemName: "list.bullet.clipboard")
                     .font(.system(size: 40))
-                    .foregroundColor(.appTextSecondary.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
                     .accessibilityHidden(true)
                 Text("Aucune séance dans ce programme.")
                     .font(.appBody.weight(.semibold))
@@ -2114,7 +2114,7 @@ struct EditSchemeSheet: View {
                         Text("Nom de l'exercice")
                             .font(.appCaption.weight(.bold))
                             .tracking(1)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal)
                         TextField("Nom", text: $name)
                             .font(.appHeadline.weight(.regular))
@@ -2129,7 +2129,7 @@ struct EditSchemeSheet: View {
                         Text("Schéma de sets/reps")
                             .font(.appCaption.weight(.bold))
                             .tracking(1)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal)
                         TextField("ex: 4x6-8", text: $scheme)
                             .font(.appHeadline.weight(.regular))
@@ -2151,14 +2151,14 @@ struct EditSchemeSheet: View {
                         HStack(spacing: 8) {
                             Image(systemName: "clock.arrow.circlepath")
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             Text("Dernier : \(logLabel)")
                                 .font(.appCaption.weight(.medium))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             if let dateLabel = lastDateLabel {
                                 Text("· \(dateLabel)")
                                     .font(.appCaption)
-                                    .foregroundColor(.gray.opacity(0.6))
+                                    .foregroundColor(Color.appTextSecondary)
                             }
                             Spacer()
                         }
@@ -2193,14 +2193,14 @@ struct EditSchemeSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") {
                         if isDirty { confirmDiscard = true } else { dismiss() }
-                    }.foregroundColor(.gray)
+                    }.foregroundColor(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") {
                         // Un renommage touche le catalogue entier : confirmation obligatoire.
                         if trimmedName != initialName { confirmRename = true } else { save() }
                     }
-                    .foregroundColor(canSave ? Color.forge : .gray)
+                    .foregroundColor(canSave ? Color.forge : Color.appTextSecondary)
                     .disabled(!canSave)
                 }
             }
@@ -2620,7 +2620,7 @@ private struct WeekPillsCard: View {
                 Text(day.uppercased())
                     .font(.appMicro.weight(.bold))
                     .tracking(0.5)
-                    .foregroundColor(isSelected ? .appOnSurface : Color.appOnSurface.opacity(0.55))
+                    .foregroundColor(isSelected ? .appOnSurface : Color.appTextSecondary)
                 HStack(spacing: 4) {
                     Circle().fill(Color.forge).frame(width: 5, height: 5)
                         .opacity(hasAM ? 1 : 0.15)
@@ -2840,7 +2840,7 @@ struct StructureSessionChoiceSheet: View {
                                     if let context = option.context {
                                         Text(context)
                                             .font(.subheadline)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.appTextSecondary)
                                     }
                                     if option.id == selectedSession {
                                         Text("Sélection actuelle")
@@ -2905,7 +2905,7 @@ struct CreateSeanceSheet: View {
                         Text("NOM DE LA SÉANCE")
                             .font(.appCaption.weight(.bold))
                             .tracking(1)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal)
                         TextField("ex: Upper A, Core, Mobility…", text: $name)
                             .font(.appHeadline.weight(.regular))
@@ -2943,7 +2943,7 @@ struct CreateSeanceSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") {
                         if isDirty { confirmDiscard = true } else { dismiss() }
-                    }.foregroundColor(.gray)
+                    }.foregroundColor(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Créer") {
@@ -2953,7 +2953,7 @@ struct CreateSeanceSheet: View {
                         onCreate(trimmed)
                         dismiss()
                     }
-                    .foregroundColor(canSave ? Color.forge : .gray)
+                    .foregroundColor(canSave ? Color.forge : Color.appTextSecondary)
                     .disabled(!canSave || hasSubmitted)
                 }
             }

@@ -48,7 +48,8 @@ struct MuscleMapView: View {
 
             ForEach(orientation.maskAssets.filter { zones.contains($0.zone) }) { mask in
                 imageLayer(named: mask.assetName, renderingMode: .template)
-                    .foregroundStyle(tint.opacity(intensity[mask.zone] ?? 1))
+                    .foregroundStyle(tint)
+                    .opacity(intensity[mask.zone] ?? 1)   // intensité de la zone (graphique, pas du texte)
             }
         }
         .aspectRatio(2.0 / 3.0, contentMode: .fit)

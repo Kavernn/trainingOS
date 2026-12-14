@@ -111,14 +111,14 @@ struct NavyCalculatorView: View {
                 Text("Formule corrigée")
                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Text("Le calcul du % de gras est plus précis. L'ancienne formule surestimait de quelques points — ton nouveau chiffre est plus fiable.")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button { bannerSeen = true } label: {
                 Image(systemName: "xmark")
                     .font(.appCaption.weight(.bold))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(14)
@@ -133,11 +133,11 @@ struct NavyCalculatorView: View {
         VStack(spacing: 14) {
             Image(systemName: "scalemass")
                 .font(.system(size: 40))
-                .foregroundColor(.gray.opacity(0.5))
+                .foregroundColor(Color.appTextSecondary)
             Text("Aucune entrée de poids")
                 .font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
             Text("Commence par enregistrer ton poids dans Body Comp.")
-                .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(28)
@@ -152,11 +152,11 @@ struct NavyCalculatorView: View {
     private var sexRequiredView: some View {
         VStack(spacing: 12) {
             Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(.system(size: 36)).foregroundColor(Color.forge.opacity(0.7))
+                .font(.system(size: 36)).foregroundColor(Color.forge)
             Text("Sexe non renseigné")
                 .font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
             Text("La formule Navy est différente pour l'homme et la femme. Indique ton sexe dans ton profil pour un calcul précis.")
-                .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(24)
@@ -176,7 +176,7 @@ struct NavyCalculatorView: View {
                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
             }
             Text("Pour calculer le % de gras, enregistre aussi :")
-                .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
             ForEach(bodyComp.navyMissingFields(isMale: isMale), id: \.self) { field in
                 HStack(spacing: 8) {
                     Circle().fill(Color.forge).frame(width: 6, height: 6)
@@ -210,12 +210,12 @@ struct NavyCalculatorView: View {
     private var heightPickerCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("TAILLE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.bottom, 14)
 
             HStack(spacing: 0) {
                 Text("HAUTEUR")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 HStack(spacing: 6) {
                     Button { heightCm = max(140, heightCm - 1) } label: {
@@ -277,7 +277,7 @@ struct NavyCalculatorView: View {
     private func measureChip(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
             Text(value)
                 .font(.appLabel.weight(.bold)).foregroundColor(.appTextPrimary)
         }
@@ -305,7 +305,7 @@ struct NavyCalculatorView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.appMicro.weight(.black)).tracking(1)
-                .foregroundColor(color.opacity(0.75))
+                .foregroundColor(color)
             Text(value)
                 .font(.appHeadline.weight(.black))
                 .foregroundColor(.appTextPrimary)
@@ -314,7 +314,7 @@ struct NavyCalculatorView: View {
             if let sub = subtitle {
                 Text(sub)
                     .font(.appMicro)
-                    .foregroundColor(.gray.opacity(0.55))
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(14)
@@ -329,7 +329,7 @@ struct NavyCalculatorView: View {
         let weight = bodyComp.latest?.weight ?? 1
         return VStack(alignment: .leading, spacing: 8) {
             Text("COMPOSITION")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             GeometryReader { geo in
                 let leanFrac = CGFloat(res.leanMassLbs / weight)
@@ -348,12 +348,12 @@ struct NavyCalculatorView: View {
             HStack {
                 HStack(spacing: 6) {
                     Circle().fill(Color.statusGreen).frame(width: 7, height: 7)
-                    Text("Masse maigre").font(.appCaption).foregroundColor(.gray)
+                    Text("Masse maigre").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
                 HStack(spacing: 6) {
                     Circle().fill(Color.forge).frame(width: 7, height: 7)
-                    Text("Masse grasse").font(.appCaption).foregroundColor(.gray)
+                    Text("Masse grasse").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
         }

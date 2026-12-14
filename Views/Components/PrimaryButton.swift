@@ -220,7 +220,7 @@ private struct FilledEffects: ViewModifier {
         VStack(spacing: 20) {
 
             Group {
-                Text("FILLED").font(.caption).foregroundColor(.secondary)
+                Text("FILLED").font(.caption).foregroundColor(Color.appTextSecondary)
 
                 PrimaryButton(title: "Logger la récupération", icon: "moon.fill", action: {})
                 PrimaryButton(title: "Chargement…", isLoading: true, action: {})
@@ -230,7 +230,7 @@ private struct FilledEffects: ViewModifier {
             Divider().background(Color.white.opacity(0.1))
 
             Group {
-                Text("DESTRUCTIVE").font(.caption).foregroundColor(.secondary)
+                Text("DESTRUCTIVE").font(.caption).foregroundColor(Color.appTextSecondary)
 
                 PrimaryButton(title: "Supprimer la séance", icon: "trash.fill",
                               style: .destructive, action: {})
@@ -243,7 +243,7 @@ private struct FilledEffects: ViewModifier {
             Divider().background(Color.white.opacity(0.1))
 
             Group {
-                Text("OUTLINED").font(.caption).foregroundColor(.secondary)
+                Text("OUTLINED").font(.caption).foregroundColor(Color.appTextSecondary)
 
                 PrimaryButton(title: "Remplir depuis Apple Santé",
                               icon: "heart.text.square.fill",
@@ -255,7 +255,7 @@ private struct FilledEffects: ViewModifier {
             Divider().background(Color.white.opacity(0.1))
 
             Group {
-                Text("GHOST").font(.caption).foregroundColor(.secondary)
+                Text("GHOST").font(.caption).foregroundColor(Color.appTextSecondary)
 
                 PrimaryButton(title: "Annuler", style: .ghost, size: .medium, action: {})
                 PrimaryButton(title: "Plus de détails", icon: "plus.circle",
@@ -265,7 +265,7 @@ private struct FilledEffects: ViewModifier {
             Divider().background(Color.white.opacity(0.1))
 
             Group {
-                Text("SIZES").font(.caption).foregroundColor(.secondary)
+                Text("SIZES").font(.caption).foregroundColor(Color.appTextSecondary)
 
                 PrimaryButton(title: "Large (56pt)", size: .large, action: {})
                 PrimaryButton(title: "Medium (44pt)", size: .medium, action: {})

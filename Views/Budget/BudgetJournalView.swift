@@ -83,7 +83,7 @@ struct BudgetJournalView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.appBody.weight(.semibold))
-                    .foregroundStyle(canGoBack ? Color.forge : Color.appTextPrimary.opacity(0.25))
+                    .foregroundStyle(canGoBack ? Color.forge : Color.appTextSecondary)
             }
             .disabled(!canGoBack)
             Spacer()
@@ -96,7 +96,7 @@ struct BudgetJournalView: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.appBody.weight(.semibold))
-                    .foregroundStyle(canGoForward ? Color.forge : Color.appTextPrimary.opacity(0.25))
+                    .foregroundStyle(canGoForward ? Color.forge : Color.appTextSecondary)
             }
             .disabled(!canGoForward)
         }
@@ -106,9 +106,9 @@ struct BudgetJournalView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "book.closed")
-                .font(.largeTitle).foregroundStyle(.secondary)
+                .font(.largeTitle).foregroundStyle(Color.appTextSecondary)
             Text("Aucun mouvement en \(monthLabel.lowercased())")
-                .font(.appBody).foregroundStyle(.secondary)
+                .font(.appBody).foregroundStyle(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity).padding(.top, 40)
     }
@@ -117,7 +117,7 @@ struct BudgetJournalView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(BudgetFormat.dayMonth(day) ?? day)
                 .font(.appLabel.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             ForEach(logs) { logRow($0) }
         }
     }
@@ -129,7 +129,7 @@ struct BudgetJournalView: View {
                     .font(.appBody).foregroundStyle(Color.appTextPrimary)
                 if let sub = rowSubtitle(log) {
                     Text(sub)
-                        .font(.appCaption).foregroundStyle(.secondary)
+                        .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                         .lineLimit(2).truncationMode(.tail)
                 }
             }

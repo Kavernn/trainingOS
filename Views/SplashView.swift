@@ -21,6 +21,9 @@ struct CrackSegment {
 
 // MARK: - SplashView
 struct SplashView: View {
+    /// Couche décorative décalée (aberration chromatique) sous le logo, pas un texte à lire.
+    private static let glitchCyan = Color(red: 0, green: 0.9, blue: 1.0).opacity(0.7)
+
 
     // ── Logo
     @State private var logoOpacity:     Double  = 0
@@ -310,11 +313,11 @@ struct SplashView: View {
                                 Text("VINCE")
                                     .font(.system(size: 56, weight: .black))
                                     .kerning(3)
-                                    .foregroundColor(Color.statusRed.opacity(0.7))
+                                    .foregroundColor(Color.statusRed)
                                 Text("SEVEN")
                                     .font(.system(size: 56, weight: .ultraLight))
                                     .kerning(14)
-                                    .foregroundColor(Color.statusRed.opacity(0.7))
+                                    .foregroundColor(Color.statusRed)
                             }
                             .offset(x: -chromaticOffset, y: 0)
                             .blendMode(.screen)
@@ -324,11 +327,11 @@ struct SplashView: View {
                                 Text("VINCE")
                                     .font(.system(size: 56, weight: .black))
                                     .kerning(3)
-                                    .foregroundColor(Color(red: 0, green: 0.9, blue: 1.0).opacity(0.7))
+                                    .foregroundColor(Self.glitchCyan)
                                 Text("SEVEN")
                                     .font(.system(size: 56, weight: .ultraLight))
                                     .kerning(14)
-                                    .foregroundColor(Color(red: 0, green: 0.9, blue: 1.0).opacity(0.7))
+                                    .foregroundColor(Self.glitchCyan)
                             }
                             .offset(x: chromaticOffset, y: 0)
                             .blendMode(.screen)

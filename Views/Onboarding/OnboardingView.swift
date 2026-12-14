@@ -51,7 +51,7 @@ struct OnboardingView: View {
             if step < 4 {
                 Button("Passer") { onComplete() }
                     .font(.appLabel)
-                    .foregroundColor(Color(white: 0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.trailing, 20)
                     .padding(.top, 56)
             }
@@ -88,7 +88,7 @@ struct OnboardingView: View {
 
                 Text("Un entraînement intelligent,\nadapté à ce que tu es aujourd'hui.")
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.45))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
             }
             Spacer()
@@ -118,7 +118,7 @@ struct OnboardingView: View {
                     .padding(.top, 80)
                 Text("Ton coach adapte tout à partir de là.")
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.45))
+                    .foregroundColor(Color.appTextSecondary)
             }
             .padding(.bottom, 44)
 
@@ -135,12 +135,12 @@ struct OnboardingView: View {
                                     .foregroundColor(.appTextPrimary)
                                 Text(option.subtitle)
                                     .font(.appLabel).fontWeight(.regular)
-                                    .foregroundColor(Color(white: 0.45))
+                                    .foregroundColor(Color.appTextSecondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.appLabel).fontWeight(.semibold)
-                                .foregroundColor(Color(white: 0.25))
+                                .foregroundColor(Color.appTextSecondary)
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 18)
@@ -167,7 +167,7 @@ struct OnboardingView: View {
                     .padding(.top, 80)
                 Text("Ton coach va te parler par ton prénom.")
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.45))
+                    .foregroundColor(Color.appTextSecondary)
             }
             .padding(.bottom, 48)
 
@@ -187,10 +187,11 @@ struct OnboardingView: View {
             Button { withAnimation { step = 3 } } label: {
                 Text("Continuer →")
                     .font(.appHeadline).fontWeight(.bold)
-                    .foregroundColor(isNameValid ? Color.onAccent : Color(white: 0.4))
+                    .foregroundColor(isNameValid ? Color.onAccent : Color.appTextDisabled)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
-                    .background(isNameValid ? Color.forge : Color(white: 0.18))
+                    .background(isNameValid ? Color.forge : Color.clear)
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isNameValid ? Color.clear : Color.appTextDisabled, lineWidth: 1.5))   // Désactivé : contour, jamais une couleur plus pâle.
                     .cornerRadius(16)
             }
             .disabled(!isNameValid)
@@ -211,7 +212,7 @@ struct OnboardingView: View {
                     .padding(.top, 80)
                 Text("Pour calibrer tes calories, readiness\net recommandations de charge.")
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.45))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.bottom, 44)
@@ -227,7 +228,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("TAILLE")
                         .font(.appCaption.weight(.bold)).tracking(2)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     HStack {
                         Text("\(heightInput) cm")
                             .themeTitle(size: 22).font(.appTitle.weight(.black))
@@ -244,7 +245,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("POIDS")
                         .font(.appCaption.weight(.bold)).tracking(2)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     HStack {
                         Text(String(format: "%.1f %@", weightInput, isKgSelected ? "kg" : "lbs"))
                             .themeTitle(size: 22).font(.appTitle.weight(.black))
@@ -283,10 +284,10 @@ struct OnboardingView: View {
         Button(action: action) {
             Text(label)
                 .font(.appHeadline).fontWeight(.bold)
-                .foregroundColor(selected ? .black : .white)
+                .foregroundColor(selected ? Color.onAccent : Color.appTextPrimary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
-                .background(selected ? Color.forge : Color(white: 0.1))
+                .background(selected ? Color.forge : Color.appSurfaceInset)
                 .cornerRadius(14)
                 .overlay(RoundedRectangle(cornerRadius: 14)
                     .stroke(selected ? Color.forge : Color(white: 0.15), lineWidth: 1))
@@ -306,7 +307,7 @@ struct OnboardingView: View {
                     .padding(.top, 80)
                 Text("Toutes tes charges seront affichées\ndans cette unité.")
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.45))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.bottom, 52)
@@ -333,10 +334,10 @@ struct OnboardingView: View {
         Button(action: action) {
             Text(label)
                 .font(.system(size: 28, weight: .black))
-                .foregroundColor(selected ? .black : .white)
+                .foregroundColor(selected ? Color.onAccent : Color.appTextPrimary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
-                .background(selected ? Color.forge : Color(white: 0.1))
+                .background(selected ? Color.forge : Color.appSurfaceInset)
                 .cornerRadius(16)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
@@ -365,7 +366,7 @@ struct OnboardingView: View {
                         .multilineTextAlignment(.center)
                     Text("Connecte Apple Santé pour importer\nautomatiquement ton sommeil, HRV\net tes calories brûlées.")
                         .font(.appBody)
-                        .foregroundColor(Color(white: 0.45))
+                        .foregroundColor(Color.appTextSecondary)
                         .multilineTextAlignment(.center)
                         .lineSpacing(3)
                 }
@@ -380,11 +381,11 @@ struct OnboardingView: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        if hkRequesting { ProgressView().tint(.black).scaleEffect(0.85) }
+                        if hkRequesting { ProgressView().tint(.onDanger).scaleEffect(0.85) }
                         Text(hkRequesting ? "Connexion…" : "Connecter Apple Santé →")
                             .font(.appHeadline).fontWeight(.bold)
                     }
-                    .foregroundColor(.black)
+                    .foregroundColor(.onDanger)   // rouge = warn = danger (spec)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
                     .background(Color.statusRed)
@@ -394,7 +395,7 @@ struct OnboardingView: View {
 
                 Button("Passer pour l'instant") { onComplete() }
                     .font(.appBody)
-                    .foregroundColor(Color(white: 0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.vertical, 8)
             }
             .padding(.horizontal, 24)
@@ -465,7 +466,7 @@ struct HRVOnboardingView: View {
                     Spacer()
                     Button("Passer") { finish() }
                         .font(.appLabel)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .padding(.horizontal, 24)
                         .padding(.top, 20)
                 }
@@ -504,10 +505,10 @@ struct HRVOnboardingView: View {
                             Image(systemName: "arrow.right")
                                 .font(.appLabel).fontWeight(.bold)
                         }
-                        .foregroundColor(.black)
+                        .foregroundColor(.onAccent)   // apparence PrimaryButton (accent + onAccent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(pageAccent)
+                        .background(Color.forge)
                         .cornerRadius(14)
                     }
                     .padding(.horizontal, 32)
@@ -527,7 +528,7 @@ struct HRVOnboardingView: View {
                 Text("C'est quoi le HRV ?")
                     .font(.system(size: 26, weight: .bold)).foregroundColor(.appTextPrimary).multilineTextAlignment(.center)
                 Text("La variabilité de ton rythme cardiaque révèle l'état réel de ton système nerveux — plus fiable que ton ressenti subjectif.")
-                    .font(.appBody).foregroundColor(.gray).multilineTextAlignment(.center).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    .font(.appBody).foregroundColor(Color.appTextSecondary).multilineTextAlignment(.center).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 10) {
                 HRVFactChip(icon: "applewatch",                 text: "Apple Watch",    color: pageAccent)
@@ -547,7 +548,7 @@ struct HRVOnboardingView: View {
                 Text("Le protocole du matin")
                     .font(.system(size: 26, weight: .bold)).foregroundColor(.appTextPrimary).multilineTextAlignment(.center)
                 Text("Chaque matin, avant de te lever :")
-                    .font(.appBody).foregroundColor(.gray)
+                    .font(.appBody).foregroundColor(Color.appTextSecondary)
             }
             VStack(alignment: .leading, spacing: 10) {
                 HRVProtocolStep(number: 1, icon: "sun.rise.fill",   text: "Réveille-toi naturellement",         color: pageAccent)
@@ -571,7 +572,7 @@ struct HRVOnboardingView: View {
                 Text("L'app fait le reste")
                     .font(.system(size: 26, weight: .bold)).foregroundColor(.appTextPrimary).multilineTextAlignment(.center)
                 Text("Ton Apple Watch collecte en arrière-plan pendant le sommeil. VinceSeven calcule ton score personnalisé chaque matin — rien d'autre à faire.")
-                    .font(.appBody).foregroundColor(.gray).multilineTextAlignment(.center).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                    .font(.appBody).foregroundColor(Color.appTextSecondary).multilineTextAlignment(.center).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: 8) {
                 HRVAutoFeatureRow(icon: "circle.fill", color: .statusGreen,  text: "Score vert — séance à 100%")
@@ -610,7 +611,7 @@ private struct HRVFactChip: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon).font(.appCaption).foregroundColor(color)
-            Text(text).font(.appCaption).fontWeight(.medium).foregroundColor(Color.appOnSurface.opacity(0.85))
+            Text(text).font(.appCaption).fontWeight(.medium).foregroundColor(Color.appOnSurface)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .background(Color.appSurfaceInset).cornerRadius(20)
@@ -625,7 +626,7 @@ private struct HRVProtocolStep: View {
                 Circle().fill(color.opacity(0.15)).frame(width: 36, height: 36)
                 Image(systemName: icon).font(.appBody).foregroundColor(color)
             }
-            Text(text).font(.appBody).foregroundColor(Color.appOnSurface.opacity(0.9))
+            Text(text).font(.appBody).foregroundColor(Color.appOnSurface)
             Spacer()
         }
     }
@@ -636,7 +637,7 @@ private struct HRVAutoFeatureRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.appMicro).foregroundColor(color)
-            Text(text).font(.appLabel).fontWeight(.regular).foregroundColor(Color.appOnSurface.opacity(0.8))
+            Text(text).font(.appLabel).fontWeight(.regular).foregroundColor(Color.appOnSurface)
             Spacer()
         }
         .padding(.horizontal, 16).padding(.vertical, 10)

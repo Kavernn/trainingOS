@@ -26,7 +26,7 @@ struct EducationalCapsuleCard: View {
                 if let preview = previewLine {
                     Text(preview)
                         .font(.appBody)
-                        .foregroundColor(Color(white: 0.55))
+                        .foregroundColor(Color.appTextSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }

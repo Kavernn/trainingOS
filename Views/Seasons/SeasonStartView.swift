@@ -35,7 +35,7 @@ struct SeasonStartView: View {
                         .tracking(4)
                     Text("Aujourd'hui, tu tournes la page.")
                         .font(.system(size: 16, weight: .light))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -66,7 +66,7 @@ struct SeasonStartView: View {
                 HStack {
                     Button("Pas maintenant") { onDismiss() }
                         .font(.system(size: 14))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                     Spacer()
                     Button {
                         Task { await startSeason() }
@@ -76,7 +76,7 @@ struct SeasonStartView: View {
                         } else {
                             Text("Commencer")
                                 .font(.appBody.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Color.onAccent)
                                 .padding(.horizontal, 28)
                                 .padding(.vertical, 12)
                                 .background(Color.forge, in: Capsule())
@@ -94,7 +94,7 @@ struct SeasonStartView: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 14))
-                .foregroundStyle(Color.forge.opacity(0.8))
+                .foregroundStyle(Color.forge)
                 .frame(width: 20)
             Text(label)
                 .font(.system(size: 14, weight: .light))
@@ -117,7 +117,7 @@ struct SeasonStartView: View {
                     .tracking(2)
                 Text("Le chrono tourne.")
                     .font(.system(size: 14, weight: .light))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
             Spacer()
             Button("Allons-y") { onStarted() }

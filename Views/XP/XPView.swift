@@ -248,9 +248,9 @@ struct XPView: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "shield.checkered")
-                    .font(.appCaption).foregroundColor(Color.forge.opacity(0.7))
+                    .font(.appCaption).foregroundColor(Color.forge)
                 Text("\(unlockedCount)/\(allBadges.count) badges débloqués")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(20)
@@ -277,11 +277,11 @@ struct XPView: View {
                         HStack(spacing: 6) {
                             Text(cat.rawValue.uppercased())
                                 .font(.appCaption.weight(.bold)).tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             Spacer()
                             let unlocked = catBadges.filter { $0.unlocked }.count
                             Text("\(unlocked)/\(catBadges.count)")
-                                .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                         .padding(.horizontal, 16)
 
@@ -377,19 +377,19 @@ struct BadgeCell: View {
 
                 Image(systemName: badge.icon)
                     .themeTitle(size: 22).font(.appTitle.weight(.regular))
-                    .foregroundColor(badge.unlocked ? badge.color : .gray.opacity(0.3))
+                    .foregroundColor(badge.unlocked ? badge.color : Color.appTextSecondary)
             }
 
             Text(badge.label)
                 .font(.appMicro.weight(.medium))
-                .foregroundColor(badge.unlocked ? .white : .gray.opacity(0.45))
+                .foregroundColor(badge.unlocked ? Color.appTextPrimary : Color.appTextSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
 
             if !badge.unlocked, let pl = badge.progressLabel {
                 Text(pl)
                     .font(.system(size: 8))
-                    .foregroundColor(.gray.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .opacity(badge.unlocked ? 1.0 : 0.35)
@@ -422,7 +422,7 @@ struct BadgeDetailSheet: View {
                 }
                 Image(systemName: badge.icon)
                     .font(.system(size: 38))
-                    .foregroundColor(badge.unlocked ? badge.color : .gray.opacity(0.35))
+                    .foregroundColor(badge.unlocked ? badge.color : Color.appTextSecondary)
             }
 
             VStack(spacing: 8) {
@@ -431,7 +431,7 @@ struct BadgeDetailSheet: View {
                     .foregroundColor(.appTextPrimary)
                 Text(badge.desc)
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }

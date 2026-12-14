@@ -27,7 +27,7 @@ struct EditHIITSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("ROUNDS").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                            Text("ROUNDS").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             Stepper("\(rounds) rounds", value: $rounds, in: 1...20)
                                 .foregroundColor(.appTextPrimary)
                                 .padding(12).background(Color.appCard).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -35,7 +35,7 @@ struct EditHIITSheet: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 Text(String(format: "%.1f", rpe)).font(.appBody.weight(.black)).foregroundColor(Color.forge)
                             }
@@ -43,7 +43,7 @@ struct EditHIITSheet: View {
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("NOTES").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                            Text("NOTES").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             TextField("Notes…", text: $notes, axis: .vertical)
                                 .lineLimit(3...5).font(.appLabel.weight(.regular)).foregroundColor(.appTextPrimary)
                                 .padding(12).background(Color.appCard).clipShape(RoundedRectangle(cornerRadius: 12))

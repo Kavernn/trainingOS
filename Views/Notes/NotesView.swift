@@ -66,7 +66,7 @@ struct NotesView: View {
                             HStack {
                                 Toggle("Avec notes seulement", isOn: $showOnlyWithNotes)
                                     .font(.appLabel)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                     .tint(Color.forge)
                             }
                             .padding(.horizontal, 16)
@@ -129,14 +129,14 @@ struct NoteCard: View {
             if let comment = session.entry.comment, !comment.isEmpty {
                 Text(comment)
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .italic()
             }
 
             if let exos = session.entry.exos, !exos.isEmpty {
                 Text(exos.joined(separator: " · "))
                     .font(.appCaption)
-                    .foregroundColor(.gray.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(2)
             }
         }

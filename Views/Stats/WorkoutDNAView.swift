@@ -780,7 +780,7 @@ private struct DNASectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.appMicro)
-                .foregroundColor(Color(white: 0.38))
+                .foregroundColor(Color.appTextSecondary)
                 .tracking(0.8)
             content()
         }

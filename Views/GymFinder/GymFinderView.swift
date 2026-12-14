@@ -45,7 +45,7 @@ struct GymFinderView: View {
                                     .font(.appCaption.weight(.medium))
                             }
                         }
-                        .foregroundColor(vm.filters.isActive ? Color.forge : .white)
+                        .foregroundColor(vm.filters.isActive ? Color.forge : Color.appTextPrimary)
                     }
                 }
             }
@@ -94,7 +94,7 @@ struct GymFinderView: View {
                 Button { vm.changeRadius(km) } label: {
                     Text("\(km) km")
                         .font(.appLabel.weight(.semibold))
-                        .foregroundColor(vm.filters.radiusKm == km ? .black : Color.appOnSurface.opacity(0.7))
+                        .foregroundColor(vm.filters.radiusKm == km ? Color.onAccent : Color.appOnSurface)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Capsule().fill(vm.filters.radiusKm == km ? Color.forge : Color.appCard))
@@ -119,7 +119,7 @@ struct GymFinderView: View {
                         .foregroundColor(.appTextPrimary)
                     Text("Filtrer : \(vm.workoutEquipmentSuggestion.map(\.label).joined(separator: ", "))")
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.5))
+                        .foregroundColor(Color.appTextSecondary)
                         .lineLimit(1)
                 }
                 Spacer()
@@ -141,14 +141,14 @@ struct GymFinderView: View {
             if let err = vm.error {
                 Text(err)
                     .font(.appCaption)
-                    .foregroundColor(Color.statusRed.opacity(0.8))
+                    .foregroundColor(Color.statusRed)
                     .lineLimit(1)
             } else {
                 Text(vm.isLoading
                      ? "Recherche…"
                      : "\(vm.filteredGyms.count) gym\(vm.filteredGyms.count == 1 ? "" : "s")")
                     .font(.appLabel.weight(.semibold))
-                    .foregroundColor(Color.appOnSurface.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             Button {
@@ -156,7 +156,7 @@ struct GymFinderView: View {
             } label: {
                 Image(systemName: listExpanded ? "chevron.down" : "chevron.up")
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(.horizontal, 16)
@@ -193,13 +193,13 @@ struct GymFinderView: View {
         VStack(spacing: 16) {
             Image(systemName: "mappin.slash")
                 .font(.system(size: 36))
-                .foregroundColor(Color.forge.opacity(0.5))
+                .foregroundColor(Color.forge)
             Text("Aucun gym trouvé dans ce rayon")
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.7))
+                .foregroundColor(Color.appOnSurface)
             Text("Élargis le rayon ou continue le combat sans équipement.")
                 .font(.appLabel.weight(.regular))
-                .foregroundColor(Color.appOnSurface.opacity(0.35))
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
         }
@@ -211,10 +211,10 @@ struct GymFinderView: View {
         VStack(spacing: 12) {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .font(.system(size: 28))
-                .foregroundColor(Color.forge.opacity(0.5))
+                .foregroundColor(Color.forge)
             Text("Aucun résultat avec ces filtres")
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.7))
+                .foregroundColor(Color.appOnSurface)
             Button("Réinitialiser les filtres") {
                 let radius = vm.filters.radiusKm
                 vm.filters = GymFilters()
@@ -231,14 +231,14 @@ struct GymFinderView: View {
             Spacer()
             Image(systemName: "location.slash.fill")
                 .font(.system(size: 52))
-                .foregroundColor(Color.forge.opacity(0.7))
+                .foregroundColor(Color.forge)
             VStack(spacing: 8) {
                 Text("Position requise")
                     .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                 Text("Gym Finder utilise ta position localement pour trouver les salles à proximité. Ta position n'est jamais envoyée à nos serveurs.")
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(Color.appOnSurface.opacity(0.45))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
@@ -314,7 +314,7 @@ struct GymCard: View {
                 HStack(spacing: 5) {
                     Text(gym.distanceFormatted)
                         .font(.appCaption.weight(.medium))
-                        .foregroundColor(Color.appOnSurface.opacity(0.45))
+                        .foregroundColor(Color.appTextSecondary)
 
                     if let open = gym.isOpenNow {
                         Circle()
@@ -322,20 +322,20 @@ struct GymCard: View {
                             .frame(width: 5, height: 5)
                         Text(open ? "Ouvert" : "Fermé")
                             .font(.appCaption)
-                            .foregroundColor(open ? .statusGreen : Color.statusRed.opacity(0.9))
+                            .foregroundColor(open ? .statusGreen : Color.statusRed)
                     }
 
                     Text("·")
-                        .foregroundColor(Color.appOnSurface.opacity(0.2))
+                        .foregroundColor(Color.appTextSecondary)
                     Text(gym.gymType.label)
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.35))
+                        .foregroundColor(Color.appTextSecondary)
                 }
 
                 if let price = gym.crowdsource?.dropInPrice {
                     Text("Drop-in: \(String(format: "%.0f", price))$")
                         .font(.appCaption.weight(.medium))
-                        .foregroundColor(Color.forge.opacity(0.8))
+                        .foregroundColor(Color.forge)
                 }
             }
 
@@ -343,7 +343,7 @@ struct GymCard: View {
 
             Image(systemName: "chevron.right")
                 .font(.appCaption.weight(.medium))
-                .foregroundColor(Color.appOnSurface.opacity(0.2))
+                .foregroundColor(Color.appTextSecondary)
         }
         .padding(14)
         .background(Color.appCard)

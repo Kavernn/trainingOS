@@ -27,7 +27,7 @@ struct GymFiltersView: View {
                         vm.filters = GymFilters()
                         vm.filters.radiusKm = radius
                     }
-                    .foregroundColor(Color.appOnSurface.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Appliquer") {
@@ -89,7 +89,7 @@ struct GymFiltersView: View {
                                 .foregroundColor(Color.forge)
                             Text("Auto — workout du jour : \(vm.workoutEquipmentSuggestion.map(\.label).joined(separator: ", "))")
                                 .font(.appCaption)
-                                .foregroundColor(Color.forge.opacity(0.9))
+                                .foregroundColor(Color.forge)
                                 .lineLimit(2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,7 +125,7 @@ struct GymFiltersView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundColor(selected ? .black : Color.appOnSurface.opacity(0.6))
+            .foregroundColor(selected ? Color.onAccent : Color.appTextSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .background(selected ? Color.forge : Color.appCard.opacity(0.6))
@@ -144,7 +144,7 @@ struct GymFiltersView: View {
         } label: {
             Text(eq.label)
                 .font(.appCaption.weight(.medium))
-                .foregroundColor(selected ? .black : Color.appOnSurface.opacity(0.6))
+                .foregroundColor(selected ? Color.onAccent : Color.appTextSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(selected ? Color.forge : Color.appCard.opacity(0.6))
@@ -163,7 +163,7 @@ struct GymFiltersView: View {
             Text(title.uppercased())
                 .font(.appCaption.weight(.semibold))
                 .tracking(1.5)
-                .foregroundColor(Color.appOnSurface.opacity(0.35))
+                .foregroundColor(Color.appTextSecondary)
             content()
         }
         .padding(14)

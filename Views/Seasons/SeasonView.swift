@@ -128,7 +128,7 @@ struct SeasonView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("JOUR")
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                         .tracking(2)
                     Text("\(season.dayNumber)")
                         .font(.system(size: 36, weight: .black, design: .rounded))
@@ -137,7 +137,7 @@ struct SeasonView: View {
                         .lineLimit(1)
                     Text("/ 90")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
 
@@ -147,13 +147,13 @@ struct SeasonView: View {
 
             Text("Depuis le \(season.startFormatted)")
                 .font(.system(size: 12))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
 
             // G7: ritual completion rate for this season
             if let rate = season.ritualCompletionRate, rate > 0 {
                 HStack(spacing: 8) {
                     Image(systemName: "flame.fill").font(.appCaption).foregroundStyle(Color.forge)
-                    Text("Rituel \(Int(rate * 100))% cette saison").font(.system(size: 12)).foregroundStyle(Color.secondary)
+                    Text("Rituel \(Int(rate * 100))% cette saison").font(.system(size: 12)).foregroundStyle(Color.appTextSecondary)
                     Spacer()
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -171,7 +171,7 @@ struct SeasonView: View {
                 } label: {
                     Label("Clore la saison", systemImage: "checkmark.seal")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.onAccent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(Color.forge, in: RoundedRectangle(cornerRadius: 10))
@@ -189,10 +189,10 @@ struct SeasonView: View {
         VStack(spacing: 16) {
             Image(systemName: "flag")
                 .font(.system(size: 36, weight: .light))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Text("Aucune saison active.")
                 .font(.appBody)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Button("Commencer une saison") { showStart = true }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.forge)
@@ -211,7 +211,7 @@ struct SeasonView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("CHAPITRES PRÉCÉDENTS")
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(4)
                 .padding(.horizontal, 4)
 
@@ -255,13 +255,13 @@ struct SeasonView: View {
                         .lineLimit(1)
                     Text("\(season.startFormatted) → \(season.endFormatted)")
                         .font(.appCaption)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
 
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.secondary.opacity(0.5))
+                    .foregroundStyle(Color.appTextSecondary)
             }
             .padding(16)
             .background(Color.appCard, in: RoundedRectangle(cornerRadius: 14))
@@ -276,7 +276,7 @@ struct SeasonView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Fermer") { showReport = false; selectedReport = nil }
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.appTextSecondary)
                     }
                 }
         }
@@ -306,18 +306,18 @@ struct SeasonStripView: View {
         HStack(spacing: 8) {
             Text("S\(season.number) · JOUR \(season.dayNumber)/90")
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundColor(Color.forge.opacity(0.65))
+                .foregroundColor(Color.forge)
                 .tracking(1.5)
             if season.dayNumber >= 80 {
                 Text("· fin de saison proche")
                     .font(.system(size: 10))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             if season.dayNumber >= 80 {
                 Button("Bilan →") { onCloseTap() }
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.forge.opacity(0.8))
+                    .foregroundColor(Color.forge)
                     .buttonStyle(.plain)
             }
         }

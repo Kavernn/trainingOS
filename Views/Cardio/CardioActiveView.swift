@@ -68,8 +68,9 @@ struct CardioTypeSelectionSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 18)
-                .background(selectedId.isEmpty ? Color.statusCyan.opacity(0.3) : Color.statusCyan)
-                .foregroundColor(selectedId.isEmpty ? Color.black.opacity(0.4) : .black)
+                .background(selectedId.isEmpty ? Color.clear : Color.statusCyan)
+                .foregroundColor(selectedId.isEmpty ? Color.appTextDisabled : Color.onSuccess)   // cyan = good (spec) → onSuccess
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectedId.isEmpty ? Color.appTextDisabled : Color.clear, lineWidth: 1.5))   // Désactivé : contour, jamais une couleur plus pâle.
                 .cornerRadius(16)
             }
             .disabled(selectedId.isEmpty)
@@ -93,7 +94,7 @@ private struct CardioTypeCard: View {
             VStack(spacing: 10) {
                 Image(systemName: type.icon)
                     .themeTitle(size: 22).font(.appTitle)
-                    .foregroundColor(isSelected ? Color.forge : Color.appOnSurface.opacity(0.7))
+                    .foregroundColor(isSelected ? Color.forge : Color.appOnSurface)
                     .frame(height: 34)
 
                 Text(type.label)
@@ -102,7 +103,7 @@ private struct CardioTypeCard: View {
 
                 Text(type.description)
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(isSelected ? 0.7 : 0.4))
+                    .foregroundColor(isSelected ? Color.appOnSurface : Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -236,7 +237,7 @@ private struct CardioIdleView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
                     .background(Color.statusCyan)
-                    .foregroundColor(.black)
+                    .foregroundColor(.onSuccess)   // cyan = good (spec)
                     .cornerRadius(16)
                 }
                 .padding(.horizontal, 16)
@@ -295,7 +296,7 @@ private struct ActiveLayout: View {
                         Text("Réduire")
                             .font(.appLabel)
                     }
-                    .foregroundColor(Color.appOnSurface.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(Color.appSurfaceInset)
@@ -353,7 +354,7 @@ private struct ActiveLayout: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(Color.statusCyan)
-                    .foregroundColor(.black)
+                    .foregroundColor(.onSuccess)   // cyan = good (spec)
                     .cornerRadius(14)
                 }
             }
@@ -430,7 +431,7 @@ private struct MetricsBlock: View {
                 Text("Max : \(session.maxPaceString)")
                     .font(.appLabel.weight(.semibold))
             }
-            .foregroundColor(Color.statusYellow.opacity(0.9))
+            .foregroundColor(Color.statusYellow)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .background(Color.statusYellow.opacity(0.12))
@@ -457,7 +458,7 @@ private struct MetricsBlock: View {
     @ViewBuilder private var legerMetrics: some View {
         primaryText(distanceStr)
         secondaryText(chronoStr, color: .white)
-        tertiaryText(session.paceString, opacity: 0.4)
+        tertiaryText(session.paceString)
     }
 
     // VÉLO : distance large | vitesse km/h | chrono
@@ -491,10 +492,10 @@ private struct MetricsBlock: View {
             .foregroundColor(color)
     }
 
-    private func tertiaryText(_ value: String, opacity: Double = 0.6) -> some View {
+    private func tertiaryText(_ value: String) -> some View {
         Text(value)
             .themeTitle(size: 22).font(.appTitle.weight(.medium))
-            .foregroundColor(Color.appOnSurface.opacity(opacity))
+            .foregroundColor(Color.appTextSecondary)
     }
 }
 

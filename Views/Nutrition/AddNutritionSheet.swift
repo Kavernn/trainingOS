@@ -244,8 +244,8 @@ struct AddNutritionSheet: View {
                                             Text(item.name)
                                                 .font(.appLabel)
                                                 .padding(.horizontal, 12).padding(.vertical, 7)
-                                                .background(isSel ? Color.statusBlue.opacity(0.35) : Color.statusBlue.opacity(0.12))
-                                                .foregroundColor(isSel ? .white : Color.statusBlue)
+                                                .background(isSel ? Color.forge : Color.appSurfaceInset)
+                                                .foregroundColor(isSel ? Color.onAccent : Color.appTextPrimary)
                                                 .cornerRadius(20)
                                                 .overlay(RoundedRectangle(cornerRadius: 20)
                                                     .stroke(isSel ? Color.statusBlue : Color.statusBlue.opacity(0.25),
@@ -265,7 +265,7 @@ struct AddNutritionSheet: View {
                                     HStack(spacing: 10) {
                                         Image(systemName: "scalemass.fill")
                                             .font(.appLabel)
-                                            .foregroundColor(Color.statusBlue.opacity(0.7))
+                                            .foregroundColor(Color.statusBlue)
                                         TextField("Quantité", text: $quantity)
                                             .keyboardType(.decimalPad)
                                             .focused($qtyFocused)
@@ -484,7 +484,7 @@ struct AddNutritionSheet: View {
                             didAttemptSave = true
                         }
                     }
-                    .foregroundColor(canSave ? Color.forge : .gray)
+                    .foregroundColor(canSave ? Color.forge : Color.appTextSecondary)
                     .fontWeight(.semibold)
                     .disabled(isSaving)
                 }

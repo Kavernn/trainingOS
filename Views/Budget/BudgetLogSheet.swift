@@ -181,7 +181,7 @@ struct BudgetLogSheet: View {
                     .font(.appBody).foregroundStyle(Color.appTextPrimary)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.appTextSecondary)
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
@@ -287,16 +287,16 @@ struct BudgetLogSheet: View {
         switch type {
         case .expense:
             VStack(alignment: .leading, spacing: 6) {
-                Text("Catégorie").font(.appLabel).foregroundStyle(.secondary)
+                Text("Catégorie").font(.appLabel).foregroundStyle(Color.appTextSecondary)
                 categoryMenu
                 if !categoryKey.isEmpty, !envelopeKey.isEmpty {
                     Text("→ Poste : \(envelopeLabelFor(envelopeKey))")
-                        .font(.appCaption).foregroundStyle(.secondary)
+                        .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                 }
             }
         case .debtPayment:
             VStack(alignment: .leading, spacing: 6) {
-                Text("Dette").font(.appLabel).foregroundStyle(.secondary)
+                Text("Dette").font(.appLabel).foregroundStyle(Color.appTextSecondary)
                 Picker("Dette", selection: $debtKey) {
                     ForEach(attackableDebts) { Text($0.label).tag($0.key) }
                 }
@@ -304,25 +304,25 @@ struct BudgetLogSheet: View {
             }
         case .fundTransfer:
             VStack(alignment: .leading, spacing: 6) {
-                Text("Destination").font(.appLabel).foregroundStyle(.secondary)
+                Text("Destination").font(.appLabel).foregroundStyle(Color.appTextSecondary)
                 Text("Fonds voyage").font(.appBody).foregroundStyle(Color.appTextPrimary)
                 if let subtitle = fundVoyageSubtitle {
                     Text(subtitle)
-                        .font(.appCaption).foregroundStyle(.secondary)
+                        .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                         .lineLimit(1).truncationMode(.tail)
                 }
             }
         case .windfall:
             VStack(alignment: .leading, spacing: 6) {
-                Text("Répartition auto 80 / 20").font(.appLabel).foregroundStyle(.secondary)
+                Text("Répartition auto 80 / 20").font(.appLabel).foregroundStyle(Color.appTextSecondary)
                 if let active = activeDebt, amountCents > 0 {
                     Text("\(BudgetFormat.dollars(windfallSplitCents)) → \(active.label) · \(BudgetFormat.dollars(windfallFreeCents)) libres pour toi")
                         .font(.appBody).foregroundStyle(Color.appTextPrimary)
                 } else if activeDebt == nil {
-                    Text("Aucune dette à rembourser").font(.appCaption).foregroundStyle(.secondary)
+                    Text("Aucune dette à rembourser").font(.appCaption).foregroundStyle(Color.appTextSecondary)
                 } else {
                     Text("Saisis un montant pour voir la répartition")
-                        .font(.appCaption).foregroundStyle(.secondary)
+                        .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                 }
             }
         }
@@ -331,7 +331,7 @@ struct BudgetLogSheet: View {
     private var amountField: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(type == .windfall ? "Montant total reçu ($)" : "Montant ($)")
-                .font(.appLabel).foregroundStyle(.secondary)
+                .font(.appLabel).foregroundStyle(Color.appTextSecondary)
             TextField("0.00", text: $amountStr)
                 .keyboardType(.decimalPad)
                 .font(.appHeadline)
@@ -388,7 +388,7 @@ struct BudgetLogSheet: View {
             }()
             VStack(alignment: .leading, spacing: 2) {
                 Text("Reste \(BudgetFormat.dollars(env.remainingCents)) / \(BudgetFormat.dollars(env.limitCents))")
-                    .font(.appCaption).foregroundStyle(.secondary)
+                    .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                 if amountCents > 0 {
                     let prefix = isCorrectionActive ? "Après cette correction" : "Après cette dépense"
                     Text("\(prefix) : \(BudgetFormat.dollars(after))")
@@ -410,7 +410,7 @@ struct BudgetLogSheet: View {
 
     private var dateField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Date").font(.appLabel).foregroundStyle(.secondary)
+            Text("Date").font(.appLabel).foregroundStyle(Color.appTextSecondary)
             DatePicker("", selection: $date, in: ...Date(), displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.compact)
@@ -422,7 +422,7 @@ struct BudgetLogSheet: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text("Note\(required ? " (obligatoire)" : " (optionnelle)")")
                 .font(.appLabel)
-                .foregroundStyle(required ? Color.appWarning : .secondary)
+                .foregroundStyle(required ? Color.appWarning : Color.appTextSecondary)
             TextField("Ex : Loblaws — courses semaine", text: $note)
                 .font(.appBody)
                 .padding(10)

@@ -142,7 +142,7 @@ struct ProfileView: View {
                             ProgressView().scaleEffect(0.75).tint(.gray)
                         } else {
                             Image(systemName: "square.and.arrow.up")
-                                .font(.appLabel).foregroundColor(.gray)
+                                .font(.appLabel).foregroundColor(Color.appTextSecondary)
                         }
                     }
                     .disabled(isExporting)
@@ -238,7 +238,7 @@ struct ProfileView: View {
             if !memberSinceText.isEmpty {
                 Text(memberSinceText)
                     .font(.appCaption).fontWeight(.regular)
-                    .foregroundColor(.gray.opacity(0.8))
+                    .foregroundColor(Color.appTextSecondary)
             }
 
             headerBadgesRow
@@ -291,7 +291,7 @@ struct ProfileView: View {
             }
             if let goal = profile?.goal, !goal.isEmpty {
                 Text(Goal.label(for: goal))
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(Color.appSurfaceInset)
                     .clipShape(Capsule())
@@ -361,7 +361,7 @@ struct ProfileView: View {
                         .foregroundColor(.appTextSecondary)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.appCaption).foregroundColor(.appTextSecondary.opacity(0.6))
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
 
                 if let latest {
@@ -388,7 +388,7 @@ struct ProfileView: View {
                         }
                     }
                     Text("Données du \(formattedShortDate(latest.date))")
-                        .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 } else {
                     bodyCompEmptyState
                 }
@@ -418,7 +418,7 @@ struct ProfileView: View {
                 }
                 .foregroundColor(d <= 0 ? Color.appSuccess : Color.appWarning)
             }
-            Text("POIDS").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
+            Text("POIDS").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -431,14 +431,14 @@ struct ProfileView: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(pctStr)
                 .themeTitle(size: 22).font(.appTitle).fontWeight(.black)
-                .foregroundColor(navyResult != nil ? catColor : Color.appOnSurface.opacity(0.3))
+                .foregroundColor(navyResult != nil ? catColor : Color.appTextSecondary)
             if navyResult != nil {
                 Text(catLabel)
-                    .font(.appCaption).fontWeight(.semibold).foregroundColor(catColor.opacity(0.8))
+                    .font(.appCaption).fontWeight(.semibold).foregroundColor(catColor)
             } else {
-                Text("Incomplet").font(.appMicro).foregroundColor(Color.forge.opacity(0.7))
+                Text("Incomplet").font(.appMicro).foregroundColor(Color.forge)
             }
-            Text("% MG NAVY").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
+            Text("% MG NAVY").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
@@ -447,10 +447,10 @@ struct ProfileView: View {
     private var bodyCompEmptyState: some View {
         HStack(spacing: 12) {
             Image(systemName: "scalemass")
-                .font(.system(size: 28)).foregroundColor(.gray.opacity(0.4))
+                .font(.system(size: 28)).foregroundColor(Color.appTextSecondary)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aucune donnée de poids")
-                    .font(.appLabel).fontWeight(.semibold).foregroundColor(Color.appOnSurface.opacity(0.6))
+                    .font(.appLabel).fontWeight(.semibold).foregroundColor(Color.appTextSecondary)
                 Button("Ajouter maintenant") { showAddWeight = true }
                     .font(.appCaption).fontWeight(.semibold).foregroundColor(Color.forge)
             }
@@ -483,7 +483,7 @@ struct ProfileView: View {
                 ctx.fill(fill, with: .color(Color.forge.opacity(0.12)))
             }
         } else {
-            Text("—").font(.appCaption).foregroundColor(.gray.opacity(0.4))
+            Text("—").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -496,10 +496,10 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("LIMITES DÉTRUITES")
-                        .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                        .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Image(systemName: "trophy.fill")
-                        .font(.appCaption).foregroundColor(Color.statusYellow.opacity(0.8))
+                        .font(.appCaption).foregroundColor(Color.statusYellow)
                 }
                 .padding(.bottom, 12)
 
@@ -525,7 +525,7 @@ struct ProfileView: View {
                     .font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                     .lineLimit(1)
                 Text("Détruite le \(dateLabel)")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -542,7 +542,7 @@ struct ProfileView: View {
                 }
             }
             Image(systemName: "chevron.right")
-                .font(.appCaption).foregroundColor(.gray.opacity(0.4))
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .padding(.vertical, 6)
     }
@@ -572,7 +572,7 @@ struct ProfileView: View {
     private func trendCard(title: String, chart: AnyView, trendLabel: String, trendPositive: Bool?, isEmpty: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.appMicro).fontWeight(.bold).tracking(1.5).foregroundColor(.gray)
+                .font(.appMicro).fontWeight(.bold).tracking(1.5).foregroundColor(Color.appTextSecondary)
 
             if isEmpty {
                 RoundedRectangle(cornerRadius: 6)
@@ -580,7 +580,7 @@ struct ProfileView: View {
                     .frame(height: 44)
                     .overlay(
                         Text("Pas assez de données")
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.5))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     )
             } else {
                 chart
@@ -669,12 +669,12 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Label("MON SERMENT", systemImage: "shield.fill")
-                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                     .labelStyle(.titleAndIcon)
                 Spacer()
                 if !oathUnlocked {
                     Image(systemName: "lock.fill")
-                        .font(.appCaption).foregroundColor(.gray.opacity(0.5))
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
             .padding(.bottom, 12)
@@ -683,7 +683,7 @@ struct ProfileView: View {
                 if oathUnlocked {
                     Text(oath.text)
                         .font(.appLabel).fontWeight(.regular)
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundColor(Color.appTextPrimary)
                         .lineSpacing(5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(.opacity.combined(with: .scale(scale: 0.98)))
@@ -717,10 +717,10 @@ struct ProfileView: View {
             } else {
                 HStack(spacing: 10) {
                     Image(systemName: "shield")
-                        .themeTitle(size: 22).font(.appTitle).foregroundColor(.gray.opacity(0.35))
+                        .themeTitle(size: 22).font(.appTitle).foregroundColor(Color.appTextSecondary)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Tu n'as pas encore prononcé ton serment.")
-                            .font(.appLabel).fontWeight(.regular).foregroundColor(.white.opacity(0.5))
+                            .font(.appLabel).fontWeight(.regular).foregroundColor(Color.appTextSecondary)
                         NavigationLink(destination: OathGateView()) {
                             Text("Écrire mon serment →")
                                 .font(.appCaption).fontWeight(.semibold).foregroundColor(Color.forge)
@@ -746,7 +746,7 @@ struct ProfileView: View {
             .overlay(
                 Text(preview.isEmpty ? "···" : preview + " ···")
                     .font(.appLabel).fontWeight(.regular)
-                    .foregroundColor(.white.opacity(0.15))
+                    .foregroundColor(Color.appTextSecondary)   // aperçu flouté (verrouillé)
                     .blur(radius: 5)
             )
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -793,7 +793,7 @@ struct ProfileView: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.appCaption)
-                        .foregroundColor(.gray.opacity(0.4))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 14)
             }
@@ -822,10 +822,10 @@ struct ProfileView: View {
             Text(label).font(.appBody).foregroundColor(.appTextPrimary)
             Spacer()
             if let detail {
-                Text(detail).font(.appLabel).fontWeight(.regular).foregroundColor(.gray)
+                Text(detail).font(.appLabel).fontWeight(.regular).foregroundColor(Color.appTextSecondary)
             }
             Image(systemName: "chevron.right")
-                .font(.appCaption).foregroundColor(.gray.opacity(0.4))
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .padding(.horizontal, 14).padding(.vertical, 14)
 
@@ -847,10 +847,10 @@ struct ProfileView: View {
                     Text("Profil incomplet — l'IA travaille à l'aveugle.")
                         .font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                     Text("Taille et âge nécessaires pour calibrer les recommandations.")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(.gray)
+                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(14)
             .background(Color.forge.opacity(0.12))
@@ -1108,7 +1108,7 @@ struct ProfileStatSquare: View {
             HStack(spacing: 4) {
                 Image(systemName: icon)
                     .font(.appLabel).fontWeight(.semibold)
-                    .foregroundColor(color.opacity(hasData ? 1 : 0.35))
+                    .foregroundColor(hasData ? color : Color.appTextDisabled)
                     .accessibilityHidden(true)
                 if isRecord {
                     Image(systemName: "trophy.fill")
@@ -1118,17 +1118,17 @@ struct ProfileStatSquare: View {
             }
             Text(value)
                 .font(.system(size: 26, weight: .black))
-                .foregroundColor(isRecord ? Color.statusYellow : Color.appOnSurface.opacity(hasData ? 1 : 0.3))
+                .foregroundColor(isRecord ? Color.statusYellow : (hasData ? Color.appOnSurface : Color.appTextDisabled))
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
             if let sub = subtitle {
                 Text(sub)
                     .font(.appMicro)
-                    .foregroundColor(.gray.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
             }
             Text(label)
                 .font(.appMicro).fontWeight(.bold).tracking(1.5)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -1162,7 +1162,7 @@ struct ProfileSnapshotPill: View {
         VStack(spacing: 6) {
             Image(systemName: icon).font(.appBody).foregroundColor(color)
             Text(value).font(.appHeadline).fontWeight(.bold).foregroundColor(.appTextPrimary)
-            Text(label).font(.appMicro).foregroundColor(.gray)
+            Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
         .frame(width: 76).padding(.vertical, 14)
         .background(Color.appCard).cornerRadius(14)
@@ -1179,7 +1179,7 @@ struct ProfileStatCard: View {
         VStack(spacing: 8) {
             Image(systemName: icon).themeTitle(size: 22).font(.appTitle).foregroundColor(color)
             Text(value).font(.appHeadline).fontWeight(.bold).foregroundColor(.appTextPrimary)
-            Text(label).font(.appCaption).foregroundColor(.gray)
+            Text(label).font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 16)
         .background(Color.appCard).cornerRadius(14)
@@ -1198,7 +1198,7 @@ struct GoalProgressRow: View {
                 Spacer()
                 Text("\(units.format(progress.current)) / \(units.format(progress.goal))")
                     .font(.appCaption)
-                    .foregroundColor(progress.achieved ? Color.appSuccess : .gray)
+                    .foregroundColor(progress.achieved ? Color.appSuccess : Color.appTextSecondary)
             }
             GeometryReader { geo in
                 let pct = progress.goal > 0 ? min(progress.current / progress.goal, 1.0) : 0
@@ -1220,7 +1220,7 @@ struct ProfileRow: View {
 
     var body: some View {
         HStack {
-            Text(label).foregroundColor(.gray)
+            Text(label).foregroundColor(Color.appTextSecondary)
             Spacer()
             Text(value).foregroundColor(.appTextPrimary).fontWeight(.semibold)
         }
@@ -1350,7 +1350,7 @@ struct EditProfileSheet: View {
                                 .multilineTextAlignment(.trailing).foregroundColor(.appTextPrimary)
                         }
                     }
-                    .listRowBackground(Color.appCard).foregroundColor(.gray)
+                    .listRowBackground(Color.appCard).foregroundColor(Color.appTextSecondary)
 
                     Section(themed: "Mesures") {
                         LabeledContent("Poids (\(units.label))") {
@@ -1362,7 +1362,7 @@ struct EditProfileSheet: View {
                                 .multilineTextAlignment(.trailing).foregroundColor(.appTextPrimary)
                         }
                     }
-                    .listRowBackground(Color.appCard).foregroundColor(.gray)
+                    .listRowBackground(Color.appCard).foregroundColor(Color.appTextSecondary)
 
                     Section(themed: "Programme") {
                         Picker("Objectif", selection: $goal) {
@@ -1375,7 +1375,7 @@ struct EditProfileSheet: View {
                                 .multilineTextAlignment(.trailing).foregroundColor(.appTextPrimary)
                         }
                     }
-                    .listRowBackground(Color.appCard).foregroundColor(.gray)
+                    .listRowBackground(Color.appCard).foregroundColor(Color.appTextSecondary)
 
                     if isQueued {
                         Section {

@@ -168,7 +168,7 @@ struct CardioSummaryView: View {
                 .foregroundColor(.appTextPrimary)
             Text(sessionDateStr)
                 .font(.appLabel.weight(.regular))
-                .foregroundColor(Color.appOnSurface.opacity(0.5))
+                .foregroundColor(Color.appTextSecondary)
         }
     }
 
@@ -217,7 +217,7 @@ struct CardioSummaryView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("SPLITS")
                     .font(.appCaption.weight(.bold)).tracking(1.5)
-                    .foregroundColor(Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 16)
 
                 VStack(spacing: 1) {
@@ -239,7 +239,7 @@ struct CardioSummaryView: View {
         return HStack {
             Text("Km \(split.km)")
                 .font(.appLabel)
-                .foregroundColor(Color.appOnSurface.opacity(0.7))
+                .foregroundColor(Color.appOnSurface)
             Spacer()
             Text(splitPace)
                 // exception assumée — monospaced pour splits pace, hors token
@@ -258,7 +258,7 @@ struct CardioSummaryView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("DONNÉES SANTÉ")
                     .font(.appCaption.weight(.bold)).tracking(1.5)
-                    .foregroundColor(Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 16)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
@@ -281,7 +281,7 @@ struct CardioSummaryView: View {
             HStack(spacing: 12) {
                 Image(systemName: "brain.head.profile")
                     .themeTitle(size: 22).font(.appTitle.weight(.regular))
-                    .foregroundColor(Color.statusCyan.opacity(0.5))
+                    .foregroundColor(Color.statusCyan)
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 4).fill(Color.appSurfaceInset).frame(height: 11)
                     RoundedRectangle(cornerRadius: 4).fill(Color.appSurfaceInset).frame(width: 160, height: 11)
@@ -305,12 +305,12 @@ struct CardioSummaryView: View {
                     if note.isPersonalized {
                         Text("Basé sur tes données")
                             .font(.appCaption)
-                            .foregroundColor(Color.appOnSurface.opacity(0.35))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Text(note.message)
                     .font(.appLabel.weight(.regular))
-                    .foregroundColor(Color.appOnSurface.opacity(0.85))
+                    .foregroundColor(Color.appOnSurface)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -350,7 +350,7 @@ struct CardioSummaryView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 18)
                 .background(Color.statusCyan)
-                .foregroundColor(.black)
+                .foregroundColor(.onSuccess)   // cyan = good (spec)
                 .cornerRadius(16)
             }
             .disabled(isSaving)
@@ -359,7 +359,7 @@ struct CardioSummaryView: View {
             Button { showCancelConfirm = true } label: {
                 Text("Annuler — ne pas sauvegarder")
                     .font(.appBody)
-                    .foregroundColor(Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.appSurfaceInset, lineWidth: 1))
@@ -734,7 +734,7 @@ private struct SummaryMetric: View {
         VStack(spacing: 4) {
             Text(label)
                 .font(.appCaption.weight(.bold)).tracking(1.5)
-                .foregroundColor(Color.appOnSurface.opacity(0.4))
+                .foregroundColor(Color.appTextSecondary)
             Text(value)
                 .themeTitle(size: 22).font(.appTitle)
                 .foregroundColor(color)

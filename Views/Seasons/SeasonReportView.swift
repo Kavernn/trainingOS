@@ -46,7 +46,7 @@ struct SeasonReportView: View {
             if !report.season.startFormatted.isEmpty {
                 Text("\(report.season.startFormatted) → \(report.season.endFormatted)")
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(1)
                     .opacity(appeared ? 1 : 0)
                     .animation(.easeOut(duration: 0.5).delay(0.1), value: appeared)
@@ -90,7 +90,7 @@ struct SeasonReportView: View {
                         HStack {
                             Text("• \(pr.exercise)")
                                 .font(.system(size: 12))
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.appTextSecondary)
                             Spacer()
                             Text("\(units.format(pr.oldWeightLbs, decimals: 0)) → \(units.format(pr.newWeightLbs, decimals: 0))")
                                 .font(.system(size: 12, design: .monospaced))
@@ -130,7 +130,7 @@ struct SeasonReportView: View {
                         .font(.system(size: 14, weight: .semibold))
                     Text("sur \(s.warRoomBattles) batailles")
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -139,7 +139,7 @@ struct SeasonReportView: View {
                         .foregroundStyle(arcColor)
                     Text(s.warRoomResets == 0 ? "Invaincu" : "\(s.warRoomResets) reset\(s.warRoomResets > 1 ? "s" : "")")
                         .font(.system(size: 12))
-                        .foregroundStyle(s.warRoomResets == 0 ? Color.statusGreen : Color.secondary)
+                        .foregroundStyle(s.warRoomResets == 0 ? Color.statusGreen : Color.appTextSecondary)
                 }
             }
         }
@@ -175,7 +175,7 @@ struct SeasonReportView: View {
         reportSection(label: "TON MOT", delay: 0.8) {
             Text("\u{201C}\(note)\u{201D}")
                 .font(.system(size: 14, weight: .light, design: .serif))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .lineSpacing(4)
         }
     }
@@ -190,7 +190,7 @@ struct SeasonReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(label)
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(arcColor.opacity(0.7))
+                .foregroundStyle(arcColor)
                 .tracking(4)
             content()
         }
@@ -210,7 +210,7 @@ struct SeasonReportView: View {
         HStack {
             Text(label)
                 .font(.appLabel)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Spacer()
             Text("\(from) → \(to)")
                 .font(.system(size: 13, design: .monospaced))
@@ -227,7 +227,7 @@ struct SeasonReportView: View {
         HStack {
             Text(label)
                 .font(.appLabel)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Spacer()
             Text(value)
                 .font(.system(size: 13, design: .monospaced))

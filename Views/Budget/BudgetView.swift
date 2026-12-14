@@ -33,7 +33,7 @@ struct BudgetView: View {
                             HStack {
                                 Text("Voir le journal →")
                                     .font(.appCaption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.appTextSecondary)
                                 Spacer()
                             }
                         }
@@ -77,7 +77,7 @@ struct BudgetView: View {
                         } label: {
                             Image(systemName: "plus")
                                 .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Color.onAccent)
                                 .frame(width: 56, height: 56)
                                 .background(Color.forge)
                                 .clipShape(Circle())
@@ -128,7 +128,7 @@ struct BudgetView: View {
                 .foregroundStyle(Color.appTextPrimary)
             Text("Prochaine paie dans \(s.daysToNextPayday) jour\(s.daysToNextPayday == 1 ? "" : "s")")
                 .font(.appLabel)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.appTextSecondary)
         }
     }
 
@@ -153,12 +153,12 @@ struct BudgetView: View {
                 Spacer()
                 Text("\(BudgetFormat.dollars(e.remainingCents)) / \(BudgetFormat.dollars(e.limitCents))")
                     .font(.appLabel)
-                    .foregroundStyle(over ? Color.appDanger : .secondary)
+                    .foregroundStyle(over ? Color.appDanger : Color.appTextSecondary)
             }
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.appCaption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -199,19 +199,19 @@ struct BudgetView: View {
                 if let order = d.attackOrder {
                     Text("\(order)")
                         .font(.appCaption)
-                        .foregroundStyle(Color.appTextPrimary.opacity(0.6))
+                        .foregroundStyle(Color.appTextSecondary)
                         .frame(width: 22, height: 22)
                         .background(Circle().stroke(Color.appTextPrimary.opacity(0.3)))
                 }
                 Text(d.label).font(.appHeadline).foregroundStyle(Color.appTextPrimary)
                 Spacer()
-                Text(BudgetFormat.dollars(balance)).font(.appLabel).foregroundStyle(.secondary)
+                Text(BudgetFormat.dollars(balance)).font(.appLabel).foregroundStyle(Color.appTextSecondary)
             }
             ProgressView(value: min(max(pct, 0), 1.0)).tint(Color.forge)
             if let rate = d.interestRate {
                 Text("Intérêts \(Int((rate * 100).rounded())) %")
                     .font(.appCaption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
         }
         .padding(12)
@@ -232,17 +232,17 @@ struct BudgetView: View {
                 Text(d.label).font(.appHeadline).foregroundStyle(Color.appTextPrimary)
                 Spacer()
                 Text("\(BudgetFormat.dollars(current)) / \(BudgetFormat.dollars(target))")
-                    .font(.appLabel).foregroundStyle(.secondary)
+                    .font(.appLabel).foregroundStyle(Color.appTextSecondary)
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(.appCaption).foregroundStyle(.secondary)
+                    .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                     .lineLimit(1).truncationMode(.tail)
             }
             ProgressView(value: min(max(pct, 0), 1.0)).tint(Color.appSuccess)
             if let p = d.progressPct {
                 Text("\(String(format: "%.1f", p)) %")
-                    .font(.appCaption).foregroundStyle(.secondary)
+                    .font(.appCaption).foregroundStyle(Color.appTextSecondary)
             }
         }
         .padding(12)
@@ -260,7 +260,7 @@ struct BudgetView: View {
             if events.isEmpty {
                 Text("Rien à projeter pour l'instant")
                     .font(.appCaption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(events.enumerated()), id: \.offset) { idx, ev in
@@ -383,7 +383,7 @@ struct BudgetCard: View {
                 paydayHeader
                 if plannedTransfers.isEmpty {
                     Text("Aucune action prévue aujourd'hui")
-                        .font(.appCaption).foregroundStyle(.secondary)
+                        .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                 } else {
                     ForEach(plannedTransfers) { pt in
                         PaydayTransferRow(
@@ -415,7 +415,7 @@ struct BudgetCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Jour de paie")
                     .font(.appCaption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                 Text("Reste à distribuer : \(BudgetFormat.dollars(remainingToDistributeCents)) / \(BudgetFormat.dollars(BudgetPlan.payPerPeriodCents))")
                     .font(.appHeadline.weight(.bold))
                     .foregroundColor(remainingToDistributeCents < 0 ? Color.appWarning : Color.appTextPrimary)
@@ -438,10 +438,10 @@ struct BudgetCard: View {
             Divider().padding(.vertical, 2)
             Text("Reste dans ton compte : \(BudgetFormat.dollars(leftover))")
                 .font(.appCaption.weight(.semibold))
-                .foregroundColor(Color.appTextPrimary.opacity(0.85))
+                .foregroundColor(Color.appTextPrimary)
             Text("Épicerie \(BudgetFormat.dollars(groceries)), dépenses libres \(BudgetFormat.dollars(variable)), fixes divers \(BudgetFormat.dollars(fixesDivers))." + (allPaydayDone ? " Rien d'autre à faire aujourd'hui." : ""))
                 .font(.appCaption)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
         }
     }
 
@@ -455,7 +455,7 @@ struct BudgetCard: View {
                 .foregroundColor(Color.appTextPrimary)
             Text("· paie dans \(status.daysToNextPayday) j")
                 .font(.appLabel)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
             Spacer()
         }
     }
@@ -470,15 +470,15 @@ struct BudgetCard: View {
             HStack(spacing: 6) {
                 Image(systemName: "creditcard.fill")
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.appTextPrimary.opacity(0.85))
+                    .foregroundColor(Color.appTextPrimary)
                 Text(debt.label)
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.appTextPrimary.opacity(0.85))
+                    .foregroundColor(Color.appTextPrimary)
                 Spacer()
                 if let dateStr {
                     Text(dateStr + (isFallback ? " · plan" : ""))
                         .font(.appCaption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
             ProgressView(value: pct).tint(Color.forge)
@@ -490,10 +490,10 @@ struct BudgetCard: View {
         return HStack(spacing: 6) {
             Image(systemName: "target")
                 .font(.appCaption)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
             Text(label)
                 .font(.appCaption)
-                .foregroundColor(Color.appTextPrimary.opacity(0.8))
+                .foregroundColor(Color.appTextPrimary)
                 .lineLimit(1)
             Spacer()
         }
@@ -571,15 +571,15 @@ struct PaydayTransferRow: View {
         Button(action: onTap) {
             HStack(spacing: 10) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(done ? Color.appSuccess : Color.appTextPrimary.opacity(0.4))
+                    .foregroundColor(done ? Color.appSuccess : Color.appTextSecondary)
                     .font(.appBody)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(transfer.label)
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appTextPrimary.opacity(done ? 0.5 : 1))
+                        .foregroundColor(done ? Color.appTextSecondary : Color.appTextPrimary)
                     Text(BudgetFormat.dollars(transfer.amountCents))
                         .font(.appCaption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
             }
@@ -638,7 +638,7 @@ struct BudgetCelebrationView: View {
                     .opacity(appear ? 1 : 0)
                 Text(subtitle)
                     .font(.appHeadline)
-                    .foregroundColor(Color.appTextPrimary.opacity(0.9))
+                    .foregroundColor(Color.appTextPrimary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
                     .opacity(appear ? 1 : 0)
@@ -907,16 +907,16 @@ struct BudgetTrajectoryRow: View {
                     .foregroundStyle(Color.appTextPrimary)
                 Text(event.dateStr)
                     .font(.appCaption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                 if let sub = event.subtitle {
                     Text(sub)
                         .font(.appCaption)
-                        .foregroundStyle(event.subtitleTint ?? Color.appTextPrimary.opacity(0.8))
+                        .foregroundStyle(event.subtitleTint ?? Color.appTextPrimary)
                 }
                 if event.daysRemaining > 0 {
                     Text("dans \(event.daysRemaining) j")
                         .font(.appCaption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
             Spacer()

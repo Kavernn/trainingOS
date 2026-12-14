@@ -74,7 +74,7 @@ struct HistoriqueView: View {
                             } label: {
                                 Label(monthFilter ?? "Tous les mois", systemImage: "calendar")
                                     .font(.appCaption.weight(.semibold))
-                                    .foregroundColor(monthFilter != nil ? Color.forge : .gray)
+                                    .foregroundColor(monthFilter != nil ? Color.forge : Color.appTextSecondary)
                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                     .background(Color.appCard).cornerRadius(8)
                             }
@@ -83,7 +83,7 @@ struct HistoriqueView: View {
                                     monthFilter = nil
                                     Task { await loadData() }
                                 } label: {
-                                    Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
+                                    Image(systemName: "xmark.circle.fill").foregroundColor(Color.appTextSecondary)
                                 }
                             }
                             Spacer()
@@ -403,7 +403,7 @@ struct TimelineRow: View {
                     .font(.appLabel.weight(.bold)).foregroundColor(Color.forge)
                 if let rpe = item.rpe {
                     Text("RPE \(String(format: "%.1f", rpe))")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
             .frame(width: 52)
@@ -425,7 +425,7 @@ struct TimelineRow: View {
                 }
                 if !item.exercises.isEmpty {
                     Text(item.exercises.prefix(3).joined(separator: ", "))
-                        .font(.appCaption).foregroundColor(.gray).lineLimit(1)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary).lineLimit(1)
                 }
             }
             Spacer()
@@ -516,7 +516,7 @@ struct MuscuSessionCard: View {
                     if isArchived {
                         Text("archivé")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal, 5).padding(.vertical, 2)
                             .background(Color.appSurfaceInset)
                             .cornerRadius(4)
@@ -526,13 +526,13 @@ struct MuscuSessionCard: View {
                     HStack(spacing: 4) {
                         Text("S\(j + 1)")
                             .font(.appMicro).fontWeight(.bold)
-                            .foregroundColor(.gray.opacity(0.4))
+                            .foregroundColor(Color.appTextSecondary)
                             .frame(width: 16, alignment: .leading)
                         Text(UnitSettings.shared.format(s["weight"] as? Double ?? exo.weight))
-                            .font(.appMicro).foregroundColor(Color.appOnSurface.opacity(0.6))
-                        Text("×").font(.appMicro).foregroundColor(.gray.opacity(0.35))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
+                        Text("×").font(.appMicro).foregroundColor(Color.appTextSecondary)
                         Text(s.repsString() ?? "—")
-                            .font(.appMicro).foregroundColor(.gray)
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -545,7 +545,7 @@ struct MuscuSessionCard: View {
                 if isArchived {
                     Text("archivé")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Color.appSurfaceInset)
                         .cornerRadius(4)
@@ -553,7 +553,7 @@ struct MuscuSessionCard: View {
                 Spacer()
                 Text(exo.reps)
                     .font(.appCaption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 Text(UnitSettings.shared.format(exo.weight))
                     .font(.appLabel.weight(.semibold))
                     .foregroundColor(Color.forge)
@@ -587,7 +587,7 @@ struct MuscuSessionCard: View {
                         if !session.exos.isEmpty {
                             Text("\(session.exos.count) exercice\(session.exos.count > 1 ? "s" : "")")
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                         }
                     }
                     Spacer()
@@ -602,7 +602,7 @@ struct MuscuSessionCard: View {
                     }
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .padding(.leading, 8)
                 }
                 .padding(14)
@@ -626,7 +626,7 @@ struct MuscuSessionCard: View {
                     if !session.comment.isEmpty {
                         HStack {
                             Image(systemName: "quote.bubble").font(.appCaption).foregroundColor(.statusBlue)
-                            Text(session.comment).font(.appLabel.weight(.regular)).foregroundColor(.gray).italic()
+                            Text(session.comment).font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary).italic()
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -664,10 +664,10 @@ struct EmptyHistoriqueView: View {
     let label: String
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "tray").font(.system(size: 40)).foregroundColor(.gray.opacity(0.5))
+            Image(systemName: "tray").font(.system(size: 40)).foregroundColor(Color.appTextSecondary)
             Text("Tes séances apparaîtront ici\naprès ton premier workout.")
                 .font(.appLabel.weight(.regular))
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -715,7 +715,7 @@ struct EditSessionSheet: View {
                                 Text("RPE SÉANCE")
                                     .font(.appCaption.weight(.bold))
                                     .tracking(2)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 Text(String(format: "%.1f / 10", rpe))
                                     .themeTitle(size: 22).font(.appTitle.weight(.black))
@@ -734,7 +734,7 @@ struct EditSessionSheet: View {
                                 Text("EXERCICES")
                                     .font(.appCaption.weight(.bold))
                                     .tracking(2)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                 ForEach(exos.indices, id: \.self) { i in
                                     VStack(alignment: .leading, spacing: 6) {
                                         Text(exos[i].exercise)
@@ -748,7 +748,7 @@ struct EditSessionSheet: View {
                                                     .foregroundColor(.appTextPrimary)
                                                 Text(units.label)
                                                     .font(.appCaption)
-                                                    .foregroundColor(.gray)
+                                                    .foregroundColor(Color.appTextSecondary)
                                             }
                                             .padding(10)
                                             .background(Color.appSurfaceInset)
@@ -774,7 +774,7 @@ struct EditSessionSheet: View {
                             Text("COMMENTAIRE")
                                 .font(.appCaption.weight(.bold))
                                 .tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             TextField("Note, ressenti…", text: $comment, axis: .vertical)
                                 .lineLimit(3...6)
                                 .font(.appLabel.weight(.regular))

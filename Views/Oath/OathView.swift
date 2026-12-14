@@ -32,19 +32,20 @@ struct OathGateView: View {
             Spacer()
             Image(systemName: "seal.fill")
                 .font(.system(size: 60, weight: .ultraLight))
-                .foregroundStyle(Color.appOnSurface.opacity(pulsing ? 0.7 : 0.3))
+                .foregroundStyle(Color.moodTextPrimary)
+                .opacity(pulsing ? 1 : 0.45)   // icône décorative : pulsation de l'image, pas d'un texte
                 .animation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true), value: pulsing)
                 .onAppear { pulsing = true }
 
             VStack(spacing: 8) {
                 Text("MON SERMENT")
                     .font(.system(size: 11, weight: .light, design: .monospaced))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                    .foregroundStyle(Color.moodTextSecondary)
                     .tracking(6)
                 if authFailed {
                     Text("Authentification requise")
                         .font(.appLabel)
-                        .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(Color.moodTextSecondary)
                 }
             }
             Spacer()
@@ -54,13 +55,13 @@ struct OathGateView: View {
             } label: {
                 Text("Déverrouiller")
                     .font(.system(size: 14, weight: .light, design: .monospaced))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.6))
+                    .foregroundStyle(Color.moodTextSecondary)
                     .tracking(2)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 12)
                     .overlay(
                         RoundedRectangle(cornerRadius: 2)
-                            .strokeBorder(Color.appOnSurface.opacity(0.15), lineWidth: 0.5)
+                            .strokeBorder(Color.moodTextPrimary.opacity(0.15), lineWidth: 0.5)
                     )
             }
             .padding(.bottom, 60)
@@ -119,14 +120,14 @@ struct OathContentView: View {
                 ToolbarItem(placement: .principal) {
                     Text("MON SERMENT")
                         .font(.system(size: 11, weight: .light, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(6)
                 }
                 if vm.currentOath != nil {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showArchive = true } label: {
                             Image(systemName: "clock.arrow.circlepath")
-                                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                                .foregroundStyle(Color.moodTextSecondary)
                                 .font(.system(size: 14))
                         }
                     }
@@ -151,14 +152,14 @@ struct OathContentView: View {
         VStack(spacing: 16) {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 32))
-                .foregroundColor(Color.appOnSurface.opacity(0.4))
+                .foregroundColor(Color.moodTextSecondary)
             Text(message)
                 .font(.appLabel)
-                .foregroundColor(Color.appOnSurface.opacity(0.6))
+                .foregroundColor(Color.moodTextSecondary)
                 .multilineTextAlignment(.center)
             Button("Réessayer", action: retry)
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(Color.forge)
+                .foregroundColor(Color.moodTextPrimary   // fond noir fixe : l'accent du thème peut y être sombre)
         }
         .padding(32)
     }
@@ -169,10 +170,10 @@ struct OathContentView: View {
             VStack(spacing: 16) {
                 Image(systemName: "seal")
                     .font(.system(size: 48, weight: .ultraLight))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.2))
+                    .foregroundStyle(Color.moodTextSecondary)
                 Text("Tu n'as pas encore écrit ton serment.")
                     .font(.appBody.weight(.light))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                    .foregroundStyle(Color.moodTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 40)
             }
@@ -180,11 +181,11 @@ struct OathContentView: View {
             Button { showWrite = true } label: {
                 Text("ÉCRIRE MON SERMENT")
                     .font(.system(size: 13, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Color.voidBg)
                     .tracking(2)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 14)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 2))
+                    .background(Color.moodTextPrimary, in: RoundedRectangle(cornerRadius: 2))
             }
             .padding(.bottom, 60)
         }
@@ -197,31 +198,31 @@ struct OathContentView: View {
 
                 Text("\u{201C}\(oath.text)\u{201D}")
                     .font(.system(size: 20, weight: .light, design: .serif))
-                    .foregroundStyle(Color.appTextPrimary)                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Color.moodTextPrimary)                    .multilineTextAlignment(.center)
                     .lineSpacing(6)
                     .padding(.horizontal, 32)
 
                 VStack(spacing: 6) {
                     Text("Version \(oath.version)")
                         .font(.system(size: 11, weight: .light, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.3))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(2)
                     Text(oath.formattedDate)
                         .font(.system(size: 11, weight: .light, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.2))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(1)
                 }
 
                 Button { showWrite = true } label: {
                     Text("RÉÉCRIRE")
                         .font(.system(size: 11, weight: .light, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.3))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(4)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 10)
                         .overlay(
                             RoundedRectangle(cornerRadius: 2)
-                                .strokeBorder(Color.appOnSurface.opacity(0.15), lineWidth: 0.5)
+                                .strokeBorder(Color.moodTextPrimary.opacity(0.15), lineWidth: 0.5)
                         )
                 }
 
@@ -243,7 +244,7 @@ struct OathArchiveView: View {
                 Color.black.ignoresSafeArea()
                 if versions.isEmpty {
                     Text("Aucune version archivée.")
-                        .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .font(.system(size: 14))
                 } else {
                     ScrollView {
@@ -261,12 +262,12 @@ struct OathArchiveView: View {
                 ToolbarItem(placement: .principal) {
                     Text("VERSIONS")
                         .font(.system(size: 11, weight: .light, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(6)
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Fermer") { dismiss() }
-                        .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                        .foregroundStyle(Color.moodTextSecondary)
                 }
             }
         }
@@ -278,33 +279,33 @@ struct OathArchiveView: View {
             HStack {
                 Text("V\(v.version)")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(v.isActive ? .white : Color.appOnSurface.opacity(0.3))
+                    .foregroundStyle(v.isActive ? Color.moodTextPrimary : Color.moodTextSecondary)
                     .tracking(2)
                 Spacer()
                 Text(v.formattedDate)
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.25))
+                    .foregroundStyle(Color.moodTextSecondary)
                 if v.isActive {
                     Text("ACTIF")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .tracking(2)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
                         .overlay(
                             RoundedRectangle(cornerRadius: 2)
-                                .strokeBorder(Color.appOnSurface.opacity(0.2), lineWidth: 0.5)
+                                .strokeBorder(Color.moodTextPrimary.opacity(0.2), lineWidth: 0.5)
                         )
                 }
             }
             Text(v.text)
                 .font(.system(size: 14, weight: .light, design: .serif))
-                .foregroundStyle(v.isActive ? Color.appOnSurface.opacity(0.85) : Color.appOnSurface.opacity(0.3))
+                .foregroundStyle(v.isActive ? Color.moodTextPrimary : Color.moodTextSecondary)
                 .lineSpacing(4)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
-        .background(Color.appOnSurface.opacity(v.isActive ? 0.04 : 0.0))
+        .background(Color.moodTextPrimary.opacity(v.isActive ? 0.04 : 0.0))
     }
 }
 

@@ -58,11 +58,11 @@ struct MetricCell: View {
                 if let icon {
                     Image(systemName: icon)
                         .font(iconFont)
-                        .foregroundColor(isEmpty ? .gray.opacity(0.3) : iconColor)
+                        .foregroundColor(isEmpty ? Color.appTextSecondary : iconColor)
                 }
                 Text(displayValue)
                     .font(.system(size: valueSize, weight: valueFontWeight, design: .rounded))
-                    .foregroundColor(isEmpty ? .gray.opacity(0.35) : valueColor)
+                    .foregroundColor(isEmpty ? Color.appTextSecondary : valueColor)
                     .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -75,12 +75,12 @@ struct MetricCell: View {
             HStack(spacing: 3) {
                 Text(title)
                     .font(labelFont)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(1)
                 if let unit, !isEmpty {
                     Text(unit)
                         .font(unitFont)
-                        .foregroundColor(.secondary.opacity(0.6))
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -153,7 +153,7 @@ struct MetricCell: View {
         case .flat:
             Image(systemName: "arrow.right")
                 .font(trendFont)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
         }
     }
 
@@ -234,7 +234,7 @@ struct MetricCell: View {
         VStack(alignment: .leading, spacing: 24) {
 
             Text("LARGE — StatPill replacement")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             HStack(spacing: 12) {
                 MetricCell(title: "Volume", value: "12 450", unit: "kg",
@@ -252,7 +252,7 @@ struct MetricCell: View {
             .padding(.horizontal)
 
             Text("MEDIUM — CardioMetricChip replacement")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             HStack(spacing: 0) {
                 MetricCell(title: "Durée", value: "45 min",
@@ -275,7 +275,7 @@ struct MetricCell: View {
             .padding(.horizontal)
 
             Text("SMALL — kpiPill replacement")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             HStack(spacing: 10) {
                 MetricCell(title: "Sommeil", value: "7.5h",
@@ -294,7 +294,7 @@ struct MetricCell: View {
             .padding(.horizontal)
 
             Text("TREND")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             HStack(spacing: 12) {
                 MetricCell(title: "HRV", value: "68",
@@ -312,7 +312,7 @@ struct MetricCell: View {
             .padding(.horizontal)
 
             Text("LOADING")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             HStack(spacing: 12) {
                 MetricCell(title: "Volume", isLoading: true, size: .large)
@@ -325,7 +325,7 @@ struct MetricCell: View {
             .padding(.horizontal)
 
             Text("TAPPABLE")
-                .font(.caption).foregroundColor(.secondary).padding(.horizontal)
+                .font(.caption).foregroundColor(Color.appTextSecondary).padding(.horizontal)
 
             MetricCell(
                 title: "Séances ce mois",

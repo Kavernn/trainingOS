@@ -116,7 +116,7 @@ struct CardioView: View {
                             } else {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("HISTORIQUE")
-                                        .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                                        .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                         .padding(.horizontal, 16)
                                     ForEach(history) { entry in
                                         UnifiedHistoryRow(
@@ -315,7 +315,7 @@ struct CardioHeaderSection: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.appLabel.weight(.regular))
                 }
-                .foregroundColor(.white)
+                .foregroundColor(.onSuccess)
                 .padding(.horizontal, 18).padding(.vertical, 14)
                 .background(Color.statusCyan)
                 .cornerRadius(14)
@@ -325,17 +325,17 @@ struct CardioHeaderSection: View {
             HStack(spacing: 16) {
                 if let last = lastSession {
                     HStack(spacing: 4) {
-                        Image(systemName: "clock").font(.appCaption).foregroundColor(.gray)
+                        Image(systemName: "clock").font(.appCaption).foregroundColor(Color.appTextSecondary)
                         Text("Dernière : \(last.type?.capitalized ?? "—")\(last.distanceKm.map { String(format: " %.1f km", $0) } ?? "")")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Spacer()
                 if monthDistanceKm > 0 {
                     HStack(spacing: 4) {
-                        Image(systemName: "calendar").font(.appCaption).foregroundColor(Color.statusCyan.opacity(0.7))
+                        Image(systemName: "calendar").font(.appCaption).foregroundColor(Color.statusCyan)
                         Text(String(format: "%.1f km ce mois", monthDistanceKm))
-                            .font(.appCaption.weight(.medium)).foregroundColor(Color.statusCyan.opacity(0.8))
+                            .font(.appCaption.weight(.medium)).foregroundColor(Color.statusCyan)
                     }
                 }
             }
@@ -354,7 +354,7 @@ struct ActiveSessionBanner: View {
                 Text("Session en cours — Tap pour reprendre")
                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Spacer()
-                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(.gray)
+                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Color.appCard)
@@ -373,7 +373,7 @@ struct CardioGuidesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("INTELLIGENCE CARDIO")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             // VO2max estimé (Jack Daniels)
             CardioMetricCard(
@@ -497,7 +497,7 @@ struct CardioMetricCard: View {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.appLabel.weight(.regular)).foregroundColor(color)
                 Text(title.uppercased())
-                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if let b = badge {
                     Text(b)
@@ -508,13 +508,13 @@ struct CardioMetricCard: View {
                         .cornerRadius(6)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.appCaption).foregroundColor(.gray.opacity(0.5))
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             Text(value)
                 .themeTitle(size: 22).font(.appTitle).foregroundColor(.appTextPrimary)
             if !guide.isEmpty {
                 Text(guide)
-                    .font(.appCaption).foregroundColor(.secondary)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -595,7 +595,7 @@ struct CardioMetricDetailSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.appCaption).foregroundColor(iconColor)
-                Text(title).font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                Text(title).font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
             }
             Text(content)
                 .font(.appLabel.weight(.regular)).foregroundColor(.appTextPrimary).lineSpacing(3)
@@ -639,17 +639,17 @@ struct FCZonesSummaryCard: View {
             HStack {
                 Image(systemName: "heart.fill").font(.appLabel.weight(.regular)).foregroundColor(Color.statusRed)
                 Text("ZONES FC — FCmax \(zones.maxHr) bpm")
-                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text(hrSourceLabel)
-                    .font(.appMicro).foregroundColor(.secondary)
-                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(.gray.opacity(0.5))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
+                Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             VStack(spacing: 4) {
                 ForEach(zoneRanges, id: \.0) { name, color, range in
                     HStack {
                         Circle().fill(color).frame(width: 6, height: 6)
-                        Text(name).font(.appCaption).foregroundColor(.gray).frame(width: 80, alignment: .leading)
+                        Text(name).font(.appCaption).foregroundColor(Color.appTextSecondary).frame(width: 80, alignment: .leading)
                         Spacer()
                         Text(range).font(.appCaption.weight(.medium)).foregroundColor(.appTextPrimary)
                     }
@@ -657,7 +657,7 @@ struct FCZonesSummaryCard: View {
             }
             if !guide.isEmpty {
                 Text(guide)
-                    .font(.appCaption).foregroundColor(.secondary)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -698,13 +698,13 @@ struct PaceZonesCard: View {
             HStack {
                 Image(systemName: "speedometer").font(.appLabel.weight(.regular)).foregroundColor(Color.statusBlue)
                 Text("PACE ZONES")
-                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
             }
             VStack(spacing: 4) {
                 ForEach(rows, id: \.0) { name, color, range in
                     HStack {
                         Circle().fill(color).frame(width: 6, height: 6)
-                        Text(name).font(.appCaption).foregroundColor(.gray).frame(width: 70, alignment: .leading)
+                        Text(name).font(.appCaption).foregroundColor(Color.appTextSecondary).frame(width: 70, alignment: .leading)
                         Spacer()
                         Text(range + " /km").font(.appCaption.weight(.medium)).foregroundColor(.appTextPrimary)
                     }
@@ -712,7 +712,7 @@ struct PaceZonesCard: View {
             }
             if !guide.isEmpty {
                 Text(guide)
-                    .font(.appCaption).foregroundColor(.secondary)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -801,7 +801,7 @@ struct CardioHistoryDetailSheet: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.type?.capitalized ?? "Séance").font(.appHeadline.weight(.bold)).foregroundColor(.appTextPrimary)
-                Text(e.date ?? "—").font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                Text(e.date ?? "—").font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
             }
             Spacer()
         }
@@ -823,7 +823,7 @@ struct CardioHistoryDetailSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "location.fill").foregroundColor(Color.statusCyan).font(.appLabel.weight(.regular))
                 Text("Session GPS enregistrée — \(e.gpsPoints?.count ?? 0) points")
-                    .font(.appLabel.weight(.regular)).foregroundColor(.secondary)
+                    .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
             }
             .padding(12).background(Color.appCard).cornerRadius(10)
         }
@@ -848,7 +848,7 @@ struct CardioHistoryDetailSheet: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.sessionType ?? "HIIT").font(.appHeadline.weight(.bold)).foregroundColor(.appTextPrimary)
-                Text(e.date ?? "—").font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                Text(e.date ?? "—").font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
             }
             Spacer()
         }
@@ -869,7 +869,7 @@ struct CardioHistoryDetailSheet: View {
     @ViewBuilder
     func detailSection(title: String, content: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+            Text(title).font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
             Text(content).font(.appLabel.weight(.regular)).foregroundColor(.appTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -903,7 +903,7 @@ struct DetailKPI: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(value).themeTitle(size: 22).font(.appTitle).foregroundColor(color)
-            Text(label).font(.appCaption.weight(.medium)).foregroundColor(.gray)
+            Text(label).font(.appCaption.weight(.medium)).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
@@ -933,7 +933,7 @@ struct HIITHistoryRow: View {
                 Text(entry.sessionType ?? "HIIT")
                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Text(entry.date ?? "")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 hiitDetails
             }
 
@@ -955,7 +955,7 @@ struct HIITHistoryRow: View {
                     .font(.appCaption)
                     .frame(width: 30, height: 30)
                     .background(Color.appDanger.opacity(0.1))
-                    .foregroundColor(Color.appDanger.opacity(0.8))
+                    .foregroundColor(Color.appDanger)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
@@ -979,11 +979,11 @@ struct HIITHistoryRow: View {
         ].compactMap { $0 }
         if !parts.isEmpty {
             Text(parts.joined(separator: " · "))
-                .font(.appCaption).foregroundColor(.secondary)
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         if let notes = entry.notes, !notes.isEmpty {
             Text(notes)
-                .font(.appCaption).foregroundColor(.secondary)
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 .italic()
                 .lineLimit(1)
         }
@@ -1023,7 +1023,7 @@ struct HRZonesCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("ZONES CARDIO")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Button("FCmax \(maxHR)") {
                     maxHRStr = "\(maxHR)"
@@ -1035,7 +1035,7 @@ struct HRZonesCard: View {
                 ForEach(zones.indices, id: \.self) { i in
                     HStack(spacing: 8) {
                         Text(zones[i].name)
-                            .font(.appCaption).foregroundColor(.gray).frame(width: 80, alignment: .leading)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary).frame(width: 80, alignment: .leading)
                         GeometryReader { geo in
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(zones[i].color.opacity(0.3))
@@ -1054,7 +1054,7 @@ struct HRZonesCard: View {
                 }
             }
             Text("Basé sur \(hrValues.count) session(s) avec FC")
-                .font(.caption).foregroundColor(.secondary)
+                .font(.caption).foregroundColor(Color.appTextSecondary)
         }
         .padding(14).glassCard()
         .alert("FC maximale", isPresented: $showMaxHRInput) {
@@ -1074,7 +1074,7 @@ struct CardioProgressionCard: View {
             Image(systemName: "arrow.up.circle.fill").themeTitle(size: 22).font(.appTitle.weight(.regular)).foregroundColor(Color.statusCyan)
             VStack(alignment: .leading, spacing: 2) {
                 Text("PROGRESSION — \(type.uppercased())")
-                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                 Text(msg)
                     .font(.appLabel.weight(.regular)).foregroundColor(.appTextPrimary)
             }
@@ -1107,7 +1107,7 @@ struct CardioRow: View {
                 Text(typeLabel)
                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                 Text(entry.date ?? "")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
 
             Spacer()
@@ -1120,7 +1120,7 @@ struct CardioRow: View {
                 HStack(spacing: 6) {
                     if let dur = entry.durationMin {
                         Label(String(format: "%.0f min", dur), systemImage: "clock")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                     if let pace = entry.avgPace {
                         Label(pace + "/km", systemImage: "speedometer")
@@ -1144,7 +1144,7 @@ struct CardioRow: View {
                     .font(.appCaption)
                     .frame(width: 30, height: 30)
                     .background(Color.appDanger.opacity(0.1))
-                    .foregroundColor(Color.appDanger.opacity(0.8))
+                    .foregroundColor(Color.appDanger)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
@@ -1191,7 +1191,7 @@ struct CardioDistanceChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("DISTANCE — DERNIÈRES SÉANCES")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(Array(entries.enumerated()), id: \.0) { i, e in
                     let dist = e.distanceKm ?? 0
@@ -1200,7 +1200,7 @@ struct CardioDistanceChart: View {
                     VStack(spacing: 2) {
                         if dist > 0 {
                             Text(String(format: "%.1f", dist))
-                                .font(.system(size: 7)).foregroundColor(Color.statusCyan.opacity(0.8))
+                                .font(.system(size: 7)).foregroundColor(Color.statusCyan)
                         }
                         RoundedRectangle(cornerRadius: 3)
                             .fill(isLast ? Color.statusCyan : Color.statusCyan.opacity(0.4))
@@ -1246,7 +1246,7 @@ struct LogCardioSheet: View {
                 ScrollView {
                     VStack(spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("TYPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                            Text("TYPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(types, id: \.self) { t in
@@ -1255,7 +1255,7 @@ struct LogCardioSheet: View {
                                                 .font(.appLabel)
                                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                                 .background(selectedType == t ? Color.selectedControlBackground : Color.appSurfaceInset)
-                                                .foregroundColor(selectedType == t ? Color.selectedControlForeground : .gray)
+                                                .foregroundColor(selectedType == t ? Color.selectedControlForeground : Color.appTextSecondary)
                                                 .cornerRadius(20)
                                         }
                                     }
@@ -1273,7 +1273,7 @@ struct LogCardioSheet: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 Text(String(format: "%.0f / 10", rpeValue))
                                     .font(.appLabel.weight(.bold)).foregroundColor(Color.forge)
@@ -1282,7 +1282,7 @@ struct LogCardioSheet: View {
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("NOTES").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                            Text("NOTES").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             TextField("Commentaire...", text: $notes, axis: .vertical)
                                 .lineLimit(3, reservesSpace: true)
                                 .foregroundColor(.appTextPrimary)
@@ -1294,7 +1294,7 @@ struct LogCardioSheet: View {
                         Button(action: save) {
                             Group {
                                 if isSaving { ProgressView().tint(.onAccent) }
-                                else { Text("Enregistrer").font(.appBody.weight(.semibold)).foregroundColor(.white) }
+                                else { Text("Enregistrer").font(.appBody.weight(.semibold)).foregroundColor(.onSuccess) }
                             }
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -1352,7 +1352,7 @@ struct CardioField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
             TextField(placeholder, text: $text)
                 .keyboardType(keyboardType)
                 .foregroundColor(.appTextPrimary)

@@ -37,7 +37,7 @@ struct BodyCompHistoryView: View {
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("% MASSE GRASSE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             let sorted = entries.sorted { $0.date < $1.date }
             let correctionDate = Calendar.current.date(
@@ -75,12 +75,12 @@ struct BodyCompHistoryView: View {
                 }
                 if hasPre {
                     RuleMark(x: .value("Correction", correctionDate))
-                        .foregroundStyle(Color.statusYellow.opacity(0.45))
+                        .foregroundStyle(Color.statusYellow)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         .annotation(position: .top, alignment: .leading) {
                             Text("Correction formule")
                                 .font(.appMicro)
-                                .foregroundColor(Color.statusYellow.opacity(0.75))
+                                .foregroundColor(Color.statusYellow)
                         }
                 }
             }
@@ -91,7 +91,7 @@ struct BodyCompHistoryView: View {
                     AxisValueLabel {
                         if let v = value.as(Double.self) {
                             Text(String(format: "%.0f%%", v))
-                                .font(.appCaption).foregroundColor(.gray)
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -103,7 +103,7 @@ struct BodyCompHistoryView: View {
                     AxisValueLabel {
                         if let d = value.as(Date.self) {
                             Text(d, format: .dateTime.month(.abbreviated).day())
-                                .font(.appCaption).foregroundColor(.gray)
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -121,7 +121,7 @@ struct BodyCompHistoryView: View {
     private var historyList: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("ENTRÉES")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
 
             ForEach(entries) { entry in
@@ -139,7 +139,7 @@ struct BodyCompHistoryView: View {
                     .foregroundColor(.appTextPrimary)
                 Text(entry.date, style: .time)
                     .font(.appCaption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
@@ -174,13 +174,13 @@ struct BodyCompHistoryView: View {
         VStack(spacing: 12) {
             Image(systemName: "figure.arms.open")
                 .font(.system(size: 48))
-                .foregroundColor(Color.statusGreen.opacity(0.5))
+                .foregroundColor(Color.statusGreen)
             Text("Aucune mesure enregistrée")
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
             Text("Utilise le calculateur pour enregistrer ta première composition corporelle.")
                 .font(.appLabel.weight(.regular))
-                .foregroundColor(.gray.opacity(0.7))
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
         }

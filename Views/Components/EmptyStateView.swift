@@ -31,17 +31,17 @@ struct EmptyStateView: View {
         VStack(spacing: 12) {
             Image(systemName: resolvedIcon)
                 .font(.system(size: 40, weight: .light))
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
 
             Text(title)
                 .font(.headline)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
 
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
             }
 
@@ -62,11 +62,11 @@ struct EmptyStateView: View {
         VStack(spacing: 10) {
             Image(systemName: resolvedIcon)
                 .font(.system(size: 28, weight: .light))
-                .foregroundColor(.secondary.opacity(0.7))
+                .foregroundColor(Color.appTextSecondary)
 
             Text(title)
                 .font(.appLabel.weight(.regular))
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -91,7 +91,7 @@ struct EmptyStateView: View {
     ScrollView {
         VStack(spacing: 24) {
 
-            Text("DEFAULT — pleine page").font(.caption).foregroundColor(.secondary)
+            Text("DEFAULT — pleine page").font(.caption).foregroundColor(Color.appTextSecondary)
 
             EmptyStateView(
                 icon: "moon.zzz.fill",
@@ -120,7 +120,7 @@ struct EmptyStateView: View {
 
             Divider().background(Color.appSeparatorStrong)
 
-            Text("COMPACT — inline liste").font(.caption).foregroundColor(.secondary)
+            Text("COMPACT — inline liste").font(.caption).foregroundColor(Color.appTextSecondary)
 
             VStack(spacing: 12) {
                 EmptyStateView(icon: "figure.run", title: "Aucune session HIIT",

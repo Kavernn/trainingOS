@@ -186,7 +186,7 @@ struct VoiceDictationButton: View {
                     .animation(.easeInOut(duration: 0.65).repeatForever(autoreverses: true), value: pulsing)
                 Text("Écoute…")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
             }
             Button {
                 if service.isRecording {
@@ -199,7 +199,7 @@ struct VoiceDictationButton: View {
             } label: {
                 Image(systemName: service.isRecording ? "stop.circle.fill" : "mic.circle")
                     .font(.title2)
-                    .foregroundColor(service.isRecording ? Color.statusRed : .secondary)
+                    .foregroundColor(service.isRecording ? Color.statusRed : Color.appTextSecondary)
                     .symbolRenderingMode(.hierarchical)
             }
         }

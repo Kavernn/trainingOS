@@ -34,7 +34,7 @@ struct WeeklyProteinChart: View {
                             .foregroundColor(.appTextSecondary)
                         Text("\(Int(day.proteines))g")
                             .font(.appMicro.weight(.semibold))
-                            .foregroundColor(isToday ? Color.statusBlue : .gray)
+                            .foregroundColor(isToday ? Color.statusBlue : Color.appTextSecondary)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -93,7 +93,7 @@ struct WeeklyCalorieChart: View {
                             .foregroundColor(.appTextSecondary)
                         Text("\(Int(day.calories))")
                             .font(.appMicro.weight(.semibold))
-                            .foregroundColor(isToday ? Color.forge : .gray)
+                            .foregroundColor(isToday ? Color.forge : Color.appTextSecondary)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -222,7 +222,7 @@ struct WeeklyNutritionChart: View {
                         if !isCompact || history.count > 31 {
                             Text(day.label)
                                 .font(.system(size: isCompact ? 7 : 9, weight: .medium))
-                                .foregroundColor(isToday ? .white : .gray)
+                                .foregroundColor(isToday ? Color.appTextPrimary : Color.appTextSecondary)
                         }
                     }
                     .frame(maxWidth: .infinity)

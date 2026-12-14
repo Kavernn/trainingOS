@@ -93,7 +93,7 @@ struct TimerView: View {
                             Text("ROUND \(currentRound) / \(totalRounds)")
                                 .font(.appCaption.weight(.semibold))
                                 .tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -128,7 +128,7 @@ struct TimerView: View {
 
                 // Play / Reset / Skip
                 HStack(spacing: 20) {
-                    CircleButton(icon: "arrow.counterclockwise", size: 52, color: .gray) {
+                    CircleButton(icon: "arrow.counterclockwise", size: 52, color: Color.appTextSecondary) {
                         stopTimer()
                         phase = .idle; currentRound = 1; remaining = prepareSecs
                     }
@@ -138,7 +138,7 @@ struct TimerView: View {
                         color: Color.forge,
                         filled: !running
                     ) { toggleTimer() }
-                    CircleButton(icon: "forward.end.fill", size: 52, color: .gray) {
+                    CircleButton(icon: "forward.end.fill", size: 52, color: Color.appTextSecondary) {
                         skipPhase()
                     }
                 }
@@ -569,7 +569,7 @@ struct TimerStepperRow: View {
                     Image(systemName: "minus")
                         .font(.appLabel.weight(.semibold))
                         .frame(width: 44, height: 44)
-                        .foregroundColor(value - step >= min ? .white : .gray.opacity(0.3))
+                        .foregroundColor(value - step >= min ? Color.appTextPrimary : Color.appTextDisabled)
                 }
 
                 Text("\(value)\(step > 1 ? "s" : "")")
@@ -587,7 +587,7 @@ struct TimerStepperRow: View {
                     Image(systemName: "plus")
                         .font(.appLabel.weight(.semibold))
                         .frame(width: 44, height: 44)
-                        .foregroundColor(value + step <= max ? color : .gray.opacity(0.3))
+                        .foregroundColor(value + step <= max ? color : Color.appTextSecondary)
                 }
             }
             .background(Color.appSurfaceInset)
@@ -614,7 +614,7 @@ struct CircleButton: View {
                 .font(.system(size: size * 0.35, weight: .semibold))
                 .frame(width: size, height: size)
                 .background(filled ? color : color.opacity(0.12))
-                .foregroundColor(filled ? .white : color)
+                .foregroundColor(filled ? Color.onAccent : color)   // filled : seulement avec Color.forge
                 .clipShape(Circle())
                 .overlay(Circle().stroke(filled ? Color.clear : color.opacity(0.3), lineWidth: 1.5))
                 .shadow(color: filled ? color.opacity(0.4) : .clear, radius: 12, y: 4)

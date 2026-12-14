@@ -473,7 +473,7 @@ notifToggle(icon: "staroflife.fill", color: .indigo,
                     .foregroundColor(.appTextPrimary)
                 Text(subtitle)
                     .font(.appCaption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
     }

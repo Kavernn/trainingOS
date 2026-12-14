@@ -48,7 +48,7 @@ struct SeasonCloseView: View {
             ProgressView().tint(Color.forge).scaleEffect(1.4)
             Text("Capture de ta saison en cours…")
                 .font(.system(size: 14, weight: .light, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(1)
             Spacer()
         }
@@ -106,7 +106,7 @@ struct SeasonCloseView: View {
                     editingTitle.toggle()
                 }
                 .font(.appLabel)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             }
             Spacer()
             Button("Continuer") {
@@ -129,14 +129,14 @@ struct SeasonCloseView: View {
             VStack(spacing: 20) {
                 Text("Un mot pour toi-même dans 2 ans.")
                     .font(.system(size: 14, weight: .light))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
 
                 ZStack(alignment: .topLeading) {
                     if personalNote.isEmpty {
                         Text("Optionnel…")
                             .font(.system(size: 16, weight: .light))
-                            .foregroundStyle(Color.secondary.opacity(0.5))
+                            .foregroundStyle(Color.appTextSecondary)
                             .padding(.horizontal, 4).padding(.top, 8)
                     }
                     TextEditor(text: $personalNote)
@@ -152,7 +152,7 @@ struct SeasonCloseView: View {
 
                 Text("\(personalNote.count)/280")
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Color.secondary.opacity(0.4))
+                    .foregroundStyle(Color.appTextSecondary)
             }
             Spacer()
             Button("Sceller cette saison") {
@@ -185,7 +185,7 @@ struct SeasonCloseView: View {
                     .tracking(4)
                 Text(customTitle.isEmpty ? report?.title ?? "" : customTitle)
                     .font(.system(size: 14, weight: .light))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }

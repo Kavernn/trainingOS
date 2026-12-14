@@ -82,12 +82,12 @@ private struct KcalHeader: View {
                     .foregroundColor(.appTextPrimary)
                 Text("kcal")
                     .font(.appLabel)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if let t = target {
                     Text("sur \(t)")
                         .font(.appCaption)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
             if let t = target, t > 0 {
@@ -104,11 +104,11 @@ private struct KcalHeader: View {
                 let diff = t - consumed
                 Text(diff >= 0 ? "\(diff) kcal restantes" : "\(-diff) kcal au-dessus")
                     .font(.appCaption)
-                    .foregroundColor(diff >= 0 ? .gray : Color.statusOrange)
+                    .foregroundColor(diff >= 0 ? Color.appTextSecondary : Color.statusOrange)
             } else {
                 Text("Objectif non calculé — voir Énergie")
                     .font(.appCaption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(16)
@@ -130,7 +130,7 @@ private struct MacroRow: View {
                 .foregroundColor(.appTextPrimary)
             Text(label)
                 .font(.appCaption)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
@@ -148,11 +148,11 @@ private struct EntriesList: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Entrées du jour")
                 .font(.appLabel).fontWeight(.semibold)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
             if entries.isEmpty {
                 Text("Aucune entrée — tap + pour ajouter")
                     .font(.appCaption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.vertical, 8)
             } else {
                 ForEach(entries) { entry in
@@ -163,12 +163,12 @@ private struct EntriesList: View {
                                 .foregroundColor(.appTextPrimary)
                             Text("P\(Int(entry.proteines ?? 0))  L\(Int(entry.lipides ?? 0))  G\(Int(entry.glucides ?? 0))")
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Text("\(Int(entry.calories ?? 0)) kcal")
                             .font(.appCaption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                         Button(role: .destructive) { onDelete(entry) } label: {
                             Image(systemName: "trash")
                                 .foregroundColor(Color.appDanger)

@@ -107,7 +107,7 @@ struct NutritionEntryRow: View {
                     // N-C4: fallback icon instead of Color.clear
                     Image(systemName: "fork.knife")
                         .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
             .frame(width: 18)
@@ -129,14 +129,14 @@ struct NutritionEntryRow: View {
                 Button { onEdit() } label: {
                     Image(systemName: "pencil")
                         .font(.system(size: 14))
-                        .foregroundColor(Color.forge.opacity(0.8))
+                        .foregroundColor(Color.forge)
                         .padding(.leading, 12)
                 }
             }
             Button { confirmDelete = true } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 14))
-                    .foregroundColor(Color.appDanger.opacity(0.7))
+                    .foregroundColor(Color.appDanger)
                     .padding(.leading, 8)
             }
         }
