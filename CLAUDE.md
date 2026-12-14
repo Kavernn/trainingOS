@@ -55,7 +55,7 @@ Jamais « build OK », « tests passent » ou « vérifié » sans sortie observ
 
 ## Tests iOS — quand lancer quoi
 - Par défaut, avant un push iOS : build + tests ciblés (les fichiers de test qui couvrent les fichiers modifiés, + ThemeGalleryTests si l'UI change). Pas de suite complète.
-- Suite complète UNIQUEMENT si : changement dans un modèle partagé, un service (APIService, cache, persistance), la navigation ou AppTheme ; ou 5 commits iOS poussés depuis la dernière suite complète ; ou demande explicite de Vince.
+- Suite complète : une seule fois en fin de chantier, ou sur demande explicite de Vince. Entre les lots : build + tests ciblés + galerie.
 - Les commits serveur seuls (api/) : pytest uniquement.
 - Une seule suite xcodebuild à la fois sur la machine (pgrep -x xcodebuild). Supprimer ses DerivedData et .xcresult après lecture. Avant une suite complète : df -h /System/Volumes/Data, < 15 Go = arrêt.
 - Le rapport dit quelle règle a déclenché (ou non) la suite complète.
