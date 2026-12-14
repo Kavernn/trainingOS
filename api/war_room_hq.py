@@ -326,7 +326,7 @@ def eight_weeks(h: History) -> dict:
                      f"{decimal_fr(before)} avant. Chaque journée compte.")
         else:
             trend = f"Ta moyenne tient : {decimal_fr(recent)} sur les 4 dernières, comme avant."
-    return {"weeks": weeks, "legend": "En doré : les semaines qui ont atteint la quête.",
+    return {"weeks": weeks, "legend": "En couleur : les semaines qui ont atteint la quête.",
             "trend_text": trend}
 
 
