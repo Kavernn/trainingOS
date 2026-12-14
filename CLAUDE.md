@@ -61,16 +61,11 @@ Jamais « build OK », « tests passent » ou « vérifié » sans sortie observ
 - Le rapport dit quelle règle a déclenché (ou non) la suite complète.
 - Tests iOS toujours dans un worktree du commit à pousser, jamais dans l'arbre principal partagé.
 
-## Git — rebase autorisé
-- Avant un push : `git fetch` puis `git rebase origin/master` de MES commits locaux non poussés, autorisé sans demander.
-- Conflit de rebase sur un fichier que je n'ai pas touché → `git rebase --abort`, arrêt, rapport.
-- Jamais réécrire un commit déjà poussé, jamais `push --force`.
-
----
-
 ## Push
 
-- Rebaser SES PROPRES commits non poussés sur origin/master est autorisé sans demander (git fetch + rebase), si le rebase est sans conflit ; conflit = arrêt et rapport.
+- Avant un push : `git fetch` puis `git rebase origin/master` de SES PROPRES commits non poussés, autorisé sans demander.
+- Conflit de rebase → `git rebase --abort`, arrêt, rapport.
+- Jamais réécrire un commit déjà poussé, jamais `push --force`.
 
 ---
 
