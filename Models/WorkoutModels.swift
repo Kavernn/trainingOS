@@ -318,6 +318,44 @@ struct ProgramExerciseMeta: Codable, Equatable {
         guard let lo = targetRirMin, let hi = targetRirMax else { return nil }
         return lo == hi ? "RIR \(lo)" : "RIR \(lo)–\(hi)"
     }
+
+    /// « S3 · RIR 0–1 » / « Décharge · RIR 3–4 » ; RIR prescrit seul sans mésocycle ; nil sans cible.
+    func rirLabel(exercise: String, cycle: RirRamp.Cycle?) -> String? {
+        guard let r = RirRamp.adjust(exercise, targetRirMin, targetRirMax, cycle: cycle) else { return nil }
+        let rir = r.lo == r.hi ? "RIR \(r.lo)" : "RIR \(r.lo)–\(r.hi)"
+        return [r.prefix, rir].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// Rampe de RIR selon la semaine du mésocycle — affichage seul, la prescription en base ne change pas.
+/// S1 +1 · S2 0 · S3+ −1 · décharge active +2. Plancher 1 pour les gros composés, 0 sinon.
+enum RirRamp {
+    /// Semaine (horloge serveur) + décharge active aujourd'hui.
+    typealias Cycle = (week: Int, isDeload: Bool)
+
+    // ponytail: identifiés par nom — ProgramExerciseMeta / ProgramRow n'exposent pas l'id de l'exercice.
+    static let compounds: Set<String> = [
+        "Back Squat", "Deadlift", "Bench Press", "Romanian Deadlift", "Overhead Press",
+        "Incline Smith Machine Press", "Pull-Up", "Barbell Good Morning",
+    ]
+
+    static func offset(_ cycle: Cycle) -> Int {
+        if cycle.isDeload { return 2 }
+        switch cycle.week {
+        case ...1: return 1
+        case 2:    return 0
+        default:   return -1
+        }
+    }
+
+    /// nil = pas de RIR prescrit (rien à afficher, pas de décalage). prefix nil = pas de mésocycle.
+    static func adjust(_ exercise: String, _ lo: Int?, _ hi: Int?, cycle: Cycle?) -> (prefix: String?, lo: Int, hi: Int)? {
+        guard let lo, let hi else { return nil }
+        guard let cycle else { return (nil, lo, hi) }
+        let floor = compounds.contains(exercise) ? 1 : 0
+        let shift = offset(cycle)
+        return (cycle.isDeload ? "Décharge" : "S\(cycle.week)", max(floor, lo + shift), max(floor, hi + shift))
+    }
 }
 
 /// Clé `exercise_meta` ({séance: {exercice: ProgramExerciseMeta}}), lue par SeanceData/SeanceSoirData.

@@ -852,6 +852,23 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(d.exerciseMeta["Incline Cable Fly"]?.rirLabel, "pas de cible → rien")
     }
 
+    /// Rampe de RIR (affichage) : S1 +1, S2 0, S3+ −1, décharge +2 ; plancher 1 composés, 0 isolation.
+    func testRirRampByMesocycleWeek() {
+        let bench = ProgramExerciseMeta(targetRirMin: 2, targetRirMax: 2)
+        let pullUp = ProgramExerciseMeta(targetRirMin: 1, targetRirMax: 2)
+        let raise = ProgramExerciseMeta(targetRirMin: 0, targetRirMax: 1)
+        XCTAssertEqual(bench.rirLabel(exercise: "Bench Press", cycle: (1, false)), "S1 · RIR 3")
+        XCTAssertEqual(bench.rirLabel(exercise: "Bench Press", cycle: (2, false)), "S2 · RIR 2")
+        XCTAssertEqual(bench.rirLabel(exercise: "Bench Press", cycle: (3, false)), "S3 · RIR 1")
+        XCTAssertEqual(pullUp.rirLabel(exercise: "Pull-Up", cycle: (4, false)), "S4 · RIR 1", "plancher composé 1")
+        XCTAssertEqual(pullUp.rirLabel(exercise: "Barbell Good Morning", cycle: (7, false)), "S7 · RIR 1")
+        XCTAssertEqual(pullUp.rirLabel(exercise: "Hack Squat", cycle: (3, false)), "S3 · RIR 0–1", "isolation/autre : plancher 0")
+        XCTAssertEqual(raise.rirLabel(exercise: "Cable Lateral Raise", cycle: (3, false)), "S3 · RIR 0")
+        XCTAssertEqual(raise.rirLabel(exercise: "Cable Lateral Raise", cycle: (6, true)), "Décharge · RIR 2–3")
+        XCTAssertEqual(bench.rirLabel(exercise: "Bench Press", cycle: nil), "RIR 2", "sans mésocycle : prescrit")
+        XCTAssertNil(ProgramExerciseMeta().rirLabel(exercise: "Bench Press", cycle: (3, false)), "pas de cible → rien")
+    }
+
     /// Incident 2026-11-24 : Structure écrit le planning DU programme consulté, jamais l'actif.
     func testScheduleEndpointTargetsConsultedProgram() {
         XCTAssertEqual(APIService.scheduleEndpoint("/api/morning_schedule", programId: "7ddfa7a6-297b"),

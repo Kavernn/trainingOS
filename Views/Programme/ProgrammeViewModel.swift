@@ -1013,10 +1013,16 @@ extension ProgramRow {
     }
 
     /// « 3 × 5-8 · repos 3:00 · RIR 1-2 » (repos / RIR omis s'ils ne sont pas fixés).
-    var summary: String {
+    var summary: String { summary(cycle: nil) }
+
+    /// Idem, RIR décalé selon la semaine du mésocycle (« S3 · RIR 0-1 ») ; prescription inchangée.
+    func summary(cycle: RirRamp.Cycle?) -> String {
         var parts = [scheme.replacing(#/^\s*(\d+)\s*[xX×]\s*/#, maxReplacements: 1) { "\($0.1) × " }]
         if let rest = restSeconds { parts.append("repos \(ProgramRow.clock(rest))") }
-        if let rir = ProgramRow.rirLabel(rirMin, rirMax) { parts.append("RIR \(rir)") }
+        if let r = RirRamp.adjust(exercise, rirMin, rirMax, cycle: cycle),
+           let rir = ProgramRow.rirLabel(r.lo, r.hi) {
+            parts.append([r.prefix, "RIR \(rir)"].compactMap { $0 }.joined(separator: " · "))
+        }
         return parts.joined(separator: " · ")
     }
 

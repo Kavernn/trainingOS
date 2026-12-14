@@ -1069,7 +1069,8 @@ struct WorkoutSeanceView: View {
             bodyWeight: APIService.shared.dashboard?.profile.weight ?? 0,
             isSecondSession: isSecondSession,
             isBonusSession: isBonusSession, isBonus: isBonus(name),
-            rirLabel: data.exerciseMeta[name]?.rirLabel,
+            rirLabel: data.exerciseMeta[name]?.rirLabel(
+                exercise: name, cycle: data.mesocycle.map { ($0.week, $0.isDeloadToday) }),
             restSeconds: forceNoRest ? nil : (restOverride ?? restSeconds(for: name)),
             prescription: prescription(for: name, scheme: scheme),
             suggestion: data.exerciseSuggestions?[name],

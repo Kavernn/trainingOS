@@ -1021,6 +1021,8 @@ final class ProgrammeViewModelTests: XCTestCase {
         XCTAssertEqual(rows.rows.map(\.id), ["r1", "r2", "r3", "r4", "r5"])
         XCTAssertEqual(rows.rows[0].summary, "3 × 5-8 · repos 3:00 · RIR 1-2")
         XCTAssertEqual(rows.rows[4].summary, "1 × max")
+        XCTAssertEqual(rows.rows[0].summary(cycle: (3, false)), "3 × 5-8 · repos 3:00 · S3 · RIR 0-1")
+        XCTAssertEqual(rows.rows[4].summary(cycle: (3, false)), "1 × max", "pas de RIR → pas de semaine")
         let (essentials, bonus) = vm.sections("Push A")
         XCTAssertEqual(essentials.map { $0.rows.map(\.id) }, [["r1"], ["r2", "r3"], ["r5"]])
         XCTAssertEqual(bonus.map(\.id), ["r4"])

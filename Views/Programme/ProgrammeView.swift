@@ -1478,7 +1478,8 @@ struct SessionEditView: View {
             Button {
                 withAnimation { expandedRowId = row.id }
             } label: {
-                SessionRowCard(row: row, badge: badge, bonus: unit.isBonus)
+                SessionRowCard(row: row, badge: badge, bonus: unit.isBonus,
+                               cycle: vm.mesocycle?.cycle.map { ($0.week, $0.isDeloadToday) })
             }
             .buttonStyle(.borderless)
             .accessibilityHint("Ouvre le réglage. Maintenir puis glisser pour déplacer.")
@@ -1775,6 +1776,7 @@ private struct SessionRowCard: View {
     let row: ProgramRow
     let badge: String?
     let bonus: Bool
+    let cycle: RirRamp.Cycle?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1791,7 +1793,7 @@ private struct SessionRowCard: View {
                 Text(row.exercise)
                     .font(.appBody.weight(.semibold))
                     .foregroundColor(.appTextPrimary)
-                Text(row.summary)
+                Text(row.summary(cycle: cycle))
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
             }
