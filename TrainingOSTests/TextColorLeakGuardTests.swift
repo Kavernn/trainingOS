@@ -5,9 +5,10 @@ import XCTest
 /// Cliquet : le plafond ne fait que baisser (abaissé à la valeur réelle à chaque lot), 0 à la fin du chantier.
 final class TextColorLeakGuardTests: XCTestCase {
 
-    static let ceiling = 1135
+    static let ceiling = 872
 
-    static let pattern = #"\.foreground(Color|Style)\(((Color)?\.(gray|secondary|tertiary|white|black|red|orange|yellow|green|blue|purple|pink|cyan|mint|teal|indigo|brown)\b|[^)]*\.opacity\()"#
+    /// Couleur système en tête d'argument ou dans une branche de ternaire (`c ? .black : x`), ou opacité.
+    static let pattern = #"\.foreground(Color|Style)\(([^()]*[?:] *)?(Color)?\.(gray|secondary|tertiary|white|black|red|orange|yellow|green|blue|purple|pink|cyan|mint|teal|indigo|brown)\b|\.foreground(Color|Style)\([^)]*\.opacity\("#
 
     func testNoNewForegroundColorLeakInViews() throws {
         let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

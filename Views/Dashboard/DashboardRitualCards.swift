@@ -24,7 +24,7 @@ struct QuickWarRoomTriggerSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("CONTEXTE")
                             .font(.appCaption.weight(.bold))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .tracking(0.8)
 
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -34,7 +34,7 @@ struct QuickWarRoomTriggerSheet: View {
                                 } label: {
                                     Text(ctx.label)
                                         .font(.appCaption.weight(selectedContext == ctx ? .bold : .regular))
-                                        .foregroundColor(selectedContext == ctx ? .black : Color.appOnSurface.opacity(0.7))
+                                        .foregroundColor(selectedContext == ctx ? .black : Color.appOnSurface)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 9)
                                         .background(selectedContext == ctx ? Color.appDanger : Color.appSurfaceInset)
@@ -50,7 +50,7 @@ struct QuickWarRoomTriggerSheet: View {
                         HStack {
                             Text("INTENSITÉ")
                                 .font(.appCaption.weight(.bold))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .tracking(0.8)
                             Spacer()
                             Text("\(Int(intensity))/10")
@@ -69,7 +69,7 @@ struct QuickWarRoomTriggerSheet: View {
                                 .foregroundColor(.appTextPrimary)
                             Text("Cochez si vous avez succombé à la tentation.")
                                 .font(.appCaption)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Toggle("", isOn: $yielded)
@@ -158,7 +158,7 @@ struct QuickWarRoomTriggerSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Annuler") { dismiss() }
                         .font(.appLabel.weight(.regular))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -222,7 +222,7 @@ struct QuickBattleSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Annuler") { dismiss() }
                         .font(.appLabel.weight(.regular))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -319,22 +319,22 @@ struct MorningMoodPromptCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "sun.max.fill")
                         .font(.appLabel)
-                        .foregroundColor(Color.statusYellow.opacity(0.85))
+                        .foregroundColor(Color.statusYellow)
                     Text("Humeur du matin")
                         .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.9))
+                        .foregroundColor(Color.appOnSurface)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.3))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Comment tu te sens ce matin ?")
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.8))
+                        .foregroundColor(Color.appOnSurface)
                     Text("30 secondes pour poser ton mood.")
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.6))
+                        .foregroundColor(Color.appTextSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -383,22 +383,22 @@ struct EveningSleepCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "moon.stars.fill")
                         .font(.appLabel)
-                        .foregroundColor(Color.statusPurple.opacity(0.75))
+                        .foregroundColor(Color.statusPurple)
                     Text("Routine du soir")
                         .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.9))
+                        .foregroundColor(Color.appOnSurface)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.3))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(todayTip.title)
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.8))
+                        .foregroundColor(Color.appOnSurface)
                     Text(todayTip.body)
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.6))
+                        .foregroundColor(Color.appTextSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -453,15 +453,15 @@ struct EveningSleepSheet: View {
             Text("QUELQUES REPÈRES POUR UNE BONNE NUIT")
                 .font(.appMicro.weight(.bold))
                 .tracking(1.5)
-                .foregroundColor(Color.appOnSurface.opacity(0.5))
+                .foregroundColor(Color.appTextSecondary)
             ForEach(EveningSleepCard.sleepTips, id: \.title) { tip in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tip.title)
                         .font(.appBody.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.9))
+                        .foregroundColor(Color.appOnSurface)
                     Text(tip.body)
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.7))
+                        .foregroundColor(Color.appOnSurface)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 4)
@@ -474,22 +474,22 @@ struct EveningSleepSheet: View {
             Text("MES RAPPELS")
                 .font(.appMicro.weight(.bold))
                 .tracking(1.5)
-                .foregroundColor(Color.appOnSurface.opacity(0.5))
+                .foregroundColor(Color.appTextSecondary)
 
             if reminders.isEmpty {
                 Text("Ajoute un rappel personnel pour le soir.")
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .italic()
             } else {
                 ForEach(Array(reminders.enumerated()), id: \.offset) { idx, item in
                     HStack(spacing: 10) {
                         Image(systemName: "circle.fill")
                             .font(.system(size: 5))
-                            .foregroundColor(Color.statusPurple.opacity(0.6))
+                            .foregroundColor(Color.statusPurple)
                         Text(item)
                             .font(.appCaption)
-                            .foregroundColor(Color.appOnSurface.opacity(0.85))
+                            .foregroundColor(Color.appOnSurface)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button {
@@ -498,7 +498,7 @@ struct EveningSleepSheet: View {
                         } label: {
                             Image(systemName: "minus.circle.fill")
                                 .font(.appCaption)
-                                .foregroundColor(Color.statusRed.opacity(0.5))
+                                .foregroundColor(Color.statusRed)
                         }
                         .buttonStyle(.plain)
                     }
@@ -517,7 +517,7 @@ struct EveningSleepSheet: View {
                 Button { addReminder() } label: {
                     Image(systemName: "plus.circle.fill")
                         .font(.appBody)
-                        .foregroundColor(canAddReminder ? Color.forge : Color.appOnSurface.opacity(0.2))
+                        .foregroundColor(canAddReminder ? Color.forge : Color.appTextSecondary)
                 }
                 .buttonStyle(.plain)
                 .disabled(!canAddReminder)

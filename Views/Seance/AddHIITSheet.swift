@@ -60,7 +60,7 @@ struct AddHIITSheet: View {
                         // Saved templates
                         if !templates.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("TEMPLATES SAUVEGARDÉS").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("TEMPLATES SAUVEGARDÉS").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 8) {
                                         ForEach(templates) { t in
@@ -71,7 +71,7 @@ struct AddHIITSheet: View {
                                                 Button {
                                                     saveTemplates(templates.filter { $0.id != t.id })
                                                 } label: {
-                                                    Image(systemName: "xmark").font(.system(size: 10)).foregroundColor(.gray)
+                                                    Image(systemName: "xmark").font(.system(size: 10)).foregroundColor(Color.appTextSecondary)
                                                 }
                                             }
                                             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -85,7 +85,7 @@ struct AddHIITSheet: View {
 
                         // Session type
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("TYPE DE SESSION").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                            Text("TYPE DE SESSION").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             TextField("HIIT", text: $sessionType)
                                 .font(.appBody.weight(.semibold)).foregroundColor(.appTextPrimary)
                                 .padding(12).background(Color.appSurfaceInset).cornerRadius(10)
@@ -95,34 +95,34 @@ struct AddHIITSheet: View {
                         // Rounds / Work / Rest
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("RONDES").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                                Text("RONDES").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                                 TextField("—", text: $rounds).keyboardType(.numberPad)
                                     // exception assumée — lisibilité formulaire, hors token
                                     .font(.system(size: 20, weight: .bold)).foregroundColor(.appTextPrimary)
                                     .multilineTextAlignment(.center)
                                     .padding(10).background(Color.appSurfaceInset).cornerRadius(10)
                                 Text("Entre 1 et 30 rounds")
-                                    .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             }
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("TRAVAIL (s)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                                Text("TRAVAIL (s)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                                 TextField("—", text: $workTime).keyboardType(.numberPad)
                                     // exception assumée — lisibilité formulaire, hors token
                                     .font(.system(size: 20, weight: .bold)).foregroundColor(.appTextPrimary)
                                     .multilineTextAlignment(.center)
                                     .padding(10).background(Color.appSurfaceInset).cornerRadius(10)
                                 Text("Entre 5 et 300s")
-                                    .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             }
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("REPOS (s)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                                Text("REPOS (s)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                                 TextField("—", text: $restTime).keyboardType(.numberPad)
                                     // exception assumée — lisibilité formulaire, hors token
                                     .font(.system(size: 20, weight: .bold)).foregroundColor(.appTextPrimary)
                                     .multilineTextAlignment(.center)
                                     .padding(10).background(Color.appSurfaceInset).cornerRadius(10)
                                 Text("Entre 0 et 300s")
-                                    .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             }
                         }
                         .padding(14).background(Color.appCard).cornerRadius(14)
@@ -130,7 +130,7 @@ struct AddHIITSheet: View {
                         // RPE
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 // exception assumée — lisibilité formulaire, hors token
                                 Text("\(rpe, specifier: "%.1f")").font(.system(size: 18, weight: .black)).foregroundColor(rpeColor(rpe))
@@ -141,7 +141,7 @@ struct AddHIITSheet: View {
 
                         // Notes
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                            Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             TextField("Notes...", text: $notes, axis: .vertical)
                                 .font(.system(size: 14)).foregroundColor(.appTextPrimary).tint(.statusRed)
                                 .lineLimit(3, reservesSpace: true)

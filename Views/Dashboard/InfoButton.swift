@@ -46,7 +46,7 @@ struct InfoSheetView: View {
                                     .foregroundColor(Color.forge)
                                 Text(entry.definition)
                                     .font(.subheadline)
-                                    .foregroundColor(Color.appOnSurface.opacity(0.85))
+                                    .foregroundColor(Color.appOnSurface)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(14)

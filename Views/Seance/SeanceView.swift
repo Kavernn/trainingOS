@@ -494,10 +494,10 @@ struct PostSessionEditSheet: View {
                 Text("S#").font(.appMicro.weight(.bold)).foregroundColor(.clear)
                     .frame(width: 22)
                 Text(weightLabel(eq))
-                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text("REPS")
-                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                     .frame(width: 60)
             }
             .padding(.horizontal, 2)
@@ -505,7 +505,7 @@ struct PostSessionEditSheet: View {
             ForEach(edits[i].sets.indices, id: \.self) { j in
                 HStack(spacing: 6) {
                     Text("S\(j + 1)")
-                        .font(.appCaption.weight(.bold)).foregroundColor(.gray)
+                        .font(.appCaption.weight(.bold)).foregroundColor(Color.appTextSecondary)
                         .frame(width: 22)
                     TextField("0.0", text: $edits[i].sets[j].weight)
                         .keyboardType(.decimalPad)
@@ -521,7 +521,7 @@ struct PostSessionEditSheet: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("RPE").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                    Text("RPE").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text(String(format: "%.1f", edits[i].rpe))
                         .font(.appLabel.weight(.black)).foregroundColor(Color.forge)
@@ -709,7 +709,7 @@ struct ExtraSessionSheet: View {
                         ProgressView().tint(Color.forge)
                         Text("Chargement…")
                             .font(.system(size: 14))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 } else {
                     sessionPickerBody
@@ -747,7 +747,7 @@ struct ExtraSessionSheet: View {
                 Text("QUELLE SÉANCE ?")
                     .font(.system(size: 12, weight: .bold))
                     .tracking(1.5)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal)
                     .padding(.top, 8)
 
@@ -776,13 +776,13 @@ struct ExtraSessionSheet: View {
                                     if exoCount > 0 {
                                         Text("\(exoCount) exercices")
                                             .font(.system(size: 12))
-                                            .foregroundColor(.gray)
+                                            .foregroundColor(Color.appTextSecondary)
                                     }
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.appLabel.weight(.semibold))
-                                    .foregroundColor(Color.gray.opacity(0.4))
+                                    .foregroundColor(Color.appTextSecondary)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 14)
@@ -867,25 +867,25 @@ struct FinishRemainingSheet: View {
                                     Text("DÉJÀ LOGGÉS")
                                         .font(.appMicro.weight(.bold))
                                         .tracking(2)
-                                        .foregroundColor(.gray)
+                                        .foregroundColor(Color.appTextSecondary)
                                     ForEach(loggedExercises, id: \.name) { ex in
                                         HStack(spacing: 8) {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .font(.appLabel)
-                                                .foregroundColor(Color.statusGreen.opacity(0.7))
+                                                .foregroundColor(Color.statusGreen)
                                             Text(ex.name)
                                                 .font(.appLabel)
-                                                .foregroundColor(Color.appOnSurface.opacity(0.5))
+                                                .foregroundColor(Color.appTextSecondary)
                                             Spacer()
                                             if let w = ex.weight {
                                                 Text(UnitSettings.shared.format(w))
                                                     .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundColor(Color.statusGreen.opacity(0.6))
+                                                    .foregroundColor(Color.statusGreen)
                                             }
                                             if let r = ex.reps {
                                                 Text("· \(r)")
                                                     .font(.appCaption)
-                                                    .foregroundColor(.gray)
+                                                    .foregroundColor(Color.appTextSecondary)
                                             }
                                         }
                                     }
@@ -939,7 +939,7 @@ struct NoProgramEmptyState: View {
             VStack(spacing: 8) {
                 Image(systemName: "dumbbell.fill")
                     .font(.system(size: 44))
-                    .foregroundColor(.gray.opacity(0.35))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.bottom, 4)
 
                 Text("Aucun programme pour aujourd'hui")
@@ -949,7 +949,7 @@ struct NoProgramEmptyState: View {
 
                 Text("Tu peux partir en séance libre ou créer un programme.")
                     .font(.appLabel)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }

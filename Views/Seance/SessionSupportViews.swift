@@ -22,7 +22,7 @@ struct SessionPickerSheet: View {
                             .padding(.top, 20)
                         Text("Séance active aujourd'hui")
                             .font(.appCaption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     .padding(.bottom, 16)
 
@@ -38,10 +38,10 @@ struct SessionPickerSheet: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
                                         .font(.appHeadline)
-                                        .foregroundColor(isActive ? Color.forge : .gray.opacity(0.4))
+                                        .foregroundColor(isActive ? Color.forge : Color.appTextSecondary)
                                     Text(session)
                                         .font(.appBody).fontWeight(isActive ? .semibold : .regular)
-                                        .foregroundColor(isActive ? .white : Color.appOnSurface.opacity(0.75))
+                                        .foregroundColor(isActive ? Color.appTextPrimary : Color.appOnSurface)
                                     Spacer()
                                 }
                                 .padding(.horizontal, 20)
@@ -100,7 +100,7 @@ struct WorkoutSummarySheet: View {
                                     .foregroundColor(.appTextPrimary)
                                 Text("Ces exercices ne seront pas enregistrés.\nVeux-tu continuer quand même ?")
                                     .font(.appLabel)
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                     .multilineTextAlignment(.center)
                             }
                             .padding(.horizontal, 24)
@@ -111,10 +111,10 @@ struct WorkoutSummarySheet: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: "minus.circle")
                                             .font(.appBody)
-                                            .foregroundColor(Color.forge.opacity(0.6))
+                                            .foregroundColor(Color.forge)
                                         Text(name)
                                             .font(.appBody)
-                                            .foregroundColor(Color.appOnSurface.opacity(0.75))
+                                            .foregroundColor(Color.appOnSurface)
                                         Spacer()
                                     }
                                     .padding(.horizontal, 20).padding(.vertical, 14)
@@ -201,7 +201,7 @@ struct FinishSessionSheet: View {
                         VStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundColor(Color.forge)
                             Text("Terminer la séance").themeTitle(size: 22).font(.appTitle).foregroundColor(.appTextPrimary)
-                            Text(exercises.isEmpty ? "Checklist · aucun exercice tracké" : "\(loggedCount) / \(exercises.count) exercices loggés").font(.appLabel).foregroundColor(.gray)
+                            Text(exercises.isEmpty ? "Checklist · aucun exercice tracké" : "\(loggedCount) / \(exercises.count) exercices loggés").font(.appLabel).foregroundColor(Color.appTextSecondary)
                         }.padding(.top, 20)
 
                         // Durée auto-calculée
@@ -211,7 +211,7 @@ struct FinishSessionSheet: View {
                                 .foregroundColor(.statusCyan)
                                 .frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("DURÉE").font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                                Text("DURÉE").font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Text(elapsedMin.map { "\(Int($0)) min" } ?? "Inconnue")
                                     .themeTitle(size: 22).font(.appTitle).fontWeight(.black)
                                     .foregroundColor(.forge)
@@ -224,7 +224,7 @@ struct FinishSessionSheet: View {
                         VStack(alignment: .leading, spacing: 0) {
                             HStack {
                                 Text("EXERCICES")
-                                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 Text(exercises.isEmpty ? "—" : "\(loggedCount)/\(exercises.count)")
                                     .font(.appCaption).fontWeight(.bold)
@@ -236,15 +236,15 @@ struct FinishSessionSheet: View {
                                 HStack(spacing: 10) {
                                     Image(systemName: result != nil ? "checkmark.circle.fill" : "minus.circle")
                                         .font(.appLabel)
-                                        .foregroundColor(result != nil ? .statusGreen : Color.statusOrange.opacity(0.6))
+                                        .foregroundColor(result != nil ? .statusGreen : Color.statusOrange)
                                     Text(name)
                                         .font(.appLabel)
-                                        .foregroundColor(result != nil ? Color.appTextPrimary : .gray)
+                                        .foregroundColor(result != nil ? Color.appTextPrimary : Color.appTextSecondary)
                                     Spacer()
                                     if let r = result {
                                         Text("\(UnitSettings.shared.format(r.weight)) · \(r.reps)")
                                             .font(.appCaption)
-                                            .foregroundColor(.gray)
+                                            .foregroundColor(Color.appTextSecondary)
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -258,9 +258,9 @@ struct FinishSessionSheet: View {
                         if !exercises.isEmpty {
                         // Effort global — saisie via RIR tiles
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("EFFORT GLOBAL").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                            Text("EFFORT GLOBAL").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                             Text("Combien de reps aurais-tu pu faire en plus ?")
-                                .font(.appLabel).foregroundColor(Color.appOnSurface.opacity(0.75))
+                                .font(.appLabel).foregroundColor(Color.appOnSurface)
                             // Tuile cochée = choix confirmé seulement ; toucher une tuile remplace la proposition.
                             let selectedRIR = Binding<Int?>(
                                 get: { rpe.map(RPEHelper.rirFromRPE) },
@@ -280,7 +280,7 @@ struct FinishSessionSheet: View {
                                                                     style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                             } else {
                                 Text("Effort non renseigné")
-                                    .font(.appCaption).foregroundColor(.gray)
+                                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             }
                             if let r = submitRPE {
                             Text(RPEHelper.feedback(for: r))
@@ -291,8 +291,8 @@ struct FinishSessionSheet: View {
                             if let r = submitRPE, let hint = RPEHelper.progressionHint(for: r) {
                                 HStack(spacing: 5) {
                                     Image(systemName: "arrow.up.forward.circle")
-                                        .font(.appCaption).foregroundColor(Color.statusCyan.opacity(0.7))
-                                    Text(hint).font(.appCaption).foregroundColor(Color.statusCyan.opacity(0.7))
+                                        .font(.appCaption).foregroundColor(Color.statusCyan)
+                                    Text(hint).font(.appCaption).foregroundColor(Color.statusCyan)
                                 }
                             }
                         }
@@ -309,7 +309,7 @@ struct FinishSessionSheet: View {
                                     .font(.appCaption).fontWeight(.medium)
                                 Spacer()
                             }
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal, 20)
                         }
                         .buttonStyle(.plain)
@@ -317,7 +317,7 @@ struct FinishSessionSheet: View {
                         if showExtras {
                             // Notes
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("NOTES").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                                Text("NOTES").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                                 TextField("Commentaire optionnel...", text: $comment, axis: .vertical)
                                     .foregroundColor(.appTextPrimary).tint(Color.forge)
                                     .lineLimit(3, reservesSpace: true)
@@ -416,12 +416,12 @@ struct CoachingChip: View {
         } else if suggestion.suggestionType == "maintain" {
             HStack(spacing: 6) {
                 Image(systemName: "equal.circle")
-                    .font(.appCaption).foregroundColor(.gray.opacity(0.7))
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Text("Pas de changement recommandé")
-                    .font(.appCaption).fontWeight(.medium).foregroundColor(.gray.opacity(0.8))
+                    .font(.appCaption).fontWeight(.medium).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Button("OK") { ignored = true }
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(Color.gray.opacity(0.06))
@@ -436,11 +436,11 @@ struct CoachingChip: View {
                         .font(.appLabel).fontWeight(.black).foregroundColor(typeColor)
                 }
                 Text(suggestion.reason)
-                    .font(.appCaption).foregroundColor(Color.appOnSurface.opacity(0.65))
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .lineLimit(1)
                 Spacer()
                 Button("Ignorer") { ignored = true }
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 // Inline previews have no completed-session/CAS context. Never
                 // offer an unguarded mutation from a recommendation-only payload.
                 if let context, suggestion.canApply {
@@ -528,7 +528,7 @@ struct SpecialSeanceView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("RPE").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                            Text("RPE").font(.appCaption).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                             Spacer()
                             Text("\(rpe, specifier: "%.1f")").themeTitle(size: 22).font(.appTitle).fontWeight(.black).foregroundColor(color)
                         }
@@ -537,7 +537,7 @@ struct SpecialSeanceView: View {
                     .padding(16).background(Color.appCard).cornerRadius(14).padding(.horizontal, 16)
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("NOTES").font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                        Text("NOTES").font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                         TextField("Comment c'était ?", text: $comment, axis: .vertical)
                             .foregroundColor(.appTextPrimary).tint(Color.forge)
                             .lineLimit(3, reservesSpace: true)
@@ -659,9 +659,9 @@ struct ErrorView: View {
     let retry: () -> Void
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "wifi.slash").font(.system(size: 48)).foregroundColor(.gray)
+            Image(systemName: "wifi.slash").font(.system(size: 48)).foregroundColor(Color.appTextSecondary)
             Text("Erreur").foregroundColor(.appTextPrimary).font(.headline)
-            Text(message).font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
+            Text(message).font(.caption).foregroundColor(Color.appTextSecondary).multilineTextAlignment(.center)
             Button("Réessayer", action: retry).foregroundColor(Color.forge)
         }.padding()
     }

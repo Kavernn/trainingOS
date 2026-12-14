@@ -184,7 +184,7 @@ struct StepperInput: View {
                 .frame(width: 32, height: 32)
             Image(systemName: systemName)
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(isDisabled ? .gray.opacity(0.2) : Color.appOnSurface.opacity(isHeld ? 1.0 : 0.9))
+                .foregroundColor(isDisabled ? Color.appTextDisabled : Color.appOnSurface)
         }
         .frame(width: 44, height: 44)
         .scaleEffect(isHeld && !reduceMotion ? 0.82 : 1.0)

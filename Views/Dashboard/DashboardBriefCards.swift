@@ -61,14 +61,14 @@ struct MomentumStripView: View {
                             .contentTransition(.numericText())
                         Text("sem.")
                             .font(.appCaption.weight(.semibold))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     let gap = weeksBest - weeksStreak
                     Text(weeksStreak >= weeksBest && weeksBest > 0
                          ? "record ✓"
                          : gap <= 3 ? "-\(gap) record" : "meilleur: \(weeksBest)")
                         .font(.appMicro)
-                        .foregroundColor(weeksStreak >= weeksBest ? Color.forge.opacity(0.7) : .gray.opacity(0.55))
+                        .foregroundColor(weeksStreak >= weeksBest ? Color.forge : Color.appTextSecondary)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -103,11 +103,11 @@ struct MomentumStripView: View {
                             .contentTransition(.numericText())
                         Text(unitStr)
                             .font(.appCaption.weight(.semibold))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     Text("volume sem.")
                         .font(.appMicro)
-                        .foregroundColor(.gray.opacity(0.55))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)

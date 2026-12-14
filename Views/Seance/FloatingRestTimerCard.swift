@@ -99,7 +99,7 @@ struct FloatingRestTimerCard: View {
                     } label: {
                         Text("−10s")
                             .font(dynamicTypeSize.isAccessibilitySize ? .caption.weight(.semibold) : .appLabel.weight(.semibold))
-                            .foregroundColor(ringColor.opacity(0.85))
+                            .foregroundColor(ringColor)
                             .frame(minWidth: 52, minHeight: 44)
                             .background(Color.appSurfaceInset)
                             .cornerRadius(14)
@@ -113,7 +113,7 @@ struct FloatingRestTimerCard: View {
                     } label: {
                         Text("+30s")
                             .font(dynamicTypeSize.isAccessibilitySize ? .caption.weight(.semibold) : .appLabel.weight(.semibold))
-                            .foregroundColor(ringColor.opacity(0.85))
+                            .foregroundColor(ringColor)
                             .frame(minWidth: 52, minHeight: 44)
                             .background(Color.appSurfaceInset)
                             .cornerRadius(14)
@@ -124,7 +124,7 @@ struct FloatingRestTimerCard: View {
                     Button { timer.reset() } label: {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.appBody.weight(.semibold))
-                            .foregroundColor(Color.appOnSurface.opacity(0.55))
+                            .foregroundColor(Color.appTextSecondary)
                             .frame(width: 44, height: 44)
                             .background(Color.appSurfaceInset)
                             .clipShape(Circle())
@@ -156,7 +156,7 @@ struct FloatingRestTimerCard: View {
                                 .font(dynamicTypeSize.isAccessibilitySize ? .caption.weight(.semibold) : .appLabel.weight(.semibold))
                                 .lineLimit(1).minimumScaleFactor(0.6)   // jamais « Pass / er » sur deux lignes
                         }
-                        .foregroundColor(Color.appOnSurface.opacity(0.7))
+                        .foregroundColor(Color.appOnSurface)
                         .frame(minWidth: 52, minHeight: 44)
                         .padding(.horizontal, 8)
                         .background(Color.appSurfaceInset)

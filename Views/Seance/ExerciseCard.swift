@@ -963,7 +963,7 @@ struct ExerciseCard: View {
         } label: {
             Image(systemName: hasNote ? "note.text" : "note.text.badge.plus")
                 .font(.appLabel)
-                .foregroundColor(hasNote ? Color.forge : .gray.opacity(0.35))
+                .foregroundColor(hasNote ? Color.forge : Color.appTextSecondary)
         }
         .buttonStyle(.plain)
     }
@@ -1163,7 +1163,7 @@ struct ExerciseCard: View {
             }
             if !evm.repsStr.isEmpty {
                 HStack {
-                    Text("→ \(evm.repsStr)").font(.appCaption).foregroundColor(.gray)
+                    Text("→ \(evm.repsStr)").font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Spacer()
                 }
                 .padding(.top, 4)
@@ -1189,7 +1189,7 @@ struct ExerciseCard: View {
                     }
                     Text(overloadLabel)
                         .font(.appCaption)
-                        .foregroundColor(reached ? Color.appSuccess : .gray)
+                        .foregroundColor(reached ? Color.appSuccess : Color.appTextSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     Spacer()
@@ -1247,7 +1247,7 @@ struct ExerciseCard: View {
                 if totalLbs > 0 {
                     Text("= \(units.format(totalLbs, decimals: evm.equipmentType == "landmine" ? 1 : 0))")
                         .font(.appMicro).fontWeight(.medium)
-                        .foregroundColor(.gray.opacity(0.55))
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -1257,7 +1257,7 @@ struct ExerciseCard: View {
                     Image(systemName: "minus")
                         .font(.appMicro).fontWeight(.bold)
                         .frame(width: 22, height: 18)
-                        .foregroundColor(.gray.opacity(0.7))
+                        .foregroundColor(Color.appTextSecondary)
                         .background(Color.appSurfaceInset)
                         .cornerRadius(8)
                 }
@@ -1266,7 +1266,7 @@ struct ExerciseCard: View {
                     Image(systemName: "plus")
                         .font(.appMicro).fontWeight(.bold)
                         .frame(width: 22, height: 18)
-                        .foregroundColor(Color.forge.opacity(0.85))
+                        .foregroundColor(Color.forge)
                         .background(Color.forge.opacity(0.1))
                         .cornerRadius(8)
                 }
@@ -1280,7 +1280,7 @@ struct ExerciseCard: View {
             } label: {
                 Image(systemName: "scalemass.fill")
                     .font(.appCaption).fontWeight(.semibold)
-                    .foregroundColor(Color.forge.opacity(0.8))
+                    .foregroundColor(Color.forge)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.forge.opacity(0.12))
                     .clipShape(Capsule())
@@ -1301,7 +1301,7 @@ struct ExerciseCard: View {
                 VStack(spacing: 1) { // ponytail: micro-align, hors échelle volontaire
                     // « avant échec » retiré : se cassait lettre par lettre dans 70 pt ; le bouton info l'explique.
                     Text("RIR")
-                        .font(.appCaption).fontWeight(.bold).tracking(1).foregroundColor(Color.gray.opacity(0.7))
+                        .font(.appCaption).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
                 }
                 CardInfoButton(title: "RPE & RIR", entries: InfoEntry.rpeRirEntries)
             }
@@ -1313,7 +1313,7 @@ struct ExerciseCard: View {
         if isActive {
             Image(systemName: "chevron.right.2")
                 .font(.appMicro).fontWeight(.semibold)
-                .foregroundColor(Color.forge.opacity(0.35))
+                .foregroundColor(Color.forge)
                 .frame(width: 12)
                 .transition(.opacity)
                 .accessibilityHidden(true)
@@ -1431,7 +1431,7 @@ struct ExerciseCard: View {
                 editorPreparation: stepperContext(i, field: "distance", keyPath: \.distance, isInteger: true)
             )
             .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : 100)
-            Text("m").font(.appCaption).foregroundColor(.gray)
+            Text("m").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 .accessibilityHidden(true)
         }
     }
@@ -1440,7 +1440,7 @@ struct ExerciseCard: View {
         if let p = prescription, !evm.sets[i].reps.isEmpty, let entered = Int(evm.sets[i].reps) {
             Image(systemName: entered >= p.repMin ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .font(.appLabel)
-                .foregroundColor(entered >= p.repMin ? Color.appSuccess : Color.gray)
+                .foregroundColor(entered >= p.repMin ? Color.appSuccess : Color.appTextSecondary)
                 .transition(.opacity)
                 .accessibilityLabel(entered >= p.repMin ? "Cible de répétitions atteinte" : "Cible de répétitions non atteinte")
         }
@@ -1449,7 +1449,7 @@ struct ExerciseCard: View {
     @ViewBuilder private func setRowActionButton(i: Int, isActive: Bool, isDone: Bool) -> some View {
         if isDone {
             Image(systemName: "checkmark.circle.fill")
-                .font(.appHeadline).foregroundColor(Color.appSuccess.opacity(0.6))
+                .font(.appHeadline).foregroundColor(Color.appSuccess)
                 .accessibilityHidden(true)
         }
     }
@@ -1658,7 +1658,7 @@ struct ExerciseCard: View {
                             .font(.appCaption).fontWeight(.semibold)
                             .padding(.horizontal, 12).padding(.vertical, 4)
                             .background(Color.gray.opacity(0.15))
-                            .foregroundColor(Color.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .cornerRadius(8)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -1668,15 +1668,15 @@ struct ExerciseCard: View {
                 Spacer()
             }
             HStack {
-                Text("SET").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray).frame(width: 28, alignment: .leading)
-                Text("DURÉE").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
+                Text("SET").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary).frame(width: 28, alignment: .leading)
+                Text("DURÉE").font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
                 Spacer()
             }
             ForEach(evm.sets.indices, id: \.self) { i in
                 HStack(spacing: 8) {
-                    Text("S\(i + 1)").font(.appCaption).fontWeight(.bold).foregroundColor(.gray).frame(width: 28)
+                    Text("S\(i + 1)").font(.appCaption).fontWeight(.bold).foregroundColor(Color.appTextSecondary).frame(width: 28)
                     Button { guard allowAction() else { return }; if evm.sets[i].duration > 5 { evm.sets[i].duration -= 5 } } label: {
-                        Image(systemName: "minus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(.gray)
+                        Image(systemName: "minus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(Color.appTextSecondary)
                     }.buttonStyle(.plain)
                     Text(evm.formatDuration(evm.sets[i].duration))
                         .font(.appHeadline).fontWeight(.bold).foregroundColor(.appTextPrimary)
@@ -1684,14 +1684,14 @@ struct ExerciseCard: View {
                         .padding(.vertical, 8).padding(.horizontal, 12)
                         .background(Color.appSurfaceInset).cornerRadius(8)
                     Button { guard allowAction() else { return }; evm.sets[i].duration += 5 } label: {
-                        Image(systemName: "plus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(Color.gray)
+                        Image(systemName: "plus.circle.fill").themeTitle(size: 22).font(.appTitle).foregroundColor(Color.appTextSecondary)
                     }.buttonStyle(.plain)
                     Spacer()
                 }
             }
             HStack {
                 Text("→ \(evm.sets.map { evm.formatDuration($0.duration) }.joined(separator: ", "))")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Spacer()
             }.padding(.top, 4)
         }
@@ -1702,7 +1702,7 @@ struct ExerciseCard: View {
             Image(systemName: "clock.badge.exclamationmark")
             Text("Saisie bientôt disponible")
                 .font(.appCaption)
-                .foregroundColor(.secondary)
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
@@ -1712,7 +1712,7 @@ struct ExerciseCard: View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 setHeaderWeightLabels()
-                Text("Distance").font(.appCaption).foregroundColor(.gray)
+                Text("Distance").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Spacer()
             }
             ForEach(evm.sets.indices, id: \.self) { i in
@@ -1743,7 +1743,7 @@ struct ExerciseCard: View {
                     setHeaderWeightLabels()
                     setHeaderRepsLabels()
                     Text(ExerciseCalculator.plyoMetricLabel(for: name))
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Spacer()
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -1752,7 +1752,7 @@ struct ExerciseCard: View {
                         Color.clear.frame(width: 28, height: 1)
                         setHeaderRepsLabels()
                         Text(ExerciseCalculator.plyoMetricLabel(for: name))
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                         Spacer()
                     }
                 }
@@ -1814,7 +1814,7 @@ struct ExerciseCard: View {
             )
             .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : 100)
             Text(ExerciseCalculator.plyoUnitLabel(for: name))
-                .font(.appCaption).foregroundColor(.gray)
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 .accessibilityHidden(true)
         }
     }
@@ -1824,7 +1824,7 @@ struct ExerciseCard: View {
             if let h = hint, !h.isEmpty {
                 Text(h)
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.42))
+                    .foregroundColor(Color.appTextSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1863,7 +1863,7 @@ struct ExerciseCard: View {
                 let total  = evm.totalWeight(for: avgLbs)
                 HStack {
                     Text("MOY. → TOTAL")
-                        .font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
+                        .font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     // Par côté explicite → total sans suffixe (E point 1)
                     Text("\(perSideSuffix.map { "\(units.inputStr(avgLbs))\($0)" } ?? units.format(avgLbs)) → \(units.format(total, decimals: 0))")
@@ -1875,7 +1875,7 @@ struct ExerciseCard: View {
             if bodyWeight > 0 {
                 HStack {
                     Text("TOTAL")
-                        .font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(.gray)
+                        .font(.appMicro).fontWeight(.bold).tracking(1).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text(units.format(bodyWeight))
                         .font(.appLabel).fontWeight(.black).foregroundColor(Color.forge)
@@ -1912,16 +1912,16 @@ struct ExerciseCard: View {
                         .frame(width: 34, height: 34)
                     Image(systemName: isChecked ? "checkmark" : "figure.flexibility")
                         .font(.appLabel).fontWeight(.semibold)
-                        .foregroundColor(isChecked ? Color.appSuccess : Color.gray)
+                        .foregroundColor(isChecked ? Color.appSuccess : Color.appTextSecondary)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name)
                         .font(.appHeadline).fontWeight(.bold)
                         .foregroundColor(.appTextPrimary)
-                    Text(displayedScheme).font(.appCaption).foregroundColor(.gray)
+                    Text(displayedScheme).font(.appCaption).foregroundColor(Color.appTextSecondary)
                     if let h = hint, !h.isEmpty {
                         Text(h)
-                            .font(.appCaption).foregroundColor(.secondary)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -2184,7 +2184,7 @@ struct ExerciseCard: View {
                     if isCurrentHero {
                         Text("EXERCICE ACTUEL")
                             .font(.appMicro).fontWeight(.bold).tracking(1.6)
-                            .foregroundColor(Color.forge.opacity(0.8))
+                            .foregroundColor(Color.forge)
                     }
                     HStack(spacing: 8) {
                         let titleFont: Font = isCurrentHero
@@ -2313,7 +2313,7 @@ struct ExerciseCard: View {
                             .font(.appLabel).fontWeight(.black).foregroundColor(.appTextPrimary)
                         if r.weight > 0 {
                             Text(units.format(r.weight))
-                                .font(.appMicro).foregroundColor(.gray)
+                                .font(.appMicro).foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -2324,7 +2324,7 @@ struct ExerciseCard: View {
                 } label: {
                     Image(systemName: "pencil.circle")
                         .themeTitle(size: 22).font(.appTitle)
-                        .foregroundColor(.gray.opacity(0.5))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -2340,19 +2340,19 @@ struct ExerciseCard: View {
                     VStack(alignment: .trailing, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
                         if let sw = suggestion?.suggestedWeight, sw > 0 {
                             HStack(spacing: 4) {
-                                Image(systemName: "bolt.fill").font(.appMicro).foregroundColor(Color.gray)
+                                Image(systemName: "bolt.fill").font(.appMicro).foregroundColor(Color.appTextSecondary)
                                 Text(units.format(sw))
-                                    .font(.appCaption).fontWeight(.bold).foregroundColor(Color.gray)
+                                    .font(.appCaption).fontWeight(.bold).foregroundColor(Color.appTextSecondary)
                             }
                         } else if evm.inputHint > 0 {
                             Text(units.format(evm.inputHint))
-                                .font(.appCaption).fontWeight(.semibold).foregroundColor(Color.appOnSurface.opacity(0.35))
+                                .font(.appCaption).fontWeight(.semibold).foregroundColor(Color.appTextSecondary)
                         }
-                        Text(evm.lastReps).font(.appMicro).foregroundColor(.gray.opacity(0.45))
+                        Text(evm.lastReps).font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Image(systemName: "chevron.up").font(.appCaption).fontWeight(.semibold)
-                    .foregroundColor(.gray.opacity(0.4))
+                    .foregroundColor(Color.appTextSecondary)
                     .rotationEffect(.degrees(isExpanded ? 0 : 180))
                     .animation(.easeInOut(duration: 0.22), value: isExpanded)
             }
@@ -2398,9 +2398,9 @@ struct ExerciseCard: View {
             if evm.isFirstTime && !alreadyLogged {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles")
-                        .font(.appCaption).foregroundColor(Color.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Text("Première fois pour cet exercice — pas d'historique encore.")
-                        .font(.appCaption).foregroundColor(Color.appOnSurface.opacity(0.55))
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
             if logResult == nil, let s = suggestion, s.suggestionType != "maintain" {
@@ -2408,7 +2408,7 @@ struct ExerciseCard: View {
             }
             if let h = hint, !h.isEmpty {
                 Text(h).font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.42))
+                    .foregroundColor(Color.appTextSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if alreadyLogged && !evm.isEditing {
@@ -2428,13 +2428,13 @@ struct ExerciseCard: View {
                 HStack(spacing: 4) {
                     Text("SUIVANT")
                         .font(.appMicro).fontWeight(.bold).tracking(isCurrentHero ? 1.2 : 0)
-                        .foregroundColor(isCurrentHero ? Color.appTextMuted : Color.gray.opacity(0.3))
+                        .foregroundColor(isCurrentHero ? Color.appTextMuted : Color.appTextSecondary)
                     Image(systemName: "arrow.right")
                         .font(.appMicro).fontWeight(.bold)
-                        .foregroundColor(isCurrentHero ? Color.forge.opacity(0.65) : Color.gray.opacity(0.3))
+                        .foregroundColor(isCurrentHero ? Color.forge : Color.appTextSecondary)
                     Text(next)
                         .font(isCurrentHero ? .appLabel : .appCaption).fontWeight(.medium)
-                        .foregroundColor(isCurrentHero ? Color.appTextSecondary : Color.gray.opacity(0.45))
+                        .foregroundColor(isCurrentHero ? Color.appTextSecondary : Color.appTextSecondary)
                     Spacer()
                 }
                 .padding(.horizontal, isCurrentHero ? 12 : 0)
@@ -2458,7 +2458,7 @@ struct ExerciseCard: View {
                     Image(systemName: "checkmark").font(.appMicro).fontWeight(.bold)
                     Text("Sauvegardé").font(.appMicro)
                 }
-                .foregroundColor(Color.appSuccess.opacity(0.7))
+                .foregroundColor(Color.appSuccess)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.appSuccess.opacity(0.08))
                 .cornerRadius(8)
@@ -2490,7 +2490,7 @@ struct ExerciseCard: View {
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.appBody.weight(.semibold))
-                    .foregroundColor(.gray.opacity(0.7))
+                    .foregroundColor(Color.appTextSecondary)
                     .frame(width: 44, height: 44)
                     .background(Color.appSurfaceInset).clipShape(Circle())
             }
@@ -2514,7 +2514,7 @@ struct ExerciseCard: View {
                     Text(equipmentLabel).font(.appCaption).fontWeight(.semibold)
                     Image(systemName: "chevron.down").font(.appMicro).fontWeight(.semibold)
                 }
-                .foregroundColor(evm.equipmentType == equipmentType ? .gray.opacity(0.6) : Color.gray)
+                .foregroundColor(evm.equipmentType == equipmentType ? Color.appTextSecondary : Color.appTextSecondary)
                 .padding(.horizontal, 12).padding(.vertical, 4)
                 .background(evm.equipmentType == equipmentType ? Color.appSurfaceInset : Color.clear)
                 .clipShape(Capsule())
@@ -2526,11 +2526,11 @@ struct ExerciseCard: View {
     @ViewBuilder private var loggedStateDisplay: some View {
         if evm.isSkipped {
             HStack(spacing: 8) {
-                Image(systemName: "forward.fill").font(.appLabel).foregroundColor(.gray)
-                Text("Sauté").font(.appLabel).foregroundColor(.gray)
+                Image(systemName: "forward.fill").font(.appLabel).foregroundColor(Color.appTextSecondary)
+                Text("Sauté").font(.appLabel).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Button(action: { changeSkipped(false) }) {
-                    Image(systemName: "arrow.counterclockwise").font(.appCaption).foregroundColor(.gray.opacity(0.5))
+                    Image(systemName: "arrow.counterclockwise").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
             .padding(.vertical, 8).padding(.horizontal, 12)
@@ -2540,24 +2540,24 @@ struct ExerciseCard: View {
                 HStack(spacing: 12) {
                     if isTimeBased {
                         HStack(spacing: 4) {
-                            Image(systemName: "timer").font(.appCaption).foregroundColor(.gray)
+                            Image(systemName: "timer").font(.appCaption).foregroundColor(Color.appTextSecondary)
                             Text(r.reps.split(separator: ",").compactMap { Int($0) }
                                     .map { evm.formatDuration($0) }.joined(separator: ", "))
                                 .font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                         }
                     } else {
                         HStack(spacing: 4) {
-                            Image(systemName: "scalemass.fill").font(.appCaption).foregroundColor(.gray)
+                            Image(systemName: "scalemass.fill").font(.appCaption).foregroundColor(Color.appTextSecondary)
                             Text(units.format(r.weight)).font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                         }
-                        Text("·").foregroundColor(.gray)
+                        Text("·").foregroundColor(Color.appTextSecondary)
                         HStack(spacing: 4) {
-                            Image(systemName: "repeat").font(.appCaption).foregroundColor(.gray)
+                            Image(systemName: "repeat").font(.appCaption).foregroundColor(Color.appTextSecondary)
                             Text(r.reps).font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                         }
                     }
                     if let rpe = r.rpe {
-                        Text("·").foregroundColor(.gray)
+                        Text("·").foregroundColor(Color.appTextSecondary)
                         Text("RPE \(String(format: "%.1f", rpe))")
                             .font(.appLabel).fontWeight(.bold).foregroundColor(rpeColor(rpe))
                     }
@@ -2568,7 +2568,7 @@ struct ExerciseCard: View {
                    previousBest > 0, r.weight > previousBest {
                     HStack(spacing: 8) {
                         Text("🏆 PR!").font(.appCaption).fontWeight(.black).foregroundColor(Color.appSuccess)
-                        Text("Nouveau record → \(units.format(r.weight))").font(.appMicro).foregroundColor(Color.appSuccess.opacity(0.75))
+                        Text("Nouveau record → \(units.format(r.weight))").font(.appMicro).foregroundColor(Color.appSuccess)
                         Spacer()
                     }
                     .padding(.horizontal, 8).padding(.vertical, 4)
@@ -2596,17 +2596,17 @@ struct ExerciseCard: View {
         if let prev = evm.weightData?.history?.first(where: { ($0.sessionNotes ?? "").isEmpty == false }),
            let prevNote = prev.sessionNotes, !hidePreviousNote {
             HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "note.text").font(.appCaption).foregroundColor(Color.forge.opacity(0.7))
+                Image(systemName: "note.text").font(.appCaption).foregroundColor(Color.forge)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Dernière séance · \(prev.date ?? "")")
-                        .font(.appMicro).fontWeight(.semibold).foregroundColor(Color.forge.opacity(0.6))
+                        .font(.appMicro).fontWeight(.semibold).foregroundColor(Color.forge)
                     Text(prevNote.count > 120 ? String(prevNote.prefix(120)) + "…" : prevNote)
-                        .font(.appCaption).foregroundColor(Color.appOnSurface.opacity(0.75))
+                        .font(.appCaption).foregroundColor(Color.appOnSurface)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button { withAnimation { hidePreviousNote = true } } label: {
-                    Image(systemName: "xmark").font(.appMicro).foregroundColor(.gray.opacity(0.4))
+                    Image(systemName: "xmark").font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -2624,7 +2624,7 @@ struct ExerciseCard: View {
                     Image(systemName: "arrow.counterclockwise").font(.appCaption)
                     Text("Reprendre la dernière séance").font(.appCaption).fontWeight(.semibold)
                 }
-                .foregroundColor(Color.forge.opacity(0.85))
+                .foregroundColor(Color.forge)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.vertical, 8)
                 .background(Color.forge.opacity(0.08)).cornerRadius(8)
@@ -2634,11 +2634,11 @@ struct ExerciseCard: View {
         if let p = prescription {
             HStack(spacing: 8) {
                 Text(p.label)
-                    .font(.appCaption).fontWeight(.bold).foregroundColor(Color.gray)
+                    .font(.appCaption).fontWeight(.bold).foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.gray.opacity(0.12)).cornerRadius(8)
                 if let note = p.note {
-                    Text(note).font(.appMicro).foregroundColor(Color.forge.opacity(0.8)).lineLimit(1)
+                    Text(note).font(.appMicro).foregroundColor(Color.forge).lineLimit(1)
                 }
                 Spacer()
             }
@@ -2647,16 +2647,16 @@ struct ExerciseCard: View {
             // W-D3 — only show RECOMMANDÉ when there's a real non-zero weight
             HStack {
                 Text("RECOMMANDÉ")
-                    .font(.appMicro).fontWeight(.semibold).tracking(1).foregroundColor(.gray)
+                    .font(.appMicro).fontWeight(.semibold).tracking(1).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text(totalWithPerSide(evm.currentWeight))
-                    .font(.appLabel).fontWeight(.bold).foregroundColor(Color.forge.opacity(0.7))
+                    .font(.appLabel).fontWeight(.bold).foregroundColor(Color.forge)
             }
         } else if !alreadyLogged {
             // W-D3 — first use: neutral placeholder instead of "RECOMMANDÉ 0.0"
             Text("Entre ta charge de départ")
                 .font(.appCaption)
-                .foregroundColor(.gray.opacity(0.45))
+                .foregroundColor(Color.appTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         if !isTimeBased && !evm.warmupSets.isEmpty {
@@ -2676,9 +2676,9 @@ struct ExerciseCard: View {
                     ForEach(evm.warmupSets, id: \.pct) { ws in
                         HStack {
                             Text("\(ws.pct)%")
-                                .font(.appMicro).fontWeight(.bold).foregroundColor(Color.gray.opacity(0.6)).frame(width: 32)
+                                .font(.appMicro).fontWeight(.bold).foregroundColor(Color.appTextSecondary).frame(width: 32)
                             Text("1×5 @ \(UnitSettings.shared.format(ws.weight, decimals: 1))")
-                                .font(.appCaption).foregroundColor(.gray)
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
@@ -2711,11 +2711,11 @@ struct ExerciseCard: View {
                 if evm.sets.count > 1 { evm.sets.removeLast() }
             } label: {
                 Image(systemName: "minus.circle").themeTitle(size: 22).font(.appTitle)
-                    .foregroundColor(evm.sets.count > 1 ? Color.appDanger.opacity(0.45) : .gray.opacity(0.2))
+                    .foregroundColor(evm.sets.count > 1 ? Color.appDanger : Color.appTextSecondary)
             }
             .disabled(evm.sets.count <= 1).buttonStyle(.plain)
             Text("\(evm.sets.count) série\(evm.sets.count > 1 ? "s" : "")")
-                .font(.appCaption).fontWeight(.medium).foregroundColor(.gray)
+                .font(.appCaption).fontWeight(.medium).foregroundColor(Color.appTextSecondary)
             // W-C1 — show "Max" label and accessibility hint when set limit is reached
             Button {
                 guard allowAction() else { return }
@@ -2723,11 +2723,11 @@ struct ExerciseCard: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "plus.circle").themeTitle(size: 22).font(.appTitle)
-                        .foregroundColor(evm.sets.count < 12 ? Color.appSuccess.opacity(0.55) : .gray.opacity(0.2))
+                        .foregroundColor(evm.sets.count < 12 ? Color.appSuccess : Color.appTextSecondary)
                     if evm.sets.count >= 12 {
                         Text("Max")
                             .font(.appMicro).fontWeight(.medium)
-                            .foregroundColor(.gray.opacity(0.4))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -2742,11 +2742,11 @@ struct ExerciseCard: View {
         if noteExpanded || !evm.sessionNote.isEmpty {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "note").font(.appCaption)
-                    .foregroundColor(evm.sessionNote.isEmpty ? .gray.opacity(0.35) : Color.forge.opacity(0.7))
+                    .foregroundColor(evm.sessionNote.isEmpty ? Color.appTextSecondary : Color.forge)
                     .padding(.top, 1) // ponytail: micro-align, hors échelle volontaire
                 TextField("Note de séance…", text: controlled($evm.sessionNote), axis: .vertical)
                     .font(.appCaption)
-                    .foregroundColor(evm.sessionNote.isEmpty ? .gray : Color.forge)
+                    .foregroundColor(evm.sessionNote.isEmpty ? Color.appTextSecondary : Color.forge)
                     .lineLimit(1...3)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -2761,7 +2761,7 @@ struct ExerciseCard: View {
                     Image(systemName: "note").font(.appMicro)
                     Text("Ajouter une note").font(.appMicro)
                 }
-                .foregroundColor(.gray.opacity(0.5))
+                .foregroundColor(Color.appTextSecondary)
             }
             .buttonStyle(.plain)
         }
@@ -2773,7 +2773,7 @@ struct ExerciseCard: View {
                     Image(systemName: "chevron.up.circle").font(.appMicro)
                     Text("Masquer").font(.appMicro)
                 }
-                .foregroundColor(.gray.opacity(0.4))
+                .foregroundColor(Color.appTextSecondary)
             }
             .buttonStyle(.plain)
             .padding(.top, 4)
@@ -2800,7 +2800,7 @@ struct ExerciseCard: View {
                 Button {
                     evm.logError = nil
                 } label: {
-                    Image(systemName: "xmark").font(.appMicro).foregroundColor(.gray)
+                    Image(systemName: "xmark").font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -2826,15 +2826,15 @@ struct ExerciseCard: View {
         let noteBinding = Binding<String>(get: { exoNote }, set: { saveExoNote($0) })
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "bandage").font(.appCaption).foregroundColor(Color.appDanger.opacity(0.6))
+                Image(systemName: "bandage").font(.appCaption).foregroundColor(Color.appDanger)
                 TextField("Zone douloureuse (optionnel)", text: controlled($evm.painZone))
-                    .font(.appCaption).foregroundColor(evm.painZone.isEmpty ? .gray : Color.appDanger)
+                    .font(.appCaption).foregroundColor(evm.painZone.isEmpty ? Color.appTextSecondary : Color.appDanger)
             }
             HStack(spacing: 8) {
-                Image(systemName: "note.text").font(.appCaption).foregroundColor(Color.gray.opacity(0.6))
+                Image(systemName: "note.text").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 TextField("Notes techniques (persistantes)", text: noteBinding, axis: .vertical)
                     .font(.appCaption)
-                    .foregroundColor(exoNote.isEmpty ? .gray : Color.gray)
+                    .foregroundColor(exoNote.isEmpty ? Color.appTextSecondary : Color.appTextSecondary)
                     .lineLimit(1...3)
             }
         }
@@ -2888,7 +2888,7 @@ struct ExerciseCard: View {
                                     startPoint: .top, endPoint: .bottom))
                                 .interpolationMethod(.catmullRom)
                             LineMark(x: .value("", i), y: .value("", w))
-                                .foregroundStyle(Color.forge.opacity(0.75))
+                                .foregroundStyle(Color.forge)
                                 .interpolationMethod(.catmullRom)
                         }
                     }
@@ -2900,14 +2900,14 @@ struct ExerciseCard: View {
                             HStack(spacing: 8) {
                                 Image(systemName: i == 0 ? "clock.arrow.circlepath" : "circle.fill")
                                     .font(.appMicro)
-                                    .foregroundColor(.gray.opacity(i == 0 ? 0.5 : 0.25))
+                                    .foregroundColor(Color.appTextSecondary)
                                 Group {
                                     if i == 0 {
                                         Text("Dernière fois · \(friendlyHistoryDate(entry.date))")
-                                            .font(.appMicro).fontWeight(.semibold).foregroundColor(.gray)
+                                            .font(.appMicro).fontWeight(.semibold).foregroundColor(Color.appTextSecondary)
                                     } else {
                                         Text(friendlyHistoryDate(entry.date))
-                                            .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                                     }
                                 }
                                 if let note = entry.note, !note.isEmpty {
@@ -2925,25 +2925,25 @@ struct ExerciseCard: View {
                                     HStack(spacing: 4) {
                                         Text("S\(j + 1)")
                                             .font(.appMicro).fontWeight(.bold)
-                                            .foregroundColor(.gray.opacity(0.4))
+                                            .foregroundColor(Color.appTextSecondary)
                                             .frame(width: 16)
                                         Text(units.format(s.weight))
                                             .font(.appMicro).fontWeight(j == 0 && i == 0 ? .semibold : .regular)
-                                            .foregroundColor(i == 0 ? Color.appOnSurface.opacity(0.65) : Color.appOnSurface.opacity(0.5))
+                                            .foregroundColor(i == 0 ? Color.appTextSecondary : Color.appTextSecondary)
                                         Text("×")
-                                            .font(.appMicro).foregroundColor(.gray.opacity(0.35))
+                                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                                         Text(reps)
-                                            .font(.appMicro).foregroundColor(i == 0 ? .gray : .gray.opacity(0.6))
+                                            .font(.appMicro).foregroundColor(i == 0 ? Color.appTextSecondary : Color.appTextSecondary)
                                     }
                                     .padding(.leading, 16)
                                 }
                             } else {
                                 HStack(spacing: 8) {
-                                    Text("·").foregroundColor(.gray.opacity(0.3)).font(.appMicro)
+                                    Text("·").foregroundColor(Color.appTextSecondary).font(.appMicro)
                                     Text(units.format(entry.weight ?? 0))
                                         .font(.appMicro).fontWeight(i == 0 ? .semibold : .regular)
-                                        .foregroundColor(i == 0 ? Color.appOnSurface.opacity(0.65) : Color.appOnSurface.opacity(0.5))
-                                    Text(entry.reps ?? "—").font(.appMicro).foregroundColor(i == 0 ? .gray : .gray.opacity(0.6))
+                                        .foregroundColor(i == 0 ? Color.appTextSecondary : Color.appTextSecondary)
+                                    Text(entry.reps ?? "—").font(.appMicro).foregroundColor(i == 0 ? Color.appTextSecondary : Color.appTextSecondary)
                                 }
                                 .padding(.leading, 16)
                             }
@@ -2993,7 +2993,7 @@ struct ExerciseCard: View {
                 Spacer()
                 Text("\(undoCountdown)s")
                     .font(.appCaption).fontWeight(.medium)
-                    .foregroundColor(Color.appOnSurface.opacity(0.45))
+                    .foregroundColor(Color.appTextSecondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
@@ -3016,7 +3016,7 @@ struct ExerciseCard: View {
                     if let reason = evm.logBlockedReason() {
                         Text(reason)
                             .font(.appCaption)
-                            .foregroundColor(.gray.opacity(0.45))
+                            .foregroundColor(Color.appTextSecondary)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .transition(.opacity)
                             .animation(.easeInOut(duration: 0.2), value: evm.canLog)
@@ -3026,7 +3026,7 @@ struct ExerciseCard: View {
             if evm.isEditing {
                 Button(action: { guard allowAction() else { return }; evm.cancelEdit() }) {
                     Text("Annuler")
-                        .font(.appCaption).fontWeight(.medium).foregroundColor(.gray.opacity(0.5))
+                        .font(.appCaption).fontWeight(.medium).foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -3208,7 +3208,7 @@ struct EnduranceTimerSection: View {
         let sideSuffix = isUnilateral ? " · \(currentSide == .left ? "GAUCHE" : "DROITE")" : ""
         return HStack {
             Text("SET \(currentSetIdx + 1) / \(totalSets)\(sideSuffix)")
-                .font(.appMicro).fontWeight(.bold).tracking(1.5).foregroundColor(.gray)
+                .font(.appMicro).fontWeight(.bold).tracking(1.5).foregroundColor(Color.appTextSecondary)
             if isUnilateral {
                 HStack(spacing: 4) { sideChip(.left); sideChip(.right) }
             }
@@ -3257,9 +3257,9 @@ struct EnduranceTimerSection: View {
             VStack(spacing: 8) {
                 Text(fmt(targetDur))
                     .themeTitle(size: 42).font(.appHero)
-                    .foregroundColor(Color.appOnSurface.opacity(0.9))
+                    .foregroundColor(Color.appOnSurface)
                 Text("durée cible")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .frame(height: 110)
 
@@ -3287,7 +3287,7 @@ struct EnduranceTimerSection: View {
                 Text(fmt(targetDur))
                     .font(.appHeadline).fontWeight(.black).foregroundColor(.appTextPrimary)
                 Text(finishedSubText)
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .frame(height: 110)
             .overlay(
@@ -3312,10 +3312,10 @@ struct EnduranceTimerSection: View {
             VStack(spacing: 4) {
                 Text(fmt(remaining))
                     .themeTitle(size: 42).font(.appHero)
-                    .foregroundColor(color == Color.forge ? .white : .gray)
+                    .foregroundColor(color == Color.forge ? Color.appTextPrimary : Color.appTextSecondary)
                     .contentTransition(.numericText())
                 if case .paused = timerState {
-                    Text("en pause").font(.appCaption).foregroundColor(.gray)
+                    Text("en pause").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -3328,7 +3328,7 @@ struct EnduranceTimerSection: View {
             Button { startCountdown() } label: {
                 Label("Démarrer", systemImage: "play.fill")
                     .font(.appLabel).fontWeight(.semibold)
-                    .foregroundColor(.white)
+                    .foregroundColor(.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 12)
                     .background(Color.forge).cornerRadius(8)
             }
@@ -3347,27 +3347,27 @@ struct EnduranceTimerSection: View {
             HStack(spacing: 12) {
                 Button { resumeTimer() } label: {
                     Label("Reprendre", systemImage: "play.fill")
-                        .font(.appLabel).fontWeight(.semibold).foregroundColor(.white)
+                        .font(.appLabel).fontWeight(.semibold).foregroundColor(.onAccent)
                         .frame(minHeight: 44)
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(Color.forge).cornerRadius(8)
                 }
                 .buttonStyle(SpringButtonStyle())
-                iconBtn("stop.fill", fg: Color.appDanger.opacity(0.8), bg: Color.appDanger.opacity(0.1)) { stopTimer() }
+                iconBtn("stop.fill", fg: Color.appDanger, bg: Color.appDanger.opacity(0.1)) { stopTimer() }
             }
 
         case .finished:
             if !isLastSet {
                 Button { nextSet() } label: {
                     Label(nextSetLabel, systemImage: "arrow.right.circle.fill")
-                        .font(.appLabel).fontWeight(.semibold).foregroundColor(.white)
+                        .font(.appLabel).fontWeight(.semibold).foregroundColor(.onSuccess)
                         .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, 12)
                         .background(Color.appSuccess).cornerRadius(8)
                 }
                 .buttonStyle(SpringButtonStyle())
             } else {
                 Text("Tous les sets terminés — logger ci-dessous")
-                    .font(.appCaption).foregroundColor(Color.appSuccess.opacity(0.75))
+                    .font(.appCaption).foregroundColor(Color.appSuccess)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 8)
             }
@@ -3615,9 +3615,9 @@ struct ExerciseRestCountdown: View {
                 let elapsed = max(0, ctx.date.timeIntervalSince(timer.startDate ?? .now))
                 let remaining = max(0, timer.totalSeconds - Int(elapsed))
                 HStack(spacing: 4) {
-                    Image(systemName: "timer").font(.appMicro).foregroundColor(Color.gray)
+                    Image(systemName: "timer").font(.appMicro).foregroundColor(Color.appTextSecondary)
                     Text(ExerciseCalculator.formatDuration(remaining))
-                        .font(.appCaption).fontWeight(.bold).foregroundColor(Color.gray)
+                        .font(.appCaption).fontWeight(.bold).foregroundColor(Color.appTextSecondary)
                 }
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.gray.opacity(0.1)).clipShape(Capsule())

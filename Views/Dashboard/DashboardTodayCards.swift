@@ -121,7 +121,7 @@ struct TodayCardView: View {
                 if !result.unmappedMuscles.isEmpty {
                     Text(result.unmappedMuscles.joined(separator: " · "))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
         }
@@ -570,12 +570,12 @@ struct CriticalAlertCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(signal.message)
                     .font(.appLabel)
-                    .foregroundColor(Color.appOnSurface.opacity(0.92))
+                    .foregroundColor(Color.appOnSurface)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(action: onAction) {
                     Text(signal.actionLabel)
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appDanger.opacity(0.85))
+                        .foregroundColor(Color.appDanger)
                         .underline()
                 }
                 .buttonStyle(.plain)
@@ -585,7 +585,7 @@ struct CriticalAlertCard: View {
 
             Image(systemName: "chevron.left")
                 .font(.appCaption.weight(.medium))
-                .foregroundColor(Color.appDanger.opacity(0.4))
+                .foregroundColor(Color.appDanger)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

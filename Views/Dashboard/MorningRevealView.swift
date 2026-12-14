@@ -93,7 +93,7 @@ struct MorningRevealView: View {
                 .scaleEffect(1.1)
             Text(label)
                 .font(.appLabel)
-                .foregroundColor(Color.appOnSurface.opacity(0.35))
+                .foregroundColor(Color.appTextSecondary)
         }
     }
 
@@ -105,13 +105,13 @@ struct MorningRevealView: View {
                     Text("CHECK-IN DU MATIN")
                         .font(.appCaption.weight(.black))
                         .tracking(3)
-                        .foregroundColor(Color.forge.opacity(0.9))
+                        .foregroundColor(Color.forge)
                     Text("Comment tu te sens ?")
                         .font(.system(size: 24, weight: .black, design: .rounded))
                         .foregroundColor(.appTextPrimary)
                     Text("Tes réponses ajustent le verdict du jour.")
                         .font(.appLabel)
-                        .foregroundColor(Color.appOnSurface.opacity(0.6))
+                        .foregroundColor(Color.appTextSecondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding(.top, 32)
@@ -120,7 +120,7 @@ struct MorningRevealView: View {
                 if recoveryLoadFailed {
                     Text("Impossible de récupérer tes réponses du jour")
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.5))
+                        .foregroundColor(Color.appTextSecondary)
                         .padding(.horizontal, 24)
                 }
 
@@ -157,7 +157,7 @@ struct MorningRevealView: View {
                     Button(action: skipAndReveal) {
                         Text("Passer")
                             .font(.appLabel.weight(.semibold))
-                            .foregroundColor(Color.appOnSurface.opacity(0.55))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     .buttonStyle(.plain)
                     .disabled(isSubmitting)
@@ -241,7 +241,7 @@ struct MorningRevealView: View {
                         Text(title.uppercased())
                             .font(.appCaption.weight(.black))
                             .tracking(3)
-                            .foregroundColor(accentColor.opacity(0.75))
+                            .foregroundColor(accentColor)
 
                         // Planning illisible : « Séance indisponible » ; null sans erreur : rien.
                         if let session = brief.sessionToday {
@@ -256,7 +256,7 @@ struct MorningRevealView: View {
 
                         Text(brief.message)
                             .font(.appLabel)
-                            .foregroundColor(Color.appOnSurface.opacity(0.6))
+                            .foregroundColor(Color.appTextSecondary)
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                             .padding(.horizontal, 36)
@@ -323,7 +323,7 @@ struct MorningRevealView: View {
             if let msg = briefErrorMessage {
                 Text(msg)
                     .font(.appLabel)
-                    .foregroundColor(Color.appOnSurface.opacity(0.55))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
@@ -341,7 +341,7 @@ struct MorningRevealView: View {
                 Button(action: onDismiss) {
                     Text("Fermer")
                         .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.55))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -531,7 +531,7 @@ private struct RevealComponentChip: View {
                 .foregroundColor(.appTextPrimary)
             Text(label)
                 .font(.appMicro.weight(.medium))
-                .foregroundColor(Color.appOnSurface.opacity(0.45))
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)

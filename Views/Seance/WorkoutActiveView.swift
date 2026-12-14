@@ -371,11 +371,11 @@ struct WorkoutSeanceView: View {
         VStack(spacing: 0) {
             HStack {
                 Text("VUE RÉSUMÉ")
-                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).fontWeight(.bold).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text(progressTotal == 0 ? "Checklist" : "\(progressDone)/\(progressTotal)")
                     .font(.appCaption).fontWeight(.bold)
-                    .foregroundColor(progressComplete ? Color.appSuccess : .gray)
+                    .foregroundColor(progressComplete ? Color.appSuccess : Color.appTextSecondary)
             }
             .padding(.horizontal, 16).padding(.bottom, 8)
             ForEach(exercises, id: \.0) { name, scheme in
@@ -383,22 +383,22 @@ struct WorkoutSeanceView: View {
                 HStack(spacing: 8) {
                     Image(systemName: r != nil ? "checkmark.circle.fill" : "circle")
                         .font(.appLabel)
-                        .foregroundColor(r != nil ? Color.appSuccess : .gray.opacity(0.3))
+                        .foregroundColor(r != nil ? Color.appSuccess : Color.appTextSecondary)
                     VStack(alignment: .leading, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
                         Text(name).font(.appLabel).fontWeight(r != nil ? .semibold : .regular)
-                            .foregroundColor(r != nil ? .white : .gray)
+                            .foregroundColor(r != nil ? Color.appTextPrimary : Color.appTextSecondary)
                         // Prescription du jour si présente (même source que le nombre de séries, E point 2).
-                        Text(prescription(for: name, scheme: scheme)?.label ?? scheme).font(.appMicro).foregroundColor(.gray)
+                        Text(prescription(for: name, scheme: scheme)?.label ?? scheme).font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                     Spacer()
                     if let r = r {
                         VStack(alignment: .trailing, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
                             Text(UnitSettings.shared.format(r.weight))
                                 .font(.appCaption).fontWeight(.bold).foregroundColor(Color.forge)
-                            Text(r.reps).font(.appMicro).foregroundColor(.gray)
+                            Text(r.reps).font(.appMicro).foregroundColor(Color.appTextSecondary)
                         }
                     } else {
-                        Text("—").font(.appCaption).foregroundColor(.gray.opacity(0.3))
+                        Text("—").font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -608,7 +608,7 @@ struct WorkoutSeanceView: View {
                         Text(scheme).font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                     Spacer()
-                    Image(systemName: "pencil").font(.appLabel).foregroundColor(Color.forge.opacity(0.7))
+                    Image(systemName: "pencil").font(.appLabel).foregroundColor(Color.forge)
                 }
             }
             .buttonStyle(.plain)
@@ -967,7 +967,7 @@ struct WorkoutSeanceView: View {
                     .clipShape(Capsule())
                 Text("Superset")
                     .font(.appCaption).fontWeight(.medium)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 Spacer()
                 HStack(spacing: 4) {
                     Image(systemName: "timer")
@@ -975,7 +975,7 @@ struct WorkoutSeanceView: View {
                     Text("\(SupersetRest.secondMemberRest(entry.rest)) s repos")
                         .font(.appCaption).fontWeight(.medium)
                 }
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
                 Button {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         _ = sessionSupersets.removeValue(forKey: entry.a)
@@ -983,7 +983,7 @@ struct WorkoutSeanceView: View {
                 } label: {
                     Text("Dissocier")
                         .font(.appCaption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Color.secondary.opacity(0.12))
                         .clipShape(Capsule())
@@ -999,7 +999,7 @@ struct WorkoutSeanceView: View {
                 Text("enchaîner")
                     .font(.appCaption).fontWeight(.semibold)
             }
-            .foregroundColor(Color.forge.opacity(0.8))
+            .foregroundColor(Color.forge)
             .frame(maxWidth: .infinity, alignment: .center)
 
             draggableCard(name: entry.b, scheme: schemeB, nextExerciseName: nextName,
@@ -1206,9 +1206,9 @@ struct WorkoutSeanceView: View {
     private func estimatedWeightRow(for name: String, showRetry: Bool) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "sparkles")
-                .font(.appMicro).foregroundColor(.gray)
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
             Text("estimé")
-                .font(.appMicro).foregroundColor(.gray)
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
             Spacer(minLength: 4)
             if showRetry {
                 Button {
@@ -1232,9 +1232,9 @@ struct WorkoutSeanceView: View {
         let retried = weightFetchRetryFailed.contains(name)
         HStack(spacing: 6) {
             Image(systemName: retried ? "exclamationmark.triangle.fill" : "chart.bar.doc.horizontal")
-                .font(.appMicro).foregroundColor(retried ? .appDanger : .gray)
+                .font(.appMicro).foregroundColor(retried ? .appDanger : Color.appTextSecondary)
             Text(retried ? "Nouvel échec — réessayer ?" : "Poids précédent indisponible")
-                .font(.appMicro).foregroundColor(retried ? .appDanger : .gray)
+                .font(.appMicro).foregroundColor(retried ? .appDanger : Color.appTextSecondary)
             Spacer(minLength: 4)
             Button {
                 Task { await retryWeightFetch(for: name) }
@@ -1552,7 +1552,7 @@ struct WorkoutSeanceView: View {
                     .foregroundColor(Color.appTextSecondary)
                 Text(contextSummaryText)
                     .font(.appCaption)
-                    .foregroundColor(Color.appTextSecondary.opacity(0.75))
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(1)
                 Spacer()
                 Image(systemName: "chevron.down")
@@ -1581,13 +1581,13 @@ struct WorkoutSeanceView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "bolt.heart")
                         .font(.system(size: 10))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     Text("READINESS")
                         .font(.appMicro.weight(.bold)).tracking(1)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     Text("—")
                         .font(.system(size: 11, weight: .black, design: .monospaced))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     Spacer()
                 }
                 .padding(.vertical, 6)
@@ -1598,12 +1598,12 @@ struct WorkoutSeanceView: View {
                 HStack(spacing: 8) {
                     Image(systemName: hint.isAbove ? "fork.knife" : "exclamationmark.circle")
                         .font(.appMicro).fontWeight(.medium)
-                        .foregroundColor(hint.isAbove ? Color.appSuccess : .gray)
+                        .foregroundColor(hint.isAbove ? Color.appSuccess : Color.appTextSecondary)
                     Text(hint.isAbove
                          ? "Bonne nutrition hier — conditions optimales"
                          : "Nutrition de la veille sous ton seuil optimal (\(hint.macro))")
                         .font(.appCaption)
-                        .foregroundColor(hint.isAbove ? Color.appSuccess.opacity(0.85) : Color.gray.opacity(0.85))
+                        .foregroundColor(hint.isAbove ? Color.appSuccess : Color.appTextSecondary)
                         .lineLimit(1)
                     Spacer()
                 }
@@ -1626,7 +1626,7 @@ struct WorkoutSeanceView: View {
                 if cardioCount > 0 || hiitCount > 0 {
                     Text("· \(cardioCount + hiitCount) ajouté(s)")
                         .font(.appCaption)
-                        .foregroundColor(Color.appTextSecondary.opacity(0.75))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.down")
@@ -1862,7 +1862,7 @@ struct WorkoutSeanceView: View {
                          ? "Reprise sans exercice loggé."
                          : "Déjà fait : \(loggedLabel)")
                         .font(.appCaption)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -1870,7 +1870,7 @@ struct WorkoutSeanceView: View {
                     showRestartConfirmation = true
                 }
                 .font(.appCaption).fontWeight(.semibold)
-                .foregroundColor(Color.appDanger.opacity(0.8))
+                .foregroundColor(Color.appDanger)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Color.appDanger.opacity(0.1))
                 .cornerRadius(8)
@@ -1890,7 +1890,7 @@ struct WorkoutSeanceView: View {
                 Button { withAnimation { showResumeBanner = false } } label: {
                     Image(systemName: "xmark")
                         .font(.appCaption).fontWeight(.semibold)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 4)
@@ -1941,9 +1941,9 @@ struct WorkoutSeanceView: View {
             // comparable" (< 50 % d'overlap) qui ne montre rien.
             HStack(spacing: 6) {
                 Image(systemName: "chart.bar.doc.horizontal")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Text("Comparaison indisponible")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1976,7 +1976,7 @@ struct WorkoutSeanceView: View {
         HStack(spacing: 8) {
             Image(systemName: "scalemass.fill")
                 .font(.appCaption)
-                .foregroundColor(currentVolume > 0 ? Color.forge.opacity(0.7) : Color.appTextMuted)
+                .foregroundColor(currentVolume > 0 ? Color.forge : Color.appTextMuted)
             Text("Volume validé")
                 .font(.appCaption).fontWeight(.semibold).foregroundColor(Color.appTextMuted)
             Spacer()
@@ -2171,7 +2171,7 @@ struct WorkoutSeanceView: View {
                         .frame(width: .appHairline, height: 12)
                     Text("RPE \(meso.rpeTarget)")
                         .font(.appCaption).fontWeight(.bold)
-                        .foregroundColor(Color.forge.opacity(0.8))
+                        .foregroundColor(Color.forge)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -2243,7 +2243,7 @@ struct WorkoutSeanceView: View {
                         .font(.appCaption).fontWeight(.semibold)
                         .foregroundColor(Color.forge)
                         Button { withAnimation { lastSwap = nil } } label: {
-                            Image(systemName: "xmark").font(.appCaption).foregroundColor(.gray)
+                            Image(systemName: "xmark").font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
@@ -2958,7 +2958,7 @@ private struct WorkoutSessionCommands: View {
                         .minimumScaleFactor(0.8)
                     Image(systemName: "chevron.down")
                         .font(.appCaption).fontWeight(.bold)
-                        .foregroundColor(Color.forge.opacity(0.7))
+                        .foregroundColor(Color.forge)
                 }
             }
             .buttonStyle(.plain)
@@ -2999,7 +2999,7 @@ private struct WorkoutSessionCommands: View {
                 } label: {
                     Image(systemName: "xmark.circle")
                         .font(.appHeadline)
-                        .foregroundColor(Color.appDanger.opacity(0.6))
+                        .foregroundColor(Color.appDanger)
                         .frame(width: 34, height: 34)
                         .background(Color.appSurfaceInset)
                         .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))

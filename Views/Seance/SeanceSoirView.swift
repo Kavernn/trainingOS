@@ -199,7 +199,7 @@ struct SeanceSoirView: View {
                         Image(systemName: "moon.zzz.fill")
                             .font(.system(size: 48)).foregroundColor(.statusBlue)
                         Text("Pas de séance du soir ce soir")
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }

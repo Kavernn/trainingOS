@@ -12,7 +12,6 @@ struct SessionTimerView: View {
 
     var body: some View {
         let isPaused = chrono.isPaused
-        let fgOpacity: Double = isPaused ? 0.6 : 0.95
         let strokeOpacity: Double = isPaused ? 0.15 : 0.30
         HStack(spacing: 3) {
             Image(systemName: isPaused ? "pause.fill" : "clock")
@@ -20,7 +19,7 @@ struct SessionTimerView: View {
             Text(formattedTime)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
         }
-        .foregroundColor(Color.forge.opacity(fgOpacity))
+        .foregroundColor(Color.forge)   // pause : icône dédiée, jamais une couleur plus pâle
         .padding(.horizontal, 8).padding(.vertical, 5)
         .glassCard(cornerRadius: 8)
         .overlay(

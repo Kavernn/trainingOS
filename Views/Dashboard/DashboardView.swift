@@ -286,17 +286,17 @@ struct DashboardView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "brain.head.profile")
                         .font(.appCaption)
-                        .foregroundColor(Color.appTextMuted.opacity(0.45))
+                        .foregroundColor(Color.appTextMuted)
                     Text("Coaching non disponible")
                         .font(.appCaption)
-                        .foregroundColor(Color.appTextMuted.opacity(0.55))
+                        .foregroundColor(Color.appTextMuted)
                     Spacer()
                     Button {
                         Task { await vm.refreshMorningBrief() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(.appCaption)
-                            .foregroundColor(Color.appTextMuted.opacity(0.45))
+                            .foregroundColor(Color.appTextMuted)
                     }
                     .buttonStyle(.plain)
                 }
@@ -344,7 +344,7 @@ struct DashboardView: View {
                                 Spacer()
                                 Text("Voir tout →")
                                     .font(.appCaption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.appTextSecondary)
                             }
                         }
                         .padding(.horizontal, 4)
@@ -411,7 +411,7 @@ struct DashboardView: View {
                         VStack(spacing: 10) {
                             Text("Connexion lente. Attends ou relance.")
                             .font(.appLabel).fontWeight(.regular)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             PrimaryButton(title: "Relancer", size: .small) {
                                 APILoadingState.shared.isLoading = false
                                 Task { await vm.loadAll() }
@@ -449,10 +449,10 @@ struct DashboardView: View {
                 VStack(spacing: 16) {
                     // Incohérence de planning ≠ panne réseau : état explicite + accès au Programme.
                     Image(systemName: loadingState.contextIssue != nil ? "calendar.badge.exclamationmark" : "wifi.exclamationmark")
-                    .font(.system(size: 48)).foregroundColor(.gray)
+                    .font(.system(size: 48)).foregroundColor(Color.appTextSecondary)
                     Text(Self.fullPageTitle(loadingState.contextIssue))
                         .foregroundColor(.appOnBackground).fontWeight(.semibold)
-                    Text(err).font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
+                    Text(err).font(.caption).foregroundColor(Color.appTextSecondary).multilineTextAlignment(.center)
                     if loadingState.contextIssue != nil {
                         PrimaryButton(title: "Ouvrir Programme", icon: "list.bullet.clipboard", size: .medium) {
                             AppState.shared.pendingDeepLink = "programme"

@@ -40,7 +40,7 @@ struct HoldToLogButton: View {
                 if showHint && !holding {
                     Text("Maintenir appuyé pour logger")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(isSecondary ? Color.appTextSecondary : Color.forge.opacity(0.7))
+                        .foregroundColor(isSecondary ? Color.appTextSecondary : Color.forge)
                 }
             }
         }

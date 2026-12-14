@@ -31,9 +31,9 @@ struct WeeklyReportView: View {
                     VStack(spacing: 4) {
                         Text("RAPPORT SEMAINE")
                             .font(.appCaption.weight(.bold)).tracking(2)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                         Text("\(report.weekStart) → \(report.weekEnd)")
-                            .font(.appLabel.weight(.regular)).foregroundColor(Color.appOnSurface.opacity(0.5))
+                            .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                     }
                     .padding(.top, 8)
 
@@ -74,16 +74,16 @@ struct WeeklyReportView: View {
                                     .rotationEffect(.degrees(-90))
                                 VStack(spacing: 0) {
                                     Text("\(score)").themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
-                                    Text("/100").font(.appMicro).foregroundColor(.gray)
+                                    Text("/100").font(.appMicro).foregroundColor(Color.appTextSecondary)
                                 }
                             }
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("SCORE SEMAINE").font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                                Text("SCORE SEMAINE").font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
                                 Text(score >= 75 ? "Excellente semaine" : score >= 50 ? "Bonne semaine" : "Semaine à améliorer")
                                     .font(.appLabel.weight(.semibold)).foregroundColor(.appTextPrimary)
                                 if let rpe = report.avgRpe {
                                     Text("RPE moy. \(String(format: "%.1f", rpe))/10")
-                                        .font(.appCaption).foregroundColor(.gray)
+                                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                                 }
                             }
                             Spacer()
@@ -97,7 +97,7 @@ struct WeeklyReportView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "star.fill").foregroundColor(.statusYellow)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("EXERCICE PHARE").font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.gray)
+                                Text("EXERCICE PHARE").font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(Color.appTextSecondary)
                                 Text(top).font(.appLabel.weight(.bold)).foregroundColor(.appTextPrimary)
                             }
                             Spacer()
@@ -114,7 +114,7 @@ struct WeeklyReportView: View {
                                 .font(.appMicro.weight(.bold)).tracking(1.5).foregroundColor(.statusYellow)
                             ForEach(report.prs, id: \.self) { exo in
                                 HStack(spacing: 8) {
-                                    Image(systemName: "star.fill").font(.appCaption).foregroundColor(Color.statusYellow.opacity(0.8))
+                                    Image(systemName: "star.fill").font(.appCaption).foregroundColor(Color.statusYellow)
                                     Text(exo).font(.appLabel).foregroundColor(.appTextPrimary)
                                     Spacer()
                                 }
@@ -134,7 +134,7 @@ struct WeeklyReportView: View {
                                 HStack(alignment: .top, spacing: 8) {
                                     Image(systemName: "arrow.right.circle.fill")
                                         .font(.appCaption).foregroundColor(.statusPurple)
-                                    Text(tip).font(.appLabel.weight(.regular)).foregroundColor(Color.appOnSurface.opacity(0.85))
+                                    Text(tip).font(.appLabel.weight(.regular)).foregroundColor(Color.appOnSurface)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Spacer()
                                 }
@@ -177,7 +177,7 @@ struct WeeklyKPI: View {
                 .font(.appHeadline.weight(.black)).foregroundColor(color)
                 .minimumScaleFactor(0.7).lineLimit(1)
             Text(label)
-                .font(.appMicro.weight(.medium)).tracking(1).foregroundColor(.gray)
+                .font(.appMicro.weight(.medium)).tracking(1).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)

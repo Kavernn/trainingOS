@@ -9,7 +9,7 @@ struct WarmupGuidanceBanner: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "flame.fill")
                 .font(.appLabel)
-                .foregroundColor(Color.forge.opacity(0.65))
+                .foregroundColor(Color.forge)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Échauffement recommandé")
@@ -24,7 +24,7 @@ struct WarmupGuidanceBanner: View {
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.gray.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
             }
             .buttonStyle(.plain)
         }

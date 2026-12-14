@@ -91,7 +91,7 @@ struct PRCelebrationView: View {
                         VStack(spacing: 14) {
                             Text(prs.count == 1 ? "LIMITE DÉTRUITE" : "LIMITES DÉTRUITES")
                                 .font(.appCaption.weight(.black)).tracking(3)
-                                .foregroundColor(Color.statusYellow.opacity(0.7))
+                                .foregroundColor(Color.statusYellow)
 
                             if prs.count == 1, let pr = prs.first {
                                 Text(pr.name)

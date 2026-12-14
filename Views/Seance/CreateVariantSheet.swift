@@ -72,10 +72,10 @@ struct CreateVariantSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     if showPreview {
                         Button("Modifier") { showPreview = false }
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     } else {
                         Button("Annuler") { dismiss() }
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -112,7 +112,7 @@ struct CreateVariantSheet: View {
                                 } label: {
                                     Text(typeLabel(t))
                                         .font(.appLabel.weight(.semibold))
-                                        .foregroundColor(selectedType == t ? .black : Color.appTextSecondary)
+                                        .foregroundColor(selectedType == t ? Color.onAccent : Color.appTextSecondary)
                                         .padding(.horizontal, 14).padding(.vertical, 8)
                                         .background(selectedType == t ? Color.forge : Color.appSurfaceInset)
                                         .clipShape(Capsule())
@@ -126,17 +126,17 @@ struct CreateVariantSheet: View {
                 // Read-only fields
                 fieldBlock(label: "MUSCLES CIBLÉS") {
                     Text(originalMuscles.isEmpty ? "—" : originalMuscles.joined(separator: ", "))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .font(.system(size: 14))
                 }
                 fieldBlock(label: "MOUVEMENT") {
                     Text(originalPattern.isEmpty ? "—" : originalPattern)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .font(.system(size: 14))
                 }
                 fieldBlock(label: "SCHÈME") {
                     Text(originalScheme.isEmpty ? "—" : originalScheme)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .font(.system(size: 14))
                 }
 
@@ -229,7 +229,7 @@ struct CreateVariantSheet: View {
             Text(label)
                 .font(.appCaption.weight(.bold))
                 .tracking(1)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
             content()
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,13 +243,13 @@ struct CreateVariantSheet: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
                 .font(.appLabel)
-                .foregroundColor(Color.forge.opacity(0.7))
+                .foregroundColor(Color.forge)
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.appCaption.weight(.bold))
                     .tracking(0.5)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 Text(value)
                     .font(.system(size: 14))
                     .foregroundColor(.appTextPrimary)

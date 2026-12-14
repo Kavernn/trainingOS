@@ -226,10 +226,10 @@ private struct DailyStatusRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.uppercased())
                     .font(.appCaption.weight(.medium))
-                    .foregroundColor(Color.appOnSurface.opacity(0.55))
+                    .foregroundColor(Color.appTextSecondary)
                 Text(subtext)
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.75))
+                    .foregroundColor(Color.appOnSurface)
                     .lineLimit(1)
             }
 

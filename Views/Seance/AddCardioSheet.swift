@@ -25,14 +25,14 @@ struct AddCardioSheet: View {
                     VStack(spacing: 14) {
                         // Type
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("TYPE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                            Text("TYPE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(types, id: \.self) { t in
                                         Button(t) { cardioType = t }
                                             .padding(.horizontal, 12).padding(.vertical, 6)
                                             .background(cardioType == t ? Color.statusBlue.opacity(0.2) : Color.appSurfaceInset)
-                                            .foregroundColor(cardioType == t ? .statusBlue : .gray)
+                                            .foregroundColor(cardioType == t ? .statusBlue : Color.appTextSecondary)
                                             .cornerRadius(8)
                                             .font(.appLabel)
                                     }
@@ -44,14 +44,14 @@ struct AddCardioSheet: View {
                         // Durée + Distance
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("DURÉE (MIN)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                                Text("DURÉE (MIN)").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                                 TextField("30", text: $durationMin).keyboardType(.decimalPad)
                                     // exception assumée — lisibilité formulaire, hors token
                                     .font(.system(size: 20, weight: .bold)).foregroundColor(.appTextPrimary)
                                     .padding(10).background(Color.appSurfaceInset).cornerRadius(10)
                             }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("DISTANCE (\(UnitSettings.shared.distanceUnit))").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                                Text("DISTANCE (\(UnitSettings.shared.distanceUnit))").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                                 TextField("—", text: $distanceKm).keyboardType(.decimalPad)
                                     // exception assumée — lisibilité formulaire, hors token
                                     .font(.system(size: 20, weight: .bold)).foregroundColor(.appTextPrimary)
@@ -63,7 +63,7 @@ struct AddCardioSheet: View {
                         // RPE
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                                Text("RPE").font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 Spacer()
                                 // exception assumée — lisibilité formulaire, hors token
                                 Text("\(rpe, specifier: "%.1f")").font(.system(size: 18, weight: .black)).foregroundColor(rpeColor(rpe))
@@ -74,7 +74,7 @@ struct AddCardioSheet: View {
 
                         // Notes
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                            Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                             TextField("Notes...", text: $notes, axis: .vertical)
                                 .font(.system(size: 14)).foregroundColor(.appTextPrimary).tint(.statusBlue)
                                 .lineLimit(3, reservesSpace: true)

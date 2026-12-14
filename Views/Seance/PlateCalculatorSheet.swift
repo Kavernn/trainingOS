@@ -44,7 +44,7 @@ struct PlateCalculatorSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("POIDS TOTAL (\(units.label.uppercased()))")
                                 .font(.system(size: 10, weight: .bold)).tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             HStack(spacing: 12) {
                                 TextField("ex. 100", text: $totalStr)
                                     .keyboardType(.decimalPad)
@@ -53,7 +53,7 @@ struct PlateCalculatorSheet: View {
                                     .frame(maxWidth: .infinity)
                                 Text(units.label)
                                     .font(.system(size: 18, weight: .semibold))
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                             }
                             .padding(14)
                             .background(Color.appSurfaceInset)
@@ -62,7 +62,7 @@ struct PlateCalculatorSheet: View {
                             HStack(spacing: 16) {
                                 Label("Barre : \(barWeightStr)", systemImage: "minus.square.fill")
                                     .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                                 if isValid {
                                     Label("Par côté : \(String(format: "%.2f", perSide)) \(units.label)", systemImage: "arrow.left.and.right")
                                         .font(.system(size: 12, weight: .medium))
@@ -95,7 +95,7 @@ struct PlateCalculatorSheet: View {
                                             Spacer()
                                             Text("= \(String(format: "%.2g", plate.value * Double(plate.count))) \(units.label)")
                                                 .font(.appLabel)
-                                                .foregroundColor(.gray)
+                                                .foregroundColor(Color.appTextSecondary)
                                         }
                                         .padding(.horizontal, 16).padding(.vertical, 8)
                                         .background(plate.color.opacity(0.07))
@@ -117,7 +117,7 @@ struct PlateCalculatorSheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("CHARGES RAPIDES")
                                 .font(.system(size: 10, weight: .bold)).tracking(2)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()),
                                                 GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                                 ForEach(presets, id: \.self) { v in

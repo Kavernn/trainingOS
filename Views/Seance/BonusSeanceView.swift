@@ -590,7 +590,7 @@ struct BonusSeanceView: View {
         } label: {
             Text("Quitter sans sauvegarder")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundColor(Color.statusRed.opacity(0.7))
+                .foregroundColor(Color.statusRed)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(Color.statusRed.opacity(0.07))
@@ -614,7 +614,7 @@ struct BonusSeanceView: View {
                             Text(isRestDay ? "SÉANCE LIBRE" : "SÉANCE 2")
                                 .font(.appLabel.weight(.black))
                                 .tracking(3)
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                             Spacer()
                             if vm.sessionStarted {
                                 SessionTimerView(chrono: vm.chrono)   // toucher = pause
@@ -635,10 +635,10 @@ struct BonusSeanceView: View {
                             VStack(spacing: 12) {
                                 Image(systemName: "dumbbell")
                                     .font(.system(size: 40))
-                                    .foregroundColor(.gray.opacity(0.4))
+                                    .foregroundColor(Color.appTextSecondary)
                                 Text("Ajoute des exercices pour commencer")
                                     .font(.system(size: 14))
-                                    .foregroundColor(.gray)
+                                    .foregroundColor(Color.appTextSecondary)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 40)

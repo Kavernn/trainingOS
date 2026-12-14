@@ -54,7 +54,7 @@ struct ProgressionSuggestionsSheet: View {
                         if !actionable.isEmpty {
                             Text("COACHING")
                                 .font(.appCaption.weight(.bold))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .padding(.horizontal)
                                 .padding(.top, 8)
 
@@ -81,10 +81,10 @@ struct ProgressionSuggestionsSheet: View {
                                 HStack(spacing: 6) {
                                     Text("MAINTENIR (\(maintain.count))")
                                         .font(.appCaption.weight(.bold))
-                                        .foregroundColor(.gray)
+                                        .foregroundColor(Color.appTextSecondary)
                                     Image(systemName: showMaintain ? "chevron.up" : "chevron.down")
                                         .font(.appMicro.weight(.bold))
-                                        .foregroundColor(.gray)
+                                        .foregroundColor(Color.appTextSecondary)
                                 }
                             }
                             .padding(.horizontal)
@@ -108,11 +108,11 @@ struct ProgressionSuggestionsSheet: View {
                 // W-C4 — leading cancel button to dismiss without applying any suggestion
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Fermer") { onDone() }
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(allHandled ? "Terminer" : "Passer") { onDone() }
-                        .foregroundColor(allHandled ? .statusCyan : .gray)
+                        .foregroundColor(allHandled ? .statusCyan : Color.appTextSecondary)
                         .fontWeight(allHandled ? .semibold : .regular)
                 }
             }
@@ -169,10 +169,10 @@ private struct SuggestionRow: View {
                 HStack(spacing: 6) {
                     Text(UnitSettings.shared.format(cur))
                         .font(.appLabel)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     Image(systemName: "arrow.right")
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     Text(UnitSettings.shared.format(sug))
                         .font(.system(size: 22, weight: .black))
                         .foregroundColor(typeColor)
@@ -180,7 +180,7 @@ private struct SuggestionRow: View {
                     if delta != 0 {
                         Text(delta > 0 ? "+\(UnitSettings.shared.format(delta))" : UnitSettings.shared.format(delta))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(delta > 0 ? typeColor.opacity(0.7) : Color.statusRed.opacity(0.7))
+                            .foregroundColor(delta > 0 ? typeColor : Color.statusRed)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background((delta > 0 ? typeColor : Color.statusRed).opacity(0.1))
@@ -197,7 +197,7 @@ private struct SuggestionRow: View {
             // Ligne 3 : justification courte
             Text(suggestion.reason)
                 .font(.system(size: 12))
-                .foregroundColor(Color.appOnSurface.opacity(0.45))
+                .foregroundColor(Color.appTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             // Ligne 4 : actions (rep_progress → pas de bouton Appliquer, juste OK)
@@ -213,7 +213,7 @@ private struct SuggestionRow: View {
                     Button(action: onIgnore) {
                         Text("Ignorer")
                             .font(.appLabel)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
                             .background(Color.appSurfaceInset)
@@ -260,7 +260,7 @@ private struct SuggestionRow: View {
             } else {
                 Text("Ignoré")
                     .font(.appLabel)
-                    .foregroundColor(.gray.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
             }
             if case .failed(let message) = state {
                 Text(message).font(.appLabel).foregroundColor(.statusRed)
@@ -306,16 +306,16 @@ private struct MaintainRow: View {
         HStack(spacing: 10) {
             Image(systemName: "minus.circle")
                 .font(.system(size: 14, weight: .regular))
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
                 .frame(width: 18)
             Text(suggestion.exerciseName)
                 .font(.appLabel)
-                .foregroundColor(Color.appOnSurface.opacity(0.55))
+                .foregroundColor(Color.appTextSecondary)
             Spacer()
             if let w = suggestion.currentWeight {
                 Text(UnitSettings.shared.format(w))
                     .font(.appLabel.weight(.semibold))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(.horizontal, 14)
