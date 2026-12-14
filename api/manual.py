@@ -13,9 +13,11 @@ metric_semantics.best_e1rm_for_exposure, expositions en décharge exclues : is_d
 Classes :
   waiting     n < n_required (31, CONFIRM_MIN_N) ;
   established critères « confirmée » V3 (q ≤ 0,10, stable, écart pratique, n ≥ 31) sans confondant ;
-  to_confirm  piste V3 (p ≤ 0,05 + écart pratique), confirmée avec confondant identifié, ou écart
-              pratique atteint avec |ρ| ≥ 0,1 mais non significatif ;
-  no_effect   n ≥ 31 ET (écart pratique non atteint OU |ρ| < 0,1, « négligeable ») ET pas de piste.
+  to_confirm  piste au sens EXACT de V3 (classe « piste » de correlations.evaluate, même code), ou
+              confirmée V3 avec confondant identifié ;
+  no_effect   n ≥ 31 et ni confirmée ni piste V3 (tout écart non significatif qui n'est pas une piste).
+Seuil n ≥ 31 = CONFIRM_MIN_N de V3 (correlations.py:363) : sous 31, V3 ne confirme jamais (au mieux
+une piste dès 20) ; le Manuel n'affiche une classe qu'à partir de ce seuil.
 Retrait : un épisode non reconfirmé (classe established / to_confirm) depuis 8 semaines est retiré
 (retired_reason rempli) ; il reste en base, et le calcul suivant rouvre un épisode.
 Exclusion : les jours couverts par un événement exclude_from_manual sortent de TOUTES les séries.
@@ -41,7 +43,6 @@ MTL = ZoneInfo("America/Montreal")
 WINDOW_DAYS = corr.WINDOW_DAYS_V2
 N_REQUIRED = CONFIRM_MIN_N
 RETIRE_AFTER_DAYS = 56                      # 8 semaines
-NEGLIGIBLE_RHO = 0.1                        # correlations.magnitude : < 0,1 = négligeable
 CONFOUND_REST_GAP = 0.20                    # 20 points d'écart de jours de repos entre groupes
 PAUSE_MIN_DAYS = 10
 WEIGHT_CARRY_DAYS = 7                       # pesée valable 7 jours pour l'énoncé poids → force
@@ -364,8 +365,6 @@ def classify(row: dict | None, n: int, confounder: str | None) -> tuple[str, str
         return ("to_confirm", "confounder") if confounder else ("established", None)
     if row["class"] == "piste":
         return "to_confirm", "piste"
-    if row["practical"] and abs(row["rho"]) >= NEGLIGIBLE_RHO:
-        return "to_confirm", "not_significant"
     return "no_effect", None
 
 
@@ -402,8 +401,7 @@ def write_texts(spec: Spec, cls: str, reason: str | None, row: dict | None, n: i
     if cls == "established":
         return f"{constat} {stats}"
     why = {"confounder": confounder,
-           "piste": f"La tendance (p {_fr(row['p'], 2)}) ne passe pas encore la correction pour tests multiples.",
-           "not_significant": f"L'écart est visible mais pas significatif (p {_fr(row['p'], 2)})."}[reason]
+           "piste": f"La tendance (p {_fr(row['p'], 2)}) ne passe pas encore la correction pour tests multiples."}[reason]
     return f"{constat} {why} À confirmer. {stats}"
 
 

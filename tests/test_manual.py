@@ -42,14 +42,30 @@ def test_classify_established_and_confounded():
     assert m.classify(_row("confirmed"), 40, "repos") == ("to_confirm", "confounder")
 
 
-def test_classify_piste_and_visible_but_not_significant():
+def test_classify_piste_is_exactly_v3_piste():
     assert m.classify(_row("piste"), 40, None) == ("to_confirm", "piste")
-    assert m.classify(_row(None, rho=0.15, p=0.07), 40, None) == ("to_confirm", "not_significant")
 
 
-def test_classify_no_effect():
-    assert m.classify(_row(None, practical=False, rho=0.3, p=0.2), 40, None) == ("no_effect", None)
-    assert m.classify(_row(None, practical=True, rho=0.07, p=0.4), 40, None) == ("no_effect", None)
+def test_s10_not_significant_is_never_to_confirm():
+    # S10 du diagnostic : victoire War Room → sommeil J+1, n 143, ρ +0,156, p 0,063, écart +0,41 h.
+    row = _row(None, n=143, rho=0.156, p=0.0628, q=0.1413, practical=True, diff=0.41)
+    assert m.classify(row, 143, None) == ("no_effect", None)
+    assert m.classify(row, 25, None) == ("waiting", None)
+
+
+def test_to_confirm_only_from_v3_classes_end_to_end():
+    """Classe issue du code V3 (correlations.evaluate) : n 143, ρ +0,139, p 0,099 (profil de S10),
+    écart pratique atteint mais pas une piste → no_effect, jamais to_confirm."""
+    import random
+    rnd = random.Random(1)
+    pts = []
+    for i in range(143):
+        x = 100 * rnd.random()
+        pts.append((DATES[i], x, 0.001 * x + rnd.random()))
+    series = {"a": {d: x for d, x, _ in pts}, "b": {d: y for d, _, y in pts}}
+    [row] = corr.evaluate(series, (corr.Pair("t", "a", "b", 0, None, 0.0),))
+    assert row["n"] == 143 and 0.05 < row["p"] < 0.10 and row["practical"] and row["class"] is None
+    assert m.classify(row, row["n"], None) == ("no_effect", None)
 
 
 # ── Textes rédigés par le serveur ─────────────────────────────────────────────
