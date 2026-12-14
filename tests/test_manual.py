@@ -119,6 +119,24 @@ def test_piste_text_names_the_missed_criterion():
     assert "stable" not in txt
 
 
+def test_missed_criteria_never_start_with_a_pronoun():
+    import re
+    pronoun = re.compile(r"(?:Pas encore établi : | et )(?:elle|il|elles|ils|ça|cela)\b")
+    up = m._BY_KEY["progress_upper"]
+    spec = m._BY_KEY["hrv_j2_after_heavy"]
+    every = _prog_row("piste", 15.94, 1.11, 0.95, q=0.2, stable=False)
+    every["n"] = 25
+    prog = m.write_texts(up, "to_confirm", "piste", every, 25, None)
+    assert "Pas encore établi : la progression ne passe pas la correction" in prog
+    assert "la progression n'est pas stable" in prog and "25 séances sur 31 nécessaires" in prog
+    row = _row("piste", q=0.2, n=25)
+    row["stable"] = False
+    other = m.write_texts(spec, "to_confirm", "piste", row, 25, None)
+    assert "Pas encore établi : l'écart ne passe pas la correction" in other
+    for txt in (prog, other):
+        assert not pronoun.search(txt), txt
+
+
 def test_singular_counts_and_null_gap():
     spec = m._BY_KEY["life_events_hrv"]
     assert m.write_texts(spec, "waiting", None, None, 0, None) == \

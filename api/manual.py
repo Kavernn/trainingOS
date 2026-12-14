@@ -405,18 +405,19 @@ def _threshold_text(spec: Spec, thr: float) -> str:
     return fmt(thr, spec.x_unit)
 
 
-def missed_criteria(row: dict, n_label: str) -> str:
-    """Critères « confirmée » de V3 réellement manqués par une piste (correlations.evaluate)."""
+def missed_criteria(row: dict, n_label: str, subject: str) -> str:
+    """Critères « confirmée » de V3 réellement manqués par une piste (correlations.evaluate).
+    Chaque critère commence par un nom (« la progression », « l'écart »), jamais par un pronom."""
     out = []
     if row.get("q") is not None and row["q"] > Q_MAX:
-        out.append(f"elle ne passe pas la correction pour tests multiples (q {_fr(row['q'], 2)}, "
+        out.append(f"{subject} ne passe pas la correction pour tests multiples (q {_fr(row['q'], 2)}, "
                    f"au-dessus de {_fr(Q_MAX, 2)})")
     if not row.get("stable"):
         r1, r2 = row.get("rho_first_half"), row.get("rho_second_half")
         halves = (f" (ρ {_fr(r1, 2)} puis {_fr(r2, 2)})" if r1 is not None and r2 is not None else "")
-        out.append(f"elle n'est pas stable sur les deux moitiés de la période{halves}")
+        out.append(f"{subject} n'est pas stable sur les deux moitiés de la période{halves}")
     if row["n"] < N_REQUIRED:
-        out.append(f"il faut {count(N_REQUIRED, n_label)} (n {row['n']})")
+        out.append(f"{count(row['n'], n_label)} sur {N_REQUIRED} nécessaires")
     return "Pas encore établi : " + " et ".join(out) + "." if out else ""
 
 
@@ -442,7 +443,7 @@ def _progress_texts(spec: Spec, cls: str, reason: str | None, row: dict, n: int,
     if cls == "established":
         return f"{spec.subject} {verb} : {detail}. {stats}"
     seem = ("semblent " if pl else "semble ") + ("régresser" if down else "progresser")
-    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label)
+    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label, "la progression")
     return f"{spec.subject} {seem} : {detail}. {why} À confirmer. {stats}"
 
 
@@ -466,7 +467,7 @@ def write_texts(spec: Spec, cls: str, reason: str | None, row: dict | None, n: i
     stats = f"{measured} (ρ {_fr(row['rho'], 2)}, q {_fr(row['q'], 2)})."
     if cls == "established":
         return f"{constat} {stats}"
-    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label)
+    why = confounder if reason == "confounder" else missed_criteria(row, spec.n_label, "l'écart")
     return f"{constat} {why} À confirmer. {stats}"
 
 
