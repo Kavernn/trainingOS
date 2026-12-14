@@ -65,6 +65,62 @@ def api_wr_battles():
     return jsonify(db.get_war_room_battles(limit=limit) or [])
 
 
+def _read_battles(client, today: str) -> tuple[list[dict], bool]:
+    """Toutes les journées ≤ today, pagination par date (évite la limite implicite de Supabase).
+    complete=False si le plafond de sécurité est atteint ; lève si la couverture est inconnue."""
+    rows: list[dict] = []
+    cursor = None
+    for _ in range(20):
+        query = (client.table("war_room_battles")
+                 .select("id, date, status, notes, created_at, updated_at", count="exact")
+                 .lte("date", today).order("date", desc=True).limit(500))
+        if cursor:
+            query = query.lt("date", cursor)
+        page = query.execute()
+        batch = page.data
+        if batch is None or page.count is None:
+            raise ValueError("Couverture de l'historique inconnue")
+        rows.extend(batch)
+        if len(batch) == page.count:
+            return rows, True
+        if not batch:
+            raise ValueError("Page d'historique incomplète")
+        cursor = batch[-1]["date"]
+    return rows, False
+
+
+def _hq_inputs():
+    """(rows, today, start) pour le QG ; None si l'historique est indisponible ou partiel."""
+    import db_core
+    from datetime import date as _date
+    if db_core._client is None or db_core.MODE == "OFFLINE":
+        return None
+    today = _today_mtl()
+    config = (db_core._client.table("war_room_config")
+              .select("war_start_date").eq("id", 1).limit(1).execute()).data or []
+    raw_start = (config[0] if config else {}).get("war_start_date")
+    rows, complete = _read_battles(db_core._client, today)
+    if not complete:
+        return None
+    start = _date.fromisoformat(str(raw_start)[:10]) if raw_start else None
+    return rows, _date.fromisoformat(today), start
+
+
+@war_room_bp.route("/api/war_room", methods=["GET"])
+def api_wr_hq():
+    """QG : niveau, jour, semaine + quête, 8 semaines, mois, records, badges, prochain trophée.
+    Tous les textes sont rédigés ici ; l'app affiche. Historique partiel → 503 (jamais de total inventé)."""
+    import war_room_hq
+    try:
+        inputs = _hq_inputs()
+    except Exception:
+        logger.exception("War Room HQ history unavailable")
+        inputs = None
+    if inputs is None:
+        return jsonify({"error": "Historique indisponible, réessaie"}), 503
+    return jsonify(war_room_hq.compute_hq(*inputs))
+
+
 @war_room_bp.route("/api/war_room/progress", methods=["GET"])
 def api_wr_progress():
     """Read-only history of the existing single-user journal, with honest coverage.
@@ -80,27 +136,7 @@ def api_wr_progress():
                   .select("war_start_date, updated_at").eq("id", 1).limit(1).execute()).data or []
         config = config[0] if config else {}
         today = _today_mtl()
-        rows = []
-        cursor = None
-        complete = False
-        # A bounded response remains explicitly partial if this safety cap is hit.
-        for _ in range(20):
-            query = (db_core._client.table("war_room_battles")
-                     .select("id, date, status, notes, created_at, updated_at", count="exact")
-                     .lte("date", today).order("date", desc=True).limit(500))
-            if cursor:
-                query = query.lt("date", cursor)
-            page = query.execute()
-            batch = page.data
-            if batch is None or page.count is None:
-                raise ValueError("Couverture de l'historique inconnue")
-            rows.extend(batch)
-            if len(batch) == page.count:
-                complete = True
-                break
-            if not batch:
-                raise ValueError("Page d'historique incomplète")
-            cursor = batch[-1]["date"]
+        rows, complete = _read_battles(db_core._client, today)
         latest = (db_core._client.table("war_room_config")
                   .select("war_start_date, updated_at").eq("id", 1).limit(1).execute()).data or []
         if (latest[0] if latest else {}) != config:
@@ -146,7 +182,17 @@ def api_wr_battle_upsert():
         db.upsert_war_room_config({"war_start_date": battle_date})
 
     import war_room_engine as _e
-    return jsonify({"ok": True, "summary": _e.compute_summary()})
+    out = {"ok": True, "summary": _e.compute_summary()}
+    if status == "victory" and battle_date == _today_mtl():
+        # Moment de victoire : rang, quête, niveau, record battu. Indisponible → null (la victoire reste enregistrée).
+        import war_room_hq
+        try:
+            inputs = _hq_inputs()
+            out["moment"] = war_room_hq.compute_moment(*inputs) if inputs else None
+        except Exception:
+            logger.exception("War Room victory moment unavailable")
+            out["moment"] = None
+    return jsonify(out)
 
 
 # ── Trigger log ───────────────────────────────────────────────────────────────
