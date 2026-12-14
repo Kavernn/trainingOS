@@ -342,3 +342,55 @@ struct LecteurPlayerView: View {
     }
 }
 
+
+/// Playlist (ThemeIdentity.listStyle .playlist) : exercices de la séance numérotés, piste en cours surlignée,
+/// prescription du programme à droite. Toucher une piste = même action que les puces de navigation.
+struct SessionPlaylistView: View {
+    struct Track: Identifiable {
+        let id: String          // nom de l'exercice
+        let number: Int
+        let prescription: String
+        let isCurrent: Bool
+        let isDone: Bool
+        let isSkipped: Bool
+    }
+
+    let tracks: [Track]
+    let highlight: Color
+    let highlightInk: Color
+    let onSelect: (String) -> Void
+
+    private static func font(_ size: CGFloat) -> Font {
+        AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(tracks) { t in
+                Button { onSelect(t.id) } label: {
+                    HStack(spacing: 8) {
+                        Text("\(t.number). \(t.id)\(t.isCurrent ? " ▶" : "")")
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .strikethrough(t.isSkipped)
+                        Spacer(minLength: 8)
+                        Text(t.prescription).fixedSize()
+                    }
+                    .font(Self.font(13))
+                    .foregroundColor(t.isCurrent ? highlightInk : (t.isDone || t.isSkipped ? Color.appTextSecondary : Color.appTextPrimary))
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(t.isCurrent ? highlight : Color.clear)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Piste \(t.number) sur \(tracks.count), \(t.id), \(t.prescription)")
+                .accessibilityValue(t.isDone ? "Terminé" : t.isSkipped ? "Sauté" : (t.isCurrent ? "En cours" : "À faire"))
+                .accessibilityAddTraits(t.isCurrent ? .isSelected : [])
+            }
+        }
+        .padding(8)
+        .glassCard(windowTitle: "Playlist · \(tracks.count) piste\(tracks.count > 1 ? "s" : "")")
+        .padding(.horizontal, 16)
+    }
+}

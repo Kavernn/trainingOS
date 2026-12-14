@@ -1504,14 +1504,34 @@ struct WorkoutSeanceView: View {
         }
     }
 
+    /// Fait, sauté, en cours : état d'un exercice pour les puces et la playlist.
+    private func trackState(_ name: String) -> (logged: Bool, skipped: Bool, current: Bool) {
+        let logged = vm.logResults[name] != nil || mobilityChecked.contains(name)
+        let skipped = !logged && skippedExercises.contains(name)
+        return (logged, skipped, !logged && !skipped && name == currentExerciseName)
+    }
+
+    /// Playlist (Lecteur) : exercices numérotés, prescription du programme à droite (même source que la vue résumé).
+    @ViewBuilder private var sessionPlaylist: some View {
+        if case .playlist(let highlight, let ink) = AppTheme.shared.identity.listStyle,
+           !isEditMode, !showSummary, !exercises.isEmpty {
+            SessionPlaylistView(
+                tracks: exercises.enumerated().map { index, ex in
+                    let st = trackState(ex.0)
+                    return .init(id: ex.0, number: index + 1, prescription: prescription(for: ex.0, scheme: ex.1)?.label ?? ex.1,
+                                 isCurrent: st.current, isDone: st.logged, isSkipped: st.skipped)
+                },
+                highlight: highlight, highlightInk: ink, onSelect: revealExercise)
+        }
+    }
+
     @ViewBuilder private var exerciseNavigator: some View {
         if exercises.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(exercises.enumerated()), id: \.element.0) { index, ex in
-                        let isLogged = vm.logResults[ex.0] != nil || mobilityChecked.contains(ex.0)
-                        let isSkipped = !isLogged && skippedExercises.contains(ex.0)
-                        let isCurrent = !isLogged && !isSkipped && ex.0 == currentExerciseName
+                        let st = trackState(ex.0)
+                        let isLogged = st.logged, isSkipped = st.skipped, isCurrent = st.current
                         Button {
                             // Reveal the existing destination even when its section is folded.
                             revealExercise(ex.0)
@@ -2273,6 +2293,8 @@ struct WorkoutSeanceView: View {
                 // Warmup guidance — shown pre-session, dismissable
                 warmupBanner
 
+                sessionPlaylist
+
                 exerciseSection
 
                 // Volume cumulé temps réel
@@ -2584,7 +2606,9 @@ struct WorkoutSeanceView: View {
                                 withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(currentExerciseName, anchor: .top) }
                             }
                     }
-                    exerciseNavigator
+                    if case .standard = AppTheme.shared.identity.listStyle {
+                        exerciseNavigator
+                    }
                     // Zone fixe : reste visible quand la liste défile vers l'exercice courant.
                     if focusFallbackToList {
                         Text("Exercice chronométré — vue liste")
