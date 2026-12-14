@@ -295,3 +295,18 @@ from db_features import (
 # Atomic coaching contract (migration 096).
 from db_exercises import apply_progression_atomic
 from db_sessions import get_progression_session
+
+# Manuel de Vince (migration 128) : énoncés et événements de vie, accès strict.
+from db_manual import (
+    list_statements,
+    get_statement_episodes,
+    get_active_statement,
+    save_statement,
+    retire_statement,
+    list_life_events,
+    get_life_event,
+    create_life_event,
+    update_life_event,
+    delete_life_event,
+    upsert_auto_event,
+)
