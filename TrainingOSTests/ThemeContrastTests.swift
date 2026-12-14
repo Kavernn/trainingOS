@@ -138,4 +138,33 @@ final class ThemeContrastTests: XCTestCase {
             }
         }
     }
+
+    /// Couleurs de statut posées en TEXTE sur les fonds de mood fixes (PSS, Méditation, Rituel du soir) :
+    /// ≥ 4,5:1 dans les 10 thèmes. Liste = usages réels (PSSView, MeditationView, RitualEveningView, OathWriteView) :
+    /// jetons fixes, les statuts des thèmes clairs tombant à 1,5–3,2:1 sur ces fonds (Expédition, Patinoire, Game Boy).
+    static let moodStatusText: [(String, () -> Color)] = [
+        ("violet", { .moodPurple }), ("vert", { .moodGreen }), ("alerte", { .moodWarning }), ("danger", { .moodDanger })]
+
+    func testStatusTextOnFixedMoodBackgroundsForTheTenThemes() {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.selectedTheme = saved }
+        let measured: [(String, () -> Color)] = Self.moodStatusText + [
+            ("orange", { .statusOrange }), ("bleu", { .statusBlue }), ("jaune", { .statusYellow }),
+            ("cyan", { .statusCyan }), ("rouge", { .statusRed })]
+        var report: [String] = []
+        for t in Self.specThemes {
+            AppTheme.shared.selectedTheme = t
+            for (label, bg) in [("voidBg", Color.voidBg), ("pssBg", Color.pssBg), ("ritualEveningBg", Color.ritualEveningBg)] {
+                let b = rgba(bg, t)
+                for (i, (name, color)) in measured.enumerated() {
+                    let m = ratio(over(rgba(color(), t), b), b)
+                    report.append("\(t.rawValue) \(name)/\(label) \(String(format: "%.2f", m))")
+                    if i < Self.moodStatusText.count {
+                        XCTAssertGreaterThanOrEqual(m, 4.5, "\(t.rawValue) : \(name) / \(label) \(String(format: "%.2f", m)):1")
+                    }
+                }
+            }
+        }
+        print("MOOD-STATUT " + report.joined(separator: " · "))
+    }
 }

@@ -247,11 +247,11 @@ struct MeditationSessionView: View {
                 .font(.appCaption).foregroundStyle(Color.moodTextSecondary)
         case .queuedOffline:
             Text("Hors ligne — sera envoyée à la reconnexion.")
-                .font(.appCaption).foregroundStyle(Color.appWarning)
+                .font(.appCaption).foregroundStyle(Color.moodWarning)
         case .failed(let msg):
             VStack(spacing: 8) {
                 Text("Séance non enregistrée : \(msg)")
-                    .font(.appCaption).foregroundStyle(Color.appDanger)
+                    .font(.appCaption).foregroundStyle(Color.moodDanger)
                     .multilineTextAlignment(.center)
                 // Même started_at → idempotent côté serveur (migration 106).
                 Button("Réessayer") { launchSend() }

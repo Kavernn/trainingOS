@@ -96,7 +96,7 @@ struct EngagementCreationView: View {
                     TextField("Engagement \(i + 1)\u{2026}", text: $texts[i])
                         .font(.system(size: 16))
                         .foregroundColor(Color.moodTextPrimary)
-                        .tint(amber)
+                        .tint(.moodWarning)
                         .focused($focusedIndex, equals: i)
                         .submitLabel(i < texts.count - 1 ? .next : .done)
                         .onSubmit {
@@ -195,7 +195,7 @@ struct EngagementCreationView: View {
         VStack(spacing: 20) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 52))
-                .foregroundColor(amber)
+                .foregroundColor(.moodWarning)   // sur ritualEveningBg fixe (amber = statut du thème, trop sombre en thème clair)
             Text(confirmedCountLabel)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(Color.moodTextPrimary)

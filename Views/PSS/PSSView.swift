@@ -577,14 +577,14 @@ struct PSSQuestionnaireSheet: View {
                     HStack {
                         Text("\(answeredCount) / \(questions.count)")
                             .font(.appCaption.weight(.semibold))
-                            .foregroundColor(.statusPurple)
+                            .foregroundColor(.moodPurple)
                         Spacer()
                         Text(answeredCount == questions.count ? "Prêt ✓" : "\(Int(Double(answeredCount) / Double(total) * 100))%")
                             .font(.appCaption)
-                            .foregroundColor(answeredCount == questions.count ? .statusGreen : Color.moodTextSecondary)
+                            .foregroundColor(answeredCount == questions.count ? .moodGreen : Color.moodTextSecondary)
                     }
                     ProgressView(value: Double(answeredCount), total: Double(total))
-                        .tint(.statusPurple)
+                        .tint(.moodPurple)
                         .animation(.easeInOut(duration: 0.2), value: answeredCount)
                 }
                 .padding(.horizontal, 16)
@@ -656,7 +656,7 @@ struct PSSQuestionnaireSheet: View {
                 // P-B2: timeout fallback
                 VStack(spacing: 16) {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 44)).foregroundColor(Color.statusGreen)
+                        .font(.system(size: 44)).foregroundColor(Color.moodGreen)
                     Text("Résultats envoyés")
                         .font(.appHeadline).foregroundColor(Color.moodTextPrimary)
                     Text("Données disponibles après rechargement")

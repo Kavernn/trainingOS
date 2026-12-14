@@ -161,6 +161,12 @@ static let pssBg           = Color(hex: "0C0C18")  // Fond de mood fixe — NE s
     /// Texte secondaire sur les fonds de mood fixes (voidBg, pssBg, ritualEveningBg) : fixe, ≥ 4,5:1 (ThemeContrastTests).
     static let moodTextSecondary = Color(hex: "A8A8B8")
     static let moodTextPrimary   = Color(hex: "E8EDF5")
+    /// Statuts en texte ou icône sur les fonds de mood fixes : fixes (les statuts des thèmes clairs y tombent
+    /// à 1,5–3:1), ≥ 4,5:1 sur voidBg, pssBg et ritualEveningBg (ThemeContrastTests).
+    static let moodPurple  = Color(hex: "B9A4FF")
+    static let moodGreen   = Color(hex: "5BE08A")
+    static let moodWarning = Color(hex: "FFB347")
+    static let moodDanger  = Color(hex: "FF7A7A")
 
     // Couleurs sémantiques : jetons du thème, voir ThemeStatusColors
     static var statusGreen: Color { status.green }

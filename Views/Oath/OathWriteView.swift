@@ -137,7 +137,7 @@ struct OathWriteView: View {
             if isQueued {
                 Text("Serment en attente — sera scellé à la reconnexion")
                     .font(.appCaption)
-                    .foregroundColor(.appTextSecondary)
+                    .foregroundColor(.moodTextSecondary)   // fond noir fixe
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 8)
@@ -145,7 +145,7 @@ struct OathWriteView: View {
             if let msg = sealError {
                 Text(msg)
                     .font(.appCaption)
-                    .foregroundColor(.appDanger)
+                    .foregroundColor(.moodDanger)   // fond noir fixe
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 8)
