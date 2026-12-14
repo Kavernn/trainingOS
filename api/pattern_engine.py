@@ -4,7 +4,7 @@ pattern_engine.py — Cross-module pattern detection.
 7 families:
   A  Exercise × Condition    (PSS, sommeil, soreness, HRV → volume exercice)
   B  Temporal segmentation   (jour de semaine → RPE/volume)
-  C  Nutrition J-1 → exercice (protéines/glucides veille → volume exercice)
+  C  Nutrition J-1 → exercice (protéines/calories veille → volume exercice, jours estimés exclus)
   D  Skip → Stress           (séances manquées/semaine → PSS moyen)
   E  War Room × Activité     (trigger count/intensity vs. workout presence) [war_room:True]
   F  Spirit × Mind           (breathwork/meditation → PSS/soreness)
@@ -144,24 +144,16 @@ def _load_context(days: int = 90) -> dict[str, dict]:
         cutoff     = (today - timedelta(days=days)).isoformat()
         cutoff_ts  = cutoff + "T00:00:00"
 
-        # Nutrition
+        # Nutrition : source unique des jours (db_stats.get_nutrition_daily_full). Un jour estimé
+        # (estimated_percent sans forced_real) n'entre jamais dans un pattern (lot 6b, comme
+        # correlations.py). Glucides : suivi coupé (B2.7), absents de la source → plus de pattern.
         try:
-            def _fetch_nutrition():
-                return db._client.table("nutrition_entries").select("date, proteines, glucides, calories").gte("date", cutoff).execute().data or []
-            try:
-                rows = _fetch_nutrition()
-            except Exception as _e:
-                if "Server disconnected" in str(_e) or "RemoteProtocol" in type(_e).__name__:
-                    rows = _fetch_nutrition()
-                else:
-                    raise
-            for r in rows:
+            for r in db.get_nutrition_daily_full(days=days, strict=True):
                 d = str(r.get("date") or "")[:10]
-                if d not in ctx:
+                if d not in ctx or r.get("estimated"):
                     continue
-                ctx[d]["protein"]  = round(ctx[d].get("protein",  0) + float(r.get("proteines") or 0), 1)
-                ctx[d]["carbs"]    = round(ctx[d].get("carbs",    0) + float(r.get("glucides")  or 0), 1)
-                ctx[d]["calories"] = round(ctx[d].get("calories", 0) + float(r.get("calories")  or 0), 1)
+                ctx[d]["protein"]  = round(float(r.get("proteines") or 0), 1)
+                ctx[d]["calories"] = round(float(r.get("calories")  or 0), 1)
         except Exception as e:
             logger.exception("_load_context nutrition source failed: %s", e)
 
@@ -407,7 +399,6 @@ def _scan_family_B(sessions: list[dict]) -> list[dict]:
 
 _NUTR_META = [
     ("protein",  "protéines", "fork.knife",  "purple"),
-    ("carbs",    "glucides",  "bolt.fill",   "orange"),
     ("calories", "calories",  "flame.fill",  "red"),
 ]
 
@@ -458,8 +449,8 @@ def _scan_family_C(ex_by_date: dict, context: dict) -> list[dict]:
             seen.add(key)
             direction = "augmente" if pct > 0 else "baisse"
             max_avg   = max(avg_hi, avg_lo)
-            _NUTR_UNIT = {"protein": "g", "carbs": "g", "calories": "kcal"}
-            _NUTR_MACRO_KEY = {"protein": "proteines", "carbs": "glucides", "calories": "calories"}
+            _NUTR_UNIT = {"protein": "g", "calories": "kcal"}
+            _NUTR_MACRO_KEY = {"protein": "proteines", "calories": "calories"}
             patterns.append({
                 "id":         key,
                 "family":     "C",
