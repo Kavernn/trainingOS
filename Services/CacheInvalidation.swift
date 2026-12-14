@@ -58,7 +58,8 @@ enum CacheInvalidation {
     case cardioLogged
     case energyLogged
     case dashboardInvalidated
-    case profileUpdated        // name / age / height / goal / level / sex
+    case profileUpdated
+    case lifeEventMutated      // Manuel : événement noté / supprimé (liste, ligne du temps, détails)        // name / age / height / goal / level / sex
 
     // MARK: - Keys
 
@@ -162,6 +163,8 @@ enum CacheInvalidation {
             return ["dashboard"]
         case .profileUpdated:
             return ["profil_data", "dashboard", "readiness", "health_today", "morning_brief"]
+        case .lifeEventMutated:
+            return [APIService.manualCacheKey, APIService.lifeEventsCacheKey]
         }
     }
 
@@ -181,6 +184,7 @@ enum CacheInvalidation {
         // séance, pas la courante — pas de refresh en cours de log.
         case .sessionLogged:     return ["progression_suggestions", "health_weekly", "session_recap"]
         case .programmeMutated, .progressionApplied: return ["progression_suggestions"]
+        case .lifeEventMutated: return [APIService.manualDetailCachePrefix]
         default: return []
         }
     }

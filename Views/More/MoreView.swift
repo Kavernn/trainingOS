@@ -65,6 +65,8 @@ struct MoreView: View {
                     .listRowSeparatorTint(Color.appSeparator)
 
                     Section(themed: "Corps & Santé") {
+                        MoreRow(icon: "book.closed.fill",      color: .statusPurple,  title: "Manuel",
+                                subtitle: "Ce que tes données disent de toi")             { ManualView() }
                         MoreRow(icon: "scalemass.fill",         color: .appSuccess,    title: "Composition")           { BodyCompView() }
                         MoreRow(icon: "figure.run",             color: .statusCyan,    title: "Cardio")                { CardioView() }
                         MoreRow(icon: "wallet.pass.fill",       color: Color.forge,    title: "Budget & Finances")     { BudgetView() }
