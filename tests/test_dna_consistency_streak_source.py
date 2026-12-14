@@ -109,6 +109,29 @@ class DnaConsistencyStreakSource(BaseRouteTest):
         self.assertEqual(consistency.get("weekly_streak_current", 0), 0)
         self.assertEqual(consistency.get("weekly_streak_best", 0), 0)
 
+    def test_dna_score_uses_dated_target_week_by_week(self):
+        """12 semaines à 5 jours (cible 5) + semaine du 14 déc. vide (cible 6) :
+        rythme = 12/13, pas (60/13)/6 avec la cible courante sur toute la fenêtre."""
+        for p in self._today_patchers:
+            p.stop()
+        day = "2026-12-14"
+        self._today_patchers = [patch("planner.get_today_date", return_value=day),
+                                patch("utils._today_mtl", return_value=day),
+                                patch("routes.analytics_stats._today_mtl", return_value=day)]
+        for p in self._today_patchers:
+            p.start()
+        from datetime import date, timedelta
+        start = date(2026, 9, 21)
+        self._set_sessions([(start + timedelta(weeks=w, days=d)).isoformat()
+                            for w in range(12) for d in range(5)])
+        self.store["hiit_log"] = []
+        import workout_dna as _dna
+        c = _dna._compute_consistency(period_days=90)
+        self.assertEqual(c["weekly_counts"], [5] * 12 + [0])
+        expected = round(min(100, c["active_weeks_pct"] * 0.5
+                             + (1 - min(c["cv"], 1)) * 30 + (12 / 13) * 20))
+        self.assertEqual(c["score"], expected)
+
     def test_dna_consistency_weekly_counts_matches_streaks_weeks(self):
         """weekly_counts DNA == [days_active for w in weeks] de /api/stats/streaks.
         Preuve que DNA ne recalcule plus la grille 13 semaines.

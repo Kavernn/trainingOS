@@ -315,8 +315,11 @@ def _compute_consistency(period_days: int = 90) -> dict:
     elif cv < 0.6:               archetype = "En construction"
     else:                        archetype = "Erratique"
 
-    target = int(payload["weekly_target"])  # cible datée de weekly_streaks (semaine en cours)
-    score = round(min(100, active_pct * 0.5 + (1 - min(cv, 1)) * 30 + min(spw / target, 1) * 20))
+    # Rythme vs cible datée semaine par semaine (5 avant le 2026-12-14, 6 ensuite).
+    from weekly_streaks import weekly_target_for
+    pace = sum(c / weekly_target_for(date_cls.fromisoformat(w["week_start"]))
+               for c, w in zip(weekly_counts, weeks)) / 13.0
+    score = round(min(100, active_pct * 0.5 + (1 - min(cv, 1)) * 30 + min(pace, 1) * 20))
 
     weekly_streak_current = int(payload.get("weekly_streak_current") or 0)
     weekly_streak_best    = int(payload.get("weekly_streak_best") or 0)
