@@ -233,6 +233,28 @@ class WeeklyStreak(BaseRouteTest):
         self.assertFalse(data["week_at_risk"],
                          "objectif atteint : plus de relance")
 
+    def test_target_6_from_2026_12_14_past_weeks_keep_5(self):
+        """Cible datée : 6 à partir du lundi 2026-12-14, 5 avant (historique intact)."""
+        d7  = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]  # 5 j, cible 5
+        d14 = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]  # 5 j, cible 6
+        d21 = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25",
+               "2026-12-26"]                                                            # 6 j, cible 6
+        self._set_sessions(d7 + d14 + d21)
+        self._set_hiit([])
+        data = self._get_at("2026-12-28")
+        by_start = {w["week_start"]: w for w in data["weeks"]}
+        self.assertEqual(data["weekly_target"], 6)
+        self.assertTrue(by_start["2026-12-07"]["success"], "semaine passée : cible 5 conservée")
+        self.assertFalse(by_start["2026-12-14"]["success"], "5 jours < cible 6")
+        self.assertTrue(by_start["2026-12-21"]["success"])
+        self.assertEqual(data["weekly_streak_current"], 1)
+
+    def test_weekly_target_for_boundary(self):
+        from datetime import date
+        from weekly_streaks import weekly_target_for
+        self.assertEqual(weekly_target_for(date(2026, 12, 7)), 5)
+        self.assertEqual(weekly_target_for(date(2026, 12, 14)), 6)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

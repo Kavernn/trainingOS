@@ -7,7 +7,7 @@ passer par ici — plus de recalcul ad hoc ailleurs dans la codebase.
 
 Jour actif = workout_sessions (completed OU rpe non-null), HIIT, cardio,
 exercise_logs du jour. Semaine ISO (lundi → dimanche).
-Semaine réussie = ≥ WEEKLY_TARGET jours actifs distincts.
+Semaine réussie = ≥ weekly_target_for(lundi) jours actifs distincts.
 Semaine en cours = ne casse pas le streak tant qu'elle n'est pas finie —
 elle compte uniquement si elle a déjà atteint le target.
 """
@@ -21,7 +21,13 @@ from utils import _today_mtl, load_hiit_log
 
 logger = logging.getLogger("trainingos.weekly_streaks")
 
-WEEKLY_TARGET = 5
+# Cible datée : les semaines passées gardent le statut calculé à l'époque.
+WEEKLY_TARGET_CHANGE = _date(2026, 12, 14)  # lundi : 5 → 6 jours actifs
+
+
+def weekly_target_for(monday: _date) -> int:
+    """Cible jours actifs de la semaine ISO commençant à `monday` (source unique)."""
+    return 6 if monday >= WEEKLY_TARGET_CHANGE else 5
 
 
 def _iso_monday(d: _date) -> _date:
@@ -93,7 +99,7 @@ def compute(today_str: str | None = None) -> dict:
     current_week_days = len(days_by_week.get(current_monday, set()))
 
     def _success(monday: _date) -> bool:
-        return len(days_by_week.get(monday, set())) >= WEEKLY_TARGET
+        return len(days_by_week.get(monday, set())) >= weekly_target_for(monday)
 
     # Streak courant — remonte à partir de la semaine en cours si elle a
     # atteint le target, sinon à partir de la précédente (la semaine en
@@ -133,18 +139,19 @@ def compute(today_str: str | None = None) -> dict:
         weeks_payload.append({
             "week_start":  wm.isoformat(),
             "days_active": days,
-            "success":     days >= WEEKLY_TARGET,
+            "success":     days >= weekly_target_for(wm),
         })
 
     # week_at_risk — jours restants = (6 - weekday_today) + (1 si today pas actif).
     today_weekday = today_date.weekday()  # Mon=0, Sun=6
     today_active_in_week = today_date in days_by_week.get(current_monday, set())
     days_remaining = (6 - today_weekday) + (0 if today_active_in_week else 1)
-    days_missing = max(0, WEEKLY_TARGET - current_week_days)
+    current_target = weekly_target_for(current_monday)
+    days_missing = max(0, current_target - current_week_days)
     week_at_risk = days_missing > 0 and days_remaining == days_missing
 
     return {
-        "weekly_target":         WEEKLY_TARGET,
+        "weekly_target":         current_target,
         "weekly_streak_current": weekly_streak_current,
         "weekly_streak_best":    weekly_streak_best,
         "week_at_risk":          week_at_risk,
