@@ -159,7 +159,7 @@ struct OathContentView: View {
                 .multilineTextAlignment(.center)
             Button("Réessayer", action: retry)
                 .font(.appBody.weight(.semibold))
-                .foregroundColor(Color.moodTextPrimary   // fond noir fixe : l'accent du thème peut y être sombre)
+                .foregroundColor(Color.moodTextPrimary)   // fond noir fixe : l'accent du thème peut y être sombre
         }
         .padding(32)
     }
