@@ -736,6 +736,11 @@ enum ThemeNavigationBar {
             let inline = attributes(size: 17, style: .headline)
             UINavigationBar.appearance().largeTitleTextAttributes = large
             UINavigationBar.appearance().titleTextAttributes = inline
+            // Titre long dans une police large (Arcade, Gameboy) : réduit à la largeur de la barre au lieu d'être
+            // tronqué (« Ligne du te… »). UIKit n'offre pas le retour à la ligne des grands titres.
+            let barLabel = UILabel.appearance(whenContainedInInstancesOf: [UINavigationBar.self])
+            barLabel.adjustsFontSizeToFitWidth = true
+            barLabel.minimumScaleFactor = 0.5
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                 for window in scene.windows { update(window, large: large, inline: inline) }
             }

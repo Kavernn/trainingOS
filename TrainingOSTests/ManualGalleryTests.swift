@@ -66,7 +66,15 @@ final class ManualGalleryTests: XCTestCase {
                         .themeNavigationTitle("Noter un événement")
                         .navigationBarTitleDisplayMode(.inline)
                 })),
-            ]
+            ] + [("13-titre-parametres", "Paramètres"), ("14-titre-catalogue", "Catalogue"),
+                 ("15-titre-correlations", "Corrélations"), ("16-titre-recuperation", "Récupération & Sommeil")].map { name, title in
+                // Grands titres longs : réduits à la largeur de la barre, jamais tronqués.
+                (name, AnyView(NavigationStack {
+                    ScrollView { Text("Grand titre long").padding() }
+                        .themeNavigationTitle(title)
+                        .navigationBarTitleDisplayMode(.large)
+                }))
+            }
             for (name, view) in screens {
                 let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
                 host.overrideUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
@@ -90,7 +98,7 @@ final class ManualGalleryTests: XCTestCase {
                 written += 1
             }
         }
-        XCTAssertEqual(written, AppThemeOption.allCases.count * 4)
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 8)
         XCTAssertEqual(ManualGalleryNetwork.nonGET, [], "aucune écriture attendue")
         XCTAssertTrue(ManualGalleryNetwork.served.isSuperset(of: ["/api/manual", "/api/manual/progress_upper", "/api/life_events"]),
                       "servis : \(ManualGalleryNetwork.served.sorted())")
