@@ -69,7 +69,7 @@ struct NutritionComplianceChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("COMPLIANCE CALORIES (\(points.count) JOURS)")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(displayed) { pt in
@@ -79,12 +79,12 @@ struct NutritionComplianceChart: View {
                                     : Color.appDanger
                     VStack(spacing: 2) {
                         Text(String(format: "%.0f", pt.labelValue))
-                            .font(.system(size: 7)).foregroundColor(color.opacity(0.8))
+                            .font(.system(size: 7)).foregroundColor(color)
                         RoundedRectangle(cornerRadius: 3)
                             .fill(color.opacity(0.7))
                             .frame(height: max(CGFloat(clipped) * 60, 2))
                         Text(shortDate(pt.date))
-                            .font(.system(size: 7)).foregroundColor(.gray)
+                            .font(.system(size: 7)).foregroundColor(Color.appTextSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: 80, alignment: .bottom)
                 }
@@ -103,17 +103,17 @@ struct NutritionComplianceChart: View {
 
             HStack(spacing: 12) {
                 Label("Cible adaptative par jour", systemImage: "target")
-                    .font(.appMicro).foregroundColor(.gray)
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 HStack(spacing: 4) {
                     Circle().fill(Color.appSuccess).frame(width: 6, height: 6)
-                    Text("±10%").font(.appMicro).foregroundColor(.gray)
+                    Text("±10%").font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
             }
 
             if excludedWithoutPct > 0 {
                 Text("\(excludedWithoutPct) jour\(excludedWithoutPct > 1 ? "s" : "") estimé\(excludedWithoutPct > 1 ? "s" : "") sans pourcentage enregistré — exclu\(excludedWithoutPct > 1 ? "s" : "") de la compliance.")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.8))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
             CoverageWarning(included: points.count, expected: history.count, label: "jours évaluables")
         }
@@ -186,7 +186,7 @@ struct RPEDistributionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("DISTRIBUTION RPE — 4 SEMAINES VS 4 PRÉCÉDENTES")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             if let p = pair {
                 HStack(alignment: .top, spacing: 12) {
@@ -205,16 +205,16 @@ struct RPEDistributionView: View {
             HStack {
                 HStack(spacing: 4) {
                     Circle().fill(color).frame(width: 6, height: 6)
-                    Text(w.label).font(.appMicro.weight(.semibold)).foregroundColor(.gray)
+                    Text(w.label).font(.appMicro.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
-                Text("n = \(w.total)").font(.appMicro).foregroundColor(.gray)
+                Text("n = \(w.total)").font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
 
             if w.total < Self.minSessionsPerWindow {
                 Text("Pas assez de données (n = \(w.total))")
                     .font(.appLabel.weight(.semibold))
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .frame(maxWidth: .infinity, minHeight: 80, alignment: .center)
             } else {
                 HStack(alignment: .bottom, spacing: 6) {
@@ -225,7 +225,7 @@ struct RPEDistributionView: View {
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(color.opacity(0.75))
                                 .frame(height: max(CGFloat(w.pcts[i]) * 60, 2))
-                            Text(label).font(.appMicro).foregroundColor(.gray)
+                            Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
                         }
                         .frame(maxWidth: .infinity, maxHeight: 80, alignment: .bottom)
                     }
@@ -281,11 +281,11 @@ struct ProteinComplianceView: View {
                 Text("COMPLIANCE PROTÉINES — 30J")
                     .font(.appMicro.weight(.bold))
                     .tracking(2)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text("Objectif : \(Int(protTarget))g/j")
                     .font(.appMicro)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
 
             HStack(spacing: 0) {
@@ -328,7 +328,7 @@ struct ProteinComplianceView: View {
     private func compKPI(_ value: String, _ label: String, _ color: Color) -> some View {
         VStack(spacing: 4) {
             Text(value).font(.appHeadline.weight(.black)).foregroundColor(color)
-            Text(label).font(.appMicro).foregroundColor(.gray)
+            Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -337,7 +337,7 @@ struct ProteinComplianceView: View {
         HStack(spacing: 4) {
             // shape géométrique inline — radius calibré au dot 10×10
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
-            Text(label).font(.appMicro).foregroundColor(.gray)
+            Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
     }
 }
@@ -355,7 +355,7 @@ struct ProteinWeightRatioView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("RATIO PROTÉINES / POIDS CORPOREL")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text(String(format: "Moy. %.2f g/lb", avg))
                     .font(.appCaption.weight(.bold))
@@ -390,7 +390,7 @@ struct ProteinWeightRatioView: View {
             }
             .frame(height: 90)
             Text("Zone verte = 0.8–1.2 g/lb — cible hypertrophie")
-                .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
         .padding(16)
         .background(Color.appCard)
@@ -456,7 +456,7 @@ struct NutritionVsPerfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("NUTRITION → PERFORMANCE")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             if pairs.isEmpty {
                 EmptyChartPlaceholder(message: "Activé après plusieurs semaines avec ≥ 4 jours évaluables chacune")
@@ -464,7 +464,7 @@ struct NutritionVsPerfView: View {
                 miniDualChart
                 Text(verdict.message)
                     .font(.appLabel.weight(.semibold))
-                    .foregroundColor(Color.appOnSurface.opacity(0.8))
+                    .foregroundColor(Color.appOnSurface)
                     .fixedSize(horizontal: false, vertical: true)
                 CoverageWarning(included: pairs.count, expected: weeklyTonnage.count,
                                 label: "semaines évaluables")
@@ -506,11 +506,11 @@ struct NutritionVsPerfView: View {
         HStack(spacing: 16) {
             HStack(spacing: 4) {
                 Rectangle().fill(Color.forge).frame(width: 16, height: 2)
-                Text("Volume").font(.appMicro).foregroundColor(.gray)
+                Text("Volume").font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
             HStack(spacing: 4) {
                 Rectangle().fill(Color.appSuccess).frame(width: 16, height: 2)
-                Text("Adhérence calories").font(.appMicro).foregroundColor(.gray)
+                Text("Adhérence calories").font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
         }
     }

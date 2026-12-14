@@ -380,21 +380,21 @@ struct StatsView: View {
                     AppLoadingView()
                 } else if fetchError {
                     VStack(spacing: 12) {
-                        Image(systemName: "wifi.slash").themeTitle(size: 42).font(.appHero).foregroundColor(.gray)
-                        Text("Impossible de charger les stats").foregroundColor(.gray)
+                        Image(systemName: "wifi.slash").themeTitle(size: 42).font(.appHero).foregroundColor(Color.appTextSecondary)
+                        Text("Impossible de charger les stats").foregroundColor(Color.appTextSecondary)
                         Button("Réessayer") { Task { await loadData() } }
                             .foregroundColor(Color.forge).fontWeight(.semibold)
                     }
                 } else if weights.isEmpty {
                     VStack(spacing: 8) {
-                        Image(systemName: "chart.bar").themeTitle(size: 42).font(.appHero).foregroundColor(.gray.opacity(0.4))
+                        Image(systemName: "chart.bar").themeTitle(size: 42).font(.appHero).foregroundColor(Color.appTextSecondary)
                         Text("Tes stats se construisent séance après séance.")
                             .font(.appBody.weight(.medium))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .multilineTextAlignment(.center)
                         Text("Continue à logger.")
                             .font(.appLabel)
-                            .foregroundColor(.gray.opacity(0.6))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     // offset lisibilité empty state
                     .padding(.horizontal, 40)

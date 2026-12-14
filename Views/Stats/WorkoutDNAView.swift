@@ -228,11 +228,11 @@ private struct WorkoutDNAInlineContent: View {
                             .font(.appLabel)
                         Text(dna.ppl.verdict ?? "—")
                             .font(.appLabel)
-                            .foregroundColor(Color.appOnSurface.opacity(0.85))
+                            .foregroundColor(Color.appOnSurface)
                         Spacer()
                         Text("Score \(bs)/100")
                             .font(.appCaption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -261,11 +261,11 @@ private struct WorkoutDNAInlineContent: View {
                         Spacer()
                         Text("Compound \(dna.intensity.compoundPct ?? 0)%")
                             .font(.appCaption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     if let excluded = dna.intensity.excludedNoLoadProfile, excluded > 0 {
                         Text("\(excluded) exo\(excluded > 1 ? "s" : "") sans profil de charge catalogué")
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -288,16 +288,16 @@ private struct WorkoutDNAInlineContent: View {
                     Text("Erreur de calcul")
                         .font(.appLabel).foregroundColor(.appDanger)
                     Text(err)
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                         .lineLimit(2)
                 } else {
                     Text("Données insuffisantes (n = \(n ?? 0))")
                         .font(.appLabel).foregroundColor(.appTextSecondary)
                     Text("Logge au moins 8 séances dans la fenêtre pour voir cette section.")
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     if let hint {
                         Text(hint)
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -309,12 +309,12 @@ private struct WorkoutDNAInlineContent: View {
         DNASectionCard(title: "MUSCLES DOMINANTS", accent: accent) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("séries effectives / sem · hors décharge")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 ForEach(muscles, id: \.muscle) { m in
                     HStack(spacing: 12) {
                         Text(m.muscle.capitalized)
                             .font(.appCaption.weight(.semibold))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .frame(width: 110, alignment: .leading)
                             .lineLimit(1)
                         GeometryReader { geo in
@@ -343,7 +343,7 @@ private struct WorkoutDNAInlineContent: View {
                 if let meta = dna.muscleDominantsMeta,
                    let excluded = meta.excludedFullDeload, excluded > 0 {
                     Text("\(excluded) muscle\(excluded > 1 ? "s" : "") exclu\(excluded > 1 ? "s" : "") (fenêtre 100 % décharge)")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -356,7 +356,7 @@ private struct WorkoutDNAInlineContent: View {
                 Text("Données insuffisantes (n = \(dna.muscleDominantsMeta?.nSessions ?? 0))")
                     .font(.appLabel).foregroundColor(.appTextSecondary)
                 Text("Logge au moins 8 séances dans la fenêtre pour voir cette section.")
-                    .font(.appMicro).foregroundColor(.gray)
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
         }
     }
@@ -377,7 +377,7 @@ private struct WorkoutDNAInlineContent: View {
                     Spacer()
                     Text("\(dna.consistency.activeWeeksPct)% semaines actives")
                         .font(.appCaption)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
         }
@@ -389,25 +389,25 @@ private struct WorkoutDNAInlineContent: View {
             if let err = s.error {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Erreur de calcul").font(.appLabel).foregroundColor(.appDanger)
-                    Text(err).font(.appMicro).foregroundColor(.gray).lineLimit(2)
+                    Text(err).font(.appMicro).foregroundColor(Color.appTextSecondary).lineLimit(2)
                 }
             } else if s.insufficientData == true || s.medianDays == nil {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Données insuffisantes (n = \(s.nSessions))")
                         .font(.appLabel).foregroundColor(.appTextSecondary)
                     Text("Au moins 8 séances dans la fenêtre pour voir l'espacement.")
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
             } else if let median = s.medianDays {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Médiane entre deux séances, décharges exclues")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     HStack(alignment: .bottom, spacing: 8) {
                         Text(String(format: "%.1f", median))
                             .themeTitle(size: 42).font(.appHero.weight(.black)).foregroundColor(.appTextPrimary)
                             .monospacedDigit()
                         Text("j")
-                            .font(.appBody.weight(.medium)).foregroundColor(.gray)
+                            .font(.appBody.weight(.medium)).foregroundColor(Color.appTextSecondary)
                             .padding(.bottom, 8)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
@@ -417,12 +417,12 @@ private struct WorkoutDNAInlineContent: View {
                                     .foregroundColor(.appTextSecondary)
                             }
                             Text("\(s.nGaps) gap\(s.nGaps > 1 ? "s" : "") · n = \(s.nSessions)")
-                                .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                                .font(.appMicro).foregroundColor(Color.appTextSecondary)
                         }
                     }
                     if let excluded = s.excludedDeloadSessions, excluded > 0 {
                         Text("\(excluded) séance\(excluded > 1 ? "s" : "") exclue\(excluded > 1 ? "s" : "") (décharge)")
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -462,7 +462,7 @@ private struct WorkoutDNAInlineContent: View {
                             }
                             Text(String(month.month.suffix(2)))
                                 .font(.appMicro)
-                                .foregroundColor(.gray.opacity(0.5))
+                                .foregroundColor(Color.appTextSecondary)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -507,7 +507,7 @@ private struct WorkoutDNAInlineContent: View {
                         HStack(spacing: 8) {
                             Text(patternLabel(entry.pattern))
                                 .font(.appCaption.weight(.medium))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .frame(width: 110, alignment: .leading)
                                 .lineLimit(1)
                             GeometryReader { geo in
@@ -541,7 +541,7 @@ private struct WorkoutDNAInlineContent: View {
                     HStack(spacing: 4) {
                         Image(systemName: "shuffle")
                             .font(.appCaption)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                         Text("Diversité \(patterns.diversityScore)%")
                             .font(.appCaption)
                             .foregroundColor(patterns.diversityScore >= 40 ? accent : Color.forge)
@@ -593,7 +593,7 @@ private struct WorkoutDNAInlineContent: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(accent)
-            .foregroundColor(.white)
+            .foregroundColor(.onAccent)   // accent = forge (archetypeAccent)
             .cornerRadius(14)
         }
         .buttonStyle(SpringButtonStyle())
@@ -640,7 +640,7 @@ private struct IntensityTimelineLegendDot: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 6, height: 6)
-            Text(label).font(.appMicro).foregroundColor(.gray)
+            Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
     }
 }
@@ -666,7 +666,7 @@ private struct PatternRatioPill: View {
                 .foregroundColor(pillColor)
             Text(label)
                 .font(.appMicro)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(pillColor.opacity(0.10))
@@ -688,7 +688,7 @@ private struct ScorePill: View {
                 .foregroundColor(score == nil ? .appTextSecondary : accent)
             Text(label)
                 .font(.appMicro.weight(.semibold))
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
                 .tracking(0.3)
         }
         .frame(maxWidth: .infinity)
@@ -811,7 +811,7 @@ private struct PPLBalanceChart: View {
                 HStack(spacing: 12) {
                     Text(items[i].0)
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                         .frame(width: 28, alignment: .leading)
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -860,11 +860,11 @@ private struct IntensitySlider: View {
             }
             .frame(height: 8)
             HStack {
-                Text("Pump").font(.appCaption).foregroundColor(.gray)
+                Text("Pump").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Spacer()
-                Text("Hypertrophie").font(.appCaption).foregroundColor(.gray)
+                Text("Hypertrophie").font(.appCaption).foregroundColor(Color.appTextSecondary)
                 Spacer()
-                Text("Force").font(.appCaption).foregroundColor(.gray)
+                Text("Force").font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
         }
     }
@@ -882,7 +882,7 @@ private struct IntensityZonePill: View {
                 .foregroundColor(color)
             Text(label)
                 .font(.appMicro)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -911,7 +911,7 @@ private struct ConsistencyGrid: View {
                     .overlay(
                         Text(c > 0 ? "\(c)" : "")
                             .font(.appMicro.weight(.bold))
-                            .foregroundColor(Color.appOnSurface.opacity(0.7))
+                            .foregroundColor(Color.appOnSurface)
                     )
             }
         }
@@ -929,7 +929,7 @@ private struct ConsistencyStat: View {
                 .foregroundColor(.appTextPrimary)
             Text(label)
                 .font(.appMicro)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -955,7 +955,7 @@ private struct SignatureLiftRow: View {
         HStack(spacing: 12) {
             Text("#\(rank)")
                 .font(.appCaption.weight(.black))
-                .foregroundColor(accent.opacity(0.6))
+                .foregroundColor(accent)
                 .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -964,7 +964,7 @@ private struct SignatureLiftRow: View {
                     .foregroundColor(.appTextPrimary)
                 Text("\(lift.sessionCount) séances\(sinceLabel.map { " · \($0)" } ?? "")")
                     .font(.appCaption)
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(1)
             }
 
@@ -1022,7 +1022,7 @@ private struct WorkoutDNAShareSheet: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
                     .background(archetypeAccent(dna.archetype.key))
-                    .foregroundColor(.white).cornerRadius(8)
+                    .foregroundColor(.onAccent).cornerRadius(8)
                 }
                 .buttonStyle(SpringButtonStyle()).padding(.horizontal, 24)
                 Spacer()
@@ -1032,7 +1032,7 @@ private struct WorkoutDNAShareSheet: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
+                        Image(systemName: "xmark.circle.fill").foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -1063,11 +1063,11 @@ struct WorkoutDNAShareCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("TRAININGOS").font(.system(size: 7, weight: .black)).foregroundColor(accent).tracking(2.5)
-                        Text("WORKOUT DNA").font(.system(size: 6, weight: .bold)).foregroundColor(.gray).tracking(1.5)
+                        Text("WORKOUT DNA").font(.system(size: 6, weight: .bold)).foregroundColor(Color.appTextSecondary).tracking(1.5)
                     }
                     Spacer()
                     Text(dna.period.to.prefix(7).description)
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 .padding(.bottom, 12)
 
@@ -1100,7 +1100,7 @@ struct WorkoutDNAShareCard: View {
                                 .foregroundColor(item.1 == nil ? .appTextSecondary : accent)
                             Text(item.0)
                                 .font(.system(size: 6, weight: .bold))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .tracking(0.5)
                         }
                         .frame(maxWidth: .infinity)
@@ -1116,7 +1116,7 @@ struct WorkoutDNAShareCard: View {
                     Rectangle().fill(accent.opacity(0.25)).frame(height: 1).padding(.bottom, 10)
                     ForEach(dna.signatureLifts.prefix(3)) { lift in
                         HStack {
-                            Text(lift.name).font(.appMicro.weight(.medium)).foregroundColor(Color.appTextPrimary.opacity(0.8))
+                            Text(lift.name).font(.appMicro.weight(.medium)).foregroundColor(Color.appTextPrimary)
                             Spacer()
                             if let e1rm = lift.prEIrmLbs {
                                 Text("e1RM \(UnitSettings.shared.format(e1rm))")
@@ -1178,9 +1178,9 @@ private struct DNAEmptyState: View {
     let onLoad: () -> Void
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "waveform.path.ecg").font(.system(size: 26)).foregroundColor(.gray.opacity(0.35))
+            Image(systemName: "waveform.path.ecg").font(.system(size: 26)).foregroundColor(Color.appTextSecondary)
             Text("Pas encore assez de données")
-                .font(.appLabel).foregroundColor(.gray)
+                .font(.appLabel).foregroundColor(Color.appTextSecondary)
             Button(action: onLoad) {
                 Text("Générer mon DNA")
                     .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
@@ -1197,9 +1197,9 @@ private struct DNAErrorState: View {
     let onRetry: () -> Void
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle").font(.system(size: 26)).foregroundColor(Color.forge.opacity(0.7))
+            Image(systemName: "exclamationmark.triangle").font(.system(size: 26)).foregroundColor(Color.forge)
             Text("Erreur de chargement")
-                .font(.appLabel).foregroundColor(.gray)
+                .font(.appLabel).foregroundColor(Color.appTextSecondary)
             Button(action: onRetry) {
                 Text("Réessayer")
                     .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)

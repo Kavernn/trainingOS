@@ -872,7 +872,7 @@ struct StatsMuscleWorkloadRow: View {
             .frame(height: 10)
             Text(value.map(formatted) ?? "—")
                 .font(.appMicro.weight(.semibold))
-                .foregroundColor(.appTextPrimary.opacity(opacity))
+                .foregroundColor(.appTextPrimary)
                 .monospacedDigit()
                 .frame(width: 44, alignment: .trailing)
         }
@@ -1632,7 +1632,7 @@ struct PeriodPicker: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
                         .background(selected == p ? Color.forge : Color.appSurfaceInset)
-                        .foregroundColor(selected == p ? Color.onAccent : .gray)
+                        .foregroundColor(selected == p ? Color.onAccent : Color.appTextSecondary)
                         .clipShape(Capsule())
                 }
             }
@@ -1932,7 +1932,7 @@ struct StatsMySevenDaysCard: View {
         ])
         .chartLegend(.hidden)
         .chartYAxis { AxisMarks(position: .leading) { _ in
-            AxisGridLine().foregroundStyle(Color.appTextSecondary.opacity(0.1))
+            AxisGridLine().foregroundStyle(Color.appTextSecondary)
             AxisValueLabel().font(.appMicro).foregroundStyle(Color.appTextSecondary)
         }}
         .chartXAxis { AxisMarks(values: TrainingDoctrine.dayNames) { _ in

@@ -679,14 +679,14 @@ struct SeasonComparisonCard: View {
                 Image(systemName: "calendar.badge.clock")
                     .foregroundColor(Color.forge).font(.appCaption)
                 Text("COMPARAISON SAISONS")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
             }
 
             if let current = data.current {
                 seasonTable(current: current, previous: data.previous)
             } else {
                 Text("Aucune saison active")
-                    .font(.appLabel).foregroundColor(.gray)
+                    .font(.appLabel).foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(16).glassCard()
@@ -701,12 +701,12 @@ struct SeasonComparisonCard: View {
             // Labels
             VStack(alignment: .leading, spacing: 12) {
                 Text("").frame(height: 16)
-                Text("Vol. moy/sem").font(.appCaption).foregroundColor(.gray).frame(height: 18, alignment: .leading)
-                Text("Séances").font(.appCaption).foregroundColor(.gray).frame(height: 18, alignment: .leading)
-                Text("PSS moy.").font(.appCaption).foregroundColor(.gray).frame(height: 18, alignment: .leading)
-                Text("Poids").font(.appCaption).foregroundColor(.gray).frame(height: 40, alignment: .leading)
+                Text("Vol. moy/sem").font(.appCaption).foregroundColor(Color.appTextSecondary).frame(height: 18, alignment: .leading)
+                Text("Séances").font(.appCaption).foregroundColor(Color.appTextSecondary).frame(height: 18, alignment: .leading)
+                Text("PSS moy.").font(.appCaption).foregroundColor(Color.appTextSecondary).frame(height: 18, alignment: .leading)
+                Text("Poids").font(.appCaption).foregroundColor(Color.appTextSecondary).frame(height: 40, alignment: .leading)
                 if hasBodyFat {
-                    Text("Masse grasse").font(.appCaption).foregroundColor(.gray).frame(height: 40, alignment: .leading)
+                    Text("Masse grasse").font(.appCaption).foregroundColor(Color.appTextSecondary).frame(height: 40, alignment: .leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -743,7 +743,7 @@ struct SeasonComparisonCard: View {
                 // Previous saison — passée, toujours neutre (pas de snapshot goal)
                 VStack(alignment: .center, spacing: 12) {
                     Text(prev.title ?? "Précédente")
-                        .font(.appCaption.weight(.bold)).foregroundColor(.gray)
+                        .font(.appCaption.weight(.bold)).foregroundColor(Color.appTextSecondary)
                         .lineLimit(1).frame(height: 16)
                     valCell(prev.volumeAvgWeek.map { units.format($0, decimals: 0) }, dim: true)
                     valCell(prev.sessionsCount.map { "\($0)" }, dim: true)
@@ -763,7 +763,7 @@ struct SeasonComparisonCard: View {
     @ViewBuilder private func valCell(_ v: String?, dim: Bool = false) -> some View {
         Text(v ?? "—")
             .font(.appLabel.weight(.bold))
-            .foregroundColor(dim ? .gray : .white)
+            .foregroundColor(dim ? Color.appTextSecondary : Color.appTextPrimary)
             .frame(height: 18)
     }
 
@@ -852,7 +852,7 @@ struct TransformationMarkersCard: View {
         let showWarRoom = warRoomStats?.warStartDate != nil
         VStack(alignment: .leading, spacing: 12) {
             Text("MARQUEURS DE TRANSFORMATION")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             if showWarRoom, let wr = warRoomStats {
                 VStack(alignment: .leading, spacing: 4) {
@@ -861,9 +861,9 @@ struct TransformationMarkersCard: View {
                         .foregroundColor(Color.appSuccess)
                         .contentTransition(.numericText())
                     Text("jours de victoire")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Text("Ne descend jamais")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.5))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -874,19 +874,19 @@ struct TransformationMarkersCard: View {
                     HStack(spacing: 12) {
                         Image(systemName: "shield.fill")
                             .font(.appBody)
-                            .foregroundColor(Color.forge.opacity(0.7))
+                            .foregroundColor(Color.forge)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Ton premier jour de victoire t'attend")
                                 .font(.appLabel.weight(.semibold))
                                 .foregroundColor(.appTextPrimary)
                             Text("Démarre War Room")
                                 .font(.appCaption)
-                                .foregroundColor(Color.forge.opacity(0.8))
+                                .foregroundColor(Color.forge)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.appCaption.weight(.semibold))
-                            .foregroundColor(Color.forge.opacity(0.4))
+                            .foregroundColor(Color.forge)
                     }
                     .padding(12)
                     .background(Color.forge.opacity(0.06))
@@ -1025,14 +1025,14 @@ struct StrengthCurveChart: View {
                             x: .value("Date", p.date),
                             y: .value(metric.rawValue, p.value)
                         )
-                        .foregroundStyle(p.isWindowMaximum || p.isCurrent ? Color.forge : Color.forge.opacity(0.4))
+                        .foregroundStyle(p.isWindowMaximum || p.isCurrent ? Color.forge : Color.forge)
                         .symbolSize(p.isCurrent ? 80 : (p.isWindowMaximum ? 55 : 30))
                     }
 
                     if let maximum = windowMaximum {
                         RuleMark(y: .value("Max. 180 j", maximum.value))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            .foregroundStyle(Color.forge.opacity(0.3))
+                            .foregroundStyle(Color.forge)
                             .annotation(position: .top, alignment: .trailing) {
                                 Text("Max. 180 j · \(formattedDisplayValue(maximum.value))")
                                     .font(.appMicro.weight(.semibold))
@@ -1044,14 +1044,14 @@ struct StrengthCurveChart: View {
                     AxisMarks(values: .stride(by: .month)) { _ in
                         AxisGridLine().foregroundStyle(Color.appSurfaceInset)
                         AxisValueLabel(format: .dateTime.month(.abbreviated), centered: true)
-                            .foregroundStyle(Color.gray)
+                            .foregroundStyle(Color.appTextSecondary)
                     }
                 }
                 .chartYAxis {
                     AxisMarks { val in
                         AxisGridLine().foregroundStyle(Color.appSurfaceInset)
                         AxisValueLabel()
-                            .foregroundStyle(Color.gray)
+                            .foregroundStyle(Color.appTextSecondary)
                     }
                 }
                 .chartPlotStyle { plot in
@@ -1092,7 +1092,7 @@ struct IntensityCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("INTENSITÉ RELATIVE — %1RM")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             HStack(alignment: .bottom, spacing: 12) {
                 if let pct = data.avgPct1rm {
@@ -1105,7 +1105,7 @@ struct IntensityCard: View {
                         .font(.appCaption.weight(.semibold))
                         .foregroundColor(zoneColor)
                     Text("\(data.setsCount) sets cette semaine")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
             }
@@ -1133,7 +1133,7 @@ struct IntensityCard: View {
                 .cornerRadius(4)
 
                 HStack {
-                    Text("<65%").font(.appMicro).foregroundColor(.gray)
+                    Text("<65%").font(.appMicro).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text("65–80%").font(.appMicro).foregroundColor(.appSuccess)
                     Spacer()

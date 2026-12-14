@@ -490,7 +490,7 @@ struct SimpleBarChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .bottom, spacing: 4) {
@@ -511,7 +511,7 @@ struct SimpleBarChart: View {
                 // Show label for first and last
                 HStack {
                     Text(data.first?.0 ?? "")
-                        .font(.appMicro).foregroundColor(.gray)
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     Spacer()
                     if let last = data.last, last.1 > 0 {
                         Text(formatVal(last.1))
@@ -540,7 +540,7 @@ struct RPEChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ÉVOLUTION RPE")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
 
             GeometryReader { geo in
                 ZStack {
@@ -549,7 +549,7 @@ struct RPEChartView: View {
                         Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: geo.size.width, y: y)) }
                             .stroke(Color.appSurfaceInset, lineWidth: 1)
                         Text("\(Int(level))")
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.5))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                             .position(x: 12, y: y)
                     }
                     if data.count > 1 {
@@ -576,7 +576,7 @@ struct RPEChartView: View {
 
             if let last = data.last {
                 HStack {
-                    Text("Dernière:").font(.appCaption).foregroundColor(.gray)
+                    Text("Dernière:").font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Text("RPE \(last.1, specifier: "%.1f")")
                         .font(.appCaption.weight(.bold)).foregroundColor(rpeColor(last.1))
                 }
@@ -601,15 +601,15 @@ struct KPICard: View {
         VStack(spacing: 8) {
             Text(value)
                 .font(.system(size: 22, weight: .black))
-                .foregroundColor(isNull ? .gray.opacity(0.35) : color)
+                .foregroundColor(isNull ? Color.appTextSecondary : color)
                 .contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
             Text(label)
                 .font(.appMicro.weight(.semibold)).tracking(1.3)
-                .foregroundColor(.gray.opacity(0.65))
+                .foregroundColor(Color.appTextSecondary)
                 .textCase(.uppercase).lineLimit(1)
             if let sub = subtitle {
                 Text(sub)
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.45))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
         }
@@ -751,7 +751,7 @@ struct ExerciseStatRow: View {
                         .font(.appMicro).foregroundColor(.appTextMuted)
                 }
             }
-            Image(systemName: "chevron.right").font(.appCaption).foregroundColor(.gray)
+            Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .padding(14).glassCard()
     }
@@ -813,7 +813,7 @@ struct ExerciseDetailView: View {
                                     .font(.system(size: 42, weight: .black)).foregroundColor(Color.forge)
                             }
                             if let reps = data?.lastReps {
-                                Text("Dernières reps: \(reps)").font(.appBody).foregroundColor(.gray)
+                                Text("Dernières reps: \(reps)").font(.appBody).foregroundColor(Color.appTextSecondary)
                             }
                         }
                         .padding()
@@ -1044,7 +1044,7 @@ struct EnergyTrendView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ÉNERGIE PRÉ-SÉANCE")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
 
             GeometryReader { geo in
                 let step = data.count > 1 ? geo.size.width / CGFloat(data.count - 1) : geo.size.width
@@ -1054,7 +1054,7 @@ struct EnergyTrendView: View {
                         let y = geo.size.height * (1 - CGFloat(level - 1) / 4.0)
                         Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: geo.size.width, y: y)) }
                             .stroke(Color.appSurfaceInset, lineWidth: 1)
-                        Text("\(level)").font(.appMicro).foregroundColor(.gray.opacity(0.4))
+                        Text("\(level)").font(.appMicro).foregroundColor(Color.appTextSecondary)
                             .position(x: 10, y: y)
                     }
                     if data.count > 1 {
@@ -1116,7 +1116,7 @@ struct OneRMTrendView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("TENDANCE 1RM — BLOC ACTIF")
-                    .font(.appMicro).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if let last = points.last, let first = points.first, last.oneRM > first.oneRM {
                     Text("+\(String(format: "%.1f", last.oneRM - first.oneRM)) \(units.label)")
@@ -1134,7 +1134,7 @@ struct OneRMTrendView: View {
                                     .font(.appMicro.weight(.semibold))
                                     .padding(.horizontal, 8).padding(.vertical, 4)
                                     .background(currentExercise == ex ? Color.forge : Color.appSurfaceInset)
-                                    .foregroundColor(currentExercise == ex ? Color.onAccent : .gray)
+                                    .foregroundColor(currentExercise == ex ? Color.onAccent : Color.appTextSecondary)
                                     .clipShape(Capsule())
                             }
                         }
@@ -1192,9 +1192,9 @@ struct RPEProgressionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("QUELLE INTENSITÉ TE FAIT PROGRESSER ?")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
             Text("Gain de charge moyen sur la séance suivante par zone d'intensité")
-                .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
             GeometryReader { outer in
                 VStack(spacing: 12) {
                     ForEach(buckets, id: \.0) { name, val, color in
@@ -1216,7 +1216,7 @@ struct RPEProgressionView: View {
                                     .foregroundColor((v) >= 0 ? .appSuccess : .appDanger)
                                     .frame(width: 50, alignment: .trailing)
                             } else {
-                                Text("—").font(.appMicro).foregroundColor(.gray).frame(width: 50, alignment: .trailing)
+                                Text("—").font(.appMicro).foregroundColor(Color.appTextSecondary).frame(width: 50, alignment: .trailing)
                             }
                         }
                     }
@@ -1238,9 +1238,9 @@ struct RIRByExerciseView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("RIR MOYEN PAR EXERCICE")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
             Text("Reps In Reserve — distance à l'échec musculaire")
-                .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
             GeometryReader { outer in
                 VStack(spacing: 12) {
                     ForEach(entries.prefix(8)) { e in

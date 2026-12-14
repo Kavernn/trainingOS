@@ -572,9 +572,9 @@ extension StatsView {
         } else {
             VStack(spacing: 12) {
                 Image(systemName: "fork.knife.circle")
-                    .themeTitle(size: 42).font(.appHero).foregroundColor(.gray)
+                    .themeTitle(size: 42).font(.appHero).foregroundColor(Color.appTextSecondary)
                 Text("Données nutritionnelles insuffisantes.")
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.appTextSecondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 60)
@@ -637,7 +637,7 @@ extension StatsView {
             }
             .padding(.horizontal, 16)
             HStack {
-                Image(systemName: "magnifyingglass").foregroundColor(.gray)
+                Image(systemName: "magnifyingglass").foregroundColor(Color.appTextSecondary)
                 TextField("Rechercher un exercice...", text: $searchText)
                     .foregroundColor(.appTextPrimary).tint(Color.forge)
             }

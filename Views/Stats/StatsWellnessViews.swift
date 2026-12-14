@@ -77,7 +77,7 @@ struct ScatterPlotView: View {
     var body: some View {
         let verdict = CorrelationGuard.evaluate(xs: xs, ys: ys)
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.appMicro).tracking(2).foregroundColor(.gray)
+            Text(title).font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
             GeometryReader { geo in
                 let xRange = maxX - minX, yRange = maxY - minY
                 let xPad = xRange * 0.05, yPad = yRange * 0.05
@@ -115,13 +115,13 @@ struct ScatterPlotView: View {
             }
             .frame(height: 130)
             HStack {
-                Text(xLabel).font(.appMicro).foregroundColor(.gray)
+                Text(xLabel).font(.appMicro).foregroundColor(Color.appTextSecondary)
                 Spacer()
-                Text(yLabel).font(.appMicro).foregroundColor(.gray)
+                Text(yLabel).font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
             Text(verdict.message)
                 .font(.appMicro)
-                .foregroundColor(.gray.opacity(verdict.showsRegressionLine ? 0.8 : 0.6))
+                .foregroundColor(Color.appTextSecondary)
         }
         .padding(14)
         .background(Color.appCard)
@@ -154,16 +154,16 @@ struct MoodStressTrendView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("HUMEUR & BIEN-ÊTRE — 30 JOURS")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
 
             // Graphique humeur (1-10, ↑ = bien)
             if n >= 2 {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Humeur").font(.appMicro.weight(.semibold)).foregroundColor(Color.gray)
+                        Text("Humeur").font(.appMicro.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                         Spacer()
                         Text(String(format: "Moy. %.1f / 10", avgMood))
-                            .font(.appMicro).foregroundColor(Color.gray.opacity(0.7))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                     GeometryReader { geo in
                         let moodPts: [CGPoint] = recentData.enumerated().compactMap { i, pt in
@@ -200,10 +200,10 @@ struct MoodStressTrendView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Équilibre de vie").font(.appMicro.weight(.semibold)).foregroundColor(Color.forge)
-                        Text("(100 = optimal)").font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                        Text("(100 = optimal)").font(.appMicro).foregroundColor(Color.appTextSecondary)
                         Spacer()
                         Text(Self.averageBalance(recentData).map { String(format: "Moy. %.0f / 100", $0) } ?? "Moy. —")
-                            .font(.appMicro).foregroundColor(Color.forge.opacity(0.7))
+                            .font(.appMicro).foregroundColor(Color.forge)
                     }
                     GeometryReader { geo in
                         let stressPts: [CGPoint] = recentData.enumerated().compactMap { i, pt in
@@ -227,9 +227,9 @@ struct MoodStressTrendView: View {
             }
 
             HStack(spacing: 12) {
-                Label("Humeur (1–10)", systemImage: "circle.fill").font(.appMicro).foregroundColor(Color.gray)
+                Label("Humeur (1–10)", systemImage: "circle.fill").font(.appMicro).foregroundColor(Color.appTextSecondary)
                 Label("Bien-être (0–100)", systemImage: "circle.fill").font(.appMicro).foregroundColor(Color.forge)
-                Label("PSS", systemImage: "circle.fill").font(.appMicro).foregroundColor(Color.gray)
+                Label("PSS", systemImage: "circle.fill").font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(14)
@@ -247,7 +247,7 @@ struct SelfCareStreaksView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("SELF-CARE — STREAKS")
-                    .font(.appMicro).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if let c = compliance {
                     Text(String(format: "Compliance 30j: %.0f%%", c.rate30d * 100))
@@ -267,7 +267,7 @@ struct SelfCareStreaksView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.habitName).font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
                         Text("Meilleure série : \(s.longestStreak) jours")
-                            .font(.appMicro).foregroundColor(.gray)
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                     Spacer()
                     if s.currentStreak > 0 {
@@ -327,7 +327,7 @@ struct PSSHistoryView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("STRESS PERÇU — 12 MOIS")
-                    .font(.appMicro).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if let latest = pts.last {
                     Text("\(latest.score)/40")
@@ -340,7 +340,7 @@ struct PSSHistoryView: View {
                 Text(pts.isEmpty
                      ? "Aucun PSS-10 enregistré sur les 12 derniers mois."
                      : "Un seul PSS-10 (n = 1) — courbe disponible dès 2 enregistrements.")
-                    .font(.appCaption).foregroundColor(.gray.opacity(0.7))
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .frame(height: 110, alignment: .center)
                     .frame(maxWidth: .infinity)
             } else {
@@ -394,7 +394,7 @@ struct PSSHistoryView: View {
                 }
 
                 Text("\(pts.count) mesure\(pts.count > 1 ? "s" : "") PSS-10")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
         }
         .padding(14)
@@ -428,7 +428,7 @@ struct HRVBaselineCard: View {
                 Image(systemName: "waveform.path.ecg")
                     .foregroundColor(accentColor)
                 Text("BASELINE HRV PERSONNALISÉE")
-                    .font(.appMicro).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if data.streakAlert {
                     Text("⚠️ FATIGUE \(data.consecutiveLowDays)J")
@@ -447,16 +447,16 @@ struct HRVBaselineCard: View {
                 // Cold start — aucune moyenne trompeuse. Doctrine anti-fantôme.
                 HStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     Text("Baseline en construction — \(data.dataPoints7d)/3 jours minimum")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
                 if let today = data.todayRmssd {
                     HStack(spacing: 8) {
                         Text(String(format: "Aujourd'hui : %.0f ms", today))
-                            .font(.appLabel.weight(.semibold)).foregroundColor(Color.gray)
+                            .font(.appLabel.weight(.semibold)).foregroundColor(Color.appTextSecondary)
                         Text("· mesure isolée, pas encore de tendance")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
             } else {
@@ -464,7 +464,7 @@ struct HRVBaselineCard: View {
                 HStack(spacing: 16) {
                     if let today = data.todayRmssd {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("AUJOURD'HUI").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                            Text("AUJOURD'HUI").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                             HStack(spacing: 4) {
                                 Text(String(format: "%.0f ms", today))
                                     .font(.appHeadline.weight(.black)).foregroundColor(accentColor)
@@ -474,30 +474,30 @@ struct HRVBaselineCard: View {
                     }
                     if let avg7 = data.hrv7dAvg {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("MOY. 7J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                            Text("MOY. 7J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                             Text(String(format: "%.0f ms", avg7))
-                                .font(.appHeadline.weight(.black)).foregroundColor(Color.appOnSurface.opacity(0.8))
+                                .font(.appHeadline.weight(.black)).foregroundColor(Color.appOnSurface)
                         }
                     }
                     if let baseline = data.hrv30dAvg {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("BASELINE 30J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                            Text("BASELINE 30J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                             Text(String(format: "%.0f ms", baseline))
-                                .font(.appHeadline.weight(.black)).foregroundColor(Color.gray)
+                                .font(.appHeadline.weight(.black)).foregroundColor(Color.appTextSecondary)
                         }
                     }
                     if let cv = data.hrvCv {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("CV 30J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                            Text("CV 30J").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                             Text(String(format: "%.0f%%", cv))
                                 .font(.appHeadline.weight(.black))
                                 .foregroundColor(cv < 10 ? Color.appSuccess : cv < 20 ? Color.appWarning : Color.appDanger)
                         }
                     } else if let sd = data.sd30d {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("±SD").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+                            Text("±SD").font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
                             Text(String(format: "%.0f ms", sd))
-                                .font(.appHeadline.weight(.black)).foregroundColor(.gray)
+                                .font(.appHeadline.weight(.black)).foregroundColor(Color.appTextSecondary)
                         }
                     }
                     Spacer()
@@ -509,7 +509,7 @@ struct HRVBaselineCard: View {
                         Text(String(format: "%.0f%%", score))
                             .font(.system(size: 22, weight: .black)).foregroundColor(accentColor)
                         Text("vs baseline 7j")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
 
@@ -517,7 +517,7 @@ struct HRVBaselineCard: View {
                 if let msg = data.contextualMessage {
                     Text(msg)
                         .font(.appCaption)
-                        .foregroundColor(data.hrvZone == "red" ? Color.appDanger.opacity(0.9) : .gray)
+                        .foregroundColor(data.hrvZone == "red" ? Color.appDanger : Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let dev = data.deviationFrom30d {
                     Text(dev >= 0 ? String(format: "+%.0f ms vs baseline 30j", dev) : String(format: "%.0f ms vs baseline 30j", dev))
@@ -526,7 +526,7 @@ struct HRVBaselineCard: View {
             }
 
             Text("\(data.dataPoints30d) jours de données (30j)")
-                .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
         .padding(14)
         .background(Color.appCard)
@@ -568,7 +568,7 @@ struct SleepPerformanceInsightView: View {
             if let msg = insight {
                 Text(msg)
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.appOnSurface.opacity(0.85))
+                    .foregroundColor(Color.appOnSurface)
                     .padding(.horizontal, 16)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -592,7 +592,7 @@ struct WellnessTrendView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WELLNESS — TENDANCES 30J")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
 
             if recovery.isEmpty {
                 EmptyChartPlaceholder(message: "Logge ta récupération quotidiennement pour voir les tendances")
@@ -651,7 +651,7 @@ private struct WellnessSparkline: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(label)
-                .font(.appCaption).foregroundColor(.gray)
+                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 .frame(width: 56, alignment: .leading)
 
             GeometryReader { g in
@@ -742,9 +742,9 @@ struct BestDayOfWeekView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("JOUR LE PLUS EFFICACE")
-                        .font(.appMicro).tracking(2).foregroundColor(.gray)
+                        .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                     Text("(volume / RPE · 180 j · min \(Self.minSessions) séances)")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
                 if let best = bestDow {
@@ -752,7 +752,7 @@ struct BestDayOfWeekView: View {
                         .font(.appCaption.weight(.bold)).foregroundColor(Color.forge)
                 } else {
                     Text("Pas assez de données")
-                        .font(.appCaption).foregroundColor(.gray.opacity(0.7))
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
@@ -766,9 +766,9 @@ struct BestDayOfWeekView: View {
                             .fill(isBest ? Color.forge : (qualified ? Color.forge.opacity(0.3) : Color.appTextMuted.opacity(0.25)))
                             .frame(height: max(CGFloat(maxV > 0 && qualified ? s.avgEfficiency / maxV : 0) * 60, 3))
                         Text(TrainingDoctrine.dayNames[d])
-                            .font(.appMicro).foregroundColor(isBest ? Color.forge : .gray)
+                            .font(.appMicro).foregroundColor(isBest ? Color.forge : Color.appTextSecondary)
                         Text("n = \(s.count)")
-                            .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: 85)
                 }
@@ -817,10 +817,10 @@ struct SleepDebtCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("DETTE DE SOMMEIL — 7 JOURS")
-                    .font(.appMicro).tracking(2).foregroundColor(.gray)
+                    .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text("obj. \(String(format: "%.0f", sleepGoal))h/j")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
             if last7Hours.isEmpty {
                 EmptyChartPlaceholder(message: "Logge tes heures de sommeil quotidiennement")
@@ -829,21 +829,21 @@ struct SleepDebtCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(totalDebt <= 0 ? "0h" : "-\(String(format: "%.1f", totalDebt))h")
                             .themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(debtColor)
-                        Text("dette accumulée").font(.appCaption).foregroundColor(.gray)
+                        Text("dette accumulée").font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                     Spacer()
                     if let avg = avgSleep {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(String(format: "%.1fh", avg))
                                 .themeTitle(size: 22).font(.appTitle.weight(.black)).foregroundColor(.appTextPrimary)
-                            Text("moy. / nuit").font(.appCaption).foregroundColor(.gray)
+                            Text("moy. / nuit").font(.appCaption).foregroundColor(Color.appTextSecondary)
                         }
                     }
                 }
                 Rectangle().fill(Color.appSurfaceInset).frame(height: 0.5)
                 Text(insightText)
                     .font(.appCaption.weight(.semibold))
-                    .foregroundColor(Color.appOnSurface.opacity(0.8))
+                    .foregroundColor(Color.appOnSurface)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -889,19 +889,19 @@ struct RecoveryProfileCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("PROFIL DE RÉCUPÉRATION")
-                .font(.appMicro).tracking(2).foregroundColor(.gray)
+                .font(.appMicro).tracking(2).foregroundColor(Color.appTextSecondary)
 
             if let s = profile.stats {
                 HStack(alignment: .bottom, spacing: 8) {
                     Text(String(format: "%.1f", s.medianDays))
                         .themeTitle(size: 42).font(.appHero.weight(.black)).foregroundColor(profileColor)
                     Text("j · médiane")
-                        .font(.appBody.weight(.medium)).foregroundColor(.gray)
+                        .font(.appBody.weight(.medium)).foregroundColor(Color.appTextSecondary)
                         .padding(.bottom, 8)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("après RPE ≥ 7,5").font(.appCaption).foregroundColor(.gray)
-                        Text("pour soreness < 3").font(.appCaption).foregroundColor(.gray)
+                        Text("après RPE ≥ 7,5").font(.appCaption).foregroundColor(Color.appTextSecondary)
+                        Text("pour soreness < 3").font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 HStack(spacing: 10) {
@@ -910,17 +910,17 @@ struct RecoveryProfileCard: View {
                         .foregroundColor(Color.appTextSecondary)
                     Spacer()
                     Text("n = \(profile.resolvedCount)")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.6))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 if profile.unresolvedCount > 0 {
                     Text("\(profile.unresolvedCount) épisode\(profile.unresolvedCount > 1 ? "s" : "") sans retour sous 3 (fenêtre 21 j)")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 }
                 Rectangle().fill(Color.appSurfaceInset).frame(height: 0.5)
                 if let msg = insightText {
                     Text(msg)
                         .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface.opacity(0.8))
+                        .foregroundColor(Color.appOnSurface)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -930,7 +930,7 @@ struct RecoveryProfileCard: View {
                     .foregroundColor(Color.appTextSecondary)
                 if profile.unresolvedCount > 0 {
                     Text("\(profile.unresolvedCount) épisode\(profile.unresolvedCount > 1 ? "s" : "") RPE ≥ 7,5 sans retour soreness < 3 observé (fenêtre 21 j).")
-                        .font(.appMicro).foregroundColor(.gray.opacity(0.7))
+                        .font(.appMicro).foregroundColor(Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
