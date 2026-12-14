@@ -53,6 +53,7 @@ final class ManualGalleryTests: XCTestCase {
         var draft = LifeEventDraft(start: ManualGalleryNetwork.frozenNow)
         draft.note = "Rhume"
         draft.kind = .illness
+        let detected = try APIService.decoder.decode(LifeEventsPayload.self, from: Data(ManualFixtures.events.utf8)).events.last!
 
         var written = 0
         for theme in AppThemeOption.allCases {
@@ -64,6 +65,11 @@ final class ManualGalleryTests: XCTestCase {
                 ("12-noter-evenement", AnyView(NavigationStack {
                     LifeEventForm(draft: .constant(draft))
                         .themeNavigationTitle("Noter un événement")
+                        .navigationBarTitleDisplayMode(.inline)
+                })),
+                ("17-raison-evenement-detecte", AnyView(NavigationStack {
+                    LifeEventForm(draft: .constant(LifeEventDraft(event: detected)))
+                        .themeNavigationTitle("Ajouter une raison")
                         .navigationBarTitleDisplayMode(.inline)
                 })),
             ] + [("13-titre-parametres", "Paramètres"), ("14-titre-catalogue", "Catalogue"),
@@ -98,7 +104,7 @@ final class ManualGalleryTests: XCTestCase {
                 written += 1
             }
         }
-        XCTAssertEqual(written, AppThemeOption.allCases.count * 8)
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 9)
         XCTAssertEqual(ManualGalleryNetwork.nonGET, [], "aucune écriture attendue")
         XCTAssertTrue(ManualGalleryNetwork.served.isSuperset(of: ["/api/manual", "/api/manual/progress_upper", "/api/life_events"]),
                       "servis : \(ManualGalleryNetwork.served.sorted())")

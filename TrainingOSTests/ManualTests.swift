@@ -61,6 +61,34 @@ final class ManualTests: XCTestCase {
         XCTAssertFalse(d.canSave, "fin avant début")
     }
 
+    func testEditDraftPrefillsAndPatchesUserEvent() throws {
+        let rhume = try XCTUnwrap(try decode(ManualFixtures.events, as: LifeEventsPayload.self).events.first)
+        var d = LifeEventDraft(event: rhume)
+        XCTAssertEqual(d.editingId, "u1")
+        XCTAssertFalse(d.isDetected)
+        XCTAssertEqual(d.note, "Rhume")
+        XCTAssertEqual(d.kind, .illness)
+        XCTAssertTrue(d.exclude, "exclusion reprise de la ligne, pas du défaut du type")
+        XCTAssertEqual(d.patchPayload["start_date"] as? String, "2026-12-02")
+        XCTAssertEqual(d.patchPayload["end_date"] as? String, "2026-12-05")
+        d.exclude = false
+        d.note = "Grippe"
+        XCTAssertEqual(d.patchPayload["note"] as? String, "Grippe")
+        XCTAssertEqual(d.patchPayload["exclude_from_manual"] as? Bool, false)
+        XCTAssertEqual(d.patchPayload["type"] as? String, "illness")
+    }
+
+    func testEditDraftOfDetectedEventSendsOnlyReasonAndExclusion() throws {
+        let decharge = try XCTUnwrap(try decode(ManualFixtures.events, as: LifeEventsPayload.self).events.last)
+        var d = LifeEventDraft(event: decharge)
+        XCTAssertTrue(d.isDetected)
+        XCTAssertEqual(d.note, "Décharge")
+        d.note = "Décharge — voyage au Mexique"
+        XCTAssertEqual(Set(d.patchPayload.keys), ["note", "exclude_from_manual"],
+                       "type, dates, source et auto_key restent ceux du serveur")
+        XCTAssertEqual(d.patchPayload["note"] as? String, "Décharge — voyage au Mexique")
+    }
+
     func testTimelineFiltersAndMonthGroups() throws {
         let events = try decode(ManualFixtures.events, as: LifeEventsPayload.self).events
         XCTAssertEqual(LifeTimelineFilter.all.grouped(events).map(\.month), ["DÉCEMBRE 2026", "NOVEMBRE 2026", "JUILLET 2026"])

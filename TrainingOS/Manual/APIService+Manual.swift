@@ -32,6 +32,11 @@ extension APIService {
         CacheInvalidation.lifeEventMutated.invalidate()
     }
 
+    func updateLifeEvent(id: String, _ draft: LifeEventDraft) async throws {
+        _ = try await lifeEventRequest(method: "PATCH", path: "/api/life_events/\(id)", body: draft.patchPayload)
+        CacheInvalidation.lifeEventMutated.invalidate()
+    }
+
     func deleteLifeEvent(id: String) async throws {
         _ = try await lifeEventRequest(method: "DELETE", path: "/api/life_events/\(id)", body: nil)
         CacheInvalidation.lifeEventMutated.invalidate()

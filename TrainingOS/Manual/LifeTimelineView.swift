@@ -7,6 +7,7 @@ struct LifeTimelineView: View {
     @State private var filter: LifeTimelineFilter = .all
     @State private var showNewEvent = false
     @State private var pendingDelete: LifeEvent?
+    @State private var editing: LifeEvent?
     @State private var deleteError: String?
 
     var body: some View {
@@ -15,7 +16,7 @@ struct LifeTimelineView: View {
                 if let payload = state.value {
                     LifeTimelineContent(events: payload.events, filter: $filter,
                                         staleError: deleteError ?? state.error?.message,
-                                        onDelete: { pendingDelete = $0 })
+                                        onDelete: { pendingDelete = $0 }, onEdit: { editing = $0 })
                 } else if let error = state.error {
                     ErrorBannerView(error: error.message, onRetry: { Task { await load() } })
                 } else {
@@ -36,6 +37,9 @@ struct LifeTimelineView: View {
         .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $showNewEvent) {
             LifeEventSheet(onSaved: { Task { await load() } })
+        }
+        .sheet(item: $editing) { event in
+            LifeEventSheet(event: event, onSaved: { Task { await load() } })
         }
         .confirmationDialog("Supprimer cet événement ?", isPresented: Binding(
             get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -93,6 +97,7 @@ struct LifeTimelineContent: View {
     @Binding var filter: LifeTimelineFilter
     var staleError: String? = nil
     var onDelete: (LifeEvent) -> Void = { _ in }
+    var onEdit: (LifeEvent) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: .appCardSpacing) {
@@ -118,13 +123,19 @@ struct LifeTimelineContent: View {
                     AppSectionHeader(group.month)
                     ForEach(Array(group.events.enumerated()), id: \.element.id) { index, event in
                         LifeEventRow(event: event, isLast: index == group.events.count - 1)
+                            .contentShape(Rectangle())
+                            .onTapGesture { onEdit(event) }
                             .contextMenu {
+                                Button { onEdit(event) } label: {
+                                    Label(event.isUser ? "Modifier" : "Ajouter une raison", systemImage: "pencil")
+                                }
                                 if event.isUser {
                                     Button(role: .destructive) { onDelete(event) } label: {
                                         Label("Supprimer", systemImage: "trash")
                                     }
                                 }
                             }
+                            .accessibilityAction(named: event.isUser ? "Modifier" : "Ajouter une raison") { onEdit(event) }
                             .accessibilityAction(named: "Supprimer") { if event.isUser { onDelete(event) } }
                     }
                 }
@@ -176,18 +187,27 @@ private struct LifeEventRow: View {
     }
 }
 
-/// Feuille « Noter un événement » (POST direct qui lève : pas de file hors ligne).
+/// Feuille « Noter un événement » ou « Modifier » (POST / PATCH direct qui lève : pas de file hors ligne).
 struct LifeEventSheet: View {
     var onSaved: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
-    @State private var draft = LifeEventDraft(start: DisplayClock.now)
+    @State private var draft: LifeEventDraft
     @State private var saving = false
     @State private var error: String?
+
+    init(event: LifeEvent? = nil, onSaved: @escaping () -> Void = {}) {
+        self.onSaved = onSaved
+        _draft = State(initialValue: event.map(LifeEventDraft.init(event:)) ?? LifeEventDraft(start: DisplayClock.now))
+    }
+
+    private var title: String {
+        draft.editingId == nil ? "Noter un événement" : draft.isDetected ? "Ajouter une raison" : "Modifier l'événement"
+    }
 
     var body: some View {
         NavigationStack {
             LifeEventForm(draft: $draft, error: error, saving: saving, save: { Task { await save() } })
-                .themeNavigationTitle("Noter un événement")
+                .themeNavigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
@@ -200,7 +220,11 @@ struct LifeEventSheet: View {
         saving = true
         defer { saving = false }
         do {
-            try await APIService.shared.createLifeEvent(draft)
+            if let id = draft.editingId {
+                try await APIService.shared.updateLifeEvent(id: id, draft)
+            } else {
+                try await APIService.shared.createLifeEvent(draft)
+            }
             onSaved()
             dismiss()
         } catch {
@@ -220,8 +244,9 @@ struct LifeEventForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("En une ligne").font(.appCaption).foregroundColor(.appTextSecondary)
-                    TextField("Ex. : mal au dos, rhume, gros rush au travail…", text: $draft.note)
+                    Text(draft.isDetected ? "Pourquoi ?" : "En une ligne").font(.appCaption).foregroundColor(.appTextSecondary)
+                    TextField(draft.isDetected ? "Ex. : voyage, blessure, rush au travail…" : "Ex. : mal au dos, rhume, gros rush au travail…",
+                              text: $draft.note)
                         .font(.appBody)
                         .foregroundColor(.appTextPrimary)
                         .padding(.horizontal, 12)
@@ -230,6 +255,8 @@ struct LifeEventForm: View {
                         .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).strokeBorder(Color.appSeparatorStrong))
                 }
 
+                // Détecté : type et dates viennent du serveur (recalculés à chaque passage), non modifiables.
+                if !draft.isDetected {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Type").font(.appCaption).foregroundColor(.appTextSecondary)
                     FlowChips(selection: $draft.kind)
@@ -250,6 +277,7 @@ struct LifeEventForm: View {
                 .tint(Color.appToggle)
                 .environment(\.locale, Locale(identifier: "fr_CA"))
                 .environment(\.calendar, Calendar.mtl)   // jour choisi = jour envoyé (isoDate : Montréal)
+                }
 
                 Toggle(isOn: $draft.exclude) {
                     Text("Exclure ces jours des énoncés du Manuel (coché d'office pour blessure et maladie)")
@@ -263,7 +291,8 @@ struct LifeEventForm: View {
                     Text(error).font(.appLabel).foregroundColor(.appDanger)
                 }
 
-                PrimaryButton(title: "Ajouter", isLoading: saving, isDisabled: !draft.canSave, action: save)
+                PrimaryButton(title: draft.editingId == nil ? "Ajouter" : "Enregistrer", isLoading: saving,
+                              isDisabled: !draft.canSave, action: save)
 
                 Text("Programmes, décharges et pauses sont détectés tout seuls.")
                     .font(.appCaption)

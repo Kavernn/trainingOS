@@ -95,8 +95,19 @@ struct LifeEvent: Codable, Equatable, Identifiable {
     let id: String
     let source: String       // user | auto
     let display: Display
+    // Ligne brute (life_events) : pré-remplit la modification.
+    let type: String
+    let note: String?
+    let startDate: String
+    let endDate: String?
+    let excludeFromManual: Bool
 
     var isUser: Bool { source == "user" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, source, display, type, note
+        case startDate = "start_date", endDate = "end_date", excludeFromManual = "exclude_from_manual"
+    }
 }
 
 struct LifeEventsPayload: Codable, Equatable {
@@ -127,10 +138,32 @@ struct LifeEventDraft: Equatable {
     var end: Date? = nil     // nil = en cours
     var exclude = Kind.injury.excludedByDefault
 
+    /// Événement modifié (nil = nouvel événement). Détecté : seules la note et l'exclusion sont envoyées.
+    private(set) var editingId: String? = nil
+    private(set) var isDetected = false
+
     init(start: Date) { self.start = start }
+
+    /// Modification d'un événement existant (didSet de kind non appelé dans l'init : exclusion conservée).
+    init(event: LifeEvent) {
+        let day = { (s: String) in DateFormatter.isoDate.date(from: String(s.prefix(10))) }
+        start = day(event.startDate) ?? DisplayClock.now
+        end = event.endDate.flatMap(day)
+        note = event.note ?? ""
+        kind = Kind(rawValue: event.type) ?? .other
+        exclude = event.excludeFromManual
+        editingId = event.id
+        isDetected = !event.isUser
+    }
 
     var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
     var canSave: Bool { !trimmedNote.isEmpty && (end.map { $0 >= start.startOfDayMTL } ?? true) }
+
+    /// Corps de PATCH /api/life_events/<id>. Détecté : note + exclusion seulement — type, dates, source et
+    /// auto_key restent ceux du serveur (les dates d'un événement détecté sont recalculées à chaque passage).
+    var patchPayload: [String: Any] {
+        isDetected ? ["note": trimmedNote, "exclude_from_manual": exclude] : payload
+    }
 
     /// Corps de POST /api/life_events (dates du calendrier de Montréal).
     var payload: [String: Any] {
