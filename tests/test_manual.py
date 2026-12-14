@@ -393,3 +393,52 @@ def test_route_manual_503_when_database_unreadable(client):
     with patch.multiple(db_core, _client=None, MODE="ONLINE"):
         r = app.test_client().get("/api/manual")
     assert r.status_code == 503 and r.get_json()["error"] == "manual_unavailable"
+
+
+# ── Textes d'affichage M3 (l'app affiche, ne formule rien) ────────────────────
+
+def test_display_texts_for_list_and_detail(app_client):
+    http, _ = app_client
+    data = http.get("/api/manual").get_json()
+    assert data["subtitle"].startswith("Ce que tes données disent de toi. Revérifié chaque semaine — mis à jour le ")
+    items = {i["key"]: i for sec in data["sections"] for i in sec["items"]}
+    for i in items.values():
+        assert i["meta"]
+        if i["class"] == "waiting":
+            assert i["meta"] == f"{i['n']} / {i['n_required']}" and 0 <= i["progress"] <= 1
+        if i["class"] == "no_effect":
+            assert i["meta"].startswith("Aucun effet détectable · ")
+    d = http.get("/api/manual/hrv_j2_after_heavy").get_json()
+    if d["class"] != "waiting":
+        rows = d["comparison"]["rows"]
+        assert len(rows) == 2 and max(r["fraction"] for r in rows) == 1.0
+        assert rows[0]["label"].startswith("Après une séance à gros volume") and rows[0]["value"].endswith(" ms")
+        assert d["stats_line"].count(" · ") == 3 and "ρ " in d["stats_line"]
+    assert d["history_lines"][-1]["text"] == "Apparu dans le Manuel"
+    assert d["retire_note"].endswith("pendant 8 semaines.") and d["events_empty"]
+
+
+def test_event_display_texts():
+    with patch.object(m, "_today_mtl", lambda: "2026-12-13"):
+        ill = m.event_display({"start_date": "2026-12-02", "end_date": "2026-12-05", "type": "illness",
+                               "note": "Rhume", "source": "user", "exclude_from_manual": True})
+        prog = m.event_display({"start_date": "2026-11-30", "end_date": None, "type": "program",
+                                "note": "Programme actif : Hiver 2027", "source": "auto",
+                                "exclude_from_manual": False})
+        one = m.event_display({"start_date": "2025-07-28", "end_date": "2025-07-28", "type": "deload",
+                               "note": None, "source": "auto", "exclude_from_manual": False})
+    assert ill == {"title": "Rhume", "dates": "2 déc. → 5 déc. · Maladie", "source": "Noté par toi",
+                   "excluded": "Ces 4 jours sont exclus des énoncés du Manuel.", "month": "DÉCEMBRE 2026"}
+    assert prog["dates"] == "depuis le 30 nov. · Programme" and prog["excluded"] is None
+    assert prog["source"] == "Détecté"
+    assert one["title"] == "Décharge" and one["dates"] == "28 juil. 2025 · Décharge"
+    assert one["excluded"] == "Ce jour est exclu des énoncés du Manuel."
+
+
+def test_life_event_routes_return_display(app_client):
+    http, _ = app_client
+    ev = http.post("/api/life_events", json={"start_date": "2026-12-01", "type": "travel",
+                                              "note": "Balkans"}).get_json()["event"]
+    assert ev["display"]["source"] == "Noté par toi" and ev["display"]["excluded"] is None
+    listed = http.get("/api/life_events").get_json()["events"]
+    assert all("display" in e for e in listed)

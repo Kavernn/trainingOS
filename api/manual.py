@@ -536,14 +536,125 @@ def method_text(spec: Spec) -> str:
             f"période ; {WINDOW_DAYS} derniers jours, jours d'événement exclus retirés.")
 
 
+def _mtl_day(ts) -> str:
+    """Horodatage → jour à Montréal (AAAA-MM-JJ)."""
+    return datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone(MTL).date().isoformat()
+
+
 def ensure_current(today: str | None = None) -> None:
     """Calcule si aucun énoncé actif n'a été calculé depuis lundi 00:00 (Montréal)."""
     today = today or _today_mtl()
     monday = _monday(today)
-    stamps = [datetime.fromisoformat(str(s["computed_at"]).replace("Z", "+00:00")).astimezone(MTL).date().isoformat()
-              for s in db.list_statements() if s.get("computed_at")]
+    stamps = [_mtl_day(s["computed_at"]) for s in db.list_statements() if s.get("computed_at")]
     if not stamps or max(stamps) < monday:
         compute(today)
+
+
+# ── Textes d'affichage (l'app affiche tel quel, ne formule rien) ───────────────
+
+_MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.",
+           "nov.", "déc.")
+_MONTHS_FULL = ("JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN", "JUILLET", "AOÛT",
+                "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE")
+EVENT_TYPE_LABELS = {"injury": "Blessure", "illness": "Maladie", "travel": "Voyage",
+                     "stress": "Stress", "program": "Programme", "deload": "Décharge",
+                     "pause": "Pause", "other": "Autre"}
+
+
+def fr_date(d) -> str:
+    """« 13 déc. » ; l'année seulement si elle diffère de l'année courante."""
+    d = date.fromisoformat(str(d)[:10])
+    y = "" if d.year == date.fromisoformat(_today_mtl()).year else f" {d.year}"
+    return f"{d.day} {_MONTHS[d.month - 1]}{y}"
+
+
+def _spec_label(key: str) -> str:
+    spec = _BY_KEY.get(key)
+    return spec.n_label if spec else "jours"
+
+
+def statement_meta(s: dict) -> str:
+    """Ligne sous un énoncé : « 94 séances · confirmé le 13 déc. »."""
+    n = count(int(s.get("n") or 0), _spec_label(s["key"]))
+    if s["class"] == "established":
+        return f"{n} · confirmé le {fr_date(s['last_confirmed'])}" if s.get("last_confirmed") else n
+    if s["class"] == "to_confirm":
+        return f"{n} · à confirmer"
+    if s["class"] == "no_effect":
+        return f"Aucun effet détectable · {n}"
+    return f"{s.get('n') or 0} / {s.get('n_required') or N_REQUIRED}"
+
+
+def event_display(e: dict) -> dict:
+    """Textes d'une carte de la ligne du temps."""
+    start = str(e["start_date"])[:10]
+    end = str(e["end_date"])[:10] if e.get("end_date") else None
+    if end is None:
+        dates = f"depuis le {fr_date(start)}"
+    elif end == start:
+        dates = fr_date(start)
+    else:
+        dates = f"{fr_date(start)} → {fr_date(end)}"
+    excluded = None
+    if _excluded(e):
+        if end:
+            n = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+            excluded = f"{'Ce jour est exclu' if n == 1 else f'Ces {n} jours sont exclus'} des énoncés du Manuel."
+        else:
+            excluded = "Ces jours sont exclus des énoncés du Manuel."
+    d = date.fromisoformat(start)
+    label = EVENT_TYPE_LABELS.get(e.get("type"), "Autre")
+    return {"title": e.get("note") or label,
+            "dates": f"{dates} · {label}",
+            "source": "Détecté" if e.get("source") == "auto" else "Noté par toi",
+            "excluded": excluded,
+            "month": f"{_MONTHS_FULL[d.month - 1]} {d.year}"}
+
+
+def life_events_payload(start: str | None = None, end: str | None = None) -> dict:
+    return {"events": [{**e, "display": event_display(e)} for e in db.list_life_events(start, end)]}
+
+
+def _comparison(spec: Spec | None, evidence: dict) -> dict | None:
+    """Les deux barres du détail, rédigées : libellé, valeur formatée, longueur relative."""
+    g = evidence.get("groups")
+    if not spec or not g:
+        return None
+    hi, lo = g["high_mean"], g["low_mean"]
+    top = max(abs(hi), abs(lo)) or 1
+    cap = lambda t: t[:1].upper() + t[1:]
+    return {"title": cap(spec.y_label),
+            "rows": [{"label": cap(spec.cond_high.format(t=_threshold_text(spec, g["threshold"]))),
+                      "value": fmt(hi, spec.y_unit), "fraction": round(abs(hi) / top, 3)},
+                     {"label": cap(spec.cond_low), "value": fmt(lo, spec.y_unit),
+                      "fraction": round(abs(lo) / top, 3)}]}
+
+
+def _stats_line(s: dict) -> str | None:
+    if s["class"] == "waiting" or s.get("rho") is None:
+        return None
+    parts = [count(int(s["n"]), _spec_label(s["key"])), f"ρ {'+' if s['rho'] >= 0 else '−'}{_fr(abs(s['rho']), 2)}"]
+    if s.get("p") is not None:
+        parts.append(f"p {_fr(s['p'], 3)}")
+    if s.get("q") is not None:
+        parts.append(f"q {_fr(s['q'], 3)}")
+    return " · ".join(parts)
+
+
+def _history_lines(episodes: list[dict]) -> list[dict]:
+    """Du plus récent au plus ancien : retraits, apparitions, changements de classe hebdomadaires."""
+    lines = []
+    for ep in reversed(episodes):                     # du plus ancien au plus récent
+        lines.append({"date": fr_date(ep["first_seen"]), "text": "Apparu dans le Manuel"})
+        prev = None
+        for h in ep.get("history_json") or []:
+            if prev is not None and h.get("class") != prev:
+                lines.append({"date": fr_date(h["week"]),
+                              "text": f"Passé en « {CLASS_TITLES[h['class']]} »"})
+            prev = h.get("class")
+        if ep.get("retired_at"):
+            lines.append({"date": fr_date(ep["retired_at"]), "text": ep.get("retired_reason") or "Retiré"})
+    return list(reversed(lines))
 
 
 # ── Lecture (routes) ──────────────────────────────────────────────────────────
@@ -555,8 +666,10 @@ def _public(s: dict) -> dict:
     out = {k: s.get(k) for k in ("key", "title", "body", "domain", "class", "n", "n_required",
                                  "effect", "first_seen", "last_confirmed", "retired_at",
                                  "retired_reason")}
+    out["meta"] = statement_meta(s)
     if s.get("class") == "waiting":                   # en attente : n / n_required seulement
         out.pop("effect")
+        out["progress"] = round(min(1.0, (s.get("n") or 0) / (s.get("n_required") or N_REQUIRED)), 3)
     return out
 
 
@@ -574,7 +687,10 @@ def manual_payload(today: str | None = None, refresh: bool = False) -> dict:
         sections.append({"class": cls, "title": CLASS_TITLES[cls], "count": len(items),
                          "items": [_public(s) for s in items]})
     stamps = [str(s["computed_at"]) for s in active if s.get("computed_at")]
-    return {"updated_at": max(stamps) if stamps else None,
+    updated = max(stamps) if stamps else None
+    return {"updated_at": updated,
+            "subtitle": "Ce que tes données disent de toi. Revérifié chaque semaine"
+                        + (f" — mis à jour le {fr_date(_mtl_day(updated))}." if updated else "."),
             "counts": {cls: sum(1 for s in active if s["class"] == cls) for cls in CLASS_ORDER},
             "retired_count": len(retired), "sections": sections}
 
@@ -596,4 +712,9 @@ def statement_detail(key: str, today: str | None = None) -> dict | None:
             "evidence": {} if waiting else (current.get("evidence_json") or {}),
             "history": history,
             "episodes": [_public(e) for e in episodes],
-            "events": db.list_life_events(start, today)}
+            "comparison": None if waiting else _comparison(_BY_KEY.get(key), current.get("evidence_json") or {}),
+            "stats_line": _stats_line(current),
+            "history_lines": _history_lines(episodes),
+            "retire_note": f"Retiré automatiquement s'il n'est pas reconfirmé pendant {RETIRE_AFTER_DAYS // 7} semaines.",
+            "events": [{**e, "display": event_display(e)} for e in db.list_life_events(start, today)],
+            "events_empty": "Aucun événement noté sur la période. Une maladie ou un voyage pourrait fausser ce résultat."}

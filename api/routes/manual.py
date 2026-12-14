@@ -38,9 +38,9 @@ def api_manual_detail(key):
 
 @manual_bp.route("/api/life_events", methods=["GET"])
 def api_life_events():
-    import db
+    import manual
     try:
-        return jsonify({"events": db.list_life_events(request.args.get("start"), request.args.get("end"))})
+        return jsonify(manual.life_events_payload(request.args.get("start"), request.args.get("end")))
     except Exception as e:
         return _unavailable(e, "life_events")
 
@@ -56,6 +56,9 @@ def _write(fn, *args, created=False):
         logger.error("life_events : écriture impossible : %s", e)
         return jsonify({"error": "life_events_unavailable",
                         "message": "Événement non enregistré, réessaie."}), 503
+    import manual
+    if isinstance(row, dict):
+        row = {**row, "display": manual.event_display(row)}
     return (jsonify({"event": row}), 201) if created else jsonify({"event": row})
 
 
