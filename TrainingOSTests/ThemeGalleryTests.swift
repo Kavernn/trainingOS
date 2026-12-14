@@ -149,6 +149,15 @@ final class ThemeGalleryTests: XCTestCase {
             let screens: [(String, AnyView)] = [
                 ("7-seance", AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })),
                 ("8-ajout-cardio", AnyView(AddCardioSheet(onDone: {}))),
+                // Libellés de réponse PSS (11 pt, Dynamic Type) et déclencheurs, sur le fond de mood fixe.
+                ("9-pss-reponses", AnyView(ScrollView {
+                    VStack(spacing: 16) {
+                        PSSQuestionCard(index: 3, question: PSSQuestion(id: 3, text: "À quelle fréquence t'es-tu senti(e) nerveux(se) et stressé(e) ?", positive: false),
+                                        selected: 3, labels: ["Jamais", "Presque\njamais", "Parfois", "Assez\nsouvent", "Très\nsouvent"], onSelect: { _ in })
+                        TriggerRatingSection(triggers: ["Travail"], ratings: .constant(["Travail": 4]))
+                    }
+                    .padding(16)
+                }.background(Color.pssBg.ignoresSafeArea()))),
             ]
             for (name, view) in screens {
                 let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
@@ -173,7 +182,7 @@ final class ThemeGalleryTests: XCTestCase {
                 written += 1
             }
         }
-        XCTAssertEqual(written, AppThemeOption.allCases.count * 2)
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 3)
         XCTAssertEqual(ThemeGalleryNetwork.nonGET, [], "aucune écriture attendue")
     }
 

@@ -918,6 +918,8 @@ struct PSSResponseButton: View {
     let label: String
     let isSelected: Bool
     let onTap: () -> Void
+    /// Libellé 11 pt minimum, mis à l'échelle par Dynamic Type (police du thème conservée).
+    @ScaledMetric(relativeTo: .caption2) private var labelScale: CGFloat = 1
 
     var body: some View {
         Button(action: onTap) {
@@ -926,10 +928,10 @@ struct PSSResponseButton: View {
                     .font(.appLabel.weight(.bold))
                     .foregroundColor(isSelected ? Color.onAccent : Color.appTextSecondary)
                 Text(label)
-                    .font(.system(size: 7, weight: .medium))
+                    .font(.appCaption(scale: labelScale).weight(.medium))
                     .foregroundColor(isSelected ? Color.onAccent : Color.appTextSecondary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)   // retour à la ligne, jamais tronqué
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -951,6 +953,8 @@ struct TriggerRatingSection: View {
     @Binding var ratings: [String: Int]
 
     private let labels = ["Jamais", "Rarement", "Parfois", "Souvent", "Très souvent"]
+    /// Libellé 11 pt minimum, mis à l'échelle par Dynamic Type (police du thème conservée).
+    @ScaledMetric(relativeTo: .caption2) private var labelScale: CGFloat = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -970,9 +974,10 @@ struct TriggerRatingSection: View {
                                         .font(.appCaption.weight(.bold))
                                         .foregroundColor(ratings[trigger] == val ? Color.onAccent : Color.appTextSecondary)
                                     Text(labels[val])
-                                        .font(.system(size: 7))
+                                        .font(.appCaption(scale: labelScale))
                                         .foregroundColor(ratings[trigger] == val ? Color.onAccent : Color.appTextSecondary)
-                                        .lineLimit(1)
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)   // retour à la ligne, jamais tronqué
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 7)
