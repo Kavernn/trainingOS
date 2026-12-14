@@ -275,7 +275,7 @@ private struct NutritionCatchupSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Ce sont mes vrais chiffres", isOn: $isReal)
                         .font(.appBody)
-                        .tint(Color.forge)
+                        .tint(Color.appToggle)
                         .disabled(isCommitting)
                     Text(isReal
                          ? "Comptés comme réels : ils entrent dans tes normales et tes corrélations."

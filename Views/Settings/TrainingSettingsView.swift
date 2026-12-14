@@ -43,19 +43,19 @@ struct TrainingSettingsView: View {
                                       title: "Repos automatique entre les séries",
                                       subtitle: "Lance le repos à la fin de chaque série, sauf la dernière de l'exercice")
                     }
-                    .tint(Color.forge)
+                    .tint(Color.appToggle)
                     Toggle(isOn: $focusMode) {
                         settingsLabel(icon: "scope", color: Color.forge,
                                       title: "Mode Focus (expérimental)",
                                       subtitle: "Un exercice à la fois en grands chiffres pendant la séance")
                     }
-                    .tint(Color.forge)
+                    .tint(Color.appToggle)
                     Toggle(isOn: $showRIRColumn) {
                         settingsLabel(icon: "gauge.medium", color: Color.forge,
                                       title: "Afficher la colonne RIR",
                                       subtitle: "Reps In Reserve dans la carte d'exercice")
                     }
-                    .tint(Color.forge)
+                    .tint(Color.appToggle)
                 }
                 .listRowBackground(Color.appCard)
                 .listRowSeparatorTint(Color.appSeparator)

@@ -247,7 +247,7 @@ struct LifeEventForm: View {
                 }
                 .font(.appBody)
                 .foregroundColor(.appTextPrimary)
-                .tint(.forge)
+                .tint(Color.appToggle)
                 .environment(\.locale, Locale(identifier: "fr_CA"))
                 .environment(\.calendar, Calendar.mtl)   // jour choisi = jour envoyé (isoDate : Montréal)
 
@@ -257,7 +257,7 @@ struct LifeEventForm: View {
                         .foregroundColor(.appTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .tint(.forge)
+                .tint(Color.appToggle)
 
                 if let error {
                     Text(error).font(.appLabel).foregroundColor(.appDanger)

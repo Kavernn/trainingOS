@@ -173,7 +173,7 @@ struct NotificationCenterView: View {
                     subtitle: allDisabled ? "Appuie pour réactiver" : "Un tap pour tout couper"
                 )
             }
-            .tint(.statusPurple)
+            .tint(Color.appToggle)
         }
         .listRowBackground(Color.appCard)
         .listRowSeparatorTint(Color.appSeparator)
@@ -450,7 +450,7 @@ notifToggle(icon: "staroflife.fill", color: .indigo,
         )) {
             notifLabel(icon: icon, color: color, title: title, subtitle: subtitle)
         }
-        .tint(color)
+        .tint(Color.appToggle)
     }
 
     @ViewBuilder

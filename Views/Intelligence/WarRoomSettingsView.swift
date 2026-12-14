@@ -34,13 +34,13 @@ struct WarRoomSettingsView: View {
             } else if config != nil {
                 Section(themed: "Intégrations") {
                     Toggle("Phoenix Score", isOn: binding(\.integrationPhoenix))
-                        .tint(Color.forge)
+                        .tint(Color.appToggle)
                         .disabled(pendingKeys.contains("integration_phoenix"))
                     Toggle("Readiness", isOn: binding(\.integrationReadiness))
-                        .tint(Color.forge)
+                        .tint(Color.appToggle)
                         .disabled(pendingKeys.contains("integration_readiness"))
                     Toggle("Coach IA", isOn: binding(\.integrationAiCoach))
-                        .tint(Color.forge)
+                        .tint(Color.appToggle)
                         .disabled(pendingKeys.contains("integration_ai_coach"))
                 }
                 .listRowBackground(Color.appCard)

@@ -1154,7 +1154,7 @@ struct ExerciseFormSheet: View {
                             .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
                     }
                 }
-                Toggle("Unilatéral", isOn: $v.unilateral).tint(Color.forge)
+                Toggle("Unilatéral", isOn: $v.unilateral).tint(Color.appToggle)
             }
             .listRowBackground(Color.appCard)
 

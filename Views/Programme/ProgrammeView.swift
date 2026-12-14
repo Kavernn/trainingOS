@@ -1605,7 +1605,7 @@ private struct RowEditor: View {
                     .font(.appBody)
                     .foregroundColor(.appTextPrimary)
             }
-            .tint(.forge)
+            .tint(Color.appToggle)
 
             HStack(spacing: 12) {
                 Button(action: onReplace) {

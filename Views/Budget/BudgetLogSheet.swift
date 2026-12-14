@@ -404,7 +404,7 @@ struct BudgetLogSheet: View {
                 Text("Correction")
                     .font(.appLabel).foregroundStyle(Color.appTextPrimary)
             }
-            .tint(Color.appWarning)
+            .tint(Color.appToggle)
         }
     }
 

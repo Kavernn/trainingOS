@@ -187,7 +187,7 @@ struct LogRecoverySheet: View {
                                         Text("HEURE COUCHER").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                     }
                                     .toggleStyle(.switch)
-                                    .tint(.statusBlue)
+                                    .tint(Color.appToggle)
                                 }
                                 if hasBedtime {
                                     DatePicker("", selection: $bedtime, displayedComponents: .hourAndMinute)
@@ -200,7 +200,7 @@ struct LogRecoverySheet: View {
                                         Text("HEURE RÉVEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                     }
                                     .toggleStyle(.switch)
-                                    .tint(.statusBlue)
+                                    .tint(Color.appToggle)
                                 }
                                 if hasWakeTime {
                                     DatePicker("", selection: $wakeTime, displayedComponents: .hourAndMinute)

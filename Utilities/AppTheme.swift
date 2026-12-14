@@ -516,6 +516,9 @@ struct AppThemeColors {
     let onDanger:        Color
     let selectedControlBackground: Color
     let selectedControlForeground: Color
+    /// Piste d'une bascule activée : ≥ 3:1 contre le pouce blanc, le fond et les cartes (ThemeContrastTests).
+    /// Distinct de l'accent : un accent très clair (blanc, néon) rend la bascule illisible.
+    let toggleTint:      Color
     let background:      Color
     let surfaceCard:     Color
     let surfaceElevated: Color
@@ -683,12 +686,12 @@ final class AppTheme {
 extension AppThemeColors {
     static func spec(bg: Color, card: Color, border: Color, borderWidth: CGFloat = 1, radius: CGFloat,
                      text: Color, text2: Color, accent: Color, ink: Color, warn: Color, good: Color,
-                     track: Color, segment: Color, icon: Color, separator: Color,
+                     track: Color, segment: Color, icon: Color, separator: Color, toggle: Color,
                      shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
                      heroSize: CGFloat = 36, cardStyle: CardStyle? = nil, chart: [Color]? = nil) -> AppThemeColors {
         AppThemeColors(
             accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink, onDanger: bg,
-            selectedControlBackground: accent, selectedControlForeground: ink,
+            selectedControlBackground: accent, selectedControlForeground: ink, toggleTint: toggle,
             background: bg, surfaceCard: card, surfaceElevated: segment, surfaceInset: track,
             textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2, textDisabled: text2,
             separator: separator, separatorSubtle: separator, separatorStrong: separator,
@@ -720,7 +723,7 @@ extension ThemeStatusColors {
 extension AppThemeColors {
     static let noir: AppThemeColors = .spec(bg: Color(hex: "000000"), card: Color(hex: "0E0E0E"), border: Color(hex: "2A2A2A"), radius: 4,
         text: .white, text2: Color(hex: "A3A3A3"), accent: .white, ink: .black, warn: Color(hex: "D4D4D4"), good: .white,
-        track: Color(hex: "262626"), segment: Color(hex: "161616"), icon: Color(hex: "1E1E1E"), separator: Color(hex: "222222"))
+        track: Color(hex: "262626"), segment: Color(hex: "161616"), icon: Color(hex: "1E1E1E"), separator: Color(hex: "222222"), toggle: Color(hex: "787878"))
 }
 extension ThemeIdentity {
     static let noir = ThemeIdentity(
@@ -745,7 +748,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let ring: AppThemeColors = .spec(bg: Color(hex: "0B0B0B"), card: Color(hex: "151515"), border: Color(hex: "262626"), radius: 0,
         text: .white, text2: Color(hex: "BDBDBD"), accent: Color(hex: "E3141B"), ink: .white, warn: Color(hex: "FF5A5F"), good: .white,
-        track: Color(hex: "2A2A2A"), segment: Color(hex: "1A1A1A"), icon: Color(hex: "2A0B0C"), separator: Color(hex: "262626"))
+        track: Color(hex: "2A2A2A"), segment: Color(hex: "1A1A1A"), icon: Color(hex: "2A0B0C"), separator: Color(hex: "262626"), toggle: Color(hex: "E3141B"))
 }
 extension ThemeIdentity {
     static let ring = ThemeIdentity(
@@ -775,7 +778,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let forge: AppThemeColors = .spec(bg: Color(hex: "16100C"), card: Color(hex: "241B15"), border: Color(hex: "3A2C22"), radius: 6,
         text: Color(hex: "F6EDE4"), text2: Color(hex: "C9B39F"), accent: Color(hex: "FF7A1A"), ink: Color(hex: "1A0E05"), warn: Color(hex: "FF974A"),
-        good: Color(hex: "E8C27A"), track: Color(hex: "3A2C22"), segment: Color(hex: "211812"), icon: Color(hex: "2E1E12"), separator: Color(hex: "33261C"))
+        good: Color(hex: "E8C27A"), track: Color(hex: "3A2C22"), segment: Color(hex: "211812"), icon: Color(hex: "2E1E12"), separator: Color(hex: "33261C"), toggle: Color(hex: "D15800"))
 }
 extension ThemeIdentity {
     static let forge = ThemeIdentity(
@@ -809,7 +812,7 @@ extension AppThemeColors {
         // → piste blanc 18 % → 12 % (texte 5,08:1) et text2 blanc 80 % → 92 % (4,58:1).
         text: .white, text2: Color.white.opacity(0.92), accent: .white, ink: Color(hex: "1B1440"), warn: Color(hex: "FFC5E2"),
         good: Color(hex: "A8F0FF"), track: Color.white.opacity(0.12), segment: Color.white.opacity(0.12),
-        icon: Color.white.opacity(0.14), separator: Color.white.opacity(0.14),
+        icon: Color.white.opacity(0.14), separator: Color.white.opacity(0.14), toggle: Color(hex: "937AFF"),
         shadow: (Color.black.opacity(0.25), 20, CGSize(width: 0, height: 8)))
 }
 extension ThemeIdentity {
@@ -844,7 +847,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let terminal: AppThemeColors = .spec(bg: Color(hex: "030A05"), card: Color(hex: "030A05").opacity(0.9), border: Color(hex: "1E5C36"), radius: 0,
         text: Color(hex: "39FF88"), text2: Color(hex: "8FD9AA"), accent: Color(hex: "39FF88"), ink: Color(hex: "021006"), warn: Color(hex: "FFD23F"),
-        good: Color(hex: "39FF88"), track: Color(hex: "0F2A19"), segment: Color(hex: "06150B"), icon: Color(hex: "0A2414"), separator: Color(hex: "123B22"))
+        good: Color(hex: "39FF88"), track: Color(hex: "0F2A19"), segment: Color(hex: "06150B"), icon: Color(hex: "0A2414"), separator: Color(hex: "123B22"), toggle: Color(hex: "008A37"))
 }
 extension ThemeIdentity {
     static let terminal = ThemeIdentity(
@@ -874,7 +877,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let arcade: AppThemeColors = .spec(bg: Color(hex: "170A33"), card: Color(hex: "24104D"), border: Color(hex: "0A0420"), borderWidth: 2, radius: 14,
         text: .white, text2: Color(hex: "D2C4F5"), accent: Color(hex: "C6FF00"), ink: Color(hex: "170A33"), warn: Color(hex: "FF5FA2"),
-        good: Color(hex: "3DF5FF"), track: Color(hex: "3A2275"), segment: Color(hex: "2B1559"), icon: Color(hex: "331A6B"), separator: Color(hex: "3A2275"),
+        good: Color(hex: "3DF5FF"), track: Color(hex: "3A2275"), segment: Color(hex: "2B1559"), icon: Color(hex: "331A6B"), separator: Color(hex: "3A2275"), toggle: Color(hex: "DB2875"),
         heroSize: 28)
 }
 extension ThemeIdentity {
@@ -906,7 +909,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let expedition: AppThemeColors = .spec(bg: Color(hex: "F1E9D8"), card: Color(hex: "FBF7EE"), border: Color(hex: "D9CCB2"), radius: 10,
         text: Color(hex: "2A2418"), text2: Color(hex: "5E513B"), accent: Color(hex: "2F5D3A"), ink: Color(hex: "FBF7EE"), warn: Color(hex: "9F451E"),
-        good: Color(hex: "2F5D3A"), track: Color(hex: "E3D8C1"), segment: Color(hex: "E6DCC6"), icon: Color(hex: "E4EBDD"), separator: Color(hex: "E6DCC6"),
+        good: Color(hex: "2F5D3A"), track: Color(hex: "E3D8C1"), segment: Color(hex: "E6DCC6"), icon: Color(hex: "E4EBDD"), separator: Color(hex: "E6DCC6"), toggle: Color(hex: "2F5D3A"),
         shadow: (Color(hex: "CDBF9F"), 0, CGSize(width: 0, height: 1)))
 }
 extension ThemeIdentity {
@@ -935,7 +938,7 @@ extension ThemeIdentity {
 extension AppThemeColors {
     static let patinoire: AppThemeColors = .spec(bg: Color(hex: "F3F7FB"), card: .white, border: Color(hex: "D6E2EE"), radius: 18,
         text: Color(hex: "0E1B2C"), text2: Color(hex: "43566C"), accent: Color(hex: "1F4FA8"), ink: .white, warn: Color(hex: "BB1A27"),
-        good: Color(hex: "1F4FA8"), track: Color(hex: "DCE6F1"), segment: Color(hex: "E7EEF6"), icon: Color(hex: "E3ECF8"), separator: Color(hex: "E7EEF6"),
+        good: Color(hex: "1F4FA8"), track: Color(hex: "DCE6F1"), segment: Color(hex: "E7EEF6"), icon: Color(hex: "E3ECF8"), separator: Color(hex: "E7EEF6"), toggle: Color(hex: "1F4FA8"),
         shadow: (Color(red: 20 / 255, green: 50 / 255, blue: 90 / 255).opacity(0.08), 16, CGSize(width: 0, height: 6)))
 }
 extension ThemeIdentity {
@@ -974,7 +977,7 @@ extension AppThemeColors {
     // puces, = #8BAC0F ; la piste d'anneau #306230 passe par ThemeIdentity.ringTrack, les graphiques gardent #306230.
     static let gameboy: AppThemeColors = .spec(bg: GB.light, card: GB.card, border: GB.ink, borderWidth: 3, radius: 4,
         text: GB.ink, text2: GB.ink, accent: GB.ink, ink: GB.light, warn: GB.ink, good: GB.ink,
-        track: GB.card, segment: GB.card, icon: GB.light, separator: GB.mid, cardStyle: .outlined,
+        track: GB.card, segment: GB.card, icon: GB.light, separator: GB.mid, toggle: GB.ink, cardStyle: .outlined,
         chart: [GB.ink, GB.ink, GB.ink, GB.ink, GB.mid])
 }
 extension ThemeIdentity {
@@ -1018,7 +1021,7 @@ extension AppThemeColors {
     // = premier anneau du cadre, pour les composants qui lisent cardBorder*.
     static let lecteur: AppThemeColors = .spec(bg: Color(hex: "3A3D4B"), card: LC.lcd, border: LC.edge, borderWidth: 1, radius: 3,
         text: LC.text, text2: LC.text2, accent: LC.accent, ink: LC.ink, warn: LC.warn, good: LC.text,
-        track: Color(hex: "1F2A22"), segment: Color(hex: "121813"), icon: Color(hex: "1A2220"), separator: Color(hex: "2C3A30"),
+        track: Color(hex: "1F2A22"), segment: Color(hex: "121813"), icon: Color(hex: "1A2220"), separator: Color(hex: "2C3A30"), toggle: Color(hex: "B88700"),
         cardStyle: .outlined)
 }
 extension ThemeIdentity {

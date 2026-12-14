@@ -147,7 +147,7 @@ struct TriggerLogView: View {
 
                 Section {
                     Toggle("J'ai cédé", isOn: $yielded)
-                        .tint(Color.forge)
+                        .tint(Color.appToggle)
                 }
                 .listRowBackground(Color.appCard)
             }

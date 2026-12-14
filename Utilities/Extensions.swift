@@ -127,6 +127,8 @@ extension Color {
     static var appRingTrack:       Color { AppTheme.shared.identity.ringTrack ?? AppTheme.shared.surfaceInset }
     static var forge:     Color { AppTheme.shared.accent }
     static var forgeDeep: Color { AppTheme.shared.accentLight }
+    /// Piste d'une bascule activée (AppThemeColors.toggleTint) : toutes les Toggle de l'app.
+    static var appToggle: Color { AppTheme.shared.colors.toggleTint }
     static var appAccentUltraLight:Color { AppTheme.shared.accentMuted }
     static var appDanger:          Color { AppTheme.shared.danger }
     static var appSuccess:         Color { AppTheme.shared.success }

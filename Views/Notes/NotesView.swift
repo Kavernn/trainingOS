@@ -67,7 +67,7 @@ struct NotesView: View {
                                 Toggle("Avec notes seulement", isOn: $showOnlyWithNotes)
                                     .font(.appLabel)
                                     .foregroundColor(Color.appTextSecondary)
-                                    .tint(Color.forge)
+                                    .tint(Color.appToggle)
                             }
                             .padding(.horizontal, 16)
 

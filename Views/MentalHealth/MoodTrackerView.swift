@@ -513,6 +513,7 @@ struct MoodLogSheet: View {
 
             // Backdate
             Toggle("Loguer pour un autre jour", isOn: $backdateEnabled)
+                .tint(Color.appToggle)
             if backdateEnabled {
                 DatePicker(
                     "Date",

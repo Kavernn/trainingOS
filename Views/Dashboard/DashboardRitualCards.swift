@@ -73,7 +73,7 @@ struct QuickWarRoomTriggerSheet: View {
                         }
                         Spacer()
                         Toggle("", isOn: $yielded)
-                            .tint(Color.appDanger)
+                            .tint(Color.appToggle)
                             .labelsHidden()
                     }
                     .padding(14)

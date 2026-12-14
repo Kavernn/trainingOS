@@ -60,7 +60,7 @@ struct GymFiltersView: View {
                         .font(.appLabel.weight(.regular))
                         .foregroundColor(.appTextPrimary)
                 }
-                .tint(Color.forge)
+                .tint(Color.appToggle)
                 .padding(.vertical, 8)
 
                 Divider().background(Color.appSeparator)
@@ -70,7 +70,7 @@ struct GymFiltersView: View {
                         .font(.appLabel.weight(.regular))
                         .foregroundColor(.appTextPrimary)
                 }
-                .tint(Color.forge)
+                .tint(Color.appToggle)
                 .padding(.vertical, 8)
             }
         }

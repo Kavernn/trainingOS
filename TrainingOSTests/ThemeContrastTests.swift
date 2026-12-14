@@ -100,6 +100,15 @@ final class ThemeContrastTests: XCTestCase {
             // Encres sur fonds de statut pleins (L6) : cyan = good → onSuccess ; rouge = warn → onDanger.
             check("onSuccess / cyan", .onSuccess, [rgba(.statusCyan, t)])
             check("onDanger / rouge", c.onDanger, [rgba(.statusRed, t)])
+            // Bascule activée (élément graphique, WCAG 1.4.11) : piste ≥ 3:1 contre le pouce blanc, le fond uni
+            // et les cartes composées sur chaque élément du fond. Les halos d'aurore nus (Verre) sont exclus :
+            // aucune teinte n'y tient à la fois 3:1 contre le pouce blanc et contre le fond marine.
+            let toggle = rgba(c.toggleTint, t), thumb: RGBA = (1, 1, 1, 1)
+            let toggleSurfaces: [(String, [RGBA])] = [("pouce", [thumb]), ("fond", [over(rgba(c.background, t), (0, 0, 0, 1))]), ("carte", cards)]
+            for (label, surfaces) in toggleSurfaces {
+                let m = surfaces.map { ratio(toggle, $0) }.min()!
+                XCTAssertGreaterThanOrEqual(m, 3, "\(t.rawValue) : bascule / \(label) \(String(format: "%.2f", m)):1")
+            }
             if let tags = id.tags {
                 check("tagF", tags.forceInk, [rgba(tags.forceBackground, t)])
                 check("tagH", tags.hypertrophyInk, [rgba(tags.hypertrophyBackground, t)])
