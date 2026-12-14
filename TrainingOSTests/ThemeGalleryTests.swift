@@ -115,6 +115,68 @@ final class ThemeGalleryTests: XCTestCase {
                       "servis : \(ThemeGalleryNetwork.served.sorted())")
     }
 
+    /// Séance active et feuille d'ajout cardio, 10 thèmes (7-seance, 8-ajout-cardio). Méthode à part : la séance
+    /// démarrée ne doit pas déteindre sur les 60 images de testRenderThemeGallery (lancé avant, ordre alphabétique).
+    func testRenderThemeGallerySeance() async throws {
+        let dirPath = ProcessInfo.processInfo.environment["THEME_GALLERY_DIR"]
+        try XCTSkipIf(dirPath == nil, "THEME_GALLERY_DIR absent : galerie non demandée")
+        let dir = URL(fileURLWithPath: dirPath!)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        ThemeGalleryNetwork.nonGET = []
+        UnitTestURLProtocol.handler = ThemeGalleryNetwork.reply
+        defer { UnitTestURLProtocol.handler = nil }
+        DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
+        defer { DisplayClock.fixed = nil }
+
+        // Même fixture que FocusRenderSnapshotTests : Pull B, une série déjà loggée.
+        let today = DateFormatter.isoDate.string(from: ThemeGalleryNetwork.frozenNow)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with:
+            Fixtures.seanceDataJSON(today: "Pull B", todayDate: today, exerciseName: "T-Bar Row")) as? [String: Any])
+        json["full_program"] = ["Pull B": ["T-Bar Row": "3x6-10", "Deadhang": "3x8-12"]]
+        let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+
+        let oldTheme = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(oldTheme) }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        var written = 0
+        for theme in AppThemeOption.allCases {
+            AppTheme.shared.applyTheme(theme)
+            let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
+            owner.seanceData = data
+            owner.startSession()
+            owner.logResults["T-Bar Row"] = ExerciseLogResult(name: "T-Bar Row", weight: 85, reps: "10,10,10")
+            owner.currentPlanningLoader = { _, _ in ("stale", data) }
+            let screens: [(String, AnyView)] = [
+                ("7-seance", AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })),
+                ("8-ajout-cardio", AnyView(AddCardioSheet(onDone: {}))),
+            ]
+            for (name, view) in screens {
+                let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
+                host.overrideUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(origin: .zero, size: size)
+                window.overrideUserInterfaceStyle = host.overrideUserInterfaceStyle
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                for _ in 0..<12 {
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    host.view.layoutIfNeeded()
+                }
+                let image = UIGraphicsImageRenderer(size: size).image { _ in
+                    host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+                }
+                window.isHidden = true
+                window.rootViewController = nil
+                let index = AppThemeOption.allCases.firstIndex(of: theme)!
+                let file = dir.appendingPathComponent(String(format: "%02d-%@-%@.png", index + 1, theme.rawValue, name))
+                try XCTUnwrap(image.pngData()).write(to: file)
+                written += 1
+            }
+        }
+        XCTAssertEqual(written, AppThemeOption.allCases.count * 2)
+        XCTAssertEqual(ThemeGalleryNetwork.nonGET, [], "aucune écriture attendue")
+    }
+
     /// Carte photo 370 × 240 (taille du hero), photo « mountainDiscipline » traitée par le thème.
     private static func heroPhoto(_ theme: AppThemeOption) -> some View {
         let size = CGSize(width: 370, height: 240)
