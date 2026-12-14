@@ -323,5 +323,25 @@ class WithinNormalFormattingTests(unittest.TestCase):
                 self.assertLessEqual(n(vt), n(hi_t) + 1e-9, (unit, v, lo, hi, vt, band))
 
 
+class EveningHRYesterdayTests(unittest.TestCase):
+    """FC soir (21 h–23 h) : avant la mesure du jour, la ligne montre celle d'hier, « (hier) »."""
+
+    def rows(self, today_value):
+        rec = recovery({i: {"hr_evening": 80 + i % 3} for i in range(1, 40)})
+        rec[0]["hr_evening"] = today_value
+        rec[1]["hr_evening"] = 91
+        return rec
+
+    def test_absent_today_shows_yesterday(self):
+        item = next(i for i in health_today.build_normals(TODAY, self.rows(None), [], None)
+                    if i["key"] == "hr_evening")
+        self.assertEqual((item["name"], item["value"]), ("FC soir (hier)", 91.0))
+
+    def test_measured_today_replaces_yesterday(self):
+        item = next(i for i in health_today.build_normals(TODAY, self.rows(77), [], None)
+                    if i["key"] == "hr_evening")
+        self.assertEqual((item["name"], item["value"]), ("FC soir", 77.0))
+
+
 if __name__ == "__main__":
     unittest.main()

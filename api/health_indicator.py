@@ -21,7 +21,7 @@ from datetime import date as date_cls, timedelta
 import db
 import personal_normals as pn
 from health_advice import _p, displayed_numbers, value_and_band
-from health_today import (_ON_TARGET, _ON_YESTERDAY, _SCALE_MAX, _section, _yesterday_target,
+from health_today import (_ON_TARGET, _SCALE_MAX, shows_yesterday, _section, _yesterday_target,
                           build_normals, component_phrase, normal_item)
 from utils import _today_mtl
 
@@ -113,7 +113,7 @@ def compute_indicator(key: str, days: int, today: str, recovery: list[dict], nut
         item = normal_item(pn.indicator(key, today, by_date, today, label, unit, cumulative), False)
     else:
         item = next(i for i in build_normals(today, recovery, nutrition, target) if i["key"] == key)
-    ref_day = _dates(today, 2)[0] if key in _ON_YESTERDAY else today
+    ref_day = _dates(today, 2)[0] if shows_yesterday(key, by_date.get(today)) else today
     ref = pn.indicator(key, ref_day, by_date, today, label, unit, cumulative, exclude)
     item = dict(item, delta_text=delta_text(item, ref["normal"]))
 

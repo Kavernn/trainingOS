@@ -22,6 +22,13 @@ logger = logging.getLogger("trainingos.health_today")
 _STATUS_TEXT = {"below": "Sous ta normale", "within": "Dans ta normale", "above": "Au-dessus de ta normale"}
 # Cumulatifs : jugés sur la veille (la journée en cours n'a pas de statut).
 _ON_YESTERDAY = {"steps", "active_energy", "calories", "proteines"}
+# Mesurés en soirée (21 h–23 h) : tant que la valeur du jour manque, celle d'hier, marquée « (hier) ».
+_YESTERDAY_UNTIL_MEASURED = {"hr_evening"}
+
+
+def shows_yesterday(key: str, today_value) -> bool:
+    """La ligne de `key` porte-t-elle sur la veille ? Partagé par /health/today et /health/indicator."""
+    return key in _ON_YESTERDAY or (key in _YESTERDAY_UNTIL_MEASURED and today_value is None)
 
 # Ton d'un écart à la normale : (sous, au-dessus). Dans la normale ou sans statut → neutral.
 # Calories et protéines : jugées sur la cible (conseils), pas sur la normale → neutres.
@@ -152,7 +159,8 @@ def build_normals(today: str, recovery: list[dict], nutrition: list[dict],
     yday_estimated = any(str(r.get("date"))[:10] == yesterday and r.get("estimated") for r in nutrition)
     items = []
     for k, *_ in pn.INDICATORS:
-        item = normal_item(yday[k] if k in _ON_YESTERDAY else now[k], k in _ON_YESTERDAY)
+        on_yday = shows_yesterday(k, now[k]["value"])
+        item = normal_item(yday[k] if on_yday else now[k], on_yday)
         if k in _ON_TARGET:
             item = target_item(item, (target or {}).get(k), yday_estimated)
         items.append(item)
