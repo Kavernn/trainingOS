@@ -128,7 +128,13 @@ class WatchSyncService: ObservableObject {
         defaults.set(lastSyncDate, forKey: lastSyncKey)
     }
 
-    /// Checks the last 7 days and syncs any day missing steps or sleep in its recovery log.
+    /// Jour à rattraper : une mesure de base absente (pas, sommeil, FC repos, VFC, FC soir).
+    nonisolated static func needsBackfill(_ entry: RecoveryEntry?) -> Bool {
+        entry?.steps == nil || entry?.sleepHours == nil || entry?.restingHr == nil
+            || entry?.hrv == nil || entry?.hrEvening == nil
+    }
+
+    /// Checks the last 7 days and syncs any day missing a core metric in its recovery log.
     /// Safe to call at any time — idempotent.
     func backfillRecentDaysIfNeeded() async {
         let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
@@ -139,10 +145,7 @@ class WatchSyncService: ObservableObject {
         let datesToBackfill: [Date] = (1...7).compactMap { daysAgo -> Date? in
             let date = Date(timeIntervalSince1970: Date().timeIntervalSince1970 - Double(daysAgo) * 86400)
             let dateStr = fmt.string(from: date)
-            let entry = existingLog.first(where: { $0.date == dateStr })
-            let missing = entry?.steps == nil || entry?.sleepHours == nil
-                       || entry?.restingHr == nil || entry?.hrv == nil
-            return missing ? date : nil
+            return Self.needsBackfill(existingLog.first(where: { $0.date == dateStr })) ? date : nil
         }
         guard !datesToBackfill.isEmpty else { return }
 
@@ -165,7 +168,7 @@ class WatchSyncService: ObservableObject {
                                         bedtime: nil, wakeTime: nil)
             guard snap.steps != nil || snap.sleepHours != nil
                || snap.restingHr != nil || snap.hrv != nil
-               || snap.activeEnergy != nil else { continue }
+               || snap.activeEnergy != nil || snap.hrEvening != nil else { continue }
             do {
                 try await APIService.shared.syncWearableData(snap)
             } catch {
