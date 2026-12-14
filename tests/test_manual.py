@@ -401,6 +401,7 @@ def test_display_texts_for_list_and_detail(app_client):
     http, _ = app_client
     data = http.get("/api/manual").get_json()
     assert data["subtitle"].startswith("Ce que tes données disent de toi. Revérifié chaque semaine — mis à jour le ")
+    assert not data["subtitle"].endswith("..")
     items = {i["key"]: i for sec in data["sections"] for i in sec["items"]}
     for i in items.values():
         assert i["meta"]

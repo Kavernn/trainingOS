@@ -690,7 +690,7 @@ def manual_payload(today: str | None = None, refresh: bool = False) -> dict:
     updated = max(stamps) if stamps else None
     return {"updated_at": updated,
             "subtitle": "Ce que tes données disent de toi. Revérifié chaque semaine"
-                        + (f" — mis à jour le {fr_date(_mtl_day(updated))}." if updated else "."),
+                        + (f" — mis à jour le {fr_date(_mtl_day(updated))}".rstrip(".") + "." if updated else "."),
             "counts": {cls: sum(1 for s in active if s["class"] == cls) for cls in CLASS_ORDER},
             "retired_count": len(retired), "sections": sections}
 
