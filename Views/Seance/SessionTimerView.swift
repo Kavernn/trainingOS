@@ -3,20 +3,13 @@ import SwiftUI
 struct SessionTimerView: View {
     @ObservedObject var chrono: WorkoutChronoViewModel
 
-    private var formattedTime: String {
-        guard chrono.hasTimingContext else { return "—" }   // heure de début inconnue
-        let mm = chrono.elapsedSeconds / 60
-        let ss = chrono.elapsedSeconds % 60
-        return String(format: "%d:%02d", mm, ss)
-    }
-
     var body: some View {
         let isPaused = chrono.isPaused
         let strokeOpacity: Double = isPaused ? 0.15 : 0.30
         HStack(spacing: 3) {
             Image(systemName: isPaused ? "pause.fill" : "clock")
                 .font(.system(size: 10))
-            Text(formattedTime)
+            Text(chrono.formattedElapsed)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
         }
         .foregroundColor(Color.forge)   // pause : icône dédiée, jamais une couleur plus pâle

@@ -850,6 +850,12 @@ final class RestTimerManager: ObservableObject {
 
     func dismiss() { stop(); isVisible = false; exerciseName = nil }
 
+    /// Secondes restantes affichées à `date` (en cours : depuis startDate ; en pause : figées).
+    func remaining(at date: Date) -> Int {
+        let elapsed = isRunning ? max(0, date.timeIntervalSince(startDate ?? date)) : Double(totalSeconds - remaining)
+        return max(0, totalSeconds - Int(elapsed))
+    }
+
     /// Repos arrivé à 0 et pas encore fermé : tick() garde startDate, alors que stop()/reset() le remettent à nil.
     var isFinished: Bool { !isRunning && startDate != nil }
 

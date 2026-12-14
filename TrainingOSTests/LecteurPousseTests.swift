@@ -22,6 +22,22 @@ final class LecteurPousseTests: XCTestCase {
         XCTAssertEqual(bar.titleFont.font(size: 10, weight: .regular), Font.custom("Silkscreen-Regular", fixedSize: 10))
         XCTAssertEqual(bar.colors.count, 2)
     }
+
+    /// Afficheur et carte de repos lisent le même calcul : en cours depuis startDate, figé en pause.
+    func testRestRemainingIsSharedByCardAndLCD() {
+        var clock = Date(timeIntervalSinceReferenceDate: 1_000)
+        let timer = RestTimerManager(defaults: UserDefaults(suiteName: "LecteurRest.\(UUID())")!, now: { clock }, effects: { _ in })
+        timer.start(seconds: 90)
+        clock += 25
+        XCTAssertEqual(timer.remaining(at: clock), 65)
+        timer.stop()
+        XCTAssertEqual(timer.remaining(at: clock + 100), timer.remaining(at: clock), "en pause : figé")
+        XCTAssertEqual(FloatingRestTimerCard.formatTime(65), "1:05")
+    }
+
+    func testChronoWithoutStartShowsDash() {
+        XCTAssertEqual(WorkoutChronoViewModel().formattedElapsed, "—")
+    }
 }
 
 /// Galerie Lecteur (Dashboard, Santé, Séance en liste, Séance repos en pause) à 320, 375 et 402 pt + débordement

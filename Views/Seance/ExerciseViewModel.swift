@@ -1473,6 +1473,11 @@ final class WorkoutChronoViewModel: ObservableObject {
     private var persistDate: String?
     private var persistSessionType: String?
     var hasTimingContext: Bool { startTime != nil }
+    /// « 12:05 » ; « — » si l'heure de début est inconnue (SessionTimerView, afficheur Lecteur).
+    var formattedElapsed: String {
+        guard hasTimingContext else { return "—" }
+        return String(format: "%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
+    }
     /// Dernier arrêt (stop) : heure de fin et durée NETTE (pauses retirées, pause en cours comprise).
     /// Source de la durée HealthKit ; nil = jamais arrêté depuis le départ ou la restauration.
     private(set) var lastStop: (end: Date, netSeconds: TimeInterval)?

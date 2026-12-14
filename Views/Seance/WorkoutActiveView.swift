@@ -669,6 +669,12 @@ struct WorkoutSeanceView: View {
         lastOpenedExercise ?? firstUnloggedName ?? data.today
     }
 
+    /// « 2/4 » : série en cours de l'exercice présenté ; nil sans compteur.
+    private var setCounter: String? {
+        activeSetProgress.setCount > 0
+            ? "\(min(activeSetProgress.setIndex + 1, activeSetProgress.setCount))/\(activeSetProgress.setCount)" : nil
+    }
+
     // MARK: - Focus (étape 4.3)
 
     /// Focus demandé : flag actif, séance démarrée, hors récap/édition, liste non demandée.
@@ -850,10 +856,10 @@ struct WorkoutSeanceView: View {
                 Text("MOBILITÉ")
                     .font(.appMicro).fontWeight(.bold).tracking(2)
                     .foregroundColor(Color.appTextMuted)
-            } else if activeSetProgress.setCount > 0 {
+            } else if let counter = setCounter {
                 // Progression séance = puces du navigateur (représentation unique).
                 // Ici seulement le compteur de séries, absent ailleurs.
-                Text("S\(min(activeSetProgress.setIndex + 1, activeSetProgress.setCount))/\(activeSetProgress.setCount)")
+                Text("S\(counter)")
                     .font(.appMicro).fontWeight(.bold).tracking(2)
                     .foregroundColor(Color.appTextMuted)
             }
@@ -1449,6 +1455,55 @@ struct WorkoutSeanceView: View {
         .padding(.horizontal, 16)
     }
 
+    // MARK: - Lecteur : afficheur LCD (ThemeIdentity.sessionDisplay)
+
+    /// Exercice précédent dans l'ordre de la séance ; nil au premier.
+    private var previousExerciseName: String? {
+        guard let idx = exercises.firstIndex(where: { $0.0 == currentExerciseName }), idx > 0 else { return nil }
+        return exercises[idx - 1].0
+    }
+
+    private var lecteurPlayer: some View {
+        let name = currentExerciseName
+        var parts = ["*** \(name.uppercased()) ***"]
+        if let counter = setCounter { parts.append("SÉRIE \(counter)") }
+        if let scheme = exercises.first(where: { $0.0 == name })?.1 {
+            parts.append(prescription(for: name, scheme: scheme)?.label ?? scheme)
+        }
+        var transport: [LecteurPlayerView.Transport] = []
+        if let prev = previousExerciseName {
+            transport.append(.init(id: "Exercice précédent", systemImage: "backward.end.fill") {
+                // Même geste que toucher l'en-tête de la carte : ouverte et courante, puis amenée à l'écran.
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                    expandedExercises.insert(prev)
+                    lastOpenedExercise = prev
+                }
+                revealExercise(prev)
+            })
+        }
+        if timer.isVisible && !timer.isFinished {
+            transport.append(.init(id: timer.isRunning ? "Mettre le repos en pause" : "Reprendre le repos",
+                                   systemImage: timer.isRunning ? "pause.fill" : "play.fill", accent: true) {
+                if timer.isRunning { timer.stop() } else { timer.resume() }
+            })
+        }
+        transport.append(.init(id: "Terminer la séance", systemImage: "stop.fill", disabled: finishBlocked, action: requestFinish))
+        return LecteurPlayerView(title: "Séance · \(data.today)", marquee: parts.joined(separator: " · "),
+                                 done: progressDone, total: progressTotal, chrono: vm.chrono, transport: transport)
+    }
+
+    /// Amène un exercice à l'écran (puces, playlist, transport) : section Complétés dépliée si besoin, défilement.
+    private func revealExercise(_ name: String) {
+        if (vm.logResults[name] != nil || mobilityChecked.contains(name)) && collapsedCompleted {
+            collapsedCompleted = false
+        }
+        DispatchQueue.main.async {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
+                scrollProxy?.scrollTo(name, anchor: .top)
+            }
+        }
+    }
+
     @ViewBuilder private var exerciseNavigator: some View {
         if exercises.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -1459,14 +1514,7 @@ struct WorkoutSeanceView: View {
                         let isCurrent = !isLogged && !isSkipped && ex.0 == currentExerciseName
                         Button {
                             // Reveal the existing destination even when its section is folded.
-                            if isLogged && collapsedCompleted {
-                                collapsedCompleted = false
-                            }
-                            DispatchQueue.main.async {
-                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) {
-                                    scrollProxy?.scrollTo(ex.0, anchor: .top)
-                                }
-                            }
+                            revealExercise(ex.0)
                         } label: {
                             HStack(spacing: 4) {
                                 Text("\(index + 1)")
@@ -2041,6 +2089,26 @@ struct WorkoutSeanceView: View {
         }
     }
 
+    /// « Terminer la séance » : confirmation, avertissement des exercices non loggés ou séance 2 partielle.
+    private func requestFinish() {
+        let unlogged = trackedExercises.filter { trackedResults[$0.0] == nil }
+        if unlogged.isEmpty {
+            showFinishConfirm = true
+        } else if isSecondSession {
+            let total = trackedExercises.count
+            partialTotalCount = total
+            partialDoneCount = total - unlogged.count
+            showPartialSecondDialog = true
+        } else {
+            showUnloggedWarning = true
+        }
+    }
+
+    private var finishBlocked: Bool {
+        (trackedResults.isEmpty && !canFinishChecklist) || vm.isFinishing || showFinishConfirm || showUnloggedWarning
+            || showFinish || showPartialSecondDialog
+    }
+
     private var finishSessionButton: some View {
         VStack(spacing: 0) {
             if (trackedResults.isEmpty && !canFinishChecklist) {
@@ -2051,19 +2119,7 @@ struct WorkoutSeanceView: View {
                     .padding(.bottom, 8)
                     .transition(.opacity)
             }
-            Button(action: {
-                let unlogged = trackedExercises.filter { trackedResults[$0.0] == nil }
-                if unlogged.isEmpty {
-                    showFinishConfirm = true
-                } else if isSecondSession {
-                    let total = trackedExercises.count
-                    partialTotalCount = total
-                    partialDoneCount = total - unlogged.count
-                    showPartialSecondDialog = true
-                } else {
-                    showUnloggedWarning = true
-                }
-            }) {
+            Button(action: requestFinish) {
                 HStack(spacing: 8) {
                     if vm.isFinishing {
                         ProgressView().tint(.onAccent).scaleEffect(0.8)
@@ -2084,7 +2140,7 @@ struct WorkoutSeanceView: View {
                             .stroke(Color.appSeparator, lineWidth: .appHairline)
                 )
             }
-            .disabled((trackedResults.isEmpty && !canFinishChecklist) || vm.isFinishing || showFinishConfirm || showUnloggedWarning || showFinish || showPartialSecondDialog)
+            .disabled(finishBlocked)
             .animation(.easeInOut(duration: 0.25), value: (trackedResults.isEmpty && !canFinishChecklist))
             .animation(.spring(response: 0.4, dampingFraction: 0.7), value: completionGlow)
         }
@@ -2519,7 +2575,9 @@ struct WorkoutSeanceView: View {
                 focusChrome.background(.ultraThinMaterial)
             } else if !isEditMode && !showSummary && !exerciseRenderItems.isEmpty {
                 VStack(spacing: 0) {
-                    if showStickyHeader {
+                    if AppTheme.shared.identity.sessionDisplay == .lcdPlayer {
+                        lecteurPlayer
+                    } else if showStickyHeader {
                         stickyHeader
                             .contentShape(Rectangle())
                             .onTapGesture {

@@ -9,8 +9,7 @@ struct FloatingRestTimerCard: View {
 
     var body: some View {
         TimelineView(.periodic(from: timer.startDate ?? .now, by: 1)) { ctx in
-            let elapsed = timer.isRunning ? max(0, ctx.date.timeIntervalSince(timer.startDate ?? .now)) : Double(timer.totalSeconds - timer.remaining)
-            let remaining = max(0, timer.totalSeconds - Int(elapsed))
+            let remaining = timer.remaining(at: ctx.date)
             let progress = timer.totalSeconds > 0 ? Double(remaining) / Double(timer.totalSeconds) : 0
             let ringColor: Color = progress > 0.6 ? .statusGreen : (progress > 0.3 ? .statusOrange : .statusRed)
 
@@ -39,7 +38,7 @@ struct FloatingRestTimerCard: View {
                             }
                             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                             HStack(spacing: 12) {
-                                Text(formatTime(remaining))
+                                Text(Self.formatTime(remaining))
                                     .font(dynamicTypeSize.isAccessibilitySize ? .title2.weight(.bold) : .appHeadline.weight(.bold))
                                     .monospacedDigit()
                                     .fixedSize()
@@ -58,7 +57,7 @@ struct FloatingRestTimerCard: View {
                 VStack(spacing: 8) {
                 // Ligne 1 : chrono + barre de progression horizontale
                 VStack(spacing: 4) {
-                    Text(formatTime(remaining))
+                    Text(Self.formatTime(remaining))
                         .font(dynamicTypeSize.isAccessibilitySize ? .largeTitle.weight(.black) : .system(size: 36, weight: .black, design: .rounded))
                         .foregroundColor(ringColor)
                         .monospacedDigit()
@@ -207,7 +206,7 @@ struct FloatingRestTimerCard: View {
         }
     }
 
-    private func formatTime(_ s: Int) -> String {
+    static func formatTime(_ s: Int) -> String {
         "\(s / 60):\(String(format: "%02d", s % 60))"
     }
 
@@ -216,3 +215,130 @@ struct FloatingRestTimerCard: View {
         return "\(seconds / 60) minutes, \(seconds % 60) secondes, \(state)"
     }
 }
+
+// MARK: - Lecteur : afficheur LCD de la séance (ThemeIdentity.sessionDisplay .lcdPlayer)
+
+/// Afficheur LCD + barre de transport, en haut de la séance en liste. N'affiche que des valeurs déjà connues de
+/// l'écran (repos : RestTimerManager ; sinon durée de séance : chrono) ; chaque bouton appelle une action existante
+/// de la séance, absente → bouton absent. Spectre animé seulement pendant le repos ; défilement, spectre et
+/// clignotement de « PAUSE » coupés par Réduire les animations (et l'horloge figée de la galerie).
+struct LecteurPlayerView: View {
+    struct Transport: Identifiable {
+        /// Libellé du lecteur d'écran (unique dans la barre).
+        let id: String
+        let systemImage: String
+        var accent = false
+        var disabled = false
+        let action: () -> Void
+    }
+
+    let title: String
+    let marquee: String
+    let done: Int
+    let total: Int
+    @ObservedObject var chrono: WorkoutChronoViewModel
+    let transport: [Transport]
+    @ObservedObject private var timer = RestTimerManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var still: Bool { reduceMotion || DisplayClock.isFrozen }
+    private static func lcdFont(_ size: CGFloat) -> Font {
+        AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            readout
+            progressBar
+            if !transport.isEmpty { transportBar }
+        }
+        .padding(8)
+        .glassCard(windowTitle: title)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+
+    private var readout: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let resting = timer.isVisible
+            let time = resting ? FloatingRestTimerCard.formatTime(timer.remaining(at: ctx.date)) : chrono.formattedElapsed
+            let paused = resting && !timer.isRunning && !timer.isFinished
+            let label = resting ? (paused ? "PAUSE" : "REPOS") : "SÉANCE"
+            let blinkOff = paused && !still && Int(ctx.date.timeIntervalSinceReferenceDate) % 2 == 0
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .lastTextBaseline) {
+                    Text(time)
+                        .font(Self.lcdFont(40))
+                        .foregroundColor(.appTextPrimary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(label)
+                        .font(Self.lcdFont(12))
+                        .foregroundColor(.accentOnSurface)
+                        .opacity(blinkOff ? 0.2 : 1)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(resting ? (paused ? "Repos en pause" : "Repos") : "Durée de la séance")
+                .accessibilityValue(time)
+                Text(marquee)
+                    .font(Self.lcdFont(13))
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+                    .themeMarquee()
+                if let colors = AppTheme.shared.identity.restSpectrum {
+                    RestSpectrumView(colors: colors, animated: timer.isRunning && !still)
+                }
+            }
+        }
+    }
+
+    private var progressBar: some View {
+        let fraction = total > 0 ? CGFloat(min(done, total)) / CGFloat(total) : 0
+        return Rectangle()
+            .fill(Color.appSurfaceInset)
+            .frame(height: 8)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color.appTextPrimary)
+                    .scaleEffect(x: fraction, y: 1, anchor: .leading)
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Progression de la séance")
+            .accessibilityValue("\(done) exercice\(done > 1 ? "s" : "") sur \(total)")
+    }
+
+    private var transportBar: some View {
+        let button = AppTheme.shared.identity.button
+        return HStack(spacing: 6) {
+            ForEach(transport) { t in
+                Button(action: t.action) {
+                    Image(systemName: t.systemImage)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(t.accent ? Color.onAccent : (button.ink ?? Color.onAccent))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background { Self.fill(accent: t.accent) }
+                        .clipShape(RoundedRectangle(cornerRadius: button.radius ?? 3))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SpringButtonStyle(bevel: button.bevel, bevelRadius: button.radius ?? 3))
+                .disabled(t.disabled)
+                .opacity(t.disabled ? 0.45 : 1)
+                .accessibilityLabel(t.id)
+            }
+        }
+    }
+
+    /// Remplissage du bouton du thème (dégradé, couleur ou accent) ; le bouton du repos prend l'accent.
+    @ViewBuilder private static func fill(accent: Bool) -> some View {
+        if accent {
+            Color.forge
+        } else {
+            switch AppTheme.shared.identity.button.fill {
+            case .accent: Color.forge
+            case .color(let c): c
+            case .gradient(let g): g.linear
+            }
+        }
+    }
+}
+

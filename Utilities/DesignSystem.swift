@@ -232,7 +232,8 @@ struct GlassCard: ViewModifier {
     var color: Color = .white   // kept for call-site compatibility, unused
     var intensity: Double = 0.06
     var cornerRadius: CGFloat? = nil  // nil = use AppTheme.cardCornerRadius
-    /// Titre de la barre de fenêtre (ThemeIdentity.cardChrome, Lecteur) ; ignoré sans barre. nil = barre sans titre.
+    /// Titre de la barre de fenêtre (ThemeIdentity.cardChrome, Lecteur). nil = aucune barre : glassCard habille aussi
+    /// des pastilles (chrono de séance) qu'une barre de 20 pt écraserait ; seules les cartes titrées sont des fenêtres.
     var windowTitle: String? = nil
 
     private var resolvedRadius: CGFloat {
@@ -241,7 +242,7 @@ struct GlassCard: ViewModifier {
 
     /// Barre de titre posée au-dessus du contenu, dans le cadre de la carte ; .plain = contenu inchangé.
     @ViewBuilder private func chromed(_ content: Content) -> some View {
-        if case .windowTitleBar(let bar) = AppTheme.shared.identity.cardChrome {
+        if case .windowTitleBar(let bar) = AppTheme.shared.identity.cardChrome, let windowTitle {
             let inset = AppTheme.shared.identity.cardOuterFrame.reduce(0) { $0 + $1.width }
             content
                 .environment(\.cardWindowTitle, windowTitle)
@@ -490,15 +491,16 @@ extension View {
     func themeMarquee(_ enabled: Bool = true) -> some View { modifier(MarqueeModifier(enabled: enabled)) }
 }
 
-/// Lecteur : mini-analyseur de spectre pendant la minuterie de repos (ThemeIdentity.restSpectrum). Décoratif ;
-/// l'appelant ne le pose pas sous Réduire les animations.
+/// Lecteur : mini-analyseur de spectre (ThemeIdentity.restSpectrum). Décoratif ; `animated` seulement pendant le
+/// repos, jamais sous Réduire les animations (décidé par l'appelant) ; sinon barres immobiles.
 struct RestSpectrumView: View {
     let colors: [Color]
+    var animated = true
     static let bars = 16
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !animated)) { ctx in
+            let t = animated ? ctx.date.timeIntervalSinceReferenceDate : 0
             Canvas { g, size in
                 let w = size.width / CGFloat(Self.bars)
                 let fill = GraphicsContext.Shading.linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: 0, y: size.height),
