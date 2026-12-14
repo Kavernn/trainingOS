@@ -26,12 +26,12 @@ struct PatternReportView: View {
         VStack(spacing: 12) {
             Image(systemName: "chart.xyaxis.line")
                 .font(.system(size: 36))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Text("Données insuffisantes.")
                 .font(.appBody.weight(.semibold))
             Text("Il faut au moins 3 entrées dans les 90 derniers jours.\n\(count) enregistrée(s) pour l'instant.")
                 .font(.appLabel)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -43,7 +43,7 @@ struct PatternReportView: View {
             HStack {
                 Text("PATTERNS — \(p.totalTriggers) entrées")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(2)
                 Spacer()
             }
@@ -73,7 +73,7 @@ struct PatternReportView: View {
             if let detail = insight.detail, !detail.isEmpty {
                 Text(detail)
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

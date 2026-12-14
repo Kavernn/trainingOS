@@ -214,24 +214,24 @@ private struct SignalDuJourHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("ÉQUILIBRE DE VIE")
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(2)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(lssScoreText)
                         .font(.system(size: 18, weight: .bold, design: .monospaced))
-                        .foregroundStyle(lss != nil ? lssColor : Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(lss != nil ? lssColor : Color.appTextSecondary)
                     if lss != nil {
                         Text("/ 100")
                             .font(.appMicro.weight(.light))
-                            .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                            .foregroundStyle(Color.appTextSecondary)
                     }
                 }
                 Text(lssStatusText)
                     .font(.appMicro.weight(.medium))
-                    .foregroundStyle(lss != nil ? lssColor.opacity(0.8) : Color.appOnSurface.opacity(0.4))
+                    .foregroundStyle(lss != nil ? lssColor : Color.appTextSecondary)
                 Text("Sommeil · HRV · Fatigue")
                     .font(.system(size: 8, weight: .light))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.25))
+                    .foregroundStyle(Color.appTextSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -243,24 +243,24 @@ private struct SignalDuJourHeader: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("HUMEUR")
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(2)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(moodScoreText)
                         .font(.system(size: 18, weight: .bold, design: .monospaced))
-                        .foregroundStyle(todayMood != nil ? moodColor : Color.appOnSurface.opacity(0.4))
+                        .foregroundStyle(todayMood != nil ? moodColor : Color.appTextSecondary)
                     if todayMood != nil {
                         Text("/ 10")
                             .font(.appMicro.weight(.light))
-                            .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                            .foregroundStyle(Color.appTextSecondary)
                     }
                 }
                 Text(moodStatusText)
                     .font(.appMicro.weight(.medium))
-                    .foregroundStyle(todayMood != nil ? moodColor.opacity(0.8) : Color.appTextMuted.opacity(0.5))
+                    .foregroundStyle(todayMood != nil ? moodColor : Color.appTextMuted)
                 Text("Humeur subjective /10")
                     .font(.system(size: 8, weight: .light))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.25))
+                    .foregroundStyle(Color.appTextSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -339,7 +339,7 @@ private struct MesuresContent: View {
                             Text("Respiration")
                                 .font(.headline).foregroundColor(.appTextPrimary)
                             Text("4 techniques guidées")
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                                .font(.caption).foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundColor(.appTextMuted)
@@ -358,7 +358,7 @@ private struct MesuresContent: View {
                             Text("Self-care")
                                 .font(.headline).foregroundColor(.appTextPrimary)
                             Text("Habitudes quotidiennes + streaks")
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                                .font(.caption).foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundColor(.appTextMuted)
@@ -377,7 +377,7 @@ private struct MesuresContent: View {
                             Text("Méditation")
                                 .font(.headline).foregroundColor(.appTextPrimary)
                             Text("Minuteur + cloche d'intervalle")
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                                .font(.caption).foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundColor(.appTextMuted)
@@ -396,7 +396,7 @@ private struct MesuresContent: View {
                             Text("Humeur")
                                 .font(.headline).foregroundColor(.appTextPrimary)
                             Text(moodSubtitle)
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                                .font(.caption).foregroundColor(Color.appTextSecondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").foregroundColor(.appTextMuted)
@@ -454,7 +454,7 @@ private struct DisclaimerBanner: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundColor(Color.appInfo)
             Text("Auto-suivi — consulte un professionnel de santé mentale si tu en as besoin.")
-                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.7))
+                .font(.caption).foregroundColor(Color.appOnSurface)
             Spacer()
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
@@ -498,10 +498,10 @@ private struct MoodQuickLogCard: View {
                             .font(.system(size: 20, weight: .bold)).foregroundColor(scoreColor)
                     } else if isLoadingState {
                         Text("…")
-                            .font(.system(size: 20, weight: .bold)).foregroundColor(Color.appOnSurface.opacity(0.4))
+                            .font(.system(size: 20, weight: .bold)).foregroundColor(Color.appTextSecondary)
                     } else if isErrorState {
                         Image(systemName: "wifi.slash")
-                            .font(.system(size: 20)).foregroundColor(Color.appOnSurface.opacity(0.4))
+                            .font(.system(size: 20)).foregroundColor(Color.appTextSecondary)
                     } else {
                         Image(systemName: "face.smiling")
                             .font(.system(size: 22)).foregroundColor(.statusYellow)
@@ -513,32 +513,32 @@ private struct MoodQuickLogCard: View {
                             .font(.system(size: 14, weight: .semibold)).foregroundColor(.appTextPrimary)
                         if !entry.emotions.isEmpty {
                             Text(entry.emotions.prefix(3).joined(separator: " · "))
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6)).lineLimit(1)
+                                .font(.caption).foregroundColor(Color.appTextSecondary).lineLimit(1)
                         } else {
                             Text("Appuie pour modifier")
-                                .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                                .font(.caption).foregroundColor(Color.appTextSecondary)
                         }
                     } else if isLoadingState {
                         Text("Chargement…")
-                            .font(.system(size: 14, weight: .semibold)).foregroundColor(Color.appOnSurface.opacity(0.6))
+                            .font(.system(size: 14, weight: .semibold)).foregroundColor(Color.appTextSecondary)
                         Text(" ")
                             .font(.caption)
                     } else if isErrorState {
                         Text("Indisponible")
-                            .font(.system(size: 14, weight: .semibold)).foregroundColor(Color.appOnSurface.opacity(0.6))
+                            .font(.system(size: 14, weight: .semibold)).foregroundColor(Color.appTextSecondary)
                         Text("Réessaie plus tard")
-                            .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.5))
+                            .font(.caption).foregroundColor(Color.appTextSecondary)
                     } else {
                         Text(moodDue?.isDue == true ? "Note ton humeur" : "Comment tu te sens ?")
                             .font(.system(size: 14, weight: .semibold)).foregroundColor(.appTextPrimary)
                         Text("30 secondes · émotions + score")
-                            .font(.caption).foregroundColor(Color.appOnSurface.opacity(0.6))
+                            .font(.caption).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Spacer()
                 Image(systemName: todayEntry == nil ? "plus.circle.fill" : "pencil.circle")
                     .font(.system(size: 22))
-                    .foregroundColor(todayEntry == nil ? .statusYellow : Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(todayEntry == nil ? .statusYellow : Color.appTextSecondary)
             }
             .padding(14)
             .glassCard(color: todayEntry != nil ? scoreColor : .statusYellow, intensity: 0.08)
@@ -565,12 +565,12 @@ private struct MoodSparklineCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Humeur — 7 derniers jours")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.65))
+                .foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
 
             Chart(last7) { entry in
                 LineMark(x: .value("Date", entry.date), y: .value("Score", entry.score))
-                    .foregroundStyle(lineColor.opacity(0.7))
+                    .foregroundStyle(lineColor)
                     .interpolationMethod(.catmullRom)
                 PointMark(x: .value("Date", entry.date), y: .value("Score", entry.score))
                     .foregroundStyle(color(for: entry.score))
@@ -582,7 +582,7 @@ private struct MoodSparklineCard: View {
                 AxisMarks(values: [1, 5, 10]) { v in
                     AxisValueLabel {
                         Text("\(v.as(Int.self) ?? 0)")
-                            .font(.appMicro).foregroundColor(Color.appOnSurface.opacity(0.65))
+                            .font(.appMicro).foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -642,7 +642,7 @@ private struct LifeStressBreakdownCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("COMPOSANTES")
                 .font(.appMicro.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
 
             content
@@ -658,17 +658,17 @@ private struct LifeStressBreakdownCard: View {
         if !initialLoaded {
             Text("…")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                .foregroundStyle(Color.appTextSecondary)
         } else if lss == nil && lssFailed {
             Text("Indisponible")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                .foregroundStyle(Color.appTextSecondary)
         } else if let lss = lss {
             loadedContent(lss)
         } else {
             Text("Indisponible")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                .foregroundStyle(Color.appTextSecondary)
         }
     }
 
@@ -686,7 +686,7 @@ private struct LifeStressBreakdownCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Connecte ta Watch ou logge ta récup pour activer ce signal.")
                 .font(.appCaption)
-                .foregroundStyle(Color.appOnSurface.opacity(0.75))
+                .foregroundStyle(Color.appOnSurface)
                 .fixedSize(horizontal: false, vertical: true)
             // Lot 7 : la récup se consulte et se saisit dans l'onglet Santé (RecoveryView retirée).
             Button { AppState.shared.pendingDeepLink = "recovery" } label: {
@@ -722,7 +722,7 @@ private struct LifeStressBreakdownCard: View {
             HStack {
                 Text(item.name)
                     .font(.appLabel.weight(.medium))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.85))
+                    .foregroundStyle(Color.appOnSurface)
                 Spacer()
                 Text("\(Int(item.value))/100")
                     .font(.appLabel.weight(.medium))
@@ -750,7 +750,7 @@ private struct LifeStressBreakdownCard: View {
                 .foregroundStyle(Color.appTextMuted)
             Text(footerMessage(lss))
                 .font(.appCaption)
-                .foregroundStyle(Color.appOnSurface.opacity(0.75))
+                .foregroundStyle(Color.appOnSurface)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 4)
@@ -835,7 +835,7 @@ private struct EmotionsCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ÉMOTIONS")
                 .font(.appMicro.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
 
             content
@@ -851,15 +851,15 @@ private struct EmotionsCard: View {
         if !initialLoaded {
             Text("…")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                .foregroundStyle(Color.appTextSecondary)
         } else if recentMoods.isEmpty && moodHistoryFailed {
             Text("Indisponible")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                .foregroundStyle(Color.appTextSecondary)
         } else if recentMoods.isEmpty {
             Text("Note ton humeur pour te refléter.")
                 .font(.appCaption)
-                .foregroundStyle(Color.appOnSurface.opacity(0.7))
+                .foregroundStyle(Color.appOnSurface)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             loadedContent
@@ -880,7 +880,7 @@ private struct EmotionsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Aujourd'hui")
                 .font(.appMicro.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.55))
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(1.5)
             FlowChips(ids: ids, emoji: emoji, label: label, color: chipColor)
         }
@@ -891,7 +891,7 @@ private struct EmotionsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Cette semaine")
                 .font(.appMicro.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.55))
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(1.5)
 
             HStack(alignment: .top, spacing: 16) {
@@ -904,7 +904,7 @@ private struct EmotionsCard: View {
                     Text(emoji("neutre"))
                     Text("\(label("neutre"))")
                         .font(.appCaption)
-                        .foregroundStyle(Color.appOnSurface.opacity(0.65))
+                        .foregroundStyle(Color.appTextSecondary)
                     Text("× \(neutralCount)")
                         .font(.appCaption.weight(.medium))
                         .foregroundStyle(Color.appTextMuted)
@@ -918,7 +918,7 @@ private struct EmotionsCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.appCaption.weight(.semibold))
-                .foregroundStyle(color.opacity(0.85))
+                .foregroundStyle(color)
 
             if items.isEmpty {
                 Text("—")
@@ -930,7 +930,7 @@ private struct EmotionsCard: View {
                         Text(emoji(item.id))
                         Text(label(item.id))
                             .font(.appCaption)
-                            .foregroundStyle(Color.appOnSurface.opacity(0.8))
+                            .foregroundStyle(Color.appOnSurface)
                         Spacer(minLength: 4)
                         Text("× \(item.count)")
                             .font(.appCaption.weight(.medium))
@@ -1026,7 +1026,7 @@ private struct PSSCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("STRESS")
                     .font(.appMicro.weight(.medium))
-                    .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(2)
 
                 content
@@ -1044,11 +1044,11 @@ private struct PSSCard: View {
         if !initialLoaded {
             Text("…")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.4))
+                .foregroundStyle(Color.appTextSecondary)
         } else if summary == nil {
             Text("Indisponible")
                 .font(.appLabel.weight(.medium))
-                .foregroundStyle(Color.appOnSurface.opacity(0.5))
+                .foregroundStyle(Color.appTextSecondary)
         } else if let s = summary, s.pssScore == nil {
             neverTestedContent
         } else if let s = summary, let score = s.pssScore {
@@ -1063,7 +1063,7 @@ private struct PSSCard: View {
                 .foregroundStyle(Color.appTextPrimary)
             Text("3 minutes pour le bilan complet.")
                 .font(.appCaption)
-                .foregroundStyle(Color.appOnSurface.opacity(0.6))
+                .foregroundStyle(Color.appTextSecondary)
         }
     }
 
@@ -1097,7 +1097,7 @@ private struct PSSCard: View {
             if !s.pssHotItems.isEmpty {
                 Text(hotItemsText(s.pssHotItems))
                     .font(.appCaption)
-                    .foregroundStyle(Color.appOnSurface.opacity(0.75))
+                    .foregroundStyle(Color.appOnSurface)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }

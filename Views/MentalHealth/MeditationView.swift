@@ -42,12 +42,12 @@ struct MeditationView: View {
             VStack(spacing: 6) {
                 Text("\(durationMin)")
                     .font(.system(size: 80, weight: .ultraLight, design: .monospaced))
-                    .foregroundStyle(Color.moonlight.opacity(0.75))
+                    .foregroundStyle(Color.moodTextPrimary)
                     .contentTransition(.numericText())
                     .animation(.easeInOut(duration: 0.2), value: durationMin)
                 Text("minutes")
                     .font(.appLabel.weight(.ultraLight))
-                    .foregroundStyle(Color.moonlight.opacity(0.3))
+                    .foregroundStyle(Color.moodTextSecondary)
             }
 
             HStack(spacing: 0) {
@@ -55,7 +55,7 @@ struct MeditationView: View {
                     Button { durationMin = d } label: {
                         Text("\(d)")
                             .font(.system(size: 13, weight: d == durationMin ? .regular : .ultraLight, design: .monospaced))
-                            .foregroundStyle(d == durationMin ? Color.moonlight.opacity(0.8) : Color.moonlight.opacity(0.2))
+                            .foregroundStyle(d == durationMin ? Color.moodTextPrimary : Color.moodTextSecondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
@@ -66,14 +66,14 @@ struct MeditationView: View {
             VStack(spacing: 8) {
                 Text("CLOCHE")
                     .font(.system(size: 9, weight: .ultraLight, design: .monospaced))
-                    .foregroundStyle(Color.moonlight.opacity(0.2))
+                    .foregroundStyle(Color.moodTextSecondary)
                     .tracking(3)
                 HStack(spacing: 0) {
                     ForEach(bellOptions, id: \.0) { sec, label in
                         Button { bellInterval = sec } label: {
                             Text(label)
                                 .font(.system(size: 12, weight: sec == bellInterval ? .regular : .ultraLight))
-                                .foregroundStyle(sec == bellInterval ? Color.moonlight.opacity(0.7) : Color.moonlight.opacity(0.2))
+                                .foregroundStyle(sec == bellInterval ? Color.moodTextPrimary : Color.moodTextSecondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
                         }
@@ -85,7 +85,7 @@ struct MeditationView: View {
             Button { showSession = true } label: {
                 Image(systemName: "play.circle")
                     .font(.system(size: 44, weight: .ultraLight))
-                    .foregroundStyle(Color.moonlight.opacity(0.35))
+                    .foregroundStyle(Color.moodTextSecondary)
             }
             .padding(.top, 40)
         }
@@ -99,18 +99,18 @@ struct MeditationView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("RÉCENT")
                 .font(.system(size: 9, weight: .ultraLight, design: .monospaced))
-                .foregroundStyle(Color.moonlight.opacity(0.3))
+                .foregroundStyle(Color.moodTextSecondary)
                 .tracking(3)
 
             SectionErrorView(state: historyState) { await loadHistory() }
 
             if historyState.isInitialLoad {
-                ProgressView().tint(Color.moonlight.opacity(0.4))
+                ProgressView().tint(Color.moodTextSecondary)
             } else if let sessions = historyState.value {
                 if sessions.isEmpty {
                     Text("Aucune séance de méditation.")
                         .font(.appCaption)
-                        .foregroundStyle(Color.moonlight.opacity(0.4))
+                        .foregroundStyle(Color.moodTextSecondary)
                 } else {
                     ForEach(sessions) { s in historyRow(s) }
                 }
@@ -124,14 +124,14 @@ struct MeditationView: View {
         HStack {
             Text(Self.displayDate(s.startedAt))
                 .font(.system(size: 12, weight: .light, design: .monospaced))
-                .foregroundStyle(Color.moonlight.opacity(0.55))
+                .foregroundStyle(Color.moodTextSecondary)
             Spacer()
             Text("\(s.actualSec / 60) / \(s.plannedSec / 60) min")
                 .font(.system(size: 12, weight: .light, design: .monospaced))
-                .foregroundStyle(Color.moonlight.opacity(0.55))
+                .foregroundStyle(Color.moodTextSecondary)
             Image(systemName: s.completed ? "checkmark.circle" : "xmark.circle")
                 .font(.system(size: 12, weight: .light))
-                .foregroundStyle(Color.moonlight.opacity(s.completed ? 0.6 : 0.25))
+                .foregroundStyle(s.completed ? Color.moodTextPrimary : Color.moodTextSecondary)
         }
         .padding(.vertical, 6)
     }
@@ -196,7 +196,7 @@ struct MeditationSessionView: View {
                 Spacer()
                 Text(formatTime(isFinished ? elapsed : remaining))
                     .font(.system(size: 64, weight: .ultraLight, design: .monospaced))
-                    .foregroundStyle(Color.moonlight.opacity(isFinished ? 0.6 : 0.55))
+                    .foregroundStyle(Color.moodTextSecondary)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.easeInOut(duration: 0.3), value: remaining)
                 Spacer()
@@ -221,17 +221,17 @@ struct MeditationSessionView: View {
                 VStack(spacing: 12) {
                     Text(completed ? "Bien." : "Séance interrompue.")
                         .font(.system(size: 20, weight: .ultraLight))
-                        .foregroundStyle(Color.moonlight.opacity(0.55))
+                        .foregroundStyle(Color.moodTextSecondary)
                     sendStatusView
                     Button("Fermer") { dismiss() }
                         .font(.appLabel.weight(.ultraLight))
-                        .foregroundStyle(Color.moonlight.opacity(0.3))
+                        .foregroundStyle(Color.moodTextSecondary)
                         .disabled(sendState == .sending)
                 }
             } else if isRunning {
                 Button("Terminer") { stopSession() }
                     .font(.appLabel.weight(.ultraLight))
-                    .foregroundStyle(Color.moonlight.opacity(0.25))
+                    .foregroundStyle(Color.moodTextSecondary)
             }
         }
         .padding(.bottom, 60)
@@ -241,10 +241,10 @@ struct MeditationSessionView: View {
     private var sendStatusView: some View {
         switch sendState {
         case .idle, .sending:
-            ProgressView().tint(Color.moonlight.opacity(0.4))
+            ProgressView().tint(Color.moodTextSecondary)
         case .saved:
             Text("Enregistrée")
-                .font(.appCaption).foregroundStyle(Color.moonlight.opacity(0.4))
+                .font(.appCaption).foregroundStyle(Color.moodTextSecondary)
         case .queuedOffline:
             Text("Hors ligne — sera envoyée à la reconnexion.")
                 .font(.appCaption).foregroundStyle(Color.appWarning)
@@ -256,7 +256,7 @@ struct MeditationSessionView: View {
                 // Même started_at → idempotent côté serveur (migration 106).
                 Button("Réessayer") { launchSend() }
                     .font(.appLabel.weight(.light))
-                    .foregroundStyle(Color.moonlight.opacity(0.6))
+                    .foregroundStyle(Color.moodTextSecondary)
             }
             .padding(.horizontal, 24)
         }

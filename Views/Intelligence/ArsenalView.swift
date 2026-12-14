@@ -34,7 +34,7 @@ struct ArsenalView: View {
                     .tracking(3)
                 Text("Déploie une arme dès la 1ère seconde.")
                     .font(.system(size: 12))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
             Spacer()
             Button {
@@ -51,10 +51,10 @@ struct ArsenalView: View {
         VStack(spacing: 12) {
             Image(systemName: "bolt.slash")
                 .font(.system(size: 32))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Text("Arsenal vide — ajoute tes armes.")
                 .font(.system(size: 14))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Button("Ajouter") { showAdd = true }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.forge)
@@ -67,7 +67,7 @@ struct ArsenalView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(cat.label.uppercased(), systemImage: cat.icon)
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
 
             ForEach(items) { item in
@@ -87,7 +87,7 @@ struct ArsenalView: View {
             if item.useCount > 0 {
                 Text("×\(item.useCount)")
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
 
             Button {
@@ -165,7 +165,7 @@ struct AddArsenalView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Ajouter") { save() }

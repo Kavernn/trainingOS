@@ -55,7 +55,7 @@ struct WarRoomGateView: View {
 
                 Text("Accès biométrique requis")
                     .font(.appBody)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
             }
 
             if authFailed {

@@ -69,7 +69,7 @@ struct PSSView: View {
                                     Image(systemName: "exclamationmark.triangle")
                                         .font(.appLabel.weight(.regular)).foregroundColor(Color.forge)
                                     Text("Données de stress momentané indisponibles")
-                                        .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                                        .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                                     Spacer()
                                     Button {
                                         Task { await reloadLSS() }
@@ -103,10 +103,10 @@ struct PSSView: View {
                                 VStack(spacing: 4) {
                                     Text("Le graphique s'affichera après 3 questionnaires")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.appTextSecondary)
                                     Text("\(fullRecords.count)/3 complétés")
                                         .font(.caption2)
-                                        .foregroundStyle(.tertiary)
+                                        .foregroundStyle(Color.appTextSecondary)
                                 }
                                 .padding(.vertical, 8)
                             }
@@ -118,7 +118,7 @@ struct PSSView: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("HISTORIQUE")
                                         .font(.appCaption.weight(.bold))
-                                        .tracking(2).foregroundColor(.gray)
+                                        .tracking(2).foregroundColor(Color.appTextSecondary)
                                         .padding(.horizontal, 16)
                                     ForEach(history) { record in
                                         PSSHistoryRow(record: record)
@@ -217,7 +217,7 @@ struct PSSdueBanner: View {
                     .multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(14)
             .glassCard(color: .statusPurple, intensity: 0.08)
@@ -292,7 +292,7 @@ struct PSSKPICell: View {
             Text(label)
                 .font(.appCaption.weight(.semibold)).foregroundColor(.appTextPrimary)
             Text(sublabel)
-                .font(.appMicro).foregroundColor(.gray)
+                .font(.appMicro).foregroundColor(Color.appTextSecondary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
@@ -362,13 +362,13 @@ struct PSSHistoryRow: View {
                                 .foregroundColor(record.categoryColor)
                             Text(record.type == "full" ? "PSS-10" : "PSS-4")
                                 .font(.appCaption.weight(.medium))
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color.appTextSecondary)
                                 .padding(.horizontal, 5).padding(.vertical, 2)
                                 .background(Color.gray.opacity(0.12))
                                 .cornerRadius(4)
                         }
                         Text(pssDisplayDate(record))
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
 
                     Spacer()
@@ -383,7 +383,7 @@ struct PSSHistoryRow: View {
                     }
 
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.appCaption).foregroundColor(.gray)
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
                 .padding(12)
             }
@@ -398,7 +398,7 @@ struct PSSHistoryRow: View {
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").font(.appCaption).foregroundColor(record.categoryColor)
                             Text(insight)
-                                .font(.appCaption).foregroundColor(.gray)
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -409,7 +409,7 @@ struct PSSHistoryRow: View {
                             Image(systemName: "note.text")
                                 .font(.appCaption).foregroundColor(.statusBlue)
                             Text(notes)
-                                .font(.appCaption).foregroundColor(.gray.opacity(0.9))
+                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -446,20 +446,13 @@ struct PSSEmptyState: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "brain.head.profile")
-                .font(.system(size: 44)).foregroundColor(Color.statusPurple.opacity(0.4))
+                .font(.system(size: 44)).foregroundColor(Color.statusPurple)
             Text("Aucun bilan stress")
-                .font(.appBody.weight(.medium)).foregroundColor(.gray)
+                .font(.appBody.weight(.medium)).foregroundColor(Color.appTextSecondary)
             Text("Le PSS-10 mesure ton niveau de stress perçu\ndu dernier mois (3 min).")
-                .font(.appLabel.weight(.regular)).foregroundColor(.gray.opacity(0.7))
+                .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
-            Button(action: onStart) {
-                Text("Commencer")
-                    .font(.appBody.weight(.semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 28).padding(.vertical, 12)
-                    .background(Color.statusPurple.opacity(0.7))
-                    .cornerRadius(12)
-            }
+            PrimaryButton(title: "Commencer", size: .medium, action: onStart)
         }
         .frame(maxWidth: .infinity)
         .padding(40)
@@ -515,7 +508,7 @@ struct PSSQuestionnaireSheet: View {
                         }
                         .padding(.horizontal, 16)
                         Button("Fermer") { dismiss() }
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.moodTextSecondary)
                     }
                 } else if currentPage == 0 {
                     questionnaireBody
@@ -534,7 +527,7 @@ struct PSSQuestionnaireSheet: View {
                             dismiss()
                         }
                     }
-                    .foregroundColor(.gray)
+                    .foregroundColor(Color.moodTextSecondary)
                 }
             }
             .confirmationDialog("Abandonner le questionnaire ?", isPresented: $showDismissConfirm, titleVisibility: .visible) {
@@ -588,7 +581,7 @@ struct PSSQuestionnaireSheet: View {
                         Spacer()
                         Text(answeredCount == questions.count ? "Prêt ✓" : "\(Int(Double(answeredCount) / Double(total) * 100))%")
                             .font(.appCaption)
-                            .foregroundColor(answeredCount == questions.count ? .statusGreen : .gray)
+                            .foregroundColor(answeredCount == questions.count ? .statusGreen : Color.moodTextSecondary)
                     }
                     ProgressView(value: Double(answeredCount), total: Double(total))
                         .tint(.statusPurple)
@@ -601,10 +594,10 @@ struct PSSQuestionnaireSheet: View {
                 // Intro
                 VStack(spacing: 6) {
                     Text("Au cours du **dernier mois**…")
-                        .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                        .font(.appLabel.weight(.regular)).foregroundColor(Color.moodTextSecondary)
                         .multilineTextAlignment(.center)
                     Text("Échelle 0 à 4")
-                        .font(.appCaption).foregroundColor(.gray.opacity(0.6))
+                        .font(.appCaption).foregroundColor(Color.moodTextSecondary)
                 }
                 .padding(.vertical, 12)
 
@@ -639,21 +632,10 @@ struct PSSQuestionnaireSheet: View {
                 VStack(spacing: 10) {
                     if !allAnswered {
                         Text("Réponds à toutes les questions pour continuer")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.moodTextSecondary)
                     }
-                    Button(action: submitQuestionnaire) {
-                        HStack(spacing: 8) {
-                            if isSaving { ProgressView().tint(.onAccent).scaleEffect(0.8) }
-                            Text(isSaving ? "Calcul…" : "Calculer mon score")
-                                .font(.appBody.weight(.semibold))
-                        }
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(allAnswered ? Color.statusPurple : Color.gray.opacity(0.3))
-                        .cornerRadius(14)
-                    }
-                    .disabled(!allAnswered || isSaving)
+                    PrimaryButton(title: "Calculer mon score", isLoading: isSaving, isDisabled: !allAnswered,
+                                  action: submitQuestionnaire)
                     .padding(.horizontal, 16)
                 }
                 .padding(.bottom, 40)
@@ -674,18 +656,13 @@ struct PSSQuestionnaireSheet: View {
                 // P-B2: timeout fallback
                 VStack(spacing: 16) {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 44)).foregroundColor(Color.statusGreen.opacity(0.6))
+                        .font(.system(size: 44)).foregroundColor(Color.statusGreen)
                     Text("Résultats envoyés")
-                        .font(.appHeadline).foregroundColor(.appTextPrimary)
+                        .font(.appHeadline).foregroundColor(Color.moodTextPrimary)
                     Text("Données disponibles après rechargement")
-                        .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                        .font(.appLabel.weight(.regular)).foregroundColor(Color.moodTextSecondary)
                         .multilineTextAlignment(.center)
-                    Button("Fermer") { dismiss() }
-                        .font(.appBody.weight(.semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 32).padding(.vertical, 14)
-                        .background(Color.statusPurple.opacity(0.7))
-                        .cornerRadius(14)
+                    PrimaryButton(title: "Fermer", size: .medium) { dismiss() }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(40)
@@ -793,13 +770,7 @@ struct PSSResultsContent: View {
 
                 notesSection
 
-                Button("Terminer", action: onFinish)
-                    .font(.appBody.weight(.semibold))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(Color.statusPurple.opacity(0.7))
-                    .cornerRadius(14)
+                PrimaryButton(title: "Terminer", action: onFinish)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
                     .appearAnimation(delay: 0.18)
@@ -814,27 +785,27 @@ struct PSSResultsContent: View {
             if record.proReferral == true {
                 HStack(spacing: 10) {
                     Image(systemName: "cross.circle.fill")
-                        .font(.system(size: 18)).foregroundColor(.white)
+                        .font(.system(size: 18)).foregroundColor(.onDanger)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Consultation professionnelle recommandée")
-                            .font(.appLabel.weight(.semibold)).foregroundColor(.white)
+                            .font(.appLabel.weight(.semibold)).foregroundColor(.onDanger)
                         Text("Ton niveau de stress est élevé. Parle à un professionnel de santé mentale.")
-                            .font(.appCaption).foregroundColor(Color.appOnSurface.opacity(0.80))
+                            .font(.appCaption).foregroundColor(.onDanger)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(12)
-                .background(Color.appDanger.opacity(0.85))
+                .background(Color.appDanger)
                 .cornerRadius(10)
             }
             Text("ANALYSE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.moodTextSecondary)
             ForEach(Array(record.insights.enumerated()), id: \.0) { _, insight in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lightbulb.fill")
                         .font(.appCaption).foregroundColor(.statusYellow)
                     Text(insight)
-                        .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                        .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(10)
@@ -849,7 +820,7 @@ struct PSSResultsContent: View {
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("NOTE OPTIONNELLE")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.moodTextSecondary)
             TextField("Qu'est-ce qui t'a aidé ou stressé ce mois-ci ?", text: $notes, axis: .vertical)
                 .font(.appLabel.weight(.regular))
                 .foregroundColor(.appTextPrimary)
@@ -864,7 +835,7 @@ struct PSSResultsContent: View {
             // P-C2: character counter
             Text("\(notes.count)/500")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.moodTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 16)
@@ -924,7 +895,7 @@ struct PSSQuestionCard: View {
                 if let example = Self.examples[question.id] {
                     Text(example)
                         .font(.appCaption)
-                        .foregroundColor(Color.appOnSurface.opacity(0.35))
+                        .foregroundColor(Color.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -953,16 +924,16 @@ struct PSSResponseButton: View {
             VStack(spacing: 4) {
                 Text("\(val)")
                     .font(.appLabel.weight(.bold))
-                    .foregroundColor(isSelected ? .white : Color.appTextSecondary)
+                    .foregroundColor(isSelected ? Color.onAccent : Color.appTextSecondary)
                 Text(label)
                     .font(.system(size: 7, weight: .medium))
-                    .foregroundColor(isSelected ? Color.appOnSurface.opacity(0.8) : Color.appTextSecondary)
+                    .foregroundColor(isSelected ? Color.onAccent : Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .background(isSelected ? Color.statusPurple.opacity(0.7) : Color.appSurfaceInset)
+            .background(isSelected ? Color.forge : Color.appSurfaceInset)
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
@@ -984,7 +955,7 @@ struct TriggerRatingSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("MES DÉCLENCHEURS")
-                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
             ForEach(triggers, id: \.self) { trigger in
                 VStack(alignment: .leading, spacing: 8) {
                     Text("« \(trigger) » t'a stressé(e) ce mois-ci ?")
@@ -997,15 +968,15 @@ struct TriggerRatingSection: View {
                                 VStack(spacing: 3) {
                                     Text("\(val)")
                                         .font(.appCaption.weight(.bold))
-                                        .foregroundColor(ratings[trigger] == val ? .white : .gray.opacity(0.5))
+                                        .foregroundColor(ratings[trigger] == val ? Color.onAccent : Color.appTextSecondary)
                                     Text(labels[val])
                                         .font(.system(size: 7))
-                                        .foregroundColor(ratings[trigger] == val ? Color.appOnSurface.opacity(0.7) : .gray.opacity(0.4))
+                                        .foregroundColor(ratings[trigger] == val ? Color.onAccent : Color.appTextSecondary)
                                         .lineLimit(1)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 7)
-                                .background(ratings[trigger] == val ? Color.forge.opacity(0.6) : Color.appSurfaceInset)
+                                .background(ratings[trigger] == val ? Color.forge : Color.appSurfaceInset)
                                 .cornerRadius(7)
                             }
                             .buttonStyle(.plain)
@@ -1046,7 +1017,7 @@ struct PSSScoreRing: View {
                         .foregroundColor(record.categoryColor)
                         .contentTransition(.numericText())
                     Text("/ \(record.maxScore)")
-                        .font(.appLabel.weight(.regular)).foregroundColor(.gray)
+                        .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
                 }
             }
 
@@ -1055,7 +1026,7 @@ struct PSSScoreRing: View {
                     .themeTitle(size: 22).font(.appTitle.weight(.bold))
                     .foregroundColor(record.categoryColor)
                 Text(record.type == "full" ? "PSS-10" : "PSS-4")
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 if record.streak >= 3 {
                     HStack(spacing: 4) {
                         Image(systemName: "medal.fill").foregroundColor(.statusYellow)
@@ -1120,7 +1091,7 @@ struct LSSCompactCard: View {
                             .font(.appLabel.weight(.semibold))
                             .foregroundColor(scoreColor)
                         Text("Équilibre de vie · automatique")
-                            .font(.appCaption).foregroundColor(.gray)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     }
                 }
                 Spacer()
@@ -1141,7 +1112,7 @@ struct LSSCompactCard: View {
 
             if !lss.recommendations.isEmpty {
                 Text(lss.recommendations[0])
-                    .font(.appCaption).foregroundColor(.gray)
+                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     .lineLimit(2)
             }
         }
@@ -1168,7 +1139,7 @@ struct LSSComponentPill: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: icon).font(.appMicro).foregroundColor(color)
-            Text(label).font(.appMicro.weight(.medium)).foregroundColor(.gray)
+            Text(label).font(.appMicro.weight(.medium)).foregroundColor(Color.appTextSecondary)
             Text("\(value)").font(.appMicro.weight(.bold)).foregroundColor(pillColor)
         }
         .padding(.horizontal, 7).padding(.vertical, 4)
@@ -1191,10 +1162,10 @@ struct PSSTrendChart: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("TENDANCE")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.gray)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 Text("PSS-10 seulement")
-                    .font(.appMicro).foregroundColor(.gray.opacity(0.5))
+                    .font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
 
             Chart {
@@ -1203,7 +1174,7 @@ struct PSSTrendChart: View {
                         x: .value("Date", record.date),
                         y: .value("Score", record.score)
                     )
-                    .foregroundStyle(Color.statusPurple.opacity(0.7))
+                    .foregroundStyle(Color.statusPurple)
                     .lineStyle(StrokeStyle(lineWidth: 2))
 
                     PointMark(
@@ -1221,7 +1192,7 @@ struct PSSTrendChart: View {
                     AxisGridLine().foregroundStyle(Color.appSurfaceInset)
                     AxisValueLabel()
                         .font(.appMicro)
-                        .foregroundStyle(Color.gray)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
             .frame(height: 80)

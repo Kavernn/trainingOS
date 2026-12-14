@@ -9,7 +9,7 @@ struct CrisisResourcesView: View {
                         .foregroundColor(Color.forge)
                     Text("Cette section est une ressource d'information. Si tu es en danger immédiat, appelle le 911.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
 
@@ -80,7 +80,7 @@ struct CrisisResourcesView: View {
             Section {
                 Text("Si tu traverses une période difficile, n'hésite pas à consulter un professionnel de la santé mentale. Parler à quelqu'un peut faire une grande différence.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }
@@ -109,7 +109,7 @@ private struct CrisisResourceRow: View {
                     .foregroundColor(color)
                 Text(description)
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             Button {
@@ -120,10 +120,10 @@ private struct CrisisResourceRow: View {
             } label: {
                 Text("Appeler")
                     .font(.caption.bold())
-                    .foregroundColor(.white)
+                    .foregroundColor(.onAccent)   // apparence PrimaryButton (accent + onAccent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(color)
+                    .background(Color.forge)
                     .cornerRadius(8)
             }
             .buttonStyle(.plain)
@@ -155,7 +155,7 @@ private struct AntiPanicCard: View {
                     Spacer()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                 }
             }
             .buttonStyle(.plain)

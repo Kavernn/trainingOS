@@ -200,7 +200,7 @@ struct HealthDashboardView: View {
                 }
                 Text("Compléter ma récupération").font(.appCaption.weight(.semibold))
             }
-            .foregroundColor(Color.appOnSurface.opacity(0.7))
+            .foregroundColor(Color.appOnSurface)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(Color.appSurfaceInset)
             .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
@@ -943,7 +943,7 @@ private struct IndicatorChart: View {
                 // Accent à 35 % : contraste bande/carte 1,37:1 (Blood) à 3,11:1 (Monochrome) sur les
                 // 21 thèmes, contre ≈ 1,1:1 pour l'ancien gris (calcul WCAG, lot 6i).
                 AreaMark(x: .value("Jour", pt.d), yStart: .value("Basse", pt.p.low!), yEnd: .value("Haute", pt.p.high!))
-                    .foregroundStyle(Color.forge.opacity(0.35))
+                    .foregroundStyle(Color.forge)
                     .interpolationMethod(.linear)
             }
             ForEach(pts.filter { $0.p.mean != nil }) { pt in
@@ -1078,7 +1078,7 @@ private struct HealthTabPicker: View {
                 } label: {
                     Text(titles[i])
                         .font(.appLabel.weight(selected ? .bold : .medium))
-                        .foregroundColor(selected ? Color.selectedControlForeground : .gray)
+                        .foregroundColor(selected ? Color.selectedControlForeground : Color.appTextSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(selected ? Color.selectedControlBackground : Color.clear)
@@ -1109,7 +1109,7 @@ private struct HKSyncHeader: View {
                     Text("APPLE HEALTH")
                         .font(.appCaption.weight(.black))
                         .tracking(2)
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color.appTextSecondary)
                     // Une seule ligne d'horodatage : celle des données affichées (lot 5e).
                     if let freshness {
                         Text(freshness)
@@ -1146,7 +1146,7 @@ private struct HKSyncHeader: View {
                         .foregroundColor(Color.appDanger)
                     Text(err)
                         .font(.appCaption)
-                        .foregroundColor(Color.appDanger.opacity(0.9))
+                        .foregroundColor(Color.appDanger)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 }

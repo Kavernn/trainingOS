@@ -69,16 +69,16 @@ struct EngagementCreationView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Ce soir")
                 .font(.system(size: 12))
-                .foregroundColor(Color(white: 0.28))
+                .foregroundColor(Color.moodTextSecondary)
                 .tracking(0.5)
 
             Text("Tes engagements pour demain")
                 .font(.system(size: 22, weight: .bold))
-                .foregroundColor(.appTextPrimary)
+                .foregroundColor(Color.moodTextPrimary)
 
             Text(tomorrowDateLabel)
                 .font(.system(size: 14))
-                .foregroundColor(Color(white: 0.35))
+                .foregroundColor(Color.moodTextSecondary)
         }
     }
 
@@ -90,12 +90,12 @@ struct EngagementCreationView: View {
                 HStack(spacing: 10) {
                     Text("\(i + 1)")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Color(white: 0.22))
+                        .foregroundColor(Color.moodTextSecondary)
                         .frame(width: 16)
 
                     TextField("Engagement \(i + 1)\u{2026}", text: $texts[i])
                         .font(.system(size: 16))
-                        .foregroundColor(.appTextPrimary)
+                        .foregroundColor(Color.moodTextPrimary)
                         .tint(amber)
                         .focused($focusedIndex, equals: i)
                         .submitLabel(i < texts.count - 1 ? .next : .done)
@@ -108,7 +108,7 @@ struct EngagementCreationView: View {
                         Button(action: { removeField(at: i) }) {
                             Image(systemName: "xmark")
                                 .font(.appCaption)
-                                .foregroundColor(Color(white: 0.22))
+                                .foregroundColor(Color.moodTextSecondary)
                                 .padding(6)
                         }
                         .buttonStyle(.plain)
@@ -140,7 +140,7 @@ struct EngagementCreationView: View {
                     Image(systemName: "plus").font(.system(size: 12))
                     Text("Ajouter un engagement").font(.appLabel)
                 }
-                .foregroundColor(Color(white: 0.38))
+                .foregroundColor(Color.moodTextSecondary)
                 .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
@@ -165,14 +165,17 @@ struct EngagementCreationView: View {
             Button(action: confirm) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14)
-                        .fill(canConfirm ? amber : amber.opacity(0.25))
+                        .fill(canConfirm ? amber : Color.clear)
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(canConfirm ? Color.clear : Color.moodTextSecondary, lineWidth: 1.5))
                         .frame(height: 52)
+                    // amber = appWarning = danger dans les 10 thèmes (spec) → encre onDanger ; désactivé = contour.
                     if isSaving {
-                        ProgressView().tint(.black)
+                        ProgressView().tint(.onDanger)
                     } else {
                         Text("Confirmer pour demain")
                             .font(.appBody.weight(.semibold))
-                            .foregroundColor(canConfirm ? .black : Color(white: 0.4))
+                            .foregroundColor(canConfirm ? Color.onDanger : Color.moodTextSecondary)
                     }
                 }
             }
@@ -181,7 +184,7 @@ struct EngagementCreationView: View {
 
             Text("Verrouillés jusqu'au \(tomorrowDateShort)")
                 .font(.appCaption)
-                .foregroundColor(Color(white: 0.2))
+                .foregroundColor(Color.moodTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -195,10 +198,10 @@ struct EngagementCreationView: View {
                 .foregroundColor(amber)
             Text(confirmedCountLabel)
                 .font(.system(size: 20, weight: .bold))
-                .foregroundColor(.appTextPrimary)
+                .foregroundColor(Color.moodTextPrimary)
             Text("Verrouillés pour \(tomorrowDateShort)")
                 .font(.appLabel)
-                .foregroundColor(Color(white: 0.35))
+                .foregroundColor(Color.moodTextSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

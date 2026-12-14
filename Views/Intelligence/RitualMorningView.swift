@@ -60,7 +60,7 @@ struct EngagementAddressingView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(todayLabel)
                 .font(.system(size: 12))
-                .foregroundColor(Color(white: 0.28))
+                .foregroundColor(Color.appTextSecondary)
                 .tracking(0.5)
 
             Text("Tes engagements d'hier")
@@ -70,7 +70,7 @@ struct EngagementAddressingView: View {
             if let ts = ritual.engagementsCreatedAt {
                 Text(ts)
                     .font(.system(size: 12))
-                    .foregroundColor(Color(white: 0.28))
+                    .foregroundColor(Color.appTextSecondary)
             }
         }
     }
@@ -98,10 +98,10 @@ struct EngagementAddressingView: View {
             HStack(spacing: 8) {
                 Text("Prépare demain")
                     .font(.appBody.weight(.semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(.onDanger)
                 Image(systemName: "arrow.right")
                     .font(.appLabel.weight(.semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(.onDanger)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)

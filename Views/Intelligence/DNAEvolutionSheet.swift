@@ -31,7 +31,7 @@ struct DNAEvolutionSheet: View {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark.circle.fill")
                             .font(.title2)
-                            .foregroundColor(.gray.opacity(0.45))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -61,11 +61,11 @@ struct DNAEvolutionSheet: View {
                     VStack(spacing: 4) {
                         Text(_archetypeLabel(event.oldArchetypeKey))
                             .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                             .multilineTextAlignment(.center)
                         Text(_archetypeTagline(event.oldArchetypeKey))
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.gray.opacity(0.55))
+                            .foregroundColor(Color.appTextSecondary)
                             .italic()
                             .multilineTextAlignment(.center)
                     }
@@ -95,7 +95,7 @@ struct DNAEvolutionSheet: View {
                 // Why explanation
                 Text(_whyExplanation(for: newKey))
                     .font(.appBody)
-                    .foregroundColor(Color.appTextPrimary.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 36)
 
@@ -110,10 +110,10 @@ struct DNAEvolutionSheet: View {
                     } label: {
                         Text("Voir mon DNA complet")
                             .font(.appBody.weight(.bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.onAccent)   // apparence PrimaryButton (accent + onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(newAccent)
+                            .background(Color.forge)
                             .cornerRadius(14)
                     }
                     .buttonStyle(SpringButtonStyle())
@@ -121,7 +121,7 @@ struct DNAEvolutionSheet: View {
                     Button(action: onDismiss) {
                         Text("Fermer")
                             .font(.appBody)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
                 .padding(.horizontal, 24)

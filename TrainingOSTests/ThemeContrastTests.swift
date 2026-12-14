@@ -119,8 +119,11 @@ final class ThemeContrastTests: XCTestCase {
     /// Fonds de mood fixes (ne suivent pas le thème) : texte secondaire fixe ≥ 4,5:1.
     func testMoodTextSecondaryMeetsWCAGOnFixedMoodBackgrounds() {
         for (label, bg) in [("voidBg", Color.voidBg), ("pssBg", Color.pssBg), ("ritualEveningBg", Color.ritualEveningBg)] {
-            let b = rgba(bg, .noir), fg = over(rgba(.moodTextSecondary, .noir), b)
-            XCTAssertGreaterThanOrEqual(ratio(fg, b), 4.5, "moodTextSecondary / \(label) \(String(format: "%.2f", ratio(fg, b))):1")
+            let b = rgba(bg, .noir)
+            for (name, color) in [("moodTextSecondary", Color.moodTextSecondary), ("moodTextPrimary", Color.moodTextPrimary)] {
+                let fg = over(rgba(color, .noir), b)
+                XCTAssertGreaterThanOrEqual(ratio(fg, b), 4.5, "\(name) / \(label) \(String(format: "%.2f", ratio(fg, b))):1")
+            }
         }
     }
 }

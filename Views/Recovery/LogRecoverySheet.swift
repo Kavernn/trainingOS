@@ -167,7 +167,7 @@ struct LogRecoverySheet: View {
 
                             // Activité — pas en tête, prioritaire visuellement
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("ACTIVITÉ QUOTIDIENNE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("ACTIVITÉ QUOTIDIENNE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 RecoveryField(label: "PAS", placeholder: "8500", text: $stepsStr, keyboardType: .numberPad)
                             }
                             .padding(14).background(Color.appCard).cornerRadius(12)
@@ -175,7 +175,7 @@ struct LogRecoverySheet: View {
 
                             // Sommeil complet + bedtime/wakeTime
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("SOMMEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("SOMMEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 HStack(spacing: 12) {
                                     RecoveryField(label: "DURÉE (h)", placeholder: "7.5", text: $sleepHoursStr)
                                     RecoveryField(label: "FC REPOS (bpm)", placeholder: "58", text: $restingHrStr)
@@ -184,7 +184,7 @@ struct LogRecoverySheet: View {
                                 // Bedtime
                                 HStack {
                                     Toggle(isOn: $hasBedtime) {
-                                        Text("HEURE COUCHER").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                        Text("HEURE COUCHER").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                     }
                                     .toggleStyle(.switch)
                                     .tint(.statusBlue)
@@ -197,7 +197,7 @@ struct LogRecoverySheet: View {
                                 // Wake time
                                 HStack {
                                     Toggle(isOn: $hasWakeTime) {
-                                        Text("HEURE RÉVEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                        Text("HEURE RÉVEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                     }
                                     .toggleStyle(.switch)
                                     .tint(.statusBlue)
@@ -220,7 +220,7 @@ struct LogRecoverySheet: View {
 
                             // HRV & dépense
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("HRV & DÉPENSE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("HRV & DÉPENSE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         RecoveryField(label: "HRV (ms)", placeholder: "45", text: $hrvStr)
@@ -245,7 +245,7 @@ struct LogRecoverySheet: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(spacing: 6) {
                                     Image(systemName: "heart.fill").font(.system(size: 10)).foregroundColor(.statusRed)
-                                    Text("FRÉQUENCE CARDIAQUE (bpm)").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                    Text("FRÉQUENCE CARDIAQUE (bpm)").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 }
                                 HStack(spacing: 12) {
                                     RecoveryField(label: "MATIN (06-09h)", placeholder: "62", text: $hrMorningStr, keyboardType: .numberPad)
@@ -261,7 +261,7 @@ struct LogRecoverySheet: View {
 
                             // Notes
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("NOTES").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 TextField("Comment tu te sens...", text: $notes, axis: .vertical)
                                     .lineLimit(3, reservesSpace: true)
                                     .foregroundColor(.appTextPrimary)
@@ -276,7 +276,7 @@ struct LogRecoverySheet: View {
 
                             // Sommeil (durée seule — qualité est dans le check-in)
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("SOMMEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                                Text("SOMMEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 RecoveryField(label: "DURÉE (h)", placeholder: "7.5", text: $sleepHoursStr)
                             }
                             .padding(14).background(Color.appCard).cornerRadius(12)
@@ -303,7 +303,7 @@ struct LogRecoverySheet: View {
                                     Text("Plus de détails")
                                         .font(.appLabel)
                                 }
-                                .foregroundColor(Color(white: 0.40))
+                                .foregroundColor(Color.appTextSecondary)
                             }
                             .buttonStyle(.plain)
                         }
@@ -508,7 +508,7 @@ struct RecoveryField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(.gray)
+            Text(label).font(.appMicro.weight(.bold)).tracking(1).foregroundColor(Color.appTextSecondary)
             TextField(placeholder, text: $text)
                 .keyboardType(keyboardType)
                 .foregroundColor(.appTextPrimary)
@@ -555,10 +555,10 @@ struct MorningCheckInBlock: View {
                            low: String, high: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(label).font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(.gray)
+                Text(label).font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 if value.wrappedValue == 0 {
-                    Text("—").font(.appLabel.weight(.bold)).foregroundColor(.gray)
+                    Text("—").font(.appLabel.weight(.bold)).foregroundColor(Color.appTextSecondary)
                 } else {
                     Text(String(format: "%.0f / 10", value.wrappedValue))
                         .font(.appLabel.weight(.bold)).foregroundColor(color)
@@ -567,9 +567,9 @@ struct MorningCheckInBlock: View {
             Slider(value: value, in: 0...10, step: 1)
                 .tint(value.wrappedValue == 0 ? .gray : color)
             HStack {
-                Text(low).font(.appMicro).foregroundColor(.gray)
+                Text(low).font(.appMicro).foregroundColor(Color.appTextSecondary)
                 Spacer()
-                Text(high).font(.appMicro).foregroundColor(.gray)
+                Text(high).font(.appMicro).foregroundColor(Color.appTextSecondary)
             }
         }
     }

@@ -105,7 +105,7 @@ struct MentalHealthDashboardView: View {
                     ForEach(s.insights, id: \.self) { insight in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "circle.fill")
-                                .foregroundColor(Color.forge.opacity(0.6))
+                                .foregroundColor(Color.forge)
                                 .font(.system(size: 5))
                             Text(insight)
                                 .font(.subheadline)
@@ -142,16 +142,15 @@ struct MentalHealthDashboardView: View {
                         Spacer()
                         Text(cat.capitalized)
                             .font(.caption.bold())
-                            .foregroundColor(.white)
+                            .foregroundColor(pssColor(cat))   // statut en texte sur carte (≥ 4,5:1), badge en contour
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
-                            .background(pssColor(cat))
-                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(pssColor(cat), lineWidth: 1))
                     }
                     if let dateStr = s.pssDate {
                         Text("Test du \(formattedPSSDate(dateStr))")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -211,10 +210,10 @@ private struct MHKPICell: View {
                 .foregroundColor(color)
             Text(unit)
                 .font(.caption2)
-                .foregroundColor(Color.appOnSurface.opacity(0.65))
+                .foregroundColor(Color.appTextSecondary)
             Text(label)
                 .font(.caption2)
-                .foregroundColor(Color.appOnSurface.opacity(0.65))
+                .foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -245,7 +244,7 @@ private struct MoodSparklineChart: View {
                         .frame(height: max(CGFloat(pct) * 60, 4))
                     Text(String(entry.date.suffix(5)))
                         .font(.system(size: 7))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.appTextSecondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity)

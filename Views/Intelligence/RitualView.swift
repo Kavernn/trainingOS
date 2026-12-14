@@ -51,7 +51,7 @@ struct RitualView: View {
                     Button(action: { dismiss() }) {
                         Image(systemName: "xmark")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(Color(white: 0.4))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                 }
             }
@@ -63,9 +63,9 @@ struct RitualView: View {
     private var ritualUnavailableView: some View {
         VStack(spacing: 16) {
             Image(systemName: "wifi.slash")
-                .font(.system(size: 32)).foregroundColor(.gray)
+                .font(.system(size: 32)).foregroundColor(Color.appTextSecondary)
             Text(loadError ?? "Indisponible — réessaie dans un instant")
-                .font(.system(size: 14)).foregroundColor(.gray)
+                .font(.system(size: 14)).foregroundColor(Color.appTextSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             Button("Réessayer") { Task { await load() } }
@@ -103,7 +103,7 @@ struct RitualDoneView: View {
             VStack(spacing: 0) {
                 Text(todayLabel)
                     .font(.appCaption)
-                    .foregroundColor(Color(white: 0.25))
+                    .foregroundColor(Color.appTextSecondary)
                     .tracking(1)
                     .padding(.top, 40)
 
@@ -129,17 +129,17 @@ struct RitualDoneView: View {
                     .foregroundColor(.appTextPrimary)
                 Text(tomorrowEngagementsLabel)
                     .font(.appLabel)
-                    .foregroundColor(Color(white: 0.35))
+                    .foregroundColor(Color.appTextSecondary)
             } else {
                 Image(systemName: "moon.stars.fill")
                     .font(.system(size: 48))
-                    .foregroundColor(Color(white: 0.3))
+                    .foregroundColor(Color.appTextSecondary)
                 Text("Journée clôturée")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.appTextPrimary)
                 Text("Ce soir, crée tes engagements pour demain.")
                     .font(.appLabel)
-                    .foregroundColor(Color(white: 0.35))
+                    .foregroundColor(Color.appTextSecondary)
                     .multilineTextAlignment(.center)
             }
         }

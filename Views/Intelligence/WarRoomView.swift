@@ -43,14 +43,14 @@ struct WarRoomView: View {
                     HStack(spacing: 16) {
                         Button { showOath = true } label: {
                             Image(systemName: "text.quote")
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.appTextSecondary)
                                 .font(.system(size: 14))
                         }
                         NavigationLink {
                             WarRoomSettingsView(vm: vm)
                         } label: {
                             Image(systemName: "slider.horizontal.3")
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.appTextSecondary)
                         }
                     }
                 }
@@ -89,7 +89,7 @@ struct WarRoomView: View {
                             .font(.system(size: 10, weight: .semibold))
                             .tracking(0.5)
                     }
-                    .foregroundStyle(tab == t ? Color.forge : Color.secondary)
+                    .foregroundStyle(tab == t ? Color.forge : Color.appTextSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                     .overlay(alignment: .bottom) {

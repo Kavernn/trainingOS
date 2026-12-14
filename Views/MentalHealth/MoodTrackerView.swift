@@ -53,7 +53,7 @@ struct MoodTrackerView: View {
                                 .font(.headline)
                             Text("Commence à tracker ton humeur pour voir tes tendances.")
                                 .font(.subheadline)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Color.appTextSecondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal)
                         }
@@ -132,7 +132,7 @@ struct MoodTrackerView: View {
             Button { showLogSheet = true } label: {
                 Image(systemName: "plus")
                     .font(.title2)
-                    .foregroundColor(.white)
+                    .foregroundColor(.onAccent)
                     .padding(18)
                     .background(Color.forge)
                     .clipShape(Circle())
@@ -213,7 +213,7 @@ private struct MoodEntryRow: View {
             HStack {
                 Text(entry.date)
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                 Spacer()
                 MoodScoreChip(score: entry.score)
             }
@@ -224,7 +224,7 @@ private struct MoodEntryRow: View {
             if let notes = entry.notes, !notes.isEmpty {
                 Text(notes)
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(2)
             }
         }
@@ -739,12 +739,12 @@ private struct MoodRPECorrelationCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("HUMEUR vs RPE")
-                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(.secondary)
+                    .font(.appCaption.weight(.bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                 Spacer()
                 let r = correlation
                 Text("r = \(String(format: "%.2f", r))")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(abs(r) > 0.4 ? .statusYellow : .secondary)
+                    .foregroundColor(abs(r) > 0.4 ? .statusYellow : Color.appTextSecondary)
             }
 
             Chart(points.indices, id: \.self) { i in
@@ -752,7 +752,7 @@ private struct MoodRPECorrelationCard: View {
                     x: .value("Humeur", points[i].mood),
                     y: .value("RPE", points[i].rpe)
                 )
-                .foregroundStyle(Color.statusYellow.opacity(0.7))
+                .foregroundStyle(Color.statusYellow)
                 .symbolSize(60)
             }
             .chartXAxis {
@@ -771,7 +771,7 @@ private struct MoodRPECorrelationCard: View {
 
             let r = correlation
             Text(r < -0.3 ? "Bonne humeur → RPE plus bas" : r > 0.3 ? "Humeur élevée → effort intense" : "Pas de corrélation claire")
-                .font(.caption).foregroundColor(.secondary)
+                .font(.caption).foregroundColor(Color.appTextSecondary)
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground))

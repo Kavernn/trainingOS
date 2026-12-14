@@ -24,7 +24,7 @@ struct TriggerHistoryView: View {
                 Spacer()
                 Text("Aucun journal")
                     .font(.system(size: 14))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                 Spacer()
             } else {
                 List(vm.triggers) { t in
@@ -61,13 +61,13 @@ private struct TriggerRow: View {
                     Spacer()
                     Text(shortDate(trigger.date))
                         .font(.appCaption)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
 
                 if let note = trigger.contextNote, !note.isEmpty {
                     Text(note)
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                         .lineLimit(1)
                 }
 
@@ -75,16 +75,16 @@ private struct TriggerRow: View {
                     if trigger.yielded {
                         Label("Cédé", systemImage: "arrow.down.circle.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.appTextSecondary)
                     } else {
                         Label("Tenu", systemImage: "checkmark.circle.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(Color.forge.opacity(0.8))
+                            .foregroundStyle(Color.forge)
                     }
                     if let held = trigger.heldWith, !held.isEmpty {
                         Text("via \(held.joined(separator: ", "))")
                             .font(.system(size: 10))
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.appTextSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -158,7 +158,7 @@ struct TriggerLogView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") { save() }

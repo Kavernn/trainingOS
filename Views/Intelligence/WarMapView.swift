@@ -12,7 +12,7 @@ struct WarMapView: View {
                 } else if vm.warMap.isEmpty {
                     Text("Aucune bataille enregistrée.")
                         .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                         .padding(.top, 60)
                 } else {
                     ForEach(vm.warMap) { month in
@@ -40,7 +40,7 @@ struct WarMapView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(formattedMonth(month.month))
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
 
             weekdayHeader
@@ -62,7 +62,7 @@ struct WarMapView: View {
             ForEach(labels.indices, id: \.self) { i in
                 Text(labels[i])
                     .font(.appMicro.weight(.semibold))
-                    .foregroundStyle(Color.secondary.opacity(0.6))
+                    .foregroundStyle(Color.appTextSecondary)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -76,13 +76,13 @@ struct WarMapView: View {
                 .frame(height: 28)
             Text("\(day)")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(status == .victory ? Color.white : Color.secondary)
+                .foregroundStyle(status == .victory ? Color.onAccent : Color.appTextSecondary)
         }
     }
 
     private func cellColor(_ status: BattleStatus?) -> Color {
         switch status {
-        case .victory: return Color.forge.opacity(0.85)
+        case .victory: return Color.forge
         case .lost:    return Color.appSurfaceInset
         case .active:  return Color.statusOrange.opacity(0.4)
         default:       return Color.appSurfaceInset

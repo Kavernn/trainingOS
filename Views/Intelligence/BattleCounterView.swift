@@ -63,7 +63,7 @@ struct BattleCounterView: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(0.4), value: pulsing)
                 Text("VICTOIRES SUR 30 JOURS")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(3)
             } else {
                 Text("\(s.victoryStreak)")
@@ -73,7 +73,7 @@ struct BattleCounterView: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true).delay(0.4), value: pulsing)
                 Text(s.victoryStreak == 1 ? "JOUR TENU" : "JOURS TENUS")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                     .tracking(3)
             }
 
@@ -81,12 +81,12 @@ struct BattleCounterView: View {
                 if s.victoryStreak > 0 {
                     Text("Série : \(s.victoryStreak)j")
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.secondary.opacity(0.7))
+                        .foregroundStyle(Color.appTextSecondary)
                 }
                 if s.bestStreak > 0 {
                     Text("Record : \(s.bestStreak)j")
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.secondary.opacity(0.7))
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
         }
@@ -140,7 +140,7 @@ struct BattleCounterView: View {
                 .foregroundStyle(Color.primary)
             Text(label)
                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
         }
         .frame(maxWidth: .infinity)
@@ -154,10 +154,10 @@ struct BattleCounterView: View {
         VStack(spacing: 4) {
             Text("—")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
             Text(label)
                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(2)
         }
         .frame(maxWidth: .infinity)
@@ -173,7 +173,7 @@ struct BattleCounterView: View {
         VStack(spacing: 16) {
             Text("AUJOURD'HUI")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .tracking(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -190,7 +190,7 @@ struct BattleCounterView: View {
                         Task { await vm.logBattle(status == .victory ? .lost : .victory, force: true) }
                     }
                     .font(.appLabel)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.appTextSecondary)
                 }
             } else {
                 HStack(spacing: 12) {
@@ -242,10 +242,10 @@ struct BattleCounterView: View {
 
     private func warDayLabel(start: String, days: Int) -> some View {
         HStack {
-            Image(systemName: "flag.fill").foregroundStyle(Color.forge.opacity(0.6)).font(.system(size: 12))
+            Image(systemName: "flag.fill").foregroundStyle(Color.forge).font(.system(size: 12))
             Text("Jour \(days) depuis le \(formattedDate(start))")
                 .font(.system(size: 12))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
         }
     }
 
@@ -267,7 +267,7 @@ struct BattleCounterView: View {
             VStack(spacing: 8) {
                 Text("TON SERMENT")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.forge.opacity(0.7))
+                    .foregroundStyle(Color.forge)
                     .tracking(4)
                 Text("\u{201C}\(oath.text)\u{201D}")
                     .font(.system(size: 14, weight: .light, design: .serif))
@@ -287,7 +287,7 @@ struct BattleCounterView: View {
                     )
                 }
                 .font(.system(size: 12))
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.appTextSecondary)
                 .padding(.top, 4)
             }
             .padding(.vertical, 16)
@@ -336,7 +336,7 @@ struct BattleCounterView: View {
                 if let oath {
                     Text("\u{201C}\(oath.text)\u{201D}")
                         .font(.system(size: 15, weight: .light, design: .serif))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.appTextSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
                 }

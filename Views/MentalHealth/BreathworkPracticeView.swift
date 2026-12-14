@@ -56,7 +56,7 @@ struct BreathworkPracticeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("TECHNIQUES")
                 .font(.appCaption.weight(.bold))
-                .tracking(2).foregroundColor(.gray)
+                .tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
             ForEach(techniques) { t in
                 Button { activeTechnique = t } label: {
@@ -80,13 +80,13 @@ struct BreathworkPracticeView: View {
                     .foregroundColor(Color.appOnSurface)
                 Text(t.description)
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .lineLimit(2)
             }
             Spacer()
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundColor(Color.appOnSurface.opacity(0.3))
+                .foregroundColor(Color.appTextSecondary)
         }
         .padding(14)
         .glassCard()
@@ -97,13 +97,13 @@ struct BreathworkPracticeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("HISTORIQUE — 30 JOURS")
                 .font(.appCaption.weight(.bold))
-                .tracking(2).foregroundColor(.gray)
+                .tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
 
             if history.isEmpty && !historyState.isLoading {
                 Text("Aucune séance sur les 30 derniers jours.")
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 16)
             } else {
                 ForEach(history) { s in
@@ -121,12 +121,12 @@ struct BreathworkPracticeView: View {
                     .foregroundColor(Color.appOnSurface)
                 Text(s.date)
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.5))
+                    .foregroundColor(Color.appTextSecondary)
             }
             Spacer()
             Text("\(s.durationSec / 60)m\(String(format: "%02d", s.durationSec % 60))s · \(s.cycles) cycles")
                 .font(.appCaption.monospacedDigit())
-                .foregroundColor(Color.appOnSurface.opacity(0.6))
+                .foregroundColor(Color.appTextSecondary)
         }
         .padding(.vertical, 8)
     }
@@ -203,7 +203,7 @@ private struct BreathworkSessionView: View {
                 Text(technique.name)
                     .font(.appCaption.weight(.bold))
                     .tracking(3)
-                    .foregroundColor(.white.opacity(0.5))
+                    .foregroundColor(Color.moodTextSecondary)
                     .padding(.top, 40)
 
                 Spacer()
@@ -218,16 +218,16 @@ private struct BreathworkSessionView: View {
                 VStack(spacing: 10) {
                     Text(isRunning ? (currentPhase?.label ?? "") : "Prêt")
                         .font(.title2.weight(.light))
-                        .foregroundColor(.white)
+                        .foregroundColor(Color.moodTextPrimary)
                     Text("\(cyclesDone) / \(technique.targetCycles) cycles")
                         .font(.appCaption.monospacedDigit())
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(Color.moodTextSecondary)
                 }
 
                 Spacer()
 
                 if let err = submitError {
-                    Text(err).font(.appCaption).foregroundColor(.red).padding(.horizontal)
+                    Text(err).font(.appCaption).foregroundColor(Color.moodTextPrimary).padding(.horizontal)   // fond noir fixe
                 }
 
                 HStack(spacing: 16) {

@@ -91,13 +91,13 @@ struct SelfCareView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("HABITUDES")
                 .font(.appCaption.weight(.bold))
-                .tracking(2).foregroundColor(.gray)
+                .tracking(2).foregroundColor(Color.appTextSecondary)
                 .padding(.horizontal, 16)
 
             if habits.isEmpty {
                 Text("Ajoute ta première habitude avec le + en haut.")
                     .font(.appCaption)
-                    .foregroundColor(Color.appOnSurface.opacity(0.6))
+                    .foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 16)
             } else {
                 ForEach(habits) { h in
@@ -112,18 +112,18 @@ struct SelfCareView: View {
             HStack(spacing: 12) {
                 Image(systemName: pending.contains(h.id) ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundColor(pending.contains(h.id) ? Color.appSuccess : Color.appOnSurface.opacity(0.4))
+                    .foregroundColor(pending.contains(h.id) ? Color.appSuccess : Color.appTextSecondary)
                 Image(systemName: h.icon)
                     .frame(width: 22)
-                    .foregroundColor(Color.appOnSurface.opacity(0.7))
+                    .foregroundColor(Color.appOnSurface)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(h.name)
                         .font(.appBody.weight(.regular))
                         .strikethrough(pending.contains(h.id), color: Color.appOnSurface.opacity(0.4))
-                        .foregroundColor(pending.contains(h.id) ? Color.appOnSurface.opacity(0.5) : Color.appOnSurface)
+                        .foregroundColor(pending.contains(h.id) ? Color.appTextSecondary : Color.appOnSurface)
                     Text(h.category.capitalized)
                         .font(.appMicro)
-                        .foregroundColor(Color.appOnSurface.opacity(0.4))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 Spacer()
                 if isSubmitting {
@@ -143,21 +143,21 @@ struct SelfCareView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("CONSISTANCE")
                     .font(.appCaption.weight(.bold))
-                    .tracking(2).foregroundColor(.gray)
+                    .tracking(2).foregroundColor(Color.appTextSecondary)
                     .padding(.horizontal, 16)
                 ForEach(streaks.prefix(5)) { s in
                     HStack {
                         Image(systemName: s.habitIcon).frame(width: 22)
-                            .foregroundColor(Color.appOnSurface.opacity(0.7))
+                            .foregroundColor(Color.appOnSurface)
                         Text(s.habitName).font(.appBody)
                             .foregroundColor(Color.appOnSurface)
                         Spacer()
                         Text("\(s.currentStreak)j")
                             .font(.appBody.weight(.semibold).monospacedDigit())
-                            .foregroundColor(s.currentStreak > 0 ? Color.appSuccess : Color.appOnSurface.opacity(0.4))
+                            .foregroundColor(s.currentStreak > 0 ? Color.appSuccess : Color.appTextSecondary)
                         Text("· record \(s.longestStreak)")
                             .font(.appCaption.monospacedDigit())
-                            .foregroundColor(Color.appOnSurface.opacity(0.4))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
