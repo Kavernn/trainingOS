@@ -568,9 +568,16 @@ private struct HealthNormalsCard: View {
         case .unavailable(let error, let reason):
             HealthSectionUnavailable(title: "Comparé à ta normale", reason: reason ?? error)
         case .data(let n):
+            let equalizer: [HealthNormalItem] = AppTheme.shared.identity.healthIndicatorsStyle == .equalizer
+                ? HealthEqualizer.keys.compactMap { k in n.items.first { $0.key == k && HealthNormalRow.hasBand($0) } } : []
+            let rows = n.items.filter { item in !equalizer.contains { $0.key == item.key } }
             VStack(alignment: .leading, spacing: 0) {
                 AppSectionHeader("Comparé à ta normale")
-                ForEach(Array(n.items.enumerated()), id: \.element.key) { idx, item in
+                if !equalizer.isEmpty {
+                    HealthEqualizer(items: equalizer)
+                    if !rows.isEmpty { Divider() }
+                }
+                ForEach(Array(rows.enumerated()), id: \.element.key) { idx, item in
                     // Lot 6g : chaque ligne ouvre l'écran Indicateur.
                     NavigationLink(value: HealthIndicatorRoute(key: item.key, name: item.name)) {
                         HStack(spacing: 8) {
@@ -584,7 +591,7 @@ private struct HealthNormalsCard: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.vertical, 10)
-                    if idx < n.items.count - 1 { Divider() }
+                    if idx < rows.count - 1 { Divider() }
                 }
             }
             .padding(14)
@@ -596,10 +603,11 @@ private struct HealthNormalsCard: View {
 private struct HealthNormalRow: View {
     let item: HealthNormalItem
 
-    private var hasBand: Bool {
+    static func hasBand(_ item: HealthNormalItem) -> Bool {
         item.low != nil && item.high != nil && item.scaleMin != nil && item.scaleMax != nil
             && item.bandText != nil
     }
+    private var hasBand: Bool { Self.hasBand(item) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -641,12 +649,15 @@ private struct HealthNormalRow: View {
 private struct HealthNormalBar: View {
     let item: HealthNormalItem
 
-    /// Position horizontale d'une valeur sur l'échelle fournie par le serveur.
-    private func x(_ v: Double, _ width: CGFloat) -> CGFloat {
+    /// Fraction (0–1) d'une valeur sur l'échelle fournie par le serveur.
+    static func fraction(_ v: Double, _ item: HealthNormalItem) -> CGFloat {
         let lo = item.scaleMin ?? 0
         let span = max((item.scaleMax ?? 1) - lo, .ulpOfOne)
-        return CGFloat(min(max((v - lo) / span, 0), 1)) * width
+        return CGFloat(min(max((v - lo) / span, 0), 1))
     }
+
+    /// Position horizontale d'une valeur sur l'échelle fournie par le serveur.
+    private func x(_ v: Double, _ width: CGFloat) -> CGFloat { Self.fraction(v, item) * width }
 
     var body: some View {
         GeometryReader { geo in
@@ -668,6 +679,88 @@ private struct HealthNormalBar: View {
                 }
             }
             .frame(height: geo.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Égaliseur (ThemeIdentity.healthIndicatorsStyle .equalizer, Lecteur) : un curseur vertical par indicateur, bande
+/// jaune = ta normale (low–high du serveur), bouton = valeur ; position = même échelle que HealthNormalBar.
+/// Textes (nom, valeur, statut) tels quels de /api/health/today ; toucher = écran Indicateur.
+private struct HealthEqualizer: View {
+    /// Indicateurs en curseurs, dans cet ordre. « Charge » : aucune ligne de normale côté serveur → pas de curseur.
+    static let keys = ["hrv", "resting_hr", "sleep_hours"]
+    let items: [HealthNormalItem]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(items, id: \.key) { item in
+                NavigationLink(value: HealthIndicatorRoute(key: item.key, name: item.name)) {
+                    VStack(spacing: 6) {
+                        HealthEqualizerSlider(item: item).frame(height: 140)
+                        Text(item.name)
+                            .font(.appCaption)
+                            .foregroundColor(.appTextPrimary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let v = item.valueText {
+                            Text(v)
+                                .font(.appBody.weight(.semibold))
+                                .foregroundColor(HealthTone.color(item.tone))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        if let st = item.statusText {
+                            Text(st)
+                                .font(.appCaption)
+                                .foregroundColor(.appTextMuted)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([item.name, item.valueText, item.statusText, item.bandText].compactMap { $0 }.joined(separator: ", "))
+                .accessibilityAddTraits(.isButton)
+            }
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+/// Curseur vertical : rail, bande de la normale, bouton à la valeur (bas = scaleMin, haut = scaleMax).
+private struct HealthEqualizerSlider: View {
+    let item: HealthNormalItem
+
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height
+            let y = { (v: Double) in h - HealthNormalBar.fraction(v, item) * h }
+            ZStack(alignment: .top) {
+                Rectangle()
+                    .fill(Color.appSurfaceInset)
+                    .frame(width: 8)
+                    .overlay(Rectangle().strokeBorder(Color.appSeparator, lineWidth: 1))
+                    .frame(maxHeight: .infinity)
+                if let low = item.low, let high = item.high {
+                    Rectangle()
+                        .fill(Color.accentOnSurface)
+                        .frame(width: 16, height: max(y(low) - y(high), 2))
+                        .offset(y: y(high))
+                }
+                if let v = item.value {
+                    let button = AppTheme.shared.identity.button
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(HealthTone.color(item.tone))
+                        .frame(width: 28, height: 12)
+                        .overlay { ThemeBevelView(bevel: button.bevel, pressed: false, cornerRadius: 2) }
+                        .offset(y: min(max(y(v) - 6, 0), h - 12))
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .accessibilityHidden(true)
     }

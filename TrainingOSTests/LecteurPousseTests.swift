@@ -87,14 +87,17 @@ final class LecteurGalleryTests: XCTestCase {
         var overflow: [String] = []
         for width in [320.0, 375.0, 402.0] {
             let size = CGSize(width: width, height: 874)
+            // Hauteur 2 600 pt pour « 44-sante-complet » : l'égaliseur (Comparé à ta normale) est sous la ligne de flottaison.
             let screens: [(String, () -> AnyView, Bool)] = [
                 ("40-dashboard", { AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } }) }, false),
                 ("41-sante", { AnyView(HealthDashboardView()) }, false),
                 ("42-seance", seance, false),
                 // Repos affiché mais en pause (aucun minuteur lancé, aucune notification) : « PAUSE », bouton ⏯.
                 ("43-seance-repos", seance, true),
+                ("44-sante-complet", { AnyView(HealthDashboardView()) }, false),
             ]
             for (name, make, resting) in screens {
+                let size = name == "44-sante-complet" ? CGSize(width: width, height: 2600) : size
                 RestTimerManager.shared.isVisible = resting
                 let host = UIHostingController(rootView: make().transaction { $0.animation = nil; $0.disablesAnimations = true })
                 host.overrideUserInterfaceStyle = .dark
