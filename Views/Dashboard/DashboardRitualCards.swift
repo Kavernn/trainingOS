@@ -320,9 +320,11 @@ struct MorningMoodPromptCard: View {
                     Image(systemName: "sun.max.fill")
                         .font(.appLabel)
                         .foregroundColor(Color.statusYellow)
-                    Text("Humeur du matin")
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface)
+                    if !AppTheme.shared.identity.hasWindowBar {
+                        Text("Humeur du matin")
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(Color.appOnSurface)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.appCaption.weight(.semibold))
@@ -341,7 +343,7 @@ struct MorningMoodPromptCard: View {
             }
             .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
+            .glassCard(windowTitle: "Humeur du matin")
             .overlay(
                 RoundedRectangle(cornerRadius: .appCardRadius)
                     .stroke(Color.statusYellow.opacity(0.18), lineWidth: 1)
@@ -384,9 +386,11 @@ struct EveningSleepCard: View {
                     Image(systemName: "moon.stars.fill")
                         .font(.appLabel)
                         .foregroundColor(Color.statusPurple)
-                    Text("Routine du soir")
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(Color.appOnSurface)
+                    if !AppTheme.shared.identity.hasWindowBar {
+                        Text("Routine du soir")
+                            .font(.appLabel.weight(.semibold))
+                            .foregroundColor(Color.appOnSurface)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.appCaption.weight(.semibold))
@@ -405,7 +409,7 @@ struct EveningSleepCard: View {
             }
             .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
+            .glassCard(windowTitle: "Routine du soir")
             .overlay(
                 RoundedRectangle(cornerRadius: .appCardRadius)
                     .stroke(Color.statusPurple.opacity(0.18), lineWidth: 1)

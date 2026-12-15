@@ -155,10 +155,12 @@ struct LessonOfDayCard: View {
                         Image(systemName: "book.closed.fill")
                             .font(.appLabel)
                             .foregroundColor(Color.statusPurple)
-                        Text("LEÇON DU JOUR")
-                            .font(.appMicro.weight(.black))
-                            .foregroundColor(Color.statusPurple)
-                            .tracking(1.4)
+                        if !AppTheme.shared.identity.hasWindowBar {
+                            Text("LEÇON DU JOUR")
+                                .font(.appMicro.weight(.black))
+                                .foregroundColor(Color.statusPurple)
+                                .tracking(1.4)
+                        }
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.appCaption)
@@ -189,7 +191,7 @@ struct LessonOfDayCard: View {
                     RoundedRectangle(cornerRadius: .appCardRadius)
                         .stroke(Color.statusPurple.opacity(0.16), lineWidth: 1)
                 )
-                .glassCard()
+                .glassCard(windowTitle: "Leçon du jour")
             }
             .buttonStyle(ScaleButtonStyle())
         } else if refreshFailed {
@@ -199,10 +201,12 @@ struct LessonOfDayCard: View {
                         Image(systemName: "arrow.clockwise")
                             .font(.appLabel)
                             .foregroundColor(Color.appTextMuted)
-                        Text("LEÇON DU JOUR")
-                            .font(.appMicro.weight(.black))
-                            .foregroundColor(Color.appTextMuted)
-                            .tracking(1.4)
+                        if !AppTheme.shared.identity.hasWindowBar {
+                            Text("LEÇON DU JOUR")
+                                .font(.appMicro.weight(.black))
+                                .foregroundColor(Color.appTextMuted)
+                                .tracking(1.4)
+                        }
                     }
                     Text("Vérification du pool impossible — tape pour réessayer.")
                         .font(.appLabel)
@@ -211,7 +215,7 @@ struct LessonOfDayCard: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                .glassCard()
+                .glassCard(windowTitle: "Leçon du jour")
                 .opacity(0.75)
             }
             .buttonStyle(ScaleButtonStyle())

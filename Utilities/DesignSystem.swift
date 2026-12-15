@@ -379,6 +379,17 @@ struct ThemeWindowTitleBar: View {
     let title: String?
 
     var body: some View {
+        // Fenêtre étroite (demi-largeur à 320 pt) : les mini-boutons décoratifs cèdent la place au titre entier.
+        ViewThatFits(in: .horizontal) {
+            row(buttons: true)
+            row(buttons: false)
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: bar.height, maxHeight: bar.height)
+        .background(LinearGradient(colors: bar.colors, startPoint: .leading, endPoint: .trailing))
+    }
+
+    private func row(buttons: Bool) -> some View {
         HStack(spacing: 6) {
             if let title {
                 Text(title)
@@ -391,18 +402,17 @@ struct ThemeWindowTitleBar: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
-            HStack(spacing: 3) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Rectangle().fill(bar.buttonFill)
-                        .frame(width: 10, height: 9)
-                        .overlay(Rectangle().strokeBorder(bar.buttonBorder, lineWidth: 1))
+            if buttons {
+                HStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Rectangle().fill(bar.buttonFill)
+                            .frame(width: 10, height: 9)
+                            .overlay(Rectangle().strokeBorder(bar.buttonBorder, lineWidth: 1))
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
         }
-        .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, minHeight: bar.height, maxHeight: bar.height)
-        .background(LinearGradient(colors: bar.colors, startPoint: .leading, endPoint: .trailing))
     }
 }
 

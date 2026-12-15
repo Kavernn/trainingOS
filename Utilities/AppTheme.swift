@@ -507,6 +507,9 @@ struct ThemeIdentity {
 
     static let standard = ThemeIdentity()
 
+    /// Cartes titrées en fenêtres (cardChrome .windowTitleBar) : leur titre interne s'efface, porté par la barre.
+    var hasWindowBar: Bool { if case .windowTitleBar = cardChrome { true } else { false } }
+
 
 
 

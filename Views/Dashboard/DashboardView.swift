@@ -46,8 +46,11 @@ struct DashboardView: View {
     private var todayStr: String {
         DateFormatter.isoDate.string(from: Date())
     }
-    private func dashboardHeading(_ title: String) -> some View {
-        DashboardHeading(title: title).padding(.top, 12)
+    /// `carriedByWindow` : la carte qui suit porte ce titre dans sa barre de fenêtre (Lecteur) → en-tête effacé.
+    @ViewBuilder private func dashboardHeading(_ title: String, carriedByWindow: Bool = false) -> some View {
+        if !(carriedByWindow && AppTheme.shared.identity.hasWindowBar) {
+            DashboardHeading(title: title).padding(.top, 12)
+        }
     }
 
     /// Build 13 : entrées de l'ordre de page (hors view builder : type-checker).
@@ -103,7 +106,7 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func todaySection(_ dash: DashboardData, isEve: Bool) -> some View {
-            dashboardHeading("MAINTENANT")
+            dashboardHeading("MAINTENANT", carriedByWindow: api.dashboardPlan != nil)
 
             // 4 — Séance du jour
             if let plan = api.dashboardPlan {
@@ -133,7 +136,7 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func gridSection(_ dash: DashboardData) -> some View {
-            dashboardHeading("MA JOURNÉE")
+            dashboardHeading("MA JOURNÉE", carriedByWindow: true)
             // 2 — Grille domaines (Entraînement · Nutrition · Récupération · Finances)
             DashboardDomainGrid(
                 dash: dash,
@@ -220,10 +223,12 @@ struct DashboardView: View {
                                 Image(systemName: "book.closed")
                                     .font(.appLabel)
                                     .foregroundColor(Color.appTextMuted)
-                                Text("LEÇON DU JOUR")
-                                    .font(.appMicro.weight(.black))
-                                    .foregroundColor(Color.appTextMuted)
-                                    .tracking(1.4)
+                                if !AppTheme.shared.identity.hasWindowBar {
+                                    Text("LEÇON DU JOUR")
+                                        .font(.appMicro.weight(.black))
+                                        .foregroundColor(Color.appTextMuted)
+                                        .tracking(1.4)
+                                }
                             }
                             Text("Aucune capsule pour l'instant.")
                                 .font(.appLabel)
@@ -232,7 +237,7 @@ struct DashboardView: View {
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                        .glassCard()
+                        .glassCard(windowTitle: "Leçon du jour")
                         .opacity(0.6)
                     }
                 }
@@ -263,7 +268,7 @@ struct DashboardView: View {
     @ViewBuilder
     private func coachSection(_ dash: DashboardData) -> some View {
             // Section renommée (build 7) : elle ne contient pas de tendances.
-            dashboardHeading("À SURVEILLER")
+            dashboardHeading("À SURVEILLER", carriedByWindow: vm.morningBrief != nil || alertService.dashboardAlert != nil)
             // SYSTÈME — bannière offline/network unifiée (série C.4).
             // Remplace partialLoadWarning. Les erreurs server/decoding
             // apparaissent via SectionErrorView au-dessus de chaque carte.

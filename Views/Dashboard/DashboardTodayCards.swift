@@ -279,7 +279,7 @@ struct TodayCardView: View {
         // Fond neutre : brutalist (cardAccentFillOpacity 1.0) + electric (0.80)
         // rendaient la carte hero illisible (fond plein saturé sur textes .gray).
         // L'accent reste porté par l'icône, le titre, les numéros et le CTA gradient.
-        .glassCard()
+        .glassCard(windowTitle: "Maintenant")
         // Ancre stable (hors du if secondSessionCompleted L119) : sinon fetchDashboard
         // post-log soir démonte le sheet host avant que le récap ne se présente.
         .fullScreenCover(isPresented: $showSeance2Sheet) { SeanceSoirView() }

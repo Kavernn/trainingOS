@@ -76,7 +76,7 @@ struct CoachInsightCard: View {
             RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(accentColor.opacity(0.22), lineWidth: 1)
         )
-        .glassCard()
+        .glassCard(windowTitle: "À surveiller")
     }
 
     // Carte d'information, sans action : la destination d'origine (onglet Intelligence)
@@ -115,6 +115,6 @@ struct CoachInsightCard: View {
                 .stroke(Color.forge.opacity(0.20), lineWidth: 1)
         )
         .cornerRadius(.appCardRadius)
-        .glassCard()
+        .glassCard(windowTitle: "À surveiller")
     }
 }

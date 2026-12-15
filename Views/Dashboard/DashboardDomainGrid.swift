@@ -99,10 +99,19 @@ struct DashboardDomainGrid: View {
     }
 
     var body: some View {
-        grid
+        windowed
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { financeRevealed = false }
             }
+    }
+
+    /// Lecteur : la grille dans une fenêtre « Ma journée » (l'en-tête de section s'efface) ; sinon inchangée.
+    @ViewBuilder private var windowed: some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            grid.padding(8).glassCard(windowTitle: "Ma journée")
+        } else {
+            grid
+        }
     }
 
     private var grid: some View {

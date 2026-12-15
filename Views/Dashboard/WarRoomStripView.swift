@@ -19,10 +19,12 @@ struct WarRoomStripView: View {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.appLabel.weight(.bold))
                     .foregroundColor(statusAccent)
-                Text("WAR ROOM")
-                    .font(.appMicro.weight(.black))
-                    .tracking(1.4)
-                    .foregroundColor(Color.appTextSecondary)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("WAR ROOM")
+                        .font(.appMicro.weight(.black))
+                        .tracking(1.4)
+                        .foregroundColor(Color.appTextSecondary)
+                }
                 Spacer()
                 if hasResult && hasTemptation {
                     Image(systemName: "checkmark.circle.fill")
@@ -72,7 +74,7 @@ struct WarRoomStripView: View {
             RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(statusAccent.opacity(0.18), lineWidth: 1)
         )
-        .glassCard()
+        .glassCard(windowTitle: "War Room")
     }
 
     private var resultButton: some View {

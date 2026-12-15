@@ -56,10 +56,12 @@ struct QuoteCard: View {
                 Image(systemName: "quote.opening")
                     .font(.appLabel)
                     .foregroundColor(Color.statusPurple)
-                Text("PENSÉE DU JOUR")
-                    .font(.appMicro.weight(.black))
-                    .foregroundColor(Color.statusPurple)
-                    .tracking(1.4)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("PENSÉE DU JOUR")
+                        .font(.appMicro.weight(.black))
+                        .foregroundColor(Color.statusPurple)
+                        .tracking(1.4)
+                }
             }
             Text(quote.text)
                 .font(.appBody.weight(.medium))
@@ -80,7 +82,7 @@ struct QuoteCard: View {
             RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(Color.statusPurple.opacity(0.14), lineWidth: 1)
         )
-        .glassCard()
+        .glassCard(windowTitle: "Pensée du jour")
     }
 }
 

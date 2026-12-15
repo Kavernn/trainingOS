@@ -37,10 +37,12 @@ struct DashboardCardioCard: View {
                         .foregroundColor(accentColor)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("CARDIO")
-                        .font(.appMicro.weight(.black))
-                        .tracking(1.4)
-                        .foregroundColor(accentColor)
+                    if !AppTheme.shared.identity.hasWindowBar {
+                        Text("CARDIO")
+                            .font(.appMicro.weight(.black))
+                            .tracking(1.4)
+                            .foregroundColor(accentColor)
+                    }
                     Text(typeLabel)
                         .font(.appLabel.weight(.bold))
                         .foregroundColor(Color.appOnSurface)
@@ -80,6 +82,6 @@ struct DashboardCardioCard: View {
             RoundedRectangle(cornerRadius: .appCardRadius)
                 .stroke(accentColor.opacity(0.16), lineWidth: 1)
         )
-        .glassCard()
+        .glassCard(windowTitle: "Cardio")
     }
 }

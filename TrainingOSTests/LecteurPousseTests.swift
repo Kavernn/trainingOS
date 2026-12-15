@@ -13,6 +13,7 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.sessionDisplay == .lcdPlayer, on, t.rawValue)
             if case .playlist = id.listStyle { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
+            XCTAssertEqual(id.hasWindowBar, on, t.rawValue)
         }
     }
 
