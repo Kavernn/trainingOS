@@ -430,6 +430,8 @@ enum ThemeSessionDisplay { case standard, lcdPlayer }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
 enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
 enum ThemeHealthIndicatorsStyle { case standard, equalizer }
+/// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
+enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont) }
 
 struct ThemeIdentity {
     var status: ThemeStatusColors = .system
@@ -504,6 +506,8 @@ struct ThemeIdentity {
     var listStyle: ThemeListStyle = .standard
     /// Santé › Comparé à ta normale (Lecteur : égaliseur, curseurs verticaux).
     var healthIndicatorsStyle: ThemeHealthIndicatorsStyle = .standard
+    /// Dashboard : bloc récupération du hero et tuiles Ma journée (Lecteur : afficheurs LCD).
+    var readouts: ThemeReadoutStyle = .standard
 
     static let standard = ThemeIdentity()
 
@@ -1046,6 +1050,8 @@ private enum LC {
     /// Barre de titre des fenêtres (dégradé) ; barStart = surlignage de la piste en cours.
     static let barStart = Color(hex: "1C2A6B")
     static let barEnd = Color(hex: "5B6FB8")
+    /// Police pixel des barres de fenêtre et des libellés LCD.
+    static let pixel = ThemeFont.custom(family: "Silkscreen", weights: [400, 700], fallback: .monospaced)
 }
 extension AppThemeColors {
     // Cadre + bord dessinés vers l'intérieur par ThemeIdentity.cardOuterFrame ; bord de palette 1 pt #15161C (.outlined)
@@ -1080,9 +1086,10 @@ extension ThemeIdentity {
         marqueeTitles: true, restSpectrum: LC.spectrum,
         // contraste : blanc sur #1C2A6B 13,4:1, sur #5B6FB8 4,77:1 (ThemeContrastTests).
         cardChrome: .windowTitleBar(ThemeWindowBar(colors: [LC.barStart, LC.barEnd], titleColor: .white,
-            titleFont: .custom(family: "Silkscreen", weights: [400, 700], fallback: .monospaced),
+            titleFont: LC.pixel,
             buttonFill: Color(hex: "9AA0B4"), buttonBorder: LC.edge)),
         sessionDisplay: .lcdPlayer,
         listStyle: .playlist(highlight: LC.barStart, highlightInk: .white),
-        healthIndicatorsStyle: .equalizer)
+        healthIndicatorsStyle: .equalizer,
+        readouts: .lcd(label: LC.pixel))
 }

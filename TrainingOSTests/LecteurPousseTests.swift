@@ -14,6 +14,7 @@ final class LecteurPousseTests: XCTestCase {
             if case .playlist = id.listStyle { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
             XCTAssertEqual(id.hasWindowBar, on, t.rawValue)
+            if case .lcd = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
         }
     }
 

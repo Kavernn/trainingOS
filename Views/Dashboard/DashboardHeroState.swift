@@ -118,8 +118,76 @@ struct DashboardHeroState: View {
     /// Zone unie sous le texte : fond du thème puis carte (opaque même si la carte est translucide).
     private static var scrim: some View { ZStack { Color.appBg; Color.appCard } }
 
+    /// Lecteur (readouts .lcd) : score, statut, HRV et sommeil dans un afficheur LCD ; mêmes textes du serveur.
+    private var lcdReadout: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                Button(action: onRingTap) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(recovery?.score.map(String.init) ?? "—")
+                            .font(.themeNumber(44))
+                            .foregroundColor(recovery?.score == nil ? .appTextSecondary : .appTextPrimary)
+                        Text("/100")
+                            .font(.themeNumber(13))
+                            .foregroundColor(.appTextSecondary)
+                    }
+                    .fixedSize()
+                }
+                .buttonStyle(.plain)
+                .disabled(recovery == nil)
+                .accessibilityLabel(recovery?.score.map { "Récupération \($0) sur 100, détails" } ?? "Récupération indisponible, détails")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(recovery?.verdictLabel ?? "—")
+                        .font(.themeNumber(16))
+                        .foregroundColor(recovery?.verdict == nil ? .appTextSecondary : ringColor)
+                        .lineLimit(1)
+                        .themeMarquee()
+                    if weeklyStreak > 0 {
+                        Label(weeklyStreak == 1 ? "1 semaine" : "\(weeklyStreak) semaines", systemImage: "flame.fill")
+                            .font(.themeNumber(12))
+                            .foregroundColor(.appTextSecondary)
+                    }
+                }
+            }
+            lcdLine(icon: "waveform.path.ecg", item: hrv)
+            lcdLine(icon: "moon.zzz.fill", item: sleep)
+        }
+        .lcdScreen()
+    }
+
+    private func lcdLine(icon: String, item: HealthNormalItem?) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+            Text(item?.valueText ?? "—")
+                .font(.themeNumber(15))
+                .foregroundColor(.appTextPrimary)
+                .fixedSize()
+            if let status = item?.statusText {
+                Text(status)
+                    .font(.themeNumber(12))
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+                    .themeMarquee()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     /// Anneau, verdict, semaines, HRV / sommeil, check-in et résumé.
     private var bottomBlock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if case .lcd = AppTheme.shared.identity.readouts {
+                lcdReadout
+            } else {
+                standardReadout
+            }
+            bottomFooter
+        }
+    }
+
+    private var standardReadout: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Button(action: onRingTap) {
@@ -152,6 +220,11 @@ struct DashboardHeroState: View {
                 statCell(icon: "moon.zzz.fill", value: sleep?.valueText ?? "—", label: sleep?.statusText)
                 Spacer(minLength: 0)
             }
+        }
+    }
+
+    /// Hors ligne, check-in et résumé du brief (communs aux deux lectures).
+    @ViewBuilder private var bottomFooter: some View {
 
             if let offlineLabel {
                 Label(offlineLabel, systemImage: "wifi.slash")
@@ -169,7 +242,6 @@ struct DashboardHeroState: View {
                     .foregroundColor(.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        }
     }
 
     /// Une ligne : icône + valeur + libellé (≥ appCaption, sur la zone unie).
