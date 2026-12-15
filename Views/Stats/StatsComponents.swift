@@ -23,6 +23,39 @@ extension View {
     }
 }
 
+/// Chiffre clé Stats. readouts .lcd (Lecteur) : mini-écran LCD encastré, valeur en chiffres du thème
+/// (Share Tech Mono), libellé en police pixel. Sinon `standard`, tel quel.
+struct StatsReadout<Standard: View>: View {
+    let value: String
+    var label: String? = nil
+    var valueColor: Color = .appTextPrimary
+    var size: CGFloat = 34
+    @ViewBuilder var standard: Standard
+
+    var body: some View {
+        if case .lcd(let labelFont) = AppTheme.shared.identity.readouts {
+            VStack(alignment: .leading, spacing: 4) {
+                if let label {
+                    Text(label)
+                        .font(labelFont.font(size: 9, weight: .regular))
+                        .foregroundColor(.appTextSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                Text(value)
+                    .font(.themeNumber(size))
+                    .foregroundColor(valueColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            .lcdScreen()
+            .accessibilityElement(children: .combine)
+        } else {
+            standard
+        }
+    }
+}
+
 // MARK: - Canonical regularity
 struct StatsRegularityHero: View {
     let trainingLoad: StatsCockpitTrainingLoad
@@ -342,13 +375,15 @@ struct StatsMuscleWorkloadComparisonChart: View {
                 .foregroundColor(.appTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text("\(solicitedMuscleCount)")
-                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
-                    .foregroundColor(.appTextPrimary)
-                Text("Muscles sollicités")
-                    .font(.appBody.weight(.semibold))
-                    .foregroundColor(.appTextPrimary)
+            StatsReadout(value: "\(solicitedMuscleCount)", label: "Muscles sollicités") {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text("\(solicitedMuscleCount)")
+                        .themeTitle(size: 22).font(.appTitle.weight(.bold))
+                        .foregroundColor(.appTextPrimary)
+                    Text("Muscles sollicités")
+                        .font(.appBody.weight(.semibold))
+                        .foregroundColor(.appTextPrimary)
+                }
             }
             Text("\(directlyTargetedCount) ciblés directement · \(indirectOnlyCount) uniquement indirectement")
                 .font(.appCaption)
@@ -934,10 +969,12 @@ struct StatsExternalLoadSection: View {
                 StatsGlossaryButton(entry: .tonnage)
             }
 
-            Text("Tonnage 12 semaines : \(tonnageLabel)")
-                .font(.appHeadline.weight(.bold))
-                .foregroundColor(.appTextPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+            StatsReadout(value: tonnageLabel, label: "Tonnage 12 semaines", size: 28) {
+                Text("Tonnage 12 semaines : \(tonnageLabel)")
+                    .font(.appHeadline.weight(.bold))
+                    .foregroundColor(.appTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             Text("\(trainingLoad.summary.validRepsSetCount) série\(trainingLoad.summary.validRepsSetCount <= 1 ? "" : "s") validée\(trainingLoad.summary.validRepsSetCount <= 1 ? "" : "s"). \(coverageLabel).")
                 .font(.appCaption)
@@ -1110,13 +1147,15 @@ struct StatsForceProgressionHero: View {
     }
 
     private func metric(value: Int, label: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("\(value)")
-                .themeTitle(size: 22).font(.appTitle.weight(.bold))
-                .foregroundColor(color)
-            Text(label)
-                .font(.appCaption.weight(.semibold))
-                .foregroundColor(.appTextPrimary)
+        StatsReadout(value: "\(value)", label: label, valueColor: color, size: 28) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(value)")
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
+                    .foregroundColor(color)
+                Text(label)
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1527,11 +1566,13 @@ struct StatsPRTimelineView: View {
                 .font(.appLabel.weight(.semibold))
                 .foregroundColor(.appTextPrimary)
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(prs.count)")
-                    .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
-                Text("PR SUR 30 JOURS")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextSecondary)
+            StatsReadout(value: "\(prs.count)", label: "PR sur 30 jours") {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(prs.count)")
+                        .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
+                    Text("PR SUR 30 JOURS")
+                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextSecondary)
+                }
             }
         }
     }
@@ -1876,9 +1917,11 @@ struct StatsMySevenDaysCard: View {
             // Chiffre clé + delta au même jour — même formatage que l'onglet
             // Charge (nombre groupé par espace insécable + label unité).
             VStack(alignment: .leading, spacing: 4) {
-                Text(UnitSettings.shared.formatTonnage(currentVolumeToday))
-                    .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
-                    .lineLimit(1)
+                StatsReadout(value: UnitSettings.shared.formatTonnage(currentVolumeToday), label: "Volume cette semaine") {
+                    Text(UnitSettings.shared.formatTonnage(currentVolumeToday))
+                        .themeTitle(size: 42).font(.appHero).foregroundColor(.appTextPrimary)
+                        .lineLimit(1)
+                }
                 deltaLine
             }
 

@@ -97,9 +97,11 @@ struct ACWRCardView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(formattedRatio)
-                        .font(.system(size: 42, weight: .black))
-                        .foregroundColor(.appTextPrimary)
+                    StatsReadout(value: formattedRatio, label: "Ratio 7 j / 28 j") {
+                        Text(formattedRatio)
+                            .font(.system(size: 42, weight: .black))
+                            .foregroundColor(.appTextPrimary)
+                    }
                     Text(factualZoneLabel)
                         .font(.appCaption.weight(.bold))
                         .padding(.horizontal, 8).padding(.vertical, 4)
