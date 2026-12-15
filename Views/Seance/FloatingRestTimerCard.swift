@@ -358,39 +358,82 @@ struct SessionPlaylistView: View {
     let tracks: [Track]
     let highlight: Color
     let highlightInk: Color
-    let onSelect: (String) -> Void
+    /// nil = pistes non interactives (aperçu du Dashboard).
+    let onSelect: ((String) -> Void)?
+    /// Intégrée dans une carte (Dashboard › Maintenant) : ni fenêtre propre ni marge extérieure.
+    var embedded = false
+    /// Nombre total de pistes annoncé au lecteur d'écran quand `tracks` n'en montre qu'une partie.
+    var total: Int? = nil
 
     private static func font(_ size: CGFloat) -> Font {
         AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)
     }
 
     var body: some View {
+        if embedded {
+            list
+        } else {
+            list
+                .padding(8)
+                .glassCard(windowTitle: "Playlist · \(tracks.count) piste\(tracks.count > 1 ? "s" : "")")
+                .padding(.horizontal, 16)
+        }
+    }
+
+    private var list: some View {
         VStack(spacing: 0) {
             ForEach(tracks) { t in
-                Button { onSelect(t.id) } label: {
-                    HStack(spacing: 8) {
-                        Text("\(t.number). \(t.id)\(t.isCurrent ? " ▶" : "")")
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .strikethrough(t.isSkipped)
-                        Spacer(minLength: 8)
-                        Text(t.prescription).fixedSize()
+                Group {
+                    if let onSelect {
+                        Button { onSelect(t.id) } label: { row(t) }.buttonStyle(.plain)
+                    } else {
+                        row(t).accessibilityElement(children: .ignore)
                     }
-                    .font(Self.font(13))
-                    .foregroundColor(t.isCurrent ? highlightInk : (t.isDone || t.isSkipped ? Color.appTextSecondary : Color.appTextPrimary))
-                    .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(t.isCurrent ? highlight : Color.clear)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Piste \(t.number) sur \(tracks.count), \(t.id), \(t.prescription)")
+                .accessibilityLabel("Piste \(t.number) sur \(total ?? tracks.count), \(t.id), \(t.prescription)")
                 .accessibilityValue(t.isDone ? "Terminé" : t.isSkipped ? "Sauté" : (t.isCurrent ? "En cours" : "À faire"))
                 .accessibilityAddTraits(t.isCurrent ? .isSelected : [])
             }
         }
-        .padding(8)
-        .glassCard(windowTitle: "Playlist · \(tracks.count) piste\(tracks.count > 1 ? "s" : "")")
-        .padding(.horizontal, 16)
+    }
+
+    private func row(_ t: Track) -> some View {
+        HStack(spacing: 8) {
+            Text("\(t.number). \(t.id)\(t.isCurrent ? " ▶" : "")")
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .strikethrough(t.isSkipped)
+            Spacer(minLength: 8)
+            Text(t.prescription).fixedSize()
+        }
+        .font(Self.font(13))
+        .foregroundColor(t.isCurrent ? highlightInk : (t.isDone || t.isSkipped ? Color.appTextSecondary : Color.appTextPrimary))
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(t.isCurrent ? highlight : Color.clear)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Lecteur : écran LCD encastré (fond de carte, biseau du bouton du thème inversé). Thème sans biseau : fond seul.
+struct LCDScreenModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        let radius = AppTheme.shared.identity.fieldRadius
+        content
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.appCard, in: RoundedRectangle(cornerRadius: radius))
+            .overlay { ThemeBevelView(bevel: AppTheme.shared.identity.button.bevel, pressed: true, cornerRadius: radius) }
+    }
+}
+
+extension View {
+    func lcdScreen() -> some View { modifier(LCDScreenModifier()) }
+}
+
+extension Font {
+    /// Chiffres et afficheurs du thème (Lecteur : Share Tech Mono) ; sinon monospace système.
+    static func themeNumber(_ size: CGFloat) -> Font {
+        AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)
     }
 }

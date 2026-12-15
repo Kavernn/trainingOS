@@ -127,67 +127,135 @@ struct TodayCardView: View {
         }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(isLoggedToday ? Color.appSuccess.opacity(0.14) : Color.appSurfaceInset)
-                        .frame(width: 42, height: 42)
-                    Image(systemName: isLoggedToday ? "checkmark" : todayIcon)
-                        .font(.appBody.weight(.semibold))
-                        .foregroundColor(isLoggedToday ? Color.appSuccess : todayColor)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(presentation.title)
-                        .themeTitle(size: 22).font(.appTitle.weight(.bold))
-                        .foregroundColor(Color.appOnSurface)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let pm = plannedEvening, !pm.isEmpty, !hasPartialLogs {
-                        HStack(spacing: 4) {
-                            Image(systemName: "moon.stars.fill")
-                                .font(.appCaption)
-                                .foregroundColor(Color.appTextSecondary)
-                            Text(pm)
-                                .font(.appCaption)
-                                .foregroundColor(Color.appTextSecondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                }
-                Spacer()
+    /// Lecteur (sessionDisplay .lcdPlayer) : séance du jour « en lecture » dans un afficheur LCD.
+    private var isNowPlaying: Bool { AppTheme.shared.identity.sessionDisplay == .lcdPlayer }
+
+    /// Ligne défilante : créneau · nombre d'exercices · séance du soir (mêmes données que l'en-tête standard).
+    private var nowPlayingLine: String {
+        var parts: [String] = []
+        if hasPartialLogs { parts.append("Planning : \(plannedMorning)") }
+        else if plannedMorning != "Repos" { parts.append("Séance du matin") }
+        if !exercises.isEmpty, !hasPartialLogs { parts.append("\(exercises.count) exercice\(exercises.count > 1 ? "s" : "")") }
+        if let pm = plannedEvening, !pm.isEmpty, !hasPartialLogs { parts.append("Soir : \(pm)") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var nowPlayingHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(presentation.title)
+                    .font(.themeNumber(26))
+                    .foregroundColor(Color.appTextPrimary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
                 if isLoggedToday {
-                    HStack(spacing: 5) {
-                        if showGreatDayBadge {
-                            HStack(spacing: 4) {
-                                Image(systemName: "star.fill")
-                                    .font(.appMicro)
-                                    .foregroundColor(Color.forge)
-                                Text("Parfait")
-                                    .font(.appCaption.weight(.bold))
-                                    .foregroundColor(Color.forge)
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Color.forge.opacity(0.12))
-                            .clipShape(Capsule())
-                        } else {
-                            PulsingDot(color: Color.appSuccess)
-                            Text("Complété")
-                                .font(.appCaption.weight(.semibold))
-                                .foregroundColor(Color.appSuccess)
-                        }
-                    }
-                } else if !exercises.isEmpty, !hasPartialLogs {
-                    Text("\(exercises.count) exos")
-                        .font(.appCaption.weight(.semibold))
-                        .foregroundColor(Color.appTextSecondary)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Color.appSurfaceInset)
-                        .clipShape(Capsule())
+                    Text(showGreatDayBadge ? "PARFAIT" : "COMPLÉTÉ")
+                        .font(.themeNumber(12))
+                        .foregroundColor(Color.accentOnSurface)
+                        .fixedSize()
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+            if !nowPlayingLine.isEmpty {
+                Text(nowPlayingLine)
+                    .font(.themeNumber(13))
+                    .foregroundColor(Color.appTextSecondary)
+                    .lineLimit(1)
+                    .themeMarquee()
+            }
+        }
+        .lcdScreen()
+        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var plannedList: some View {
+        if case .playlist(let highlight, let ink) = AppTheme.shared.identity.listStyle {
+            VStack(alignment: .leading, spacing: 0) {
+                SessionPlaylistView(
+                    tracks: exercises.prefix(5).enumerated().map { index, ex in
+                        SessionPlaylistView.Track(id: ex.0, number: index + 1, prescription: ex.1, isCurrent: false, isDone: false, isSkipped: false)
+                    },
+                    highlight: highlight, highlightInk: ink, onSelect: nil, embedded: true, total: exercises.count)
+                if exercises.count > 5 {
+                    Text("+ \(exercises.count - 5) exercices")
+                        .font(.themeNumber(13))
+                        .foregroundColor(Color.appTextSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 8)
+                }
+            }
+            .lcdScreen()
+        } else {
+            TodayExercisePreview(exercises: exercises, accent: todayColor)
+        }
+    }
+
+    private var standardHeader: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(isLoggedToday ? Color.appSuccess.opacity(0.14) : Color.appSurfaceInset)
+                    .frame(width: 42, height: 42)
+                Image(systemName: isLoggedToday ? "checkmark" : todayIcon)
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(isLoggedToday ? Color.appSuccess : todayColor)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(presentation.title)
+                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
+                    .foregroundColor(Color.appOnSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let pm = plannedEvening, !pm.isEmpty, !hasPartialLogs {
+                    HStack(spacing: 4) {
+                        Image(systemName: "moon.stars.fill")
+                            .font(.appCaption)
+                            .foregroundColor(Color.appTextSecondary)
+                        Text(pm)
+                            .font(.appCaption)
+                            .foregroundColor(Color.appTextSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+            }
+            Spacer()
+            if isLoggedToday {
+                HStack(spacing: 5) {
+                    if showGreatDayBadge {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star.fill")
+                                .font(.appMicro)
+                                .foregroundColor(Color.forge)
+                            Text("Parfait")
+                                .font(.appCaption.weight(.bold))
+                                .foregroundColor(Color.forge)
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Color.forge.opacity(0.12))
+                        .clipShape(Capsule())
+                    } else {
+                        PulsingDot(color: Color.appSuccess)
+                        Text("Complété")
+                            .font(.appCaption.weight(.semibold))
+                            .foregroundColor(Color.appSuccess)
+                    }
+                }
+            } else if !exercises.isEmpty, !hasPartialLogs {
+                Text("\(exercises.count) exos")
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(Color.appTextSecondary)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.appSurfaceInset)
+                    .clipShape(Capsule())
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if isNowPlaying { nowPlayingHeader } else { standardHeader }
 
             Divider().background(Color.appSeparator).padding(.horizontal, 16)
 
@@ -237,7 +305,8 @@ struct TodayCardView: View {
                 if plannedMorning != "Repos" || hasPartialLogs {
                     // Build 3c : ouvre directement la séance (la fiche readiness s'ouvre en touchant
                     // l'anneau du hero). Bouton principal du thème ; sans onOpenSession : navigation locale.
-                    PrimaryButton(title: presentation.action ?? "Ouvrir ma séance", icon: "play.fill") {
+                    // Lecteur : bouton de transport du thème, dont le préfixe « ▶ » remplace l'icône (sinon « ▶ ▶ »).
+                    PrimaryButton(title: presentation.action ?? "Ouvrir ma séance", icon: isNowPlaying ? nil : "play.fill") {
                         if let onOpenSession { onOpenSession() } else { showSeanceView = true }
                     }
                     .navigationDestination(isPresented: $showSeanceView) { SeanceView() }
@@ -253,7 +322,7 @@ struct TodayCardView: View {
                 if !hasPartialLogs, !exercises.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         DashboardHeading(title: "EXERCICES PRÉVUS")
-                        TodayExercisePreview(exercises: exercises, accent: todayColor)
+                        plannedList
                         muscleMap(for: exercises.map(\.0))
                     }
                     .padding(.horizontal, 16)
