@@ -33,6 +33,7 @@ class TestWorkoutDayContext(BaseRouteTest):
     def test_sunday_dashboard_matches_schedule_and_execution(self):
         dashboard = self.json(self.get("/api/dashboard?date=2026-09-27"))
         self.assertEqual("heavy", dashboard["today_session_type"])     # type choisi, pas le nom
+        self.assertEqual("Lourde", dashboard["today_session_type_label"])  # libellé écrit par le serveur
         morning = self.json(self.get("/api/seance_data?date=2026-09-27"))
         evening = self.json(self.get("/api/seance_soir_data?date=2026-09-27"))
         self.assertEqual("Jambes B", dashboard["today"])
@@ -41,6 +42,14 @@ class TestWorkoutDayContext(BaseRouteTest):
         self.assertEqual("Sunday PM", dashboard["evening_session_name"])
         self.assertEqual("Sunday PM", evening["today_soir"])
         self.assertEqual("2026-09-27", evening["today_date"])
+
+    def test_session_type_labels(self):
+        from planner import session_type_label
+        self.assertEqual(["Lourde", "Modérée", "Légère", "Récupération"],
+                         [session_type_label(t) for t in ("heavy", "moderate", "light", "recovery")])
+        self.assertIsNone(session_type_label(None))          # repos / hors programme : aucun libellé inventé
+        with self.assertRaises(KeyError):
+            session_type_label("intense")                    # hors contrainte CHECK : erreur, pas de repli
 
     def test_explicit_thursday_is_not_sunday(self):
         dashboard = self.json(self.get("/api/dashboard?date=2026-09-24"))

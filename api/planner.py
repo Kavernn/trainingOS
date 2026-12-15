@@ -185,6 +185,18 @@ def program_session_type(name: str, program: dict) -> str | None:
     return session_type
 
 
+# Libellés français des types de séance (affichés tels quels par l'app : Dashboard › Maintenant).
+SESSION_TYPE_LABELS = {"heavy": "Lourde", "moderate": "Modérée", "light": "Légère", "recovery": "Récupération"}
+
+
+def session_type_label(session_type: str | None) -> str | None:
+    """Libellé du type ; None si aucun type (repos, hors programme). Type inconnu → exception
+    (contrainte CHECK de la migration 120 : une autre valeur est une lecture corrompue)."""
+    if session_type is None:
+        return None
+    return SESSION_TYPE_LABELS[session_type]
+
+
 def planned_session_type(name: str | None, program: dict | None) -> str | None:
     """Type de la séance prévue (payloads dashboard / séance) ; None si repos ou hors programme."""
     if not name or name == "Repos" or not program:

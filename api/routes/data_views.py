@@ -103,7 +103,7 @@ def api_dashboard():
         today_date = _client_date
     except (ValueError, Exception):
         today_date = get_today_date()
-    from planner import sessions_for_date, planned_session_type
+    from planner import sessions_for_date, planned_session_type, session_type_label
     today_str, _evening_session_name = sessions_for_date(today_date, full_program)
     schedule     = get_week_schedule()
     suggestions  = get_suggested_weights_for_today(weights, full_program, today_date)
@@ -290,6 +290,7 @@ def api_dashboard():
         "today":               today_str,
         # Type choisi dans l'éditeur (migration 120) : badge Séance iOS, jamais deviné par le nom.
         "today_session_type":  planned_session_type(today_str, full_program),
+        "today_session_type_label": session_type_label(planned_session_type(today_str, full_program)),
         "week":                get_current_week(),
         "today_date":          today_date,
         "already_logged_today": already_logged_today,
