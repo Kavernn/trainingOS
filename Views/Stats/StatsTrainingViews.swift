@@ -191,7 +191,8 @@ private struct ACWRSparkline: View {
                                 else { path.move(to: CGPoint(x: x, y: y)) }
                             }
                         }
-                        .stroke(Color.appOnSurface.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .stroke(AppTheme.shared.identity.oscilloscope?.trace ?? Color.appOnSurface.opacity(0.8),
+                                style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
 
                         // Dots coloured by zone
                         ForEach(Array(trend.enumerated()), id: \.0) { i, week in
@@ -207,16 +208,17 @@ private struct ACWRSparkline: View {
                 }
             }
             .frame(height: 70)
+            .oscilloscopeBackground()
 
             // Relative labels only: the endpoint does not expose bucket dates.
             HStack {
-                Text(relativeLabel(at: 0)).font(.appMicro).foregroundColor(.appTextMuted)
+                Text(relativeLabel(at: 0)).font(statsAxisFont(.appMicro)).foregroundColor(.appTextMuted)
                 Spacer()
                 if trend.count > 2 {
-                    Text(relativeLabel(at: trend.count / 2)).font(.appMicro).foregroundColor(.appTextMuted)
+                    Text(relativeLabel(at: trend.count / 2)).font(statsAxisFont(.appMicro)).foregroundColor(.appTextMuted)
                     Spacer()
                 }
-                Text("Aujourd’hui").font(.appMicro).foregroundColor(.appTextMuted)
+                Text("Aujourd’hui").font(statsAxisFont(.appMicro)).foregroundColor(.appTextMuted)
             }
         }
     }
@@ -824,6 +826,7 @@ struct ExerciseStatRow: View {
         }
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
+        .oscilloscopePlot()
     }
 }
 

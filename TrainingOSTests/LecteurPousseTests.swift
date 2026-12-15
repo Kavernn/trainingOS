@@ -15,6 +15,7 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
             XCTAssertEqual(id.hasWindowBar, on, t.rawValue)
             if case .lcd = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
+            XCTAssertEqual(id.oscilloscope != nil, on, t.rawValue)
         }
     }
 

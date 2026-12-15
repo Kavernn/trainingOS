@@ -56,6 +56,67 @@ struct StatsReadout<Standard: View>: View {
     }
 }
 
+// MARK: - Oscilloscope (ThemeIdentity.chartStyle)
+/// Quadrillage d'oscilloscope : écran (fond de carte) + grille fine. Décoratif.
+struct OscilloscopeGrid: View {
+    let o: ThemeOscilloscope
+    var spacing: CGFloat = 12
+
+    var body: some View {
+        Canvas { ctx, size in
+            var p = Path()
+            var x: CGFloat = 0
+            while x <= size.width { p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: size.height)); x += spacing }
+            var y = size.height
+            while y >= 0 { p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y)); y -= spacing }
+            ctx.stroke(p, with: .color(o.grid), lineWidth: 0.5)
+        }
+        .background(Color.appCard)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Trait de crête au sommet d'une barre (oscilloscope). Hors oscilloscope ou barre nulle : rien.
+struct OscilloscopeCrest: View {
+    var vertical = true
+    var visible = true
+
+    var body: some View {
+        if visible, let o = AppTheme.shared.identity.oscilloscope {
+            if vertical {
+                VStack(spacing: 0) { Rectangle().fill(o.crest).frame(height: 2); Spacer(minLength: 0) }
+            } else {
+                HStack(spacing: 0) { Spacer(minLength: 0); Rectangle().fill(o.crest).frame(width: 2) }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Swift Charts : zone de tracé quadrillée en oscilloscope ; sinon inchangé.
+    @ViewBuilder func oscilloscopePlot() -> some View {
+        if let o = AppTheme.shared.identity.oscilloscope {
+            chartPlotStyle { $0.background(OscilloscopeGrid(o: o)) }
+        } else {
+            self
+        }
+    }
+
+    /// Graphique dessiné à la main : fond quadrillé en oscilloscope ; sinon inchangé.
+    @ViewBuilder func oscilloscopeBackground() -> some View {
+        if let o = AppTheme.shared.identity.oscilloscope {
+            background(OscilloscopeGrid(o: o))
+        } else {
+            self
+        }
+    }
+}
+
+/// Libellés d'axes : chiffres du thème en oscilloscope (Share Tech Mono 10 pt), sinon `standard`.
+func statsAxisFont(_ standard: Font) -> Font {
+    AppTheme.shared.identity.oscilloscope != nil ? .themeNumber(10) : standard
+}
+
 // MARK: - Canonical regularity
 struct StatsRegularityHero: View {
     let trainingLoad: StatsCockpitTrainingLoad
@@ -406,8 +467,8 @@ struct StatsMuscleWorkloadComparisonChart: View {
                     .foregroundColor(.appTextMuted)
 
                 HStack(spacing: 14) {
-                    legend(color: AppTheme.shared.chartColor(0), label: "Direct")
-                    legend(color: AppTheme.shared.chartColor(1), label: "Indirect")
+                    legend(color: directColor, label: "Direct")
+                    legend(color: indirectColor, label: "Indirect")
                     Spacer()
                 }
                 Text("Direct : muscle principal · Indirect : muscle secondaire")
@@ -456,28 +517,39 @@ struct StatsMuscleWorkloadComparisonChart: View {
                         x: .value("Séries", workload.directSetCount),
                         y: .value("Muscle", displayLabel(workload.muscle))
                     )
-                    .foregroundStyle(AppTheme.shared.chartColor(0))
+                    .foregroundStyle(directColor)
                     .position(by: .value("Type", "Direct"))
+                    .annotation(position: .overlay, alignment: .trailing, spacing: 0) {
+                        OscilloscopeCrest(vertical: false, visible: workload.directSetCount > 0)
+                    }
                     BarMark(
                         x: .value("Séries", workload.indirectSetCount),
                         y: .value("Muscle", displayLabel(workload.muscle))
                     )
-                    .foregroundStyle(AppTheme.shared.chartColor(1))
+                    .foregroundStyle(indirectColor)
                     .position(by: .value("Type", "Indirect"))
+                    .annotation(position: .overlay, alignment: .trailing, spacing: 0) {
+                        OscilloscopeCrest(vertical: false, visible: workload.indirectSetCount > 0)
+                    }
                 }
             }
             .chartXAxis {
                 AxisMarks(position: .bottom) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                         .foregroundStyle(Color.appSeparatorSubtle)
-                    AxisValueLabel().foregroundStyle(Color.appTextMuted)
+                    AxisValueLabel().font(statsAxisFont(.caption2)).foregroundStyle(Color.appTextMuted)
                 }
             }
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
+            .oscilloscopePlot()
             .frame(height: totalHeight)
         }
     }
+
+    /// Séries Direct / Indirect : tracé principal / de comparaison en oscilloscope, sinon palette du thème.
+    private var directColor: Color { AppTheme.shared.identity.oscilloscope?.trace ?? AppTheme.shared.chartColor(0) }
+    private var indirectColor: Color { AppTheme.shared.identity.oscilloscope?.traceDim ?? AppTheme.shared.chartColor(1) }
 
     private var emptyChartMessage: String {
         if solicitedMuscleCount > 0 {
@@ -1015,6 +1087,7 @@ struct StatsWeeklyTonnageChart: View {
                     }
                 }
                 .frame(height: 110)
+                .oscilloscopeBackground()
                 HStack(spacing: 12) {
                     Text("— indisponible").font(.appMicro).foregroundColor(.appTextMuted)
                     if weekly.contains(where: { $0.isPartial }) {
@@ -1041,8 +1114,11 @@ struct StatsWeeklyTonnageChart: View {
         VStack(spacing: 4) {
             if let tonnage {
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(bucket.tonnage.coverage == .partial ? Color.appWarning : Color.domainAccent(.training))
+                    .fill(bucket.tonnage.coverage == .partial
+                          ? Color.appWarning
+                          : (AppTheme.shared.identity.oscilloscope?.trace ?? Color.domainAccent(.training)))
                     .frame(height: max(tonnage > 0 ? CGFloat(tonnage / maxValue) * (height - 22) : 2, 2))
+                    .overlay { OscilloscopeCrest(visible: tonnage > 0) }
                     .accessibilityLabel(weeklyAccessibilityLabel(bucket, tonnage: tonnage))
             } else {
                 RoundedRectangle(cornerRadius: 3)
@@ -1056,7 +1132,7 @@ struct StatsWeeklyTonnageChart: View {
                 .overlay {
                     if showLabel {
                         Text(weekLabel(bucket.weekStart))
-                            .font(.appMicro)
+                            .font(statsAxisFont(.appMicro))
                             .foregroundColor(.appTextMuted)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -1500,6 +1576,7 @@ struct StatsMoversView: View {
         }
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
+        .oscilloscopePlot()
     }
 
     private var accessibilityLabel: String {
@@ -1937,8 +2014,8 @@ struct StatsMySevenDaysCard: View {
             }
 
             HStack(spacing: 14) {
-                legendDot(color: .forge, label: "Cette semaine")
-                legendDot(color: .appTextSecondary.opacity(0.45), label: "Semaine passée")
+                legendDot(color: currentWeekColor, label: "Cette semaine")
+                legendDot(color: previousWeekColor, label: "Semaine passée")
                 Spacer()
             }
             chart
@@ -2005,20 +2082,30 @@ struct StatsMySevenDaysCard: View {
             .foregroundStyle(by: .value("Semaine", pt.series))
             .position(by: .value("Semaine", pt.series))
             .cornerRadius(2)
+            .annotation(position: .overlay, alignment: .top, spacing: 0) {
+                OscilloscopeCrest(visible: pt.volume > 0)
+            }
         }
         .chartXScale(domain: TrainingDoctrine.dayNames)
         .chartForegroundStyleScale([
-            "Cette semaine":  Color.forge,
-            "Semaine passée": Color.appTextSecondary.opacity(0.45),
+            "Cette semaine":  currentWeekColor,
+            "Semaine passée": previousWeekColor,
         ])
         .chartLegend(.hidden)
         .chartYAxis { AxisMarks(position: .leading) { _ in
-            AxisGridLine().foregroundStyle(Color.appTextSecondary)
-            AxisValueLabel().font(.appMicro).foregroundStyle(Color.appTextSecondary)
+            AxisGridLine().foregroundStyle(AppTheme.shared.identity.oscilloscope?.grid ?? Color.appTextSecondary)
+            AxisValueLabel().font(statsAxisFont(.appMicro)).foregroundStyle(Color.appTextSecondary)
         }}
         .chartXAxis { AxisMarks(values: TrainingDoctrine.dayNames) { _ in
-            AxisValueLabel().font(.appMicro).foregroundStyle(Color.appTextSecondary)
+            AxisValueLabel().font(statsAxisFont(.appMicro)).foregroundStyle(Color.appTextSecondary)
         }}
+        .oscilloscopePlot()
+    }
+
+    /// Cette semaine / semaine passée : tracé principal / de comparaison en oscilloscope, sinon accent / gris.
+    private var currentWeekColor: Color { AppTheme.shared.identity.oscilloscope?.trace ?? .forge }
+    private var previousWeekColor: Color {
+        AppTheme.shared.identity.oscilloscope?.traceDim ?? Color.appTextSecondary.opacity(0.45)
     }
 
     @ViewBuilder private func gauge(label: String, subtitle: String?, done: Double, target: Double,

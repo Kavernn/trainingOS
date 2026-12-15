@@ -432,6 +432,17 @@ enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Co
 enum ThemeHealthIndicatorsStyle { case standard, equalizer }
 /// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
 enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont) }
+/// Graphiques en oscilloscope (Stats, Lecteur) : fond quadrillé, tracé principal / de comparaison, crête des barres,
+/// libellés d'axes en chiffres du thème. Couleurs pleines (ThemeContrastTests). Les couleurs porteuses de sens
+/// (statut, zone, couverture partielle) restent les leurs.
+struct ThemeOscilloscope {
+    var trace: Color
+    var traceDim: Color
+    var crest: Color
+    var grid: Color
+    var axis: Color
+}
+enum ThemeChartStyle { case standard, oscilloscope(ThemeOscilloscope) }
 
 struct ThemeIdentity {
     var status: ThemeStatusColors = .system
@@ -508,11 +519,14 @@ struct ThemeIdentity {
     var healthIndicatorsStyle: ThemeHealthIndicatorsStyle = .standard
     /// Dashboard : bloc récupération du hero et tuiles Ma journée (Lecteur : afficheurs LCD).
     var readouts: ThemeReadoutStyle = .standard
+    /// Graphiques de Stats (Lecteur : oscilloscope).
+    var chartStyle: ThemeChartStyle = .standard
 
     static let standard = ThemeIdentity()
 
     /// Cartes titrées en fenêtres (cardChrome .windowTitleBar) : leur titre interne s'efface, porté par la barre.
     var hasWindowBar: Bool { if case .windowTitleBar = cardChrome { true } else { false } }
+    var oscilloscope: ThemeOscilloscope? { if case .oscilloscope(let o) = chartStyle { o } else { nil } }
 
 
 
@@ -1091,5 +1105,8 @@ extension ThemeIdentity {
         sessionDisplay: .lcdPlayer,
         listStyle: .playlist(highlight: LC.barStart, highlightInk: .white),
         healthIndicatorsStyle: .equalizer,
-        readouts: .lcd(label: LC.pixel))
+        readouts: .lcd(label: LC.pixel),
+        // contraste sur l’écran #0B0F0C : tracé 14,46:1, tracé secondaire #1E8C3C 4,48:1, crête 17,22:1, axes text2 8,72:1 (5,66:1 sur le quadrillage #1B3A24).
+        chartStyle: .oscilloscope(ThemeOscilloscope(trace: LC.text, traceDim: Color(hex: "1E8C3C"), crest: Color(hex: "C8FFD6"),
+                                                    grid: Color(hex: "1B3A24"), axis: LC.text2)))
 }

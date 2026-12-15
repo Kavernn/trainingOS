@@ -130,6 +130,14 @@ final class ThemeContrastTests: XCTestCase {
             if case .playlist(let highlight, let ink) = id.listStyle {
                 check("piste en cours", ink, [rgba(highlight, t)])
             }
+            // Oscilloscope (Stats, Lecteur) : axes ≥ 4,5:1 sur l'écran et sur le quadrillage ; tracés et crête ≥ 3:1 (objets graphiques).
+            if let o = id.oscilloscope {
+                check("axes oscilloscope", o.axis, cards + cards.map { over(rgba(o.grid, t), $0) })
+                for (label, color) in [("tracé", o.trace), ("tracé secondaire", o.traceDim), ("crête", o.crest)] {
+                    let m = cards.map { ratio(over(rgba(color, t), $0), $0) }.min()!
+                    XCTAssertGreaterThanOrEqual(m, 3, "\(t.rawValue) : \(label) \(String(format: "%.2f", m)):1")
+                }
+            }
             report.append("\(t.rawValue) min \(String(format: "%.2f", worst))")
         }
         print("CONTRASTE " + report.joined(separator: " · "))
