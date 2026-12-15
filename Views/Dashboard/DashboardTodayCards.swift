@@ -130,11 +130,13 @@ struct TodayCardView: View {
     /// Lecteur (sessionDisplay .lcdPlayer) : séance du jour « en lecture » dans un afficheur LCD.
     private var isNowPlaying: Bool { AppTheme.shared.identity.sessionDisplay == .lcdPlayer }
 
-    /// Ligne défilante : créneau · nombre d'exercices · séance du soir (mêmes données que l'en-tête standard).
+    /// Ligne défilante : séance · type (libellé du serveur) · nombre d'exercices · séance du soir.
+    /// Type affiché seulement si le payload parle de la même séance que le planning (jamais celui d'une autre).
     private var nowPlayingLine: String {
         var parts: [String] = []
         if hasPartialLogs { parts.append("Planning : \(plannedMorning)") }
-        else if plannedMorning != "Repos" { parts.append("Séance du matin") }
+        else if plannedMorning != "Repos" { parts.append(plannedMorning) }
+        if dash.today == plannedMorning, let type = dash.todaySessionTypeLabel { parts.append(type) }
         if !exercises.isEmpty, !hasPartialLogs { parts.append("\(exercises.count) exercice\(exercises.count > 1 ? "s" : "")") }
         if let pm = plannedEvening, !pm.isEmpty, !hasPartialLogs { parts.append("Soir : \(pm)") }
         return parts.joined(separator: " · ")

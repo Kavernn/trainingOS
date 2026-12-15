@@ -25,33 +25,53 @@ struct DashboardCardioCard: View {
         (entry.type ?? "cardio").capitalized
     }
 
+    private var iconBadge: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: .appFieldRadius)
+                .fill(accentColor.opacity(0.14))
+                .frame(width: 38, height: 38)
+            Image(systemName: icon)
+                .font(.appHeadline.weight(.semibold))
+                .foregroundColor(accentColor)
+        }
+    }
+
+    private var typeTexts: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if !AppTheme.shared.identity.hasWindowBar {
+                Text("CARDIO")
+                    .font(.appMicro.weight(.black))
+                    .tracking(1.4)
+                    .foregroundColor(accentColor)
+            }
+            Text(typeLabel)
+                .font(.appLabel.weight(.bold))
+                .foregroundColor(Color.appOnSurface)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    private var checkmark: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.appLabel)
+            .foregroundColor(Color.appSuccess)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: .appFieldRadius)
-                        .fill(accentColor.opacity(0.14))
-                        .frame(width: 38, height: 38)
-                    Image(systemName: icon)
-                        .font(.appHeadline.weight(.semibold))
-                        .foregroundColor(accentColor)
+            // Carte étroite (demi-largeur à 320 pt) : type sous l'icône plutôt que tronqué (« C… »).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    iconBadge
+                    typeTexts.fixedSize()
+                    Spacer()
+                    checkmark
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    if !AppTheme.shared.identity.hasWindowBar {
-                        Text("CARDIO")
-                            .font(.appMicro.weight(.black))
-                            .tracking(1.4)
-                            .foregroundColor(accentColor)
-                    }
-                    Text(typeLabel)
-                        .font(.appLabel.weight(.bold))
-                        .foregroundColor(Color.appOnSurface)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top) { iconBadge; Spacer(); checkmark }
+                    typeTexts
                 }
-                Spacer()
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.appLabel)
-                    .foregroundColor(Color.appSuccess)
             }
 
             Spacer(minLength: 0)

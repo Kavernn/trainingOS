@@ -420,7 +420,8 @@ struct ThemeWindowBar {
     var colors: [Color]
     var titleColor: Color
     var titleFont: ThemeFont
-    var titleSize: CGFloat = 10
+    /// Police pixel : 11 pt minimum, suit Dynamic Type (caption2).
+    var titleSize: CGFloat = 11
     var buttonFill: Color
     var buttonBorder: Color
     var height: CGFloat = 20

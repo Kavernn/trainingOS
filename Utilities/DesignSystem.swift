@@ -111,14 +111,16 @@ enum ThemeFont {
     /// la graisse demandée prend la plus proche. Absente → police système `fallback`, journalisée une fois.
     case custom(family: String, weights: [Int], fallback: Font.Design)
 
-    func font(size: CGFloat, weight: Font.Weight) -> Font {
+    /// `relativeTo` nil : taille fixe, même comportement que .system(size:) (pas de Dynamic Type sur l'échelle
+    /// actuelle). Sinon la police embarquée suit Dynamic Type (libellés pixel du Lecteur) ; repli système fixe.
+    func font(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle? = nil) -> Font {
         switch self {
         case .system(let design):
             return .system(size: size, weight: weight, design: design)
         case .custom(let family, let weights, let fallback):
-            // Taille fixe : même comportement que .system(size:) (pas de Dynamic Type sur l'échelle actuelle).
             if let name = Self.postScriptName(family: family, weights: weights, weight: weight),
                ThemeFontRegistry.isAvailable(name) {
+                if let style { return .custom(name, size: size, relativeTo: style) }
                 return .custom(name, fixedSize: size)
             }
             ThemeFontRegistry.reportMissing(family)
@@ -244,12 +246,11 @@ struct GlassCard: ViewModifier {
     @ViewBuilder private func chromed(_ content: Content) -> some View {
         if case .windowTitleBar(let bar) = AppTheme.shared.identity.cardChrome, let windowTitle {
             let inset = AppTheme.shared.identity.cardOuterFrame.reduce(0) { $0 + $1.width }
-            content
-                .environment(\.cardWindowTitle, windowTitle)
-                .padding(.top, bar.height + inset)
-                .overlay(alignment: .top) {
-                    ThemeWindowTitleBar(bar: bar, title: windowTitle).padding([.top, .horizontal], inset)
-                }
+            // Barre empilée au-dessus du contenu (et non posée dessus) : elle grandit avec Dynamic Type.
+            VStack(spacing: 0) {
+                ThemeWindowTitleBar(bar: bar, title: windowTitle).padding([.top, .horizontal], inset)
+                content.environment(\.cardWindowTitle, windowTitle)
+            }
         } else {
             content
         }
@@ -385,7 +386,8 @@ struct ThemeWindowTitleBar: View {
             row(buttons: false)
         }
         .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, minHeight: bar.height, maxHeight: bar.height)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, minHeight: bar.height)
         .background(LinearGradient(colors: bar.colors, startPoint: .leading, endPoint: .trailing))
     }
 
@@ -393,11 +395,12 @@ struct ThemeWindowTitleBar: View {
         HStack(spacing: 6) {
             if let title {
                 Text(title)
-                    .font(bar.titleFont.font(size: bar.titleSize, weight: .regular))
+                    .font(bar.titleFont.font(size: bar.titleSize, weight: .regular, relativeTo: .caption2))
                     .textCase(.uppercase)
                     .tracking(bar.titleSize * 0.08)
                     .foregroundColor(bar.titleColor)
-                    .lineLimit(1)
+                    // Sans mini-boutons (fenêtre étroite) : retour à la ligne plutôt que titre tronqué à 11 pt.
+                    .lineLimit(buttons ? 1 : 2)
                     .truncationMode(.tail)
                     .accessibilityAddTraits(.isHeader)
             }

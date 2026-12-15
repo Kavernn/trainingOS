@@ -19,10 +19,25 @@ final class LecteurPousseTests: XCTestCase {
         }
     }
 
+    /// Type de la séance du jour : libellé écrit par le serveur, absent → nil (aucun libellé inventé).
+    func testDashboardDecodesSessionTypeLabel() throws {
+        func decode(_ extra: String) throws -> DashboardData {
+            try JSONDecoder().decode(DashboardData.self, from: Data(("""
+            {"today":"Push A","today_date":"2026-12-14","week":1,"schedule":{},"sessions":{},"goals":{},
+             "full_program":{},"nutrition_totals":{},"profile":{}\(extra)}
+            """).utf8))
+        }
+        XCTAssertEqual(try decode(#","today_session_type":"heavy","today_session_type_label":"Lourde""#).todaySessionTypeLabel, "Lourde")
+        XCTAssertNil(try decode("").todaySessionTypeLabel)
+    }
+
     /// Barre de fenêtre : titre en Silkscreen embarqué, 3 mini-boutons masqués au lecteur d'écran.
     func testWindowBarUsesEmbeddedPixelFont() throws {
         guard case .windowTitleBar(let bar) = AppThemeOption.lecteur.identity.cardChrome else { return XCTFail("Lecteur sans barre") }
-        XCTAssertEqual(bar.titleFont.font(size: 10, weight: .regular), Font.custom("Silkscreen-Regular", fixedSize: 10))
+        // Police pixel : 11 pt minimum et Dynamic Type (relativeTo), titre de fenêtre comme libellés de tuiles.
+        XCTAssertGreaterThanOrEqual(bar.titleSize, 11)
+        XCTAssertEqual(bar.titleFont.font(size: bar.titleSize, weight: .regular, relativeTo: .caption2),
+                       Font.custom("Silkscreen-Regular", size: 11, relativeTo: .caption2))
         XCTAssertEqual(bar.colors.count, 2)
     }
 

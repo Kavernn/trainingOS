@@ -76,6 +76,8 @@ struct DashboardData: Codable {
     let todaySessionType: String?
     /// Badge Séance : repos = aucune séance prévue ou type récupération (jamais deviné par le nom).
     var isRestToday: Bool { todaySessionType == nil || todaySessionType == "recovery" }
+    /// Libellé français du type écrit par le serveur (Lourde, Modérée, Légère, Récupération) ; nil = aucun.
+    let todaySessionTypeLabel: String?
     let week: Int
     let todayDate: String
 
@@ -123,6 +125,7 @@ struct DashboardData: Codable {
     enum CodingKeys: String, CodingKey {
         case today, week
         case todaySessionType = "today_session_type"
+        case todaySessionTypeLabel = "today_session_type_label"
         case todayDate = "today_date"
         case alreadyLoggedToday = "already_logged_today"
         case hasPartialLogs = "has_partial_logs"
@@ -151,6 +154,7 @@ struct DashboardData: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         today               = try c.decode(String.self, forKey: .today)
         todaySessionType    = try c.decodeIfPresent(String.self, forKey: .todaySessionType)
+        todaySessionTypeLabel = try c.decodeIfPresent(String.self, forKey: .todaySessionTypeLabel)
         week                = try c.decode(Int.self, forKey: .week)
         todayDate           = try c.decode(String.self, forKey: .todayDate)
         alreadyLoggedToday  = (try? c.decode(Bool.self, forKey: .alreadyLoggedToday)) ?? false

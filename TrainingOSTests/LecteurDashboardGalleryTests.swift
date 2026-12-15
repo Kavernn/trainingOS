@@ -130,7 +130,8 @@ final class LecteurDashboardGalleryTests: XCTestCase {
         case "/api/evening_schedule":
             json = [:]
         default:
-            json = ["today": "Override inutilisé", "today_date": date, "week": 1, "schedule": [:] as [String: String],
+            json = ["today": "Push A", "today_session_type": "heavy", "today_session_type_label": "Lourde",
+                    "today_date": date, "week": 1, "schedule": [:] as [String: String],
                     "sessions": [:] as [String: Any], "goals": [:] as [String: Any], "full_program": [:] as [String: Any],
                     "nutrition_totals": ["calories": 1240], "target_calories": 2733, "profile": [:] as [String: Any]]
         }
