@@ -60,6 +60,7 @@ Jamais « build OK », « tests passent » ou « vérifié » sans sortie observ
 - Une seule suite xcodebuild à la fois sur la machine (pgrep -x xcodebuild). Supprimer ses DerivedData et .xcresult après lecture. Avant une suite complète : df -h /System/Volumes/Data, < 15 Go = arrêt.
 - Le rapport dit quelle règle a déclenché (ou non) la suite complète.
 - Tests iOS toujours dans un worktree du commit à pousser, jamais dans l'arbre principal partagé.
+- Un worktree n'a pas Utilities/APIConfig.swift (ignoré par git) : le copier depuis l'arbre principal avant de compiler, ne jamais le commiter, ne jamais afficher son contenu.
 
 ## Push
 
