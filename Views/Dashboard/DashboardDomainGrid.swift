@@ -9,6 +9,45 @@ private struct DomainTile: View {
     let tint: Color
 
     var body: some View {
+        if case .lcd(let label) = AppTheme.shared.identity.readouts {
+            lcdTile(label: label)
+        } else {
+            standardTile
+        }
+    }
+
+    /// Lecteur (readouts .lcd) : mini-écran LCD encastré, libellé en police pixel, valeur en chiffres LCD verts.
+    private func lcdTile(label: ThemeFont) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.appCaption.weight(.semibold))
+                    .foregroundColor(tint)
+                Text(title)
+                    .font(label.font(size: 9, weight: .regular))
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.appMicro.weight(.semibold))
+                    .foregroundColor(.appTextTertiary)
+            }
+            Text(value)
+                .font(.themeNumber(20))
+                .foregroundColor(.appTextPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(subtext)
+                .font(.themeNumber(12))
+                .foregroundColor(.appTextSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .lcdScreen()
+    }
+
+    private var standardTile: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
