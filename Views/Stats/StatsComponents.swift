@@ -1679,7 +1679,42 @@ struct StatsPRTimelineView: View {
         .frame(height: 28)
     }
 
-    private var detailList: some View {
+    @ViewBuilder private var detailList: some View {
+        if case .playlist = AppTheme.shared.identity.listStyle {
+            playlist
+        } else {
+            standardDetailList
+        }
+    }
+
+    /// Lecteur (listStyle .playlist) : records numérotés, plus récent en tête, valeur et date à droite.
+    private var playlist: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(prs.sorted { $0.date > $1.date }.enumerated()), id: \.element.id) { index, pr in
+                // Date sous le nom : à 320 pt, nom + valeur + date sur une ligne tronquaient le nom.
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text("\(index + 1). \(pr.name)")
+                            .foregroundColor(.appTextPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 8)
+                        Text(units.format(pr.est1RM, decimals: 0))
+                            .foregroundColor(Color.forge)
+                            .fixedSize()
+                    }
+                    .font(.themeNumber(13))
+                    Text(formattedDate(pr.date))
+                        .font(.themeNumber(11))
+                        .foregroundColor(.appTextSecondary)
+                }
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+        }
+    }
+
+    private var standardDetailList: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(prs.sorted { $0.date > $1.date }) { pr in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -1741,8 +1776,67 @@ struct StatsPRTimelineView: View {
 // MARK: - Stats Tab Bar
 struct StatsTabBar: View {
     @Binding var selectedTab: StatsTab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if AppTheme.shared.identity.tabBarStyle == .transport {
+            transportBar
+        } else {
+            standardBar
+        }
+    }
+
+    /// Lecteur : rangée de boutons de transport en relief (remplissage et biseau du bouton du thème), l'actif enfoncé
+    /// (biseau inversé, dégradé retourné) avec son voyant allumé. Réduire les animations : bascule sans ressort.
+    private var transportBar: some View {
+        let button = AppTheme.shared.identity.button
+        let radius = button.radius ?? 3
+        return HStack(spacing: 4) {
+            ForEach(StatsTab.allCases) { tab in
+                let on = selectedTab == tab
+                Button {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.3)) { selectedTab = tab }
+                } label: {
+                    VStack(spacing: 3) {
+                        Circle()
+                            .fill(on ? Color.appTextPrimary : Color.appSurfaceInset)
+                            .frame(width: 5, height: 5)
+                            .accessibilityHidden(true)
+                        Image(systemName: tab.systemImage)
+                            .font(.appLabel)
+                        Text(tab.title)
+                            .font(.appMicro.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .foregroundColor(button.ink ?? .onAccent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(transportFill(button.fill, pressed: on))
+                    .overlay { ThemeBevelView(bevel: button.bevel, pressed: on, cornerRadius: radius) }
+                    .clipShape(RoundedRectangle(cornerRadius: radius))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.accessibilityLabel)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Color.appCard)
+        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+    }
+
+    @ViewBuilder private func transportFill(_ fill: ThemeButton.Fill, pressed: Bool) -> some View {
+        switch fill {
+        case .accent: Color.forge
+        case .color(let color): color
+        case .gradient(let g):
+            LinearGradient(colors: pressed ? g.colors.reversed() : g.colors, startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private var standardBar: some View {
         HStack(spacing: 0) {
             ForEach(StatsTab.allCases) { tab in
                 Button {

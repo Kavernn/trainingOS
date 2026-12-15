@@ -631,11 +631,19 @@ struct StatsAllExercisesSection: View {
     let exercises: [(String, WeightData)]
     let onSelect: (String) -> Void
 
+    /// Lecteur (listStyle .playlist) : exercices numérotés dans une seule fenêtre « Tous les exercices ».
+    private var asPlaylist: Bool {
+        if case .playlist = AppTheme.shared.identity.listStyle { return !exercises.isEmpty }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("TOUS LES EXERCICES")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                if !asPlaylist {
+                    Text("TOUS LES EXERCICES")
+                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 StatsGlossaryButton(entry: .e1rm)
             }
@@ -649,10 +657,23 @@ struct StatsAllExercisesSection: View {
             .background(Color.appCard).cornerRadius(8)
             .padding(.horizontal, 16)
 
-            ForEach(exercises, id: \.0) { name, data in
-                ExerciseStatRow(name: name, data: data)
-                    .padding(.horizontal, 16)
-                    .onTapGesture { onSelect(name) }
+            if asPlaylist {
+                VStack(spacing: 0) {
+                    ForEach(Array(exercises.enumerated()), id: \.element.0) { index, item in
+                        ExerciseStatRow(name: item.0, data: item.1, trackNumber: index + 1)
+                            .onTapGesture { onSelect(item.0) }
+                        if index < exercises.count - 1 { Divider().overlay(Color.appSeparator) }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .glassCard(windowTitle: "Tous les exercices")
+                .padding(.horizontal, 16)
+            } else {
+                ForEach(exercises, id: \.0) { name, data in
+                    ExerciseStatRow(name: name, data: data)
+                        .padding(.horizontal, 16)
+                        .onTapGesture { onSelect(name) }
+                }
             }
         }
     }
@@ -665,6 +686,8 @@ struct StatsAllExercisesSection: View {
 struct ExerciseStatRow: View {
     let name: String
     let data: WeightData
+    /// Piste d'une playlist (Lecteur) : nom numéroté, ligne sans carte propre (la fenêtre englobante la porte).
+    var trackNumber: Int? = nil
     @ObservedObject private var units = UnitSettings.shared
 
     private var isBodyweight: Bool { (data.currentWeight ?? 0) == 0 }
@@ -770,7 +793,7 @@ struct ExerciseStatRow: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.appBody.weight(.semibold))
+                Text(trackNumber.map { "\($0). \(name)" } ?? name).font(.appBody.weight(.semibold))
                     .foregroundColor(.appTextPrimary).lineLimit(1)
                 if let sub = subLabel {
                     Text(sub).font(.appCaption).foregroundColor(.appTextSecondary)
@@ -792,7 +815,18 @@ struct ExerciseStatRow: View {
             }
             Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
-        .padding(14).glassCard()
+        .modifier(TrackOrCard(isTrack: trackNumber != nil))
+    }
+
+    private struct TrackOrCard: ViewModifier {
+        let isTrack: Bool
+        func body(content: Content) -> some View {
+            if isTrack {
+                content.padding(.vertical, 10).padding(.horizontal, 6).contentShape(Rectangle())
+            } else {
+                content.padding(14).glassCard()
+            }
+        }
     }
 
     @ViewBuilder private var headlineValue: some View {

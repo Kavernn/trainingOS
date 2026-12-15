@@ -444,6 +444,8 @@ struct ThemeOscilloscope {
     var axis: Color
 }
 enum ThemeChartStyle { case standard, oscilloscope(ThemeOscilloscope) }
+/// Sélecteur d'onglets de Stats. .transport : boutons de lecteur en relief (ThemeIdentity.button), l'actif enfoncé.
+enum ThemeTabBarStyle { case standard, transport }
 
 struct ThemeIdentity {
     var status: ThemeStatusColors = .system
@@ -522,6 +524,8 @@ struct ThemeIdentity {
     var readouts: ThemeReadoutStyle = .standard
     /// Graphiques de Stats (Lecteur : oscilloscope).
     var chartStyle: ThemeChartStyle = .standard
+    /// Sélecteur d'onglets de Stats (Lecteur : boutons de transport).
+    var tabBarStyle: ThemeTabBarStyle = .standard
 
     static let standard = ThemeIdentity()
 
@@ -1109,5 +1113,6 @@ extension ThemeIdentity {
         readouts: .lcd(label: LC.pixel),
         // contraste sur l’écran #0B0F0C : tracé 14,46:1, tracé secondaire #1E8C3C 4,48:1, crête 17,22:1, axes text2 8,72:1 (5,66:1 sur le quadrillage #1B3A24).
         chartStyle: .oscilloscope(ThemeOscilloscope(trace: LC.text, traceDim: Color(hex: "1E8C3C"), crest: Color(hex: "C8FFD6"),
-                                                    grid: Color(hex: "1B3A24"), axis: LC.text2)))
+                                                    grid: Color(hex: "1B3A24"), axis: LC.text2)),
+        tabBarStyle: .transport)
 }
