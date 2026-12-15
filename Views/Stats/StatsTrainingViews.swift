@@ -77,8 +77,10 @@ struct ACWRCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Text("RATIO CHARGE RÉCENTE / RÉFÉRENCE")
-                    .font(.appMicro).tracking(2).foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("RATIO CHARGE RÉCENTE / RÉFÉRENCE")
+                        .font(.appMicro).tracking(2).foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 StatsGlossaryButton(entry: .acwr)
             }
@@ -118,7 +120,7 @@ struct ACWRCardView: View {
                 ACWRSparkline(trend: data.trend)
             }
         }
-        .padding(16).glassCard()
+        .padding(16).glassCard(windowTitle: "Ratio charge récente / référence")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -616,6 +618,39 @@ struct KPICard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .glassCard()
+    }
+}
+
+/// Force › Tous les exercices : recherche + une ligne par exercice. Toucher = historique de l'exercice.
+struct StatsAllExercisesSection: View {
+    @Binding var searchText: String
+    let exercises: [(String, WeightData)]
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("TOUS LES EXERCICES")
+                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                Spacer()
+                StatsGlossaryButton(entry: .e1rm)
+            }
+            .padding(.horizontal, 16)
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundColor(Color.appTextSecondary)
+                TextField("Rechercher un exercice...", text: $searchText)
+                    .foregroundColor(.appTextPrimary).tint(Color.forge)
+            }
+            .padding(12)
+            .background(Color.appCard).cornerRadius(8)
+            .padding(.horizontal, 16)
+
+            ForEach(exercises, id: \.0) { name, data in
+                ExerciseStatRow(name: name, data: data)
+                    .padding(.horizontal, 16)
+                    .onTapGesture { onSelect(name) }
+            }
+        }
     }
 }
 

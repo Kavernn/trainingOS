@@ -10,6 +10,19 @@ fileprivate func statsNormalizedExerciseName(_ name: String) -> String {
         .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_CA"))
 }
 
+// MARK: - Cartes de premier niveau
+extension View {
+    /// Carte Stats de premier niveau. Thème à fenêtres (ThemeIdentity.cardChrome .windowTitleBar) : glassCard dont la
+    /// barre porte `windowTitle` (le titre interne s'efface, hasWindowBar). Sinon fond appCard d'origine, inchangé.
+    @ViewBuilder func statsCard(windowTitle: String) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            glassCard(windowTitle: windowTitle)
+        } else {
+            background(Color.appCard).clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        }
+    }
+}
+
 // MARK: - Canonical regularity
 struct StatsRegularityHero: View {
     let trainingLoad: StatsCockpitTrainingLoad
@@ -206,10 +219,12 @@ struct StatsChargeHeroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("ACTIVITÉ")
-                    .font(.appMicro.weight(.bold))
-                    .tracking(2)
-                    .foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("ACTIVITÉ")
+                        .font(.appMicro.weight(.bold))
+                        .tracking(2)
+                        .foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 Text("12 SEMAINES")
                     .font(.appCaption.weight(.semibold))
@@ -227,8 +242,7 @@ struct StatsChargeHeroCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.appCardInsetV)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Activité")
         .padding(.horizontal, .appPagePadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
@@ -311,10 +325,12 @@ struct StatsMuscleWorkloadComparisonChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("MUSCLES")
-                    .font(.appMicro.weight(.bold))
-                    .tracking(2)
-                    .foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("MUSCLES")
+                        .font(.appMicro.weight(.bold))
+                        .tracking(2)
+                        .foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 Text("30 JOURS")
                     .font(.appCaption.weight(.semibold))
@@ -372,8 +388,7 @@ struct StatsMuscleWorkloadComparisonChart: View {
             }
         }
         .padding(.appCardInsetV)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Muscles")
         .padding(.horizontal, .appPagePadding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilitySummary)
@@ -528,8 +543,10 @@ struct StatsMuscleWorkloadSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("DÉTAIL MUSCULAIRE")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("DÉTAIL MUSCULAIRE")
+                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                }
                 Text("30 JOURS · vs 30 J PRÉCÉDENTS")
                     .font(.appCaption.weight(.semibold)).foregroundColor(.appTextSecondary)
                 Spacer()
@@ -590,8 +607,7 @@ struct StatsMuscleWorkloadSection: View {
             }
         }
         .padding(.appCardInsetV)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Détail musculaire")
         .padding(.horizontal, .appPagePadding)
     }
 }
@@ -908,8 +924,10 @@ struct StatsExternalLoadSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("CHARGE EXTERNE")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("CHARGE EXTERNE")
+                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                }
                 Text("12 SEMAINES")
                     .font(.appCaption.weight(.semibold)).foregroundColor(.appTextSecondary)
                 Spacer()
@@ -928,8 +946,7 @@ struct StatsExternalLoadSection: View {
             StatsWeeklyTonnageChart(weekly: trainingLoad.weekly)
         }
         .padding(.appCardInsetV)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Charge externe")
         .padding(.horizontal, .appPagePadding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Charge externe sur 12 semaines. Tonnage \(tonnageLabel). \(coverageLabel). \(trainingLoad.summary.validRepsSetCount) séries validées.")
@@ -1056,10 +1073,12 @@ struct StatsForceProgressionHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("TRAJECTOIRE FORCE")
-                    .font(.appMicro.weight(.bold))
-                    .tracking(2)
-                    .foregroundColor(Color.domainAccent(.training))
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("TRAJECTOIRE FORCE")
+                        .font(.appMicro.weight(.bold))
+                        .tracking(2)
+                        .foregroundColor(Color.domainAccent(.training))
+                }
                 Spacer()
                 StatsGlossaryButton(entry: .exosComparables)
             }
@@ -1084,12 +1103,7 @@ struct StatsForceProgressionHero: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.appCardInsetV)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: .appCardRadius)
-                .stroke(Color.appSeparator, lineWidth: CGFloat.appHairline)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .modifier(ForceHeroCardChrome())
         .padding(.horizontal, .appPagePadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
@@ -1105,6 +1119,23 @@ struct StatsForceProgressionHero: View {
                 .foregroundColor(.appTextPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Fond de la Trajectoire force : fenêtre si le thème en a, sinon fond appCard + filet d'origine.
+private struct ForceHeroCardChrome: ViewModifier {
+    func body(content: Content) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            content.glassCard(windowTitle: "Trajectoire force")
+        } else {
+            content
+                .background(Color.appCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: .appCardRadius)
+                        .stroke(Color.appSeparator, lineWidth: CGFloat.appHairline)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        }
     }
 }
 
@@ -1150,10 +1181,12 @@ struct StatsStrengthProgressionSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("DÉTAIL PAR EXERCICE — 1RM ESTIMÉ")
-                    .font(.appMicro.weight(.bold))
-                    .tracking(2)
-                    .foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("DÉTAIL PAR EXERCICE — 1RM ESTIMÉ")
+                        .font(.appMicro.weight(.bold))
+                        .tracking(2)
+                        .foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 StatsGlossaryButton(entry: .e1rm)
             }
@@ -1195,8 +1228,8 @@ struct StatsStrengthProgressionSection: View {
                 }
             }
         }
-        .padding(.appCardInsetV).background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius)).padding(.horizontal, .appPagePadding)
+        .padding(.appCardInsetV).statsCard(windowTitle: "Détail par exercice — 1RM estimé")
+        .padding(.horizontal, .appPagePadding)
     }
 
     private func visibleRows(
@@ -1330,8 +1363,10 @@ struct StatsMoversView: View {
         if !movers.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("PROGRESSIONS SUR 12 SEMAINES")
-                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                    if !AppTheme.shared.identity.hasWindowBar {
+                        Text("PROGRESSIONS SUR 12 SEMAINES")
+                            .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                    }
                     Spacer()
                     StatsGlossaryButton(entry: .e1rm)
                 }
@@ -1344,7 +1379,7 @@ struct StatsMoversView: View {
                     }
                 }
             }
-            .padding(16).glassCard()
+            .padding(16).glassCard(windowTitle: "Progressions sur 12 semaines")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)
         }
@@ -1468,15 +1503,17 @@ struct StatsPRTimelineView: View {
                     .font(.appCaption).foregroundColor(.appTextSecondary)
             }
         }
-        .padding(16).glassCard()
+        .padding(16).glassCard(windowTitle: "Records récents")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("RECORDS RÉCENTS")
-                .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+            if !AppTheme.shared.identity.hasWindowBar {
+                Text("RECORDS RÉCENTS")
+                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+            }
             Text("\(windowDays) JOURS")
                 .font(.appCaption.weight(.semibold)).foregroundColor(.appTextSecondary)
             Spacer()
@@ -1827,8 +1864,10 @@ struct StatsMySevenDaysCard: View {
         VStack(alignment: .leading, spacing: 14) {
             // Header
             HStack(alignment: .firstTextBaseline) {
-                Text("MA SEMAINE")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                if !AppTheme.shared.identity.hasWindowBar {
+                    Text("MA SEMAINE")
+                        .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
+                }
                 Spacer()
                 Text(dateRangeLabel)
                     .font(.appCaption).foregroundColor(.appTextSecondary)
@@ -1887,8 +1926,7 @@ struct StatsMySevenDaysCard: View {
         }
         .padding(.appCardInsetV)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Ma semaine")
         .padding(.horizontal, .appPagePadding)
     }
 

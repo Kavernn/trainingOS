@@ -3,7 +3,7 @@ import Charts
 
 // MARK: - Active Deload Signal
 
-private struct ActiveDeloadOverviewCard: View {
+struct ActiveDeloadOverviewCard: View {
     let status: DeloadStatus
     let onUpdate: (DeloadStatus?) -> Void
 
@@ -33,13 +33,15 @@ private struct ActiveDeloadOverviewCard: View {
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bed.double.fill")
-                            .foregroundColor(.forge)
-                            .accessibilityHidden(true)
-                        Text("DÉCHARGE VOLONTAIRE")
-                            .font(.appCaption.weight(.bold))
-                            .foregroundColor(.forge)
+                    if !AppTheme.shared.identity.hasWindowBar {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bed.double.fill")
+                                .foregroundColor(.forge)
+                                .accessibilityHidden(true)
+                            Text("DÉCHARGE VOLONTAIRE")
+                                .font(.appCaption.weight(.bold))
+                                .foregroundColor(.forge)
+                        }
                     }
                     if let reason = status.reason, !reason.isEmpty {
                         Text(reason)
@@ -81,8 +83,7 @@ private struct ActiveDeloadOverviewCard: View {
         }
         .padding(.appCardInsetV)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+        .statsCard(windowTitle: "Décharge volontaire")
         .confirmationDialog("Terminer la décharge ?", isPresented: $showConfirmDeactivate, titleVisibility: .visible) {
             Button("Confirmer", role: .destructive) { deactivate() }
             Button("Annuler", role: .cancel) { }
@@ -166,7 +167,7 @@ private struct DeloadProgressRing: View {
 
 // MARK: - Overview Explorer
 
-private struct StatsOverviewExplorerSection: View {
+struct StatsOverviewExplorerSection: View {
     let showsDeloadActivation: Bool
     let onDeloadUpdate: (DeloadStatus?) -> Void
 
@@ -177,11 +178,13 @@ private struct StatsOverviewExplorerSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("EXPLORER")
-                .font(.appMicro.weight(.bold))
-                .tracking(2)
-                .foregroundColor(.appTextMuted)
-                .accessibilityAddTraits(.isHeader)
+            if !AppTheme.shared.identity.hasWindowBar {
+                Text("EXPLORER")
+                    .font(.appMicro.weight(.bold))
+                    .tracking(2)
+                    .foregroundColor(.appTextMuted)
+                    .accessibilityAddTraits(.isHeader)
+            }
 
             VStack(spacing: 0) {
                 NavigationLink { WorkoutDNASection() } label: {
@@ -226,8 +229,7 @@ private struct StatsOverviewExplorerSection: View {
                     .accessibilityAddTraits(.isButton)
                 }
             }
-            .background(Color.appCard)
-            .clipShape(RoundedRectangle(cornerRadius: .appCardRadius))
+            .statsCard(windowTitle: "Explorer")
 
             if let msg = deloadActivationError {
                 Text(msg)
@@ -628,29 +630,7 @@ extension StatsView {
         }
 
         // 5. Exercices — recherche et poids actuels
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("TOUS LES EXERCICES")
-                    .font(.appMicro.weight(.bold)).tracking(2).foregroundColor(.appTextMuted)
-                Spacer()
-                StatsGlossaryButton(entry: .e1rm)
-            }
-            .padding(.horizontal, 16)
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundColor(Color.appTextSecondary)
-                TextField("Rechercher un exercice...", text: $searchText)
-                    .foregroundColor(.appTextPrimary).tint(Color.forge)
-            }
-            .padding(12)
-            .background(Color.appCard).cornerRadius(8)
-            .padding(.horizontal, 16)
-
-            ForEach(exercisesWithHistory, id: \.0) { name, data in
-                ExerciseStatRow(name: name, data: data)
-                    .padding(.horizontal, 16)
-                    .onTapGesture { selectedExercise = name }
-            }
-        }
+        StatsAllExercisesSection(searchText: $searchText, exercises: exercisesWithHistory) { selectedExercise = $0 }
 
         Spacer(minLength: 32)
     }
