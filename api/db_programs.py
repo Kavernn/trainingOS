@@ -294,6 +294,7 @@ def get_full_program(program_id: str | None = None, *, strict: bool = False) -> 
                         # Valeurs propres de l'exercice de programme (migration 111).
                         exercise_meta[name] = {k: r.get(k) for k in PROGRAM_EXERCISE_META}
                         exercise_meta[name]["is_optional"] = bool(r.get("is_optional"))
+                        exercise_meta[name]["exercise_id"] = ex_id  # lecture seule (rampe RIR iOS), jamais écrit
                         rows.append({"id": r.get("id"), "exercise": name, "exercise_id": ex_id,
                                      "scheme": r.get("scheme"),
                                      **{k: r.get(k) for k in PROGRAM_EXERCISE_META},

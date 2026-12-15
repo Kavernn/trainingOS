@@ -869,6 +869,24 @@ final class APIModelsTests: XCTestCase {
         XCTAssertNil(ProgramExerciseMeta().rirLabel(exercise: "Bench Press", cycle: (3, false)), "pas de cible → rien")
     }
 
+    /// Composés identifiés par exercises.id : un renommage garde le plancher ; l'id prime sur le nom.
+    func testRirRampCompoundById() throws {
+        let renamed = try JSONDecoder().decode(ProgramExerciseMeta.self, from: Data(#"""
+        {"target_rir_min":1,"target_rir_max":2,"is_optional":false,
+         "exercise_id":"78d5bcfc-2142-4dbd-a432-cf7921cf6c99"}
+        """#.utf8))
+        XCTAssertEqual(renamed.exerciseId, "78d5bcfc-2142-4dbd-a432-cf7921cf6c99")
+        XCTAssertEqual(renamed.rirLabel(exercise: "Barbell Bench Press (renommé)", cycle: (3, false)), "S3 · RIR 1",
+                       "Bench Press renommé : même id → plancher 1")
+        let other = ProgramExerciseMeta(targetRirMin: 1, targetRirMax: 2, exerciseId: "autre-id")
+        XCTAssertEqual(other.rirLabel(exercise: "Bench Press", cycle: (3, false)), "S3 · RIR 0–1",
+                       "id présent et non composé : le nom ne compte pas")
+        let row = try XCTUnwrap(ProgramRow(json: ["id": "r", "exercise": "Squat renommé", "scheme": "3x5",
+                                                  "target_rir_min": 1, "target_rir_max": 1,
+                                                  "exercise_id": "3b4b4a2f-4bf3-4526-bbaa-e4af98c0884a"]))
+        XCTAssertEqual(row.summary(cycle: (4, false)), "3 × 5 · S4 · RIR 1")
+    }
+
     /// Incident 2026-11-24 : Structure écrit le planning DU programme consulté, jamais l'actif.
     func testScheduleEndpointTargetsConsultedProgram() {
         XCTAssertEqual(APIService.scheduleEndpoint("/api/morning_schedule", programId: "7ddfa7a6-297b"),

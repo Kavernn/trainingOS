@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // MARK: - Session Kind
 // Enum ciblé pour distinguer les 3 types de séance. Introduit à l'étape 2b
@@ -289,15 +290,18 @@ struct ProgramExerciseMeta: Codable, Equatable {
     let targetRirMin: Int?
     let targetRirMax: Int?
     let isOptional: Bool
+    /// exercises.id (lecture seule) — identifie les composés de la rampe RIR même après renommage.
+    let exerciseId: String?
 
     enum CodingKeys: String, CodingKey {
         case restSeconds = "rest_seconds", targetRirMin = "target_rir_min"
-        case targetRirMax = "target_rir_max", isOptional = "is_optional"
+        case targetRirMax = "target_rir_max", isOptional = "is_optional", exerciseId = "exercise_id"
     }
 
-    init(restSeconds: Int? = nil, targetRirMin: Int? = nil, targetRirMax: Int? = nil, isOptional: Bool = false) {
+    init(restSeconds: Int? = nil, targetRirMin: Int? = nil, targetRirMax: Int? = nil, isOptional: Bool = false,
+         exerciseId: String? = nil) {
         self.restSeconds = restSeconds; self.targetRirMin = targetRirMin
-        self.targetRirMax = targetRirMax; self.isOptional = isOptional
+        self.targetRirMax = targetRirMax; self.isOptional = isOptional; self.exerciseId = exerciseId
     }
 
     init(from decoder: Decoder) throws {
@@ -306,6 +310,7 @@ struct ProgramExerciseMeta: Codable, Equatable {
         targetRirMin = try c.decodeIfPresent(Int.self, forKey: .targetRirMin)
         targetRirMax = try c.decodeIfPresent(Int.self, forKey: .targetRirMax)
         isOptional   = try c.decodeIfPresent(Bool.self, forKey: .isOptional) ?? false
+        exerciseId   = try c.decodeIfPresent(String.self, forKey: .exerciseId)
     }
 
     /// Repos effectif : celui de la séance, sinon celui de la bibliothèque (« selon besoin »).
@@ -321,7 +326,7 @@ struct ProgramExerciseMeta: Codable, Equatable {
 
     /// « S3 · RIR 0–1 » / « Décharge · RIR 3–4 » ; RIR prescrit seul sans mésocycle ; nil sans cible.
     func rirLabel(exercise: String, cycle: RirRamp.Cycle?) -> String? {
-        guard let r = RirRamp.adjust(exercise, targetRirMin, targetRirMax, cycle: cycle) else { return nil }
+        guard let r = RirRamp.adjust(exercise, id: exerciseId, targetRirMin, targetRirMax, cycle: cycle) else { return nil }
         let rir = r.lo == r.hi ? "RIR \(r.lo)" : "RIR \(r.lo)–\(r.hi)"
         return [r.prefix, rir].compactMap { $0 }.joined(separator: " · ")
     }
@@ -333,11 +338,27 @@ enum RirRamp {
     /// Semaine (horloge serveur) + décharge active aujourd'hui.
     typealias Cycle = (week: Int, isDeload: Bool)
 
-    // ponytail: identifiés par nom — ProgramExerciseMeta / ProgramRow n'exposent pas l'id de l'exercice.
-    static let compounds: Set<String> = [
+    /// exercises.id des 8 gros composés (plancher 1), résolus depuis le catalogue le 2026-12-14 :
+    /// Back Squat, Barbell Good Morning, Bench Press, Deadlift, Incline Smith Machine Press,
+    /// Overhead Press, Pull-Up, Romanian Deadlift. Un renommage garde l'id, donc le plancher.
+    static let compoundIds: Set<String> = [
+        "3b4b4a2f-4bf3-4526-bbaa-e4af98c0884a", "eb20250a-5db1-4acf-8fc8-da5b7314f896",
+        "78d5bcfc-2142-4dbd-a432-cf7921cf6c99", "753adbf6-5828-4e48-8c4b-1afbf251866a",
+        "46916740-5ca4-489f-97ab-47c84dd454a0", "b95a3324-7813-4d73-b0de-6e20867b0983",
+        "e559c4a9-f67f-433e-83dd-8b8b4c916eeb", "10b42a6a-497c-42a9-a84a-45b2deacba3b",
+    ]
+    /// Repli seulement quand l'id manque (payload ancien / cache).
+    static let compoundNames: Set<String> = [
         "Back Squat", "Deadlift", "Bench Press", "Romanian Deadlift", "Overhead Press",
         "Incline Smith Machine Press", "Pull-Up", "Barbell Good Morning",
     ]
+    private static let logger = Logger(subsystem: "TrainingOS", category: "rir_ramp")
+
+    static func isCompound(_ exercise: String, id: String?) -> Bool {
+        if let id { return compoundIds.contains(id) }
+        logger.warning("exercise_id absent pour \(exercise, privacy: .public) — composé identifié par nom")
+        return compoundNames.contains(exercise)
+    }
 
     static func offset(_ cycle: Cycle) -> Int {
         if cycle.isDeload { return 2 }
@@ -349,10 +370,11 @@ enum RirRamp {
     }
 
     /// nil = pas de RIR prescrit (rien à afficher, pas de décalage). prefix nil = pas de mésocycle.
-    static func adjust(_ exercise: String, _ lo: Int?, _ hi: Int?, cycle: Cycle?) -> (prefix: String?, lo: Int, hi: Int)? {
+    static func adjust(_ exercise: String, id: String?, _ lo: Int?, _ hi: Int?,
+                       cycle: Cycle?) -> (prefix: String?, lo: Int, hi: Int)? {
         guard let lo, let hi else { return nil }
         guard let cycle else { return (nil, lo, hi) }
-        let floor = compounds.contains(exercise) ? 1 : 0
+        let floor = isCompound(exercise, id: id) ? 1 : 0
         let shift = offset(cycle)
         return (cycle.isDeload ? "Décharge" : "S\(cycle.week)", max(floor, lo + shift), max(floor, hi + shift))
     }

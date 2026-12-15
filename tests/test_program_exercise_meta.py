@@ -106,7 +106,8 @@ def test_get_full_program_exposes_exercise_meta():
         prog = db_programs.get_full_program("hiver")
     from blocks import get_strength_exercise_meta
     assert get_strength_exercise_meta(prog["Samedi"]) == {"Hip Thrust": {
-        "rest_seconds": None, "target_rir_min": None, "target_rir_max": None, "is_optional": True}}
+        "rest_seconds": None, "target_rir_min": None, "target_rir_max": None, "is_optional": True,
+        "exercise_id": "x"}}
 
 
 class TestProgrammeMetaRoutes(BaseRouteTest):

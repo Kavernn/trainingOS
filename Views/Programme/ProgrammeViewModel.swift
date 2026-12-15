@@ -999,6 +999,8 @@ struct ProgramRow: Equatable, Identifiable {
     var supersetPosition: Int? = nil
     /// Repos après le tour du superset (s) ; nil = défaut de l'app (SupersetRest).
     var restAfterSuperset: Int? = nil
+    /// exercises.id (lecture seule) — composés de la rampe RIR.
+    var exerciseId: String? = nil
 }
 
 extension ProgramRow {
@@ -1009,7 +1011,7 @@ extension ProgramRow {
                   restSeconds: int("rest_seconds"), rirMin: int("target_rir_min"), rirMax: int("target_rir_max"),
                   isOptional: json["is_optional"] as? Bool ?? false,
                   supersetGroup: json["superset_group"] as? String, supersetPosition: int("superset_position"),
-                  restAfterSuperset: int("rest_after_superset"))
+                  restAfterSuperset: int("rest_after_superset"), exerciseId: json["exercise_id"] as? String)
     }
 
     /// « 3 × 5-8 · repos 3:00 · RIR 1-2 » (repos / RIR omis s'ils ne sont pas fixés).
@@ -1019,7 +1021,7 @@ extension ProgramRow {
     func summary(cycle: RirRamp.Cycle?) -> String {
         var parts = [scheme.replacing(#/^\s*(\d+)\s*[xX×]\s*/#, maxReplacements: 1) { "\($0.1) × " }]
         if let rest = restSeconds { parts.append("repos \(ProgramRow.clock(rest))") }
-        if let r = RirRamp.adjust(exercise, rirMin, rirMax, cycle: cycle),
+        if let r = RirRamp.adjust(exercise, id: exerciseId, rirMin, rirMax, cycle: cycle),
            let rir = ProgramRow.rirLabel(r.lo, r.hi) {
             parts.append([r.prefix, "RIR \(rir)"].compactMap { $0 }.joined(separator: " · "))
         }
