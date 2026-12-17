@@ -3,7 +3,7 @@ import SwiftUI
 @testable import TrainingOS
 
 /// Galerie Stats (Lecteur étendu à Stats) : planche par onglet (Vue d'ensemble, Force, Charge), mêmes composants et
-/// même ordre que StatsView, données figées datées d'aujourd'hui (Ma semaine et les records lisent Date()).
+/// même ordre que StatsView, données et horloge figées (DisplayClock = ThemeGalleryNetwork.frozenNow) : rendu identique d'un jour à l'autre.
 /// 10 thèmes à 402 pt, Lecteur aussi à 320 et 375 pt, débordement horizontal vérifié.
 /// Ne tourne que si THEME_GALLERY_DIR est défini. Aucun réseau, aucune écriture.
 @MainActor
@@ -18,6 +18,8 @@ final class LecteurStatsGalleryTests: XCTestCase {
         UnitTestURLProtocol.handler = ThemeGalleryNetwork.reply
         defer { UnitTestURLProtocol.handler = nil }
 
+        DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
+        defer { DisplayClock.fixed = nil }
         let f = try Fixture()
         let oldTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(oldTheme) }
@@ -73,7 +75,7 @@ final class LecteurStatsGalleryTests: XCTestCase {
         }
     }
 
-    /// Données figées, datées par rapport à aujourd'hui.
+    /// Données figées, datées par rapport à l'horloge figée de la galerie.
     struct Fixture {
         let cockpit: StatsCockpitResponse
         let prs: [RecentPR]
@@ -83,7 +85,7 @@ final class LecteurStatsGalleryTests: XCTestCase {
 
         init() throws {
             let cal = Calendar.mtl
-            let now = Date()
+            let now = ThemeGalleryNetwork.frozenNow
             func day(_ offset: Int) -> String { DateFormatter.isoDate.string(from: cal.date(byAdding: .day, value: offset, to: now)!) }
             var iso = Calendar(identifier: .iso8601); iso.timeZone = cal.timeZone
             let monday = iso.date(from: iso.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now))!

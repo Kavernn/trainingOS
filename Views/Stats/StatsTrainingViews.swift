@@ -702,7 +702,7 @@ struct ExerciseStatRow: View {
     /// Valeur = oneRM pour strength, max reps du jour pour bodyweight.
     private var windowed: [Point] {
         guard let history = data.history,
-              let cutoff = Calendar.mtl.date(byAdding: .day, value: -8 * 7, to: Date())
+              let cutoff = Calendar.mtl.date(byAdding: .day, value: -8 * 7, to: DisplayClock.now)
         else { return [] }
         return history.compactMap { entry -> Point? in
             guard let dateStr = entry.date,
@@ -718,7 +718,7 @@ struct ExerciseStatRow: View {
     /// Couverture réelle en semaines (ceil). nil si pas de point.
     private var coverageWeeks: Int? {
         guard let oldest = windowed.first else { return nil }
-        let days = Calendar.mtl.dateComponents([.day], from: oldest.date, to: Date()).day ?? 0
+        let days = Calendar.mtl.dateComponents([.day], from: oldest.date, to: DisplayClock.now).day ?? 0
         return max(1, Int(ceil(Double(days) / 7.0)))
     }
 
@@ -727,7 +727,7 @@ struct ExerciseStatRow: View {
     private var deltaPct: Double? {
         let pts = windowed
         guard pts.count >= 2, let recent = pts.last,
-              let target = Calendar.mtl.date(byAdding: .day, value: -30, to: Date())
+              let target = Calendar.mtl.date(byAdding: .day, value: -30, to: DisplayClock.now)
         else { return nil }
         let within = pts.filter { abs($0.date.timeIntervalSince(target)) <= 14 * 86400 }
         guard let old = within.min(by: {
@@ -771,7 +771,7 @@ struct ExerciseStatRow: View {
     /// Granularité : aujourd'hui / hier / il y a N j / il y a N sem / il y a N mois.
     private var ageLabel: String? {
         guard let last = windowed.last?.date else { return nil }
-        let days = Calendar.mtl.dateComponents([.day], from: last, to: Date()).day ?? 0
+        let days = Calendar.mtl.dateComponents([.day], from: last, to: DisplayClock.now).day ?? 0
         switch days {
         case ..<1: return "aujourd'hui"
         case 1: return "hier"

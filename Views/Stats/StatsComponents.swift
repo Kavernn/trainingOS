@@ -506,7 +506,9 @@ struct StatsMuscleWorkloadComparisonChart: View {
                     Text(displayLabel(workload.muscle))
                         .font(.appCaption)
                         .foregroundColor(.appTextSecondary)
-                        .lineLimit(1)
+                        // 2 lignes dans la colonne de 80 pt (« Ischio- / Jambiers ») plutôt que tronqué.
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
                         .frame(height: rowHeight, alignment: .center)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -599,7 +601,7 @@ private func statsMuscleDisplayName(_ rawValue: String) -> String {
 private func statsMuscleRecency(_ rawDate: String) -> String {
     guard let date = DateFormatter.isoDate.date(from: rawDate) else { return rawDate }
     let calendar = Calendar.mtl
-    let today = calendar.startOfDay(for: Date())
+    let today = calendar.startOfDay(for: DisplayClock.now)
     let day = calendar.startOfDay(for: date)
     let days = calendar.dateComponents([.day], from: day, to: today).day ?? 0
     if days < 0 { return rawDate }
@@ -1750,7 +1752,7 @@ struct StatsPRTimelineView: View {
 
     private func positionX(for isoDate: String, totalWidth: CGFloat) -> CGFloat {
         guard let date = Self.fmt.date(from: isoDate) else { return totalWidth }
-        let days = Calendar.mtl.dateComponents([.day], from: date, to: Date()).day ?? 0
+        let days = Calendar.mtl.dateComponents([.day], from: date, to: DisplayClock.now).day ?? 0
         let clamped = max(0, min(windowDays, days))
         return totalWidth * (1 - CGFloat(clamped) / CGFloat(windowDays))
     }
@@ -1760,7 +1762,7 @@ struct StatsPRTimelineView: View {
         let cal = Calendar.mtl
         if cal.isDateInToday(date) { return "aujourd'hui" }
         if cal.isDateInYesterday(date) { return "hier" }
-        let days = cal.dateComponents([.day], from: date, to: Date()).day ?? 0
+        let days = cal.dateComponents([.day], from: date, to: DisplayClock.now).day ?? 0
         return "il y a \(days) j"
     }
 
@@ -1924,12 +1926,12 @@ struct StatsMySevenDaysCard: View {
     private var sundayStr: String { Self.fmt.string(from: Self.isoCal.date(byAdding: .day, value: 6, to: monday) ?? monday) }
     private var prevMondayStr: String { Self.fmt.string(from: Self.isoCal.date(byAdding: .day, value: -7, to: monday) ?? monday) }
     private var todayIdx: Int { // 0 = Lun … 6 = Dim, borné à 6
-        let w = Self.isoCal.component(.weekday, from: Date())
+        let w = Self.isoCal.component(.weekday, from: DisplayClock.now)
         return (w + 5) % 7
     }
 
     private func thisMonday() -> Date {
-        let today = Date()
+        let today = DisplayClock.now
         var comps = Self.isoCal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: today)
         comps.weekday = 2
         return Self.isoCal.date(from: comps) ?? today
@@ -2488,7 +2490,7 @@ struct StatsRecordsSummaryRow: View {
 
     private var count: Int {
         let cal = Calendar.mtl
-        guard let cutoff = cal.date(byAdding: .day, value: -30, to: Date()) else { return 0 }
+        guard let cutoff = cal.date(byAdding: .day, value: -30, to: DisplayClock.now) else { return 0 }
         let cutoffStr = DateFormatter.isoDate.string(from: cutoff)
         return recentPRs.filter { $0.date >= cutoffStr }.count
     }
