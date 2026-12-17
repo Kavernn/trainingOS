@@ -110,6 +110,7 @@ extension ExerciseCard {
         let reps = focusReps
         VStack(spacing: 4) {
             Spacer(minLength: 16)
+            VStack(spacing: 4) {
             HStack(spacing: 8) {
                 if focusWeightSteppable {
                     focusStepButton(plus: false, caption: focusWeightStepLabel,
@@ -150,6 +151,8 @@ extension ExerciseCard {
                 focusStepButton(plus: true, caption: nil, accessibility: "Une répétition de plus") { focusStep(reps: true, 1) }
             }
             .padding(.top, 8)
+            }
+            .modifier(FocusLCDScreen())
             if let target = focusRepsTarget {
                 Text(["cible \(target)", rirLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.appLabel).foregroundColor(Color.appTextSecondary)
@@ -182,13 +185,11 @@ extension ExerciseCard {
     @ViewBuilder private var focusCompleteButton: some View {
         let missing = focusMissing
         Button(action: focusCompleteSet) {
-            Text("Série terminée")
+            Text(FocusTransportButton.title("Série terminée", enabled: missing == nil))
                 .font(.appFocusFamily(size: 24))                   // option A : jamais la monospace du thème
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 88)
-                .foregroundColor(missing == nil ? Color.onAccent : Color.appTextSecondary)
-                .background(missing == nil ? Color.forge : Color.appSurfaceInset)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .modifier(FocusTransportButton(enabled: missing == nil))
         }
         .buttonStyle(SpringButtonStyle(scale: 0.95))
         .disabled(missing != nil)
@@ -336,16 +337,15 @@ extension ExerciseCard {
             Spacer(minLength: 48)
             if let focusContinue {
                 Button(action: focusContinue.action) {
-                    Text(focusContinue.label)
+                    Text(FocusTransportButton.title(focusContinue.label, enabled: true))
                         .font(.appFocusFamily(size: 24))
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, minHeight: 88)
-                        .foregroundColor(Color.onAccent)
-                        .background(Color.forge)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .modifier(FocusTransportButton(enabled: true))
                 }
                 .buttonStyle(SpringButtonStyle(scale: 0.95))
+                .accessibilityLabel(focusContinue.label)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -397,6 +397,7 @@ extension ExerciseCard {
                     .foregroundColor(.appTextPrimary)
                     .accessibilityLabel("Repos, \(remaining) secondes")
             }
+            .modifier(FocusLCDScreen())
             if focusRestIsDefault {
                 Text("repos par défaut").font(.appLabel).foregroundColor(Color.appTextSecondary)
             }
@@ -465,6 +466,58 @@ extension ExerciseCard {
     private func focusUnitLine(_ totalLbs: Double) -> String {
         let full = totalWithPerSide(totalLbs)                   // « 205 lbs · 80/côté »
         return full.split(separator: " ", maxSplits: 1).dropFirst().joined()   // « lbs · 80/côté »
+    }
+}
+
+/// Focus, séance en afficheur (ThemeIdentity.sessionDisplay .lcdPlayer, Lecteur) : chiffres de la série dans un écran
+/// LCD encastré (lcdScreen). Police des chiffres inchangée (option A). Sinon contenu inchangé.
+private struct FocusLCDScreen: ViewModifier {
+    func body(content: Content) -> some View {
+        if AppTheme.shared.identity.sessionDisplay == .lcdPlayer {
+            // Marge de l'écran prise sur celle de la carte (16 pt) : les chiffres gardent leur largeur d'origine.
+            content.lcdScreen().padding(.horizontal, -8)
+        } else {
+            content
+        }
+    }
+}
+
+/// Bouton principal du Focus (Série terminée, Suivant). .lcdPlayer : bouton de transport du thème (remplissage,
+/// encre, biseau, préfixe ▶) ; sinon accent plein. Désactivé : fond inset, encre secondaire (les deux).
+private struct FocusTransportButton: ViewModifier {
+    let enabled: Bool
+
+    static var isTransport: Bool { AppTheme.shared.identity.sessionDisplay == .lcdPlayer }
+
+    /// Libellé : préfixe du thème (« ▶ ») en transport actif ; sinon tel quel.
+    static func title(_ title: String, enabled: Bool) -> String {
+        guard isTransport, enabled else { return title }
+        return AppTheme.shared.identity.button.labelPrefix + title
+    }
+
+    func body(content: Content) -> some View {
+        let button = AppTheme.shared.identity.button
+        if Self.isTransport && enabled {
+            let radius = button.radius ?? 16
+            content
+                .foregroundColor(button.ink ?? Color.onAccent)
+                .background(fill(button.fill))
+                .overlay { ThemeBevelView(bevel: button.bevel, pressed: false, cornerRadius: radius) }
+                .clipShape(RoundedRectangle(cornerRadius: radius))
+        } else {
+            content
+                .foregroundColor(enabled ? Color.onAccent : Color.appTextSecondary)
+                .background(enabled ? Color.forge : Color.appSurfaceInset)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    @ViewBuilder private func fill(_ fill: ThemeButton.Fill) -> some View {
+        switch fill {
+        case .accent: Color.forge
+        case .color(let color): color
+        case .gradient(let g): g.linear
+        }
     }
 }
 
