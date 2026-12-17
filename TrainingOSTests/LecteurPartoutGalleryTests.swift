@@ -107,4 +107,41 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L2 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L3 — Programme
+
+    func testL3Programme() async throws {
+        let program: [String: [String: String]] = [
+            "Push A": ["Bench Press": "3x5-8", "Incline DB Press": "3x8-10", "Cable Fly / Pec Dec": "2x10-15",
+                       "Single-Arm Cross-Body Triceps Extension": "2x10-15"],
+            "Pull A": ["Machine Chest Supported Row": "3x6-10", "Barbell Curl": "3x6-10"]]
+        let order = ["Push A": ["Bench Press", "Incline DB Press", "Cable Fly / Pec Dec", "Single-Arm Cross-Body Triceps Extension"],
+                     "Pull A": ["Machine Chest Supported Row", "Barbell Curl"]]
+        let rows = order.mapValues { names -> [String: Any] in
+            ["session_id": "s-\(names.count)", "rows": names.map { name in ["id": "r-\(name)", "exercise": name, "scheme": program.values.compactMap { $0[name] }.first ?? "3x8"] }]
+        }
+        let body = try JSONSerialization.data(withJSONObject: [
+            "active_program_id": "p1", "current_program_id": "p1", "full_program": program,
+            "schedule": ["Lun": "Push A", "Mar": "Pull A"], "exercise_order": order, "session_rows": rows] as [String: Any])
+        let vm = ProgrammeViewModel(transport: { request in
+            let path = request.url?.path
+            let ok = path == "/api/programme_data" || path == "/api/evening_schedule"
+            return (path == "/api/programme_data" ? body : Data("{}".utf8),
+                    HTTPURLResponse(url: request.url!, statusCode: ok ? 200 : 503, httpVersion: nil, headerFields: nil)!)
+        })
+        await vm.loadData()
+        let pushId = try XCTUnwrap(vm.sessionRows["Push A"]?.sessionId)
+        let overflow = try await render([
+            ("l3-programme-seances", { AnyView(ZStack { Color.appBg.ignoresSafeArea()
+                VStack(spacing: 12) {
+                    SessionListCard(name: "Push A", dayLabel: "Lundi", muscles: "Pectoraux · Triceps · Épaules",
+                                    summary: "4 exercices · 10 séries · ~55 min")
+                    SessionListCard(name: "Single-Arm Accessory Day", dayLabel: "Non planifiée", muscles: "Dos · Biceps",
+                                    summary: "2 exercices · 6 séries")
+                    Spacer()
+                }.padding(16) }) }),
+            ("l3-programme-seance", { AnyView(NavigationStack { SessionEditView(vm: vm, sessionId: pushId) }) }),
+        ])
+        print("PARTOUT-DEBORDEMENT L3 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

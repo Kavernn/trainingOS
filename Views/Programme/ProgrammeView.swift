@@ -1161,41 +1161,60 @@ struct ProgrammeView: View {
 
 // MARK: - Carte de séance (écran Séances)
 
-private struct SessionListCard: View {
+struct SessionListCard: View {
     let name: String
     let dayLabel: String?
     let muscles: String
     let summary: String
 
+    private var playlist: Bool { AppTheme.shared.identity.listStyle.isPlaylist }
+
+    private func title(lines: Int?) -> some View {
+        Text(name.uppercased())
+            .font(.appHeadline.weight(.heavy))
+            .foregroundColor(.appTextPrimary)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: lines == nil)
+    }
+
+    private var dayPill: (some View)? {
+        dayLabel.map { dayLabel in
+            let planned = dayLabel != "Non planifiée"
+            return Text(dayLabel)
+                .font(.appCaption.weight(.semibold))
+                .foregroundColor(planned ? .forge : .appTextSecondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background((planned ? Color.forge : Color.appTextSecondary).opacity(0.14))
+                .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
+            if playlist { PlaylistAlbumCover() }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(name.uppercased())
-                        .font(.appHeadline.weight(.heavy))
-                        .foregroundColor(.appTextPrimary)
-                        .lineLimit(1)
-                    if let dayLabel {
-                        let planned = dayLabel != "Non planifiée"
-                        Text(dayLabel)
-                            .font(.appCaption.weight(.semibold))
-                            .foregroundColor(planned ? .forge : .appTextSecondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background((planned ? Color.forge : Color.appTextSecondary).opacity(0.14))
-                            .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
+                if playlist {
+                    // Pochette : la place se prend sur le texte, qui passe à la ligne au lieu d'être coupé.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { title(lines: 1); dayPill?.fixedSize() }
+                        VStack(alignment: .leading, spacing: 4) { title(lines: nil); dayPill?.fixedSize() }
                     }
+                } else {
+                    HStack(spacing: 8) { title(lines: 1); dayPill }
                 }
                 if !muscles.isEmpty {
                     Text(muscles)
                         .font(.appLabel)
                         .foregroundColor(.appTextPrimary)
-                        .lineLimit(1)
+                        .lineLimit(playlist ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: playlist)
                 }
                 Text(summary)
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
-                    .lineLimit(1)
+                    .lineLimit(playlist ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: playlist)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
@@ -1256,6 +1275,13 @@ struct SessionEditView: View {
             units.sorted { (order.firstIndex(of: $0.id) ?? 0) < (order.firstIndex(of: $1.id) ?? 0) }
         }
         return (sorted(sections.essentials), sorted(sections.bonus))
+    }
+
+    /// Playlist (Lecteur) : rang de l'exercice dans la séance affichée (essentiels puis bonus). Sinon nil.
+    private func trackNumber(_ seance: String, _ row: ProgramRow) -> Int? {
+        guard AppTheme.shared.identity.listStyle.isPlaylist else { return nil }
+        let sections = displayed(seance)
+        return (sections.essentials + sections.bonus).flatMap(\.rows).firstIndex { $0.id == row.id }.map { $0 + 1 }
     }
 
     private func moveUnits(_ seance: String, bonus: Bool, from: IndexSet, to: Int) {
@@ -1479,7 +1505,8 @@ struct SessionEditView: View {
                 withAnimation { expandedRowId = row.id }
             } label: {
                 SessionRowCard(row: row, badge: badge, bonus: unit.isBonus,
-                               cycle: vm.mesocycle?.cycle.map { ($0.week, $0.isDeloadToday) })
+                               cycle: vm.mesocycle?.cycle.map { ($0.week, $0.isDeloadToday) },
+                               trackNumber: trackNumber(seance, row))
             }
             .buttonStyle(.borderless)
             .accessibilityHint("Ouvre le réglage. Maintenir puis glisser pour déplacer.")
@@ -1777,6 +1804,8 @@ private struct SessionRowCard: View {
     let badge: String?
     let bonus: Bool
     let cycle: RirRamp.Cycle?
+    /// Playlist (Lecteur) : numéro de piste dans la séance. nil = pas de numéro.
+    var trackNumber: Int? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1784,6 +1813,12 @@ private struct SessionRowCard: View {
                 .font(.appLabel)
                 .foregroundColor(.appTextSecondary)
                 .accessibilityHidden(true)
+            if let trackNumber {
+                Text(String(format: "%02d", trackNumber))
+                    .font(.themeNumber(15))
+                    .foregroundColor(.appTextSecondary)
+                    .accessibilityLabel("Piste \(trackNumber)")
+            }
             if let badge {
                 Text(badge)
                     .font(.appLabel.weight(.heavy))
@@ -1811,6 +1846,20 @@ private struct SessionRowCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Playlist (Lecteur) : pochette d'album d'une séance — écran encastré et disque. Décoratif.
+private struct PlaylistAlbumCover: View {
+    var body: some View {
+        Image(systemName: "opticaldisc.fill")
+            .font(.system(size: 26))
+            .foregroundColor(.appTextPrimary)
+            .frame(width: 48, height: 48)
+            .background(Color.appSurfaceInset, in: RoundedRectangle(cornerRadius: AppTheme.shared.identity.fieldRadius))
+            .overlay { ThemeBevelView(bevel: AppTheme.shared.identity.button.bevel, pressed: true,
+                                      cornerRadius: AppTheme.shared.identity.fieldRadius) }
+            .accessibilityHidden(true)
     }
 }
 
