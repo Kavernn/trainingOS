@@ -311,7 +311,7 @@ extension LandmineTests {
                                                       unilateral: false, displayWeight: { $0 }))
     }
 
-    /// Log repris illisible (exercice au temps) : la carte ne peut pas le réafficher → envoi bloqué, message clair.
+    /// Log repris illisible (au temps, gauche/droite) : la carte ne peut pas le réafficher → envoi bloqué.
     func testUnreadableRestoredLogBlocksSend() throws {
         let date = "unreadable-\(UUID().uuidString)"
         defer {
@@ -321,14 +321,14 @@ extension LandmineTests {
         let data = try hammerCurlData(date)
         let owner = SeanceViewModel(draftSessionType: "evening")
         owner.seanceData = data
-        owner.logResults = ["Hammer Curl": ExerciseLogResult(name: "Hammer Curl", weight: 0, reps: "45",
-            sets: [["weight": 0.0, "reps": "45", "duration": 45]], isSecond: true, equipmentType: "bodyweight",
-            trackingType: "time")]
+        owner.logResults = ["Hammer Curl": ExerciseLogResult(name: "Hammer Curl", weight: 0, reps: "60",
+            sets: [["weight": 0, "reps": "60", "left": ["time": 30], "right": ["time": 30]]], isSecond: true,
+            equipmentType: "bodyweight", trackingType: "time")]
         let reopened = SeanceViewModel(draftSessionType: "evening")
         reopened.seanceData = data
         reopened.restoreLogResults(from: data, serverSessionType: "evening", serverCompleted: false)
         XCTAssertTrue(reopened.restoredLogUnreadable(name: "Hammer Curl", equipment: "bodyweight", tracking: "time",
-                                                     unilateral: false, displayWeight: { $0 }))
+                                                     unilateral: true, displayWeight: { $0 }))
         // Jamais bloqué pour un exercice non repris.
         XCTAssertFalse(reopened.restoredLogUnreadable(name: "Autre", equipment: "machine", tracking: "reps",
                                                       unilateral: false, displayWeight: { $0 }))
@@ -340,6 +340,72 @@ extension LandmineTests {
         card.sets[0].weight = "50"; card.sets[0].reps = "10"
         XCTAssertNil(card.buildLogCandidate(alreadyLoggedViaBinding: true))
         XCTAssertEqual(card.logError, "Séries déjà enregistrées non réaffichables ici : modifie-les depuis l'historique")
+    }
+
+    /// Single-Arm Lat Pulldown (unilatéral en reps) : 1 série enregistrée, app rouverte, 2 séries ajoutées →
+    /// les 3 séries partent. Reprise serveur ET reprise locale.
+    func testUnilateralRepsRepriseKeepsAllSets() throws {
+        let previous = UnitSettings.shared.isKg
+        UnitSettings.shared.isKg = false
+        defer { UnitSettings.shared.isKg = previous }
+        let name = "Single-Arm Lat Pulldown"
+        for source in ["morning", "evening"] {
+            let date = "sal-\(source)-\(UUID().uuidString)"
+            defer {
+                SessionDraftStore.clear(date: date, sessionType: source)
+                ExerciseDraftPersistence(date: date, sessionType: source, exerciseName: name).clear()
+            }
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
+                todayDate: date, alreadyLogged: true, exerciseName: name)) as? [String: Any])
+            json["inventory_unilateral"] = [name: true]
+            json["inventory_types"] = [name: "cable_single"]
+            if source == "morning" {          // reprise serveur : la série est en base
+                var weights = try XCTUnwrap(json["weights"] as? [String: Any])
+                var ex = try XCTUnwrap(weights[name] as? [String: Any])
+                ex["history"] = [["date": date, "weight": 60, "reps": "10", "weight_type": "cable_single",
+                                  "sets": [["weight": 60, "reps": "10"]]]]
+                weights[name] = ex
+                json["weights"] = weights
+            }
+            let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+            if source == "evening" {          // reprise locale : la série est dans le brouillon de séance
+                let owner = SeanceViewModel(draftSessionType: source)
+                owner.seanceData = data
+                owner.logResults = [name: ExerciseLogResult(name: name, weight: 60, reps: "10",
+                    sets: [["weight": 60.0, "reps": "10", "weight_type": "cable_single"]], isSecond: true,
+                    equipmentType: "cable_single")]
+            }
+            let reopened = SeanceViewModel(draftSessionType: source)
+            reopened.seanceData = data
+            reopened.restoreLogResults(from: data, serverSessionType: source, serverCompleted: false)
+            XCTAssertFalse(reopened.restoredLogUnreadable(name: name, equipment: "cable_single", tracking: "reps",
+                                                          unilateral: true, displayWeight: { $0 }), source)
+            let hydration = try XCTUnwrap(reopened.restoredHydration(name: name, equipment: "cable_single",
+                tracking: "reps", unilateral: true, displayWeight: { $0 }), source)
+            let card = ExerciseViewModel(name: name, scheme: "3x10", weightData: nil, equipmentType: "cable_single",
+                                         isUnilateral: true, isSecondSession: source == "evening", sessionDate: date)
+            card.initializeRecovery(hydration)
+            XCTAssertEqual(card.sets.map(\.reps), ["10"], source)
+            card.beginEdit()
+            card.sets.append(SetInput(weight: "60", reps: "9"))
+            card.sets.append(SetInput(weight: "60", reps: "8"))
+            let sent = try XCTUnwrap(card.buildLogCandidate(alreadyLoggedViaBinding: true), source)
+            let merged = try XCTUnwrap(reopened.mergingRestoredSets(sent, name: name), source)
+            XCTAssertEqual(merged.reps, "10,9,8", source)
+            XCTAssertEqual(merged.sets.count, 3, source)
+        }
+    }
+
+    /// Deadhang (au temps, deux côtés ensemble) : réaffiché après reprise, modifiable.
+    func testTimeBilateralRepriseIsHydrated() throws {
+        let log = ExerciseLogResult(name: "Deadhang", weight: 0, reps: "45,40",
+            sets: [["weight": 0, "reps": "45"], ["weight": 0, "reps": "40", "weight_type": ""]],
+            equipmentType: "bodyweight", trackingType: "time")
+        let h = try XCTUnwrap(ExerciseRecoveryHydration.make(log, equipment: "bodyweight", tracking: "time",
+                                                             unilateral: false, displayWeight: { $0 }))
+        XCTAssertEqual(h.sets.map(\.duration), [45, 40])
+        XCTAssertNil(ExerciseRecoveryHydration.make(log, equipment: "bodyweight", tracking: "time",
+                                                    unilateral: true, displayWeight: { $0 }))   // Copenhagen Plank
     }
 
     /// Réhydratation : chaque équipement relu avec SA formule (saisie 35 → total → saisie 35).

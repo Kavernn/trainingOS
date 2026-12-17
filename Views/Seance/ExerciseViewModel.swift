@@ -88,7 +88,22 @@ struct ExerciseRecoveryHydration {
             return Self(sets: [SetInput(duration: 0, protocolCompleted: true)],
                         note: log.notes, painZone: log.painZone)
         }
-        guard tracking == "reps", !unilateral,
+        // Au temps, deux côtés ensemble (Deadhang) : une durée par série. Gauche/droite (Copenhagen Plank) :
+        // non relu (le serveur ne renvoie pas les deux durées) → la carte bloque l'envoi.
+        if tracking == "time" {
+            guard !unilateral, log.trackingType == nil || log.trackingType == tracking, !log.sets.isEmpty else { return nil }
+            var inputs: [SetInput] = []
+            for raw in log.sets {
+                guard Set(raw.keys).isSubset(of: ["weight", "reps", "weight_type"]),
+                      (raw["weight"] as? NSNumber)?.doubleValue ?? 0 == 0,
+                      let secs = raw.repsString().flatMap({ Int($0) }), secs > 0 else { return nil }
+                inputs.append(SetInput(duration: secs))
+            }
+            guard inputs.map({ String($0.duration) }).joined(separator: ",") == log.reps else { return nil }
+            return Self(sets: inputs, note: log.notes, painZone: log.painZone)
+        }
+        // Unilatéral en reps = séries ordinaires (side = both) : relu comme les autres.
+        guard tracking == "reps",
               log.trackingType == nil || log.trackingType == tracking,
               log.equipmentType == equipment,
               // Tous les équipements de ExerciseCalculator (formule de perSideInput pour chacun).
@@ -2204,8 +2219,10 @@ class SeanceViewModel: ObservableObject {
                     // relu sans perte), sinon aucune — le serveur garde alors les séries en base.
                     // Chaque série relue porte l'équipement de SA ligne ("" = log sans équipement) :
                     // réenvoyée, elle retourne dans sa variante, jamais dans celle de la carte.
-                    let readable = (data.inventoryTracking[exerciseName] ?? "reps") == "reps"
-                        && !(data.inventoryUnilateral[exerciseName] ?? false)
+                    // Reps (unilatéral compris : séries ordinaires) et temps à deux côtés ensemble.
+                    let tracking = data.inventoryTracking[exerciseName] ?? "reps"
+                    let readable = tracking == "reps"
+                        || (tracking == "time" && !(data.inventoryUnilateral[exerciseName] ?? false))
                     let sets = readable ? today.flatMap { row in
                         Self.restorableSets(row.sets, reps: row.reps ?? "")
                             .map { $0.merging(["weight_type": row.weightType ?? ""]) { $1 } }
