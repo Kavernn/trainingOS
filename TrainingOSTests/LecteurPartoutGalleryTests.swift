@@ -173,4 +173,44 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L4 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L5 — Santé : Corrélations, Journal, Indicateur
+
+    static let indicatorJSON = #"""
+{"advice":{"data":{"empty_text":"Aucun conseil lié à cet indicateur aujourd'hui.","items":[]}},"chart":{"scale_max":71.46,"scale_min":23.81,"series":[{"date":"2026-12-01","high":67.49,"low":27.78,"mean":47.64,"status":"within","value":37.0},{"date":"2026-12-02","high":67.43,"low":29.26,"mean":48.34,"status":"within","value":35.56576642190344},{"date":"2026-12-03","high":67.26,"low":28.8,"mean":48.03,"status":"within","value":39.340723522482165},{"date":"2026-12-04","high":66.53,"low":28.15,"mean":47.34,"status":"within","value":46.205661792652705},{"date":"2026-12-05","high":66.5,"low":28.12,"mean":47.31,"status":"within","value":34.3982754047838},{"date":"2026-12-06","high":66.52,"low":28.27,"mean":47.4,"status":"within","value":63.0},{"date":"2026-12-07","high":63.14,"low":29.29,"mean":46.21,"status":"within","value":57.80092175951755}]},"date":"2026-12-07","days":7,"drivers":{"data":{"empty_text":"Aucune corrélation trouvée pour l'instant.","items":[{"class":"piste","domains":["sommeil","récupération"],"filter_domains":["sommeil","récupération"],"groups":{"diff":6.04,"diff_pct":13.0,"high":{"label":"6 h 30 et plus","mean":52.47,"n":96,"value_text":"52,5 ms"},"low":{"label":"moins de 6 h 30","mean":46.43,"n":69,"value_text":"46,4 ms"},"threshold":6.5,"threshold_source":"pair","unit":"ms"},"id":"sleep_hrv","indicators":["sleep_hours","hrv"],"lag":0,"magnitude":"faible","meta_text":"165 jours · corrélation faible","n":165,"outcome":{"key":"hrv","label":"HRV","unit":"ms"},"p":0.0105,"predictor":{"key":"sleep_hours","label":"Durée de sommeil","unit":"h"},"q":0.1316,"rho":0.199,"rho_first_half":0.147,"rho_second_half":0.269,"sentence":"Piste : quand tu dors moins de 6 h 30, ta HRV semble plus basse : 46,4 ms contre 52,5 ms. À confirmer.","stable":true}],"title":"Ce qui fait bouger ta HRV"}},"key":"hrv","name":"HRV","schema":1,"stats":[{"label":"Ta normale","value_text":"29–64 ms"},{"label":"Moyenne 7 j","value_text":"45 ms"},{"label":"Jours sous ta normale (7 j)","value_text":"0 sur 7"}],"today":{"band_text":"normale 29–64 ms","delta_text":null,"high":63.14,"key":"hrv","low":29.29,"name":"HRV","normal_text":"29–64 ms","scale_max":80.06,"scale_min":12.36,"status":"within","status_text":"Dans ta normale","tone":"neutral","unit":"ms","value":57.80092175951755,"value_text":"58 ms"},"unit":"ms"}
+"""#
+    static let correlationsJSON = #"""
+{"catalogue_size":27,"computed_at":"2026-12-07T22:42:01.320708+00:00","confirmed_count":0,"correlations":[{"class":"piste","domains":["récupération","entraînement"],"filter_domains":["récupération","entraînement"],"groups":{"diff":5137.09,"diff_pct":28.1,"high":{"label":"6/10 et plus","mean":23444.76,"n":69,"value_text":"23 445 lbs"},"low":{"label":"moins de 6/10","mean":18307.66,"n":44,"value_text":"18 308 lbs"},"threshold":6.0,"threshold_source":"median","unit":"lbs"},"id":"energy_morning_volume","indicators":["energy_morning","volume"],"lag":0,"magnitude":"faible","meta_text":"113 jours · corrélation faible","n":113,"outcome":{"key":"volume","label":"Volume de séance","unit":"lbs"},"p":0.0054,"predictor":{"key":"energy_morning","label":"Énergie du matin","unit":"/10"},"q":0.1316,"rho":0.26,"rho_first_half":0.276,"rho_second_half":0.122,"sentence":"Piste : quand ton énergie du matin est sous 6/10, ton volume de séance semble plus bas : 18 308 lbs contre 23 445 lbs. À confirmer.","stable":true},{"class":"piste","domains":["récupération","entraînement"],"filter_domains":["récupération","entraînement"],"groups":{"diff":-2950.06,"diff_pct":-12.9,"high":{"label":"80 bpm et plus","mean":19983.57,"n":66,"value_text":"19 984 lbs"},"low":{"label":"moins de 80 bpm","mean":22933.63,"n":50,"value_text":"22 934 lbs"},"threshold":80,"threshold_source":"median","unit":"lbs"},"id":"resting_hr_volume","indicators":["resting_hr","volume"],"lag":0,"magnitude":"faible","meta_text":"116 jours · corrélation faible","n":116,"outcome":{"key":"volume","label":"Volume de séance","unit":"lbs"},"p":0.0319,"predictor":{"key":"resting_hr","label":"FC repos","unit":"bpm"},"q":0.1543,"rho":-0.199,"rho_first_half":-0.394,"rho_second_half":0.023,"sentence":"Piste : quand ta FC repos est sous 80 bpm, ton volume de séance semble plus élevé : 22 934 lbs contre 19 984 lbs. À confirmer.","stable":false}],"date":"2026-12-07","evaluated_pairs":25,"filters":[{"count":3,"key":null,"label":"Toutes"},{"count":1,"key":"sommeil","label":"Sommeil"},{"count":3,"key":"récupération","label":"Récupération"},{"count":2,"key":"entraînement","label":"Entraînement"},{"count":0,"key":"nutrition","label":"Nutrition"}],"how_to_read":{"lines":["Confirmée : au moins 31 jours, un résultat stable sur les deux moitiés de la période et un écart assez grand pour compter.","Piste : un écart apparaît, mais tous les tests ne sont pas encore passés. Une piste ne sert jamais à un conseil.","Les barres comparent la moyenne du résultat dans les deux groupes de jours.","C'est un constat sur tes 180 derniers jours, pas une cause.","Les jours de nutrition estimés ne comptent pas."],"title":"Comment lire ces résultats"},"piste_count":3,"schema":3,"sections":[{"class":"confirmed","empty_text":"Aucune corrélation confirmée pour l'instant.","title":"Confirmées"},{"class":"piste","empty_text":"Aucune piste pour l'instant.","title":"Pistes à surveiller"}],"window_days":180}
+"""#
+    static let journalJSON = #"""
+{"schema":1,"date":"2026-12-07",
+"tiles":{"data":{"title":"30 derniers jours vs les 30 précédents","items":[
+{"key":"sleep_hours","indicator_key":"sleep_hours","name":"Sommeil moyen","value_text":"6 h 37","delta_text":"−22 min","tone":"unfavorable","reason":null,"reason_text":null},
+{"key":"hrv","indicator_key":"hrv","name":"HRV moyenne","value_text":null,"delta_text":null,"tone":"neutral","reason":"insufficient_data","reason_text":"Pas assez de mesures (10/14 jours)"}]}},
+"days":{"data":{"items":[
+{"date":"2026-12-06","date_text":"Dim. 6 déc.","summary_text":"8 h 06 · HRV 63 · FC 68 · 20 498 pas",
+"badges":[{"key":"healthkit","text":"Apple Santé","tone":"neutral"},{"key":"nutrition_estimated","text":"Nutrition estimée","tone":"neutral"}],
+"editable":true}]}},
+"body":{"data":{"title":"Composition corporelle","items":[
+{"key":"weight","name":"Poids","value_text":"175,9 lbs","date_text":"Mesuré le 10 nov.","delta_text":null,"reason":"insufficient_data","reason_text":"Pas assez de mesures sur 30 jours (1/2)"}]}},
+"note":"Les jours incomplets de la dernière semaine se complètent seuls."}
+"""#
+
+    func testL5Sante() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/insights/correlations": return (200, Data(Self.correlationsJSON.utf8))
+            case "/api/health/journal": return (200, Data(Self.journalJSON.utf8))
+            case "/api/health/indicator/hrv": return (200, Data(Self.indicatorJSON.utf8))
+            default: return (503, Data("{}".utf8))
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let overflow = try await render([
+            ("l5-sante-correlations", { AnyView(HealthDashboardView(initialTab: 1)) }),
+            ("l5-sante-journal", { AnyView(HealthDashboardView(initialTab: 2)) }),
+            ("l5-sante-indicateur", { AnyView(NavigationStack { HealthIndicatorView(route: HealthIndicatorRoute(key: "hrv", name: "HRV")) }) }),
+        ], height: 1600, settle: 25)
+        print("PARTOUT-DEBORDEMENT L5 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

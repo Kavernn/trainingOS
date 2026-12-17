@@ -5,7 +5,10 @@ import Charts
 
 struct HealthDashboardView: View {
     // Shell
-    @State private var activeTab: Int = 0
+    @State private var activeTab: Int
+
+    /// `initialTab` : onglet ouvert à l'apparition (0 Aujourd'hui, 1 Corrélations, 2 Journal). Galeries.
+    init(initialTab: Int = 0) { _activeTab = State(initialValue: initialTab) }
     private var appTheme = AppTheme.shared
     @ObservedObject private var units = UnitSettings.shared
     @ObservedObject private var hk = HealthKitService.shared
@@ -838,7 +841,7 @@ private struct CorrelationSectionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AppSectionHeader(section.title)
+            HealthCardHeader(section.title)
             if items.isEmpty {
                 Text(section.emptyText)
                     .font(.appLabel)
@@ -853,7 +856,7 @@ private struct CorrelationSectionCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .glassCard()
+        .healthCard(windowTitle: section.title)
     }
 }
 
@@ -918,7 +921,7 @@ private struct CorrelationHowToReadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AppSectionHeader(info.title)
+            HealthCardHeader(info.title)
             ForEach(info.lines, id: \.self) { line in
                 Text(line)
                     .font(.appCaption)
@@ -928,7 +931,7 @@ private struct CorrelationHowToReadCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .glassCard()
+        .healthCard(windowTitle: info.title)
     }
 }
 
@@ -1001,7 +1004,7 @@ private struct IndicatorHeader: View {
         let t = indicator.today
         VStack(alignment: .leading, spacing: 4) {
             Text(t.valueText ?? "Pas de mesure")
-                .themeTitle(size: 36).font(.appCardHero)
+                .themeTitle(size: 36).font(HealthLCD.isOn ? .themeNumber(36) : .appCardHero)
                 .foregroundColor(t.valueText == nil ? .appTextMuted : HealthTone.valueColor(t.tone))
             if let st = t.statusText {
                 Text(st).font(.appLabel).foregroundColor(.appTextPrimary)
@@ -1014,8 +1017,7 @@ private struct IndicatorHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .glassCard()
+        .modifier(HealthLCD(standardPadding: 14, standardGlass: true))
         .accessibilityElement(children: .combine)
     }
 }
@@ -1036,7 +1038,8 @@ private struct IndicatorChart: View {
                 // Accent à 35 % : contraste bande/carte 1,37:1 (Blood) à 3,11:1 (Monochrome) sur les
                 // 21 thèmes, contre ≈ 1,1:1 pour l'ancien gris (calcul WCAG, lot 6i).
                 AreaMark(x: .value("Jour", pt.d), yStart: .value("Basse", pt.p.low!), yEnd: .value("Haute", pt.p.high!))
-                    .foregroundStyle(Color.forge)
+                    // Oscilloscope : bande translucide, la trace et la grille restent lisibles dessous.
+                    .foregroundStyle(AppTheme.shared.identity.oscilloscope.map { $0.trace.opacity(0.2) } ?? Color.forge)
                     .interpolationMethod(.linear)
             }
             ForEach(pts.filter { $0.p.mean != nil }) { pt in
@@ -1046,7 +1049,7 @@ private struct IndicatorChart: View {
             }
             ForEach(pts.filter { $0.p.value != nil }) { pt in
                 LineMark(x: .value("Jour", pt.d), y: .value("Valeur", pt.p.value!), series: .value("s", "valeur"))
-                    .foregroundStyle(Color.forge)
+                    .foregroundStyle(AppTheme.shared.identity.oscilloscope?.trace ?? Color.forge)
                     .interpolationMethod(.linear)        // segments droits : jamais au-delà des mesures
             }
             if let last, let v = last.p.value {
@@ -1056,6 +1059,7 @@ private struct IndicatorChart: View {
             }
         }
         .chartYScale(domain: lo...max(hi, lo + 1))
+        .oscilloscopePlot()
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine()
@@ -1075,7 +1079,7 @@ private struct IndicatorAdviceCard: View {
             HealthSectionUnavailable(title: "Conseil", reason: reason ?? error)
         case .data(let a):
             VStack(alignment: .leading, spacing: 8) {
-                AppSectionHeader("Conseil")
+                HealthCardHeader("Conseil")
                 if a.items.isEmpty {
                     Text(a.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
                 }
@@ -1090,7 +1094,7 @@ private struct IndicatorAdviceCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .glassCard()
+            .healthCard(windowTitle: "Conseil")
         }
     }
 }
@@ -1105,7 +1109,7 @@ private struct IndicatorComponentsCard: View {
             HealthSectionUnavailable(title: "Composants du score", reason: reason ?? error)
         case .data(let c):
             VStack(alignment: .leading, spacing: 8) {
-                AppSectionHeader("Composants du score")
+                HealthCardHeader("Composants du score")
                 if c.items.isEmpty {
                     Text(c.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
                 }
@@ -1125,7 +1129,7 @@ private struct IndicatorComponentsCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .glassCard()
+            .healthCard(windowTitle: "Composants du score")
         }
     }
 }
@@ -1140,7 +1144,7 @@ private struct IndicatorDriversCard: View {
             HealthSectionUnavailable(title: "Ce qui le fait bouger", reason: reason ?? error)
         case .data(let d):
             VStack(alignment: .leading, spacing: 0) {
-                AppSectionHeader(d.title)
+                HealthCardHeader(d.title)
                 if d.items.isEmpty {
                     Text(d.emptyText).font(.appLabel).foregroundColor(.appTextSecondary)
                 }
@@ -1151,7 +1155,46 @@ private struct IndicatorDriversCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .glassCard()
+            .healthCard(windowTitle: d.title)
+        }
+    }
+}
+
+/// Titre de carte Santé : porté par la barre de fenêtre si le thème en a une (Lecteur), sinon en-tête de section.
+private struct HealthCardHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+    var body: some View {
+        if !AppTheme.shared.identity.hasWindowBar { AppSectionHeader(title) }
+    }
+}
+
+private extension View {
+    /// Carte Santé : fenêtre titrée (Lecteur), sinon carte d'origine.
+    @ViewBuilder func healthCard(windowTitle: String) -> some View {
+        if AppTheme.shared.identity.hasWindowBar { glassCard(windowTitle: windowTitle) } else { glassCard() }
+    }
+}
+
+/// readouts .lcd (Lecteur) : écran LCD encastré ; sinon fond d'origine (carte de champ ou glassCard).
+private struct HealthLCD: ViewModifier {
+    let standardPadding: CGFloat
+    var standardGlass = false
+
+    static var isOn: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
+
+    func body(content: Content) -> some View {
+        if Self.isOn {
+            content.padding(standardPadding - 8).lcdScreen()
+        } else if standardGlass {
+            content.padding(standardPadding).glassCard()
+        } else {
+            content.padding(standardPadding)
+                .background(Color.appCard)
+                .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
         }
     }
 }
@@ -1268,7 +1311,7 @@ private struct JournalTilesCard: View {
             HealthSectionUnavailable(title: "30 derniers jours", reason: reason ?? error)
         case .data(let t):
             VStack(alignment: .leading, spacing: 10) {
-                AppSectionHeader(t.title)
+                HealthCardHeader(t.title)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(t.items) { tile in
                         NavigationLink(value: HealthIndicatorRoute(key: tile.indicatorKey, name: tile.name)) {
@@ -1279,7 +1322,7 @@ private struct JournalTilesCard: View {
                 }
             }
             .padding(14)
-            .glassCard()
+            .healthCard(windowTitle: t.title)
         }
     }
 }
@@ -1295,7 +1338,7 @@ private struct JournalTile: View {
                 .lineLimit(1)
             if let v = tile.valueText {
                 Text(v)
-                    .themeTitle(size: 22).font(.appTitle.weight(.bold))
+                    .themeTitle(size: 22).font(HealthLCD.isOn ? .themeNumber(22) : .appTitle.weight(.bold))
                     .foregroundColor(.appTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -1312,9 +1355,7 @@ private struct JournalTile: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
-        .padding(12)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
+        .modifier(HealthLCD(standardPadding: 12))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([tile.name, tile.valueText, tile.deltaText ?? tile.reasonText].compactMap { $0 }.joined(separator: ", "))
@@ -1334,7 +1375,7 @@ private struct JournalBodyCard: View {
             let measured = b.items.filter { $0.valueText != nil }
             if !measured.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    AppSectionHeader(b.title)
+                    HealthCardHeader(b.title)
                     ForEach(Array(measured.enumerated()), id: \.element.id) { idx, item in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -1366,7 +1407,7 @@ private struct JournalBodyCard: View {
                     }
                 }
                 .padding(14)
-                .glassCard()
+                .healthCard(windowTitle: b.title)
             }
         }
     }
@@ -1384,7 +1425,7 @@ private struct JournalDaysCard: View {
             HealthSectionUnavailable(title: "Jour par jour", reason: reason ?? error)
         case .data(let d):
             VStack(alignment: .leading, spacing: 0) {
-                AppSectionHeader("Jour par jour")
+                HealthCardHeader("Jour par jour")
                 ForEach(Array(d.items.enumerated()), id: \.element.id) { idx, day in
                     JournalDayRow(day: day, onEdit: { onEdit(day.date) })
                         .padding(.vertical, 10)
@@ -1399,7 +1440,7 @@ private struct JournalDaysCard: View {
                 }
             }
             .padding(14)
-            .glassCard()
+            .healthCard(windowTitle: "Jour par jour")
         }
     }
 }
