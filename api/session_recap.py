@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date as _date
 
-from progression import comeback_label, e1rm_regression, log_snapshot, regression_advice, rep_range, same_context
+from progression import comeback_label, e1rm_regression, log_variant, regression_advice, rep_range, same_variant
 from smart_progression import _best_e1rm
 from volume import calc_exercise_volume
 
@@ -142,11 +142,15 @@ def record(name: str, today: list[dict], past: list[tuple[str, list[dict]]]) -> 
 
 
 def exercise_line(name: str, tracking: str, is_bonus: bool, today: list[dict], raw_count: int,
-                  history: list[dict], date: str, scheme: str | None, snapshot: tuple | None = None) -> dict:
-    # Instantané (127) : un log d'un autre mode de saisie / équipement n'est jamais comparé.
-    history = [h for h in history or [] if same_context(snapshot, log_snapshot(h))]
+                  history: list[dict], date: str, scheme: str | None, variant: str | None = None,
+                  compare: list[dict] | None = None) -> dict:
+    """`today` = toutes les séries du jour (affichage, volume). Comparaisons (e1RM, titre, tendance,
+    régression, record, courbe) : seulement `compare`, les séries de la variante `variant`, contre
+    l'historique de cette même variante (lot 2). Variante absente ou hors calcul → aucune comparaison."""
+    history = same_variant(history, variant)
+    compare = (today if compare is None else compare) if variant is not None else []
     past = _by_date(history, date, tracking)
-    loaded = tracking == "reps" and bool(today)
+    loaded = tracking == "reps" and bool(compare)
     line = {"name": name, "tracking": tracking, "is_bonus": is_bonus, "sets": today,
             "set_count": len(today) or raw_count,
             "last_sets": past[0][1] if past else None, "last_date": past[0][0] if past else None,
@@ -154,12 +158,12 @@ def exercise_line(name: str, tracking: str, is_bonus: bool, today: list[dict], r
             "trend": None, "regression": False, "record": None, "curve": []}
     if not loaded:
         return line
-    e1 = _e1rm(today)
+    e1 = _e1rm(compare)
     prior = [_e1rm(s) for _, s in past]
     line["e1rm"] = e1
-    line["best_set"] = {k: _top(today)[k] for k in ("weight", "reps")}
+    line["best_set"] = {k: _top(compare)[k] for k in ("weight", "reps")}
     line["previous_e1rm"] = prior[0] if prior else None
-    title, subtitle = exercise_title(today, past[0][1] if past else None, scheme)
+    title, subtitle = exercise_title(compare, past[0][1] if past else None, scheme)
     dated = [(d, v) for (d, _), v in zip(past, prior)]
     regressed = e1rm_regression(e1, dated, date) is not None
     comeback = comeback_label(date, [d for d, _ in past])
@@ -167,12 +171,12 @@ def exercise_line(name: str, tracking: str, is_bonus: bool, today: list[dict], r
         # Aucune séance dans les 60 jours : pas de jugement, jamais « régression ».
         title, subtitle = comeback, None
     if regressed:
-        adv = regression_advice([(date, e1), *dated], _top(today)["weight"])
+        adv = regression_advice([(date, e1), *dated], _top(compare)["weight"])
         subtitle = adv["reason"] if adv else subtitle
     line.update(title=title, subtitle=subtitle, regression=regressed,
                 trend="down" if regressed else ("up" if not comeback and (title == "Nouveau" or title.startswith("+"))
                                                 else "stable"),
-                record=record(name, today, past),
+                record=record(name, compare, past),
                 curve=[v for v in reversed(prior[:CURVE_PRIOR_SESSIONS]) if v] + ([e1] if e1 else []))
     return line
 
@@ -261,13 +265,29 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
         name = log["exercise_name"]
         if name not in merged:
             order.append(name)
-            merged[name] = {"sets": [], "raw": 0, "bonus": False, "snapshot": log_snapshot(log)}
+            merged[name] = {"sets": [], "raw": 0, "bonus": False, "variants": {}, "default": None}
         kind = tracking.get(name, "reps")
+        # Lot 2 : une ligne par exercice (l'app l'identifie par son nom), séries réunies pour
+        # l'affichage et le volume ; comparaisons sur une seule variante (voir plus bas).
+        v, counts = log_variant(date, log.get("weight_type"), log.get("catalogue_weight_type"))
+        merged[name]["default"] = log.get("catalogue_weight_type")
+        if counts:
+            merged[name]["variants"].setdefault(v, []).extend(parse_sets(log, kind))
         merged[name]["sets"] += parse_sets(log, kind)
         merged[name]["raw"] += len(log.get("sets_json") or [])
         merged[name]["bonus"] |= bool(log.get("is_bonus"))
-    lines = [exercise_line(n, tracking.get(n, "reps"), merged[n]["bonus"], merged[n]["sets"], merged[n]["raw"],
-                           histories.get(n) or [], date, schemes.get(n), merged[n]["snapshot"]) for n in order]
+    def _variant(m: dict) -> str | None:
+        """Variante comparée : celle du catalogue si elle a des séries qui comptent, sinon la première."""
+        if m["default"] in m["variants"]:
+            return m["default"]
+        return next(iter(m["variants"]), None)
+
+    lines = []
+    for n in order:
+        m = merged[n]
+        v = _variant(m)
+        lines.append(exercise_line(n, tracking.get(n, "reps"), m["bonus"], m["sets"], m["raw"],
+                                   histories.get(n) or [], date, schemes.get(n), v, m["variants"].get(v)))
 
     today_volumes = {l["name"]: _volume(l["sets"]) for l in lines if l["tracking"] == "reps" and l["sets"]}
     loaded_sets = [s for l in lines if l["tracking"] == "reps" for s in l["sets"]]

@@ -306,7 +306,9 @@ def api_one_rm_programming():
         if not is_compound:
             continue
 
-        hist = [e for e in (data.get("history") or []) if e.get("weight")]
+        from progression import curve_entries
+        # Lot 2 : meilleur 1RM estimé sur la variante par défaut seulement.
+        hist = [e for e in curve_entries(data.get("history")) if e.get("weight")]
         if len(hist) < 2:
             continue
 

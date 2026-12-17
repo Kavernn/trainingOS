@@ -585,6 +585,10 @@ def api_historique_data():
         if month and not d.startswith(month):
             continue
         exos = [e for e in ex_by_session.get(sid, []) if not _is_ghost_exo(e)]
+        # Lot 2 : chaque log porte sa variante et « compte / hors calcul » (règle unique).
+        from progression import log_variant
+        for e in exos:
+            e["variant"], e["counts"] = log_variant(d, e.get("weight_type"), e.pop("catalogue_weight_type", None))
         has_exos = bool(exos)
         if not s.get("completed") and s.get("rpe") is None and not has_exos:
             continue

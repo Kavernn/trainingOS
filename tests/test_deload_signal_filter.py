@@ -25,7 +25,8 @@ PROGRAM = {"Push A": {"Bench Press": "3x5", "Pull-Up": "3x8", "Plank": "3x30s", 
 
 def h(*sessions):
     """sessions = (date, weight, reps), plus récente d'abord."""
-    return {"history": [{"date": d, "weight": w, "reps": r, "1rm": round(w * (1 + r / 30), 1) if w else None}
+    return {"history": [{"date": d, "weight": w, "reps": r, "1rm": round(w * (1 + r / 30), 1) if w else None,
+                         "variant": "barbell", "counts": True, "in_curve": True}   # lot 2 : variante par défaut
                         for d, w, r in sessions]}
 
 

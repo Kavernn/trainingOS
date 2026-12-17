@@ -78,6 +78,11 @@ def load_weights(exercise_names: list[str] | None = None, limit_per: int = 20) -
                 for k in ("weight_type", "bar_weight", "input_mode"):
                     if row.get(k) is not None:
                         entry[k] = row[k]
+                # Lot 2 : variante (règle unique progression.log_variant), « compte / hors calcul »,
+                # variante par défaut. Tous les logs restent dans `history` (fiche, reprise iOS).
+                for k in ("variant", "counts", "in_curve"):
+                    if k in row:
+                        entry[k] = row[k]
                 # Volume dérivé à la lecture : source unique côté client pour la
                 # cible progressive-overload. Jamais persisté en DB (le schéma
                 # exercise_logs n'a pas de colonne dédiée ; set_volume vit dans
@@ -106,6 +111,10 @@ def load_weights(exercise_names: list[str] | None = None, limit_per: int = 20) -
                 "last_reps":      latest.get("reps") or "",
                 "history":        history,
             }
+            # Variante par défaut (= weight_type actuel du catalogue) : celle de la courbe.
+            default = next((e["variant"] for e in history if e.get("in_curve")), None)
+            if default is not None:
+                weights[name]["variant"] = default
 
         return weights
     except Exception:

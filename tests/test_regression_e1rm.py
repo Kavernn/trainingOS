@@ -12,7 +12,8 @@ import progression
 
 def _log(date, weight, *reps):
     return {"date": date, "weight": weight, "reps": ",".join(map(str, reps)),
-            "sets": [{"weight": weight, "reps": r} for r in reps]}
+            "sets": [{"weight": weight, "reps": r} for r in reps],
+            "variant": "barbell", "counts": True, "in_curve": True}   # lot 2 : variante par défaut
 
 
 def _types(*sessions, scheme="3x8-12"):
@@ -107,12 +108,14 @@ class SnapshotContext(unittest.TestCase):
         self.assertEqual(200.0, progression.e1rm_regression(150.0, [("2026-12-04", 200.0, self.TOTAL)],
                                                             "2026-12-11", None))
 
-    def test_suggestions_skip_other_mode(self):
+    def test_suggestions_skip_other_variant(self):
+        # Lot 2 : deux variantes ne se comparent jamais ; un log hors calcul ne juge rien.
         a, b = _log("2026-12-01", 130, 10, 10, 10), _log("2026-12-04", 130, 6, 6, 6)
         self.assertEqual(["regression"], _types(a, b))
-        a2 = {**a, "weight_type": "dumbbell", "bar_weight": 0, "input_mode": "total"}
-        b2 = {**b, "weight_type": "dumbbell", "bar_weight": 0, "input_mode": "per_arm"}
-        self.assertNotIn("regression", _types(a2, b2))
+        a2 = {**a, "variant": "dumbbell", "in_curve": False}
+        self.assertNotIn("regression", _types(a2, b))
+        b_null = {**b, "variant": None, "counts": False, "in_curve": False}
+        self.assertNotIn("regression", _types(a, b_null))
 
     def test_input_mode_from_equipment(self):
         # Lot 1 équipement : landmine = plaques seules ; Smith / machine à plaques ×2 ; inconnu → None.
@@ -145,20 +148,26 @@ class RegressionAdvice(unittest.TestCase):
         self.assertIn("Baisse d'environ 5 % : 123.5 lbs", s["reason"])
 
     def test_suggest_next_weight_never_increases_on_regression(self):
-        hist = [{"date": "2026-12-01", "1rm": 173.3}]
+        t = {"variant": "barbell", "counts": True}
+        hist = [{"date": "2026-12-01", "1rm": 173.3, **t}]
         with patch("utils._today_mtl", return_value="2026-12-04"):
             # RPE 5 → hausse pleine sans régression ; 130×6 (156) < 95 % × 173.3 → garder
             self.assertEqual((130, "maintain"),
                              progression.suggest_next_weight("Curl", 130, "6,6,6", 5.0, scheme="3x8-12",
-                                                             history=hist))
+                                                             history=hist, variant="barbell"))
             # 2 régressions consécutives → −5 %
-            hist2 = [{"date": "2026-12-01", "1rm": 156.0}, {"date": "2026-11-28", "1rm": 173.3}]
+            hist2 = [{"date": "2026-12-01", "1rm": 156.0, **t}, {"date": "2026-11-28", "1rm": 173.3, **t}]
             self.assertEqual((123.5, "decrease"),
                              progression.suggest_next_weight("Curl", 130, "5,5,5", 5.0, scheme="3x8-12",
-                                                             history=hist2))
+                                                             history=hist2, variant="barbell"))
             # Pas de régression → comportement RPE inchangé (hausse)
             self.assertEqual("increase", progression.suggest_next_weight(
-                "Curl", 130, "10,10,10", 5.0, scheme="3x8-12", history=hist)[1])
+                "Curl", 130, "10,10,10", 5.0, scheme="3x8-12", history=hist, variant="barbell")[1])
+            # Lot 2 : autre variante ou variante inconnue → aucune référence, aucune régression
+            self.assertEqual("increase", progression.suggest_next_weight(
+                "Curl", 130, "6,6,6", 5.0, scheme="3x8-12", history=hist, variant="cable_single")[1])
+            self.assertEqual("increase", progression.suggest_next_weight(
+                "Curl", 130, "6,6,6", 5.0, scheme="3x8-12", history=hist, variant=None)[1])
 
 
 class PlateauStatus(unittest.TestCase):

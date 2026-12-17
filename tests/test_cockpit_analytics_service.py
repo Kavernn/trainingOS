@@ -13,7 +13,8 @@ def row(log_id, session_id, day, *, name="Bench", tracking_type="reps", sets_jso
         "weight": weight, "reps": reps, "sets_json": sets_json,
         "workout_sessions": {"date": day.isoformat()},
         "exercises": {"name": name, "tracking_type": tracking_type, "muscle_group": group,
-                       "muscle_specific": None, "secondary_muscles": secondary or []},
+                       "muscle_specific": None, "secondary_muscles": secondary or [],
+                       "weight_type": "barbell"},   # lot 2 : variante par défaut du catalogue
     }
 
 

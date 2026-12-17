@@ -39,6 +39,7 @@ def row(
             "muscle_specific": muscle_specific,
             "secondary_muscles": secondary_muscles or [],
             "muscles": ["chest"],
+            "weight_type": "barbell",   # lot 2 : variante par défaut du catalogue
         },
     }
 

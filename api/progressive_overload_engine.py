@@ -97,7 +97,9 @@ def _compute() -> dict:
     stalled  = []
     tracked  = 0
 
+    from progression import curve_entries
     for name, entries in history.items():
+        entries = curve_entries(entries)   # lot 2 : une seule variante, logs qui comptent
         recent = [e for e in entries if recent_start.isoformat() <= (e.get("date") or "") <= today_str]
         prior  = [e for e in entries if prior_start.isoformat()  <= (e.get("date") or "") <  recent_start.isoformat()]
 

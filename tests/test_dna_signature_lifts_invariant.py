@@ -62,6 +62,7 @@ def _log(log_id, session_id, day, *, name, weight, reps):
             "muscle_group":      "Chest",
             "muscle_specific":   None,
             "secondary_muscles": [],
+            "weight_type":       "barbell",   # lot 2 : variante par défaut du catalogue
         },
     }
 

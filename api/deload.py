@@ -85,7 +85,9 @@ def signal_weights(weights: dict, today: str | None = None) -> dict | None:
         info = inventory.get(ex) or {}
         if info.get("tracking_type", "reps") != "reps" or (info.get("type") or "machine") == "bodyweight":
             continue
-        last = [e for e in (weights.get(ex) or {}).get("history", []) if e.get("1rm")][:STAGNATION_THRESHOLD]
+        # Lot 2 : une seule variante (celle du catalogue), seulement les logs qui comptent.
+        from progression import curve_entries
+        last = [e for e in curve_entries((weights.get(ex) or {}).get("history", [])) if e.get("1rm")][:STAGNATION_THRESHOLD]
         if len(last) < STAGNATION_THRESHOLD or any(str(e.get("date") or "")[:10] < floor for e in last):
             continue
         eligible[ex] = {"history": last}
@@ -99,7 +101,8 @@ def detect_stagnation(weights: dict) -> list[dict]:
     for ex, data in weights.items():
         if ex == "sessions":
             continue
-        last = [float(e["1rm"]) for e in data.get("history", [])[:STAGNATION_THRESHOLD] if e.get("1rm")]
+        from progression import curve_entries
+        last = [float(e["1rm"]) for e in curve_entries(data.get("history", []))[:STAGNATION_THRESHOLD] if e.get("1rm")]
         if len(last) < STAGNATION_THRESHOLD:
             continue
         if max(last[:-1]) <= last[-1]:          # last[0] = plus récente, last[-1] = plus ancienne

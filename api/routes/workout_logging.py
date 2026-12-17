@@ -153,10 +153,15 @@ def api_log():
             rpe = None
             new_w, action = weight, "maintain"
         else:
+            # Variante du log (lot 2) : une seule, sinon (carte à deux équipements ou sans
+            # équipement) aucune régression n'est jugée.
+            from progression import split_by_equipment as _split
+            _wts = {wt for wt, _ in _split(sets_data, equipment_type)}
             new_w, action = suggest_next_weight(
                 exercise, weight, reps, rpe, scheme=_scheme,
                 history=existing_history, avg_rir=avg_rir,
                 fatigue_score=fatigue_score,
+                variant=next(iter(_wts)) if len(_wts) == 1 else None,
             )
         increase  = action == "increase"
         onerm     = 0.0 if _is_mobility else (estimate_1rm(weight, reps) or 0.0)

@@ -35,8 +35,8 @@ def test_one_rm_trend_reuses_supplied_inventory(monkeypatch):
     weights = {
         "Bench Press": {
             "history": [
-                {"date": "2026-08-20", "1rm": 100},
-                {"date": "2026-09-01", "1rm": 105},
+                {"date": "2026-08-20", "1rm": 100, "in_curve": True},
+                {"date": "2026-09-01", "1rm": 105, "in_curve": True},
             ]
         }
     }
@@ -59,8 +59,8 @@ def test_one_rm_trend_without_inventory_keeps_fallback(monkeypatch):
     weights = {
         "Bench Press": {
             "history": [
-                {"date": "2026-08-20", "1rm": 100},
-                {"date": "2026-09-01", "1rm": 105},
+                {"date": "2026-08-20", "1rm": 100, "in_curve": True},
+                {"date": "2026-09-01", "1rm": 105, "in_curve": True},
             ]
         }
     }

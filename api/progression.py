@@ -194,6 +194,48 @@ def split_by_equipment(sets: list, card_weight_type) -> list[tuple[str | None, l
     return list(groups.items()) or [(card, [])]
 
 
+# ── Variante d'un log (lot 2 « Types d'équipement », décision Vince 2026-12-17) ─────────────────
+# RÈGLE UNIQUE de lecture : variante = (exercise_id, weight_type). Deux variantes ne se comparent
+# jamais. Aucun log n'est modifié : la règle s'applique à la lecture.
+VARIANT_RULE_START = "2026-12-17"
+# Avant le 2026-12-17, le weight_type des logs n'est pas fiable (22 valeurs du 14 au 16 décembre
+# copiées du catalogue) : variante = weight_type ACTUEL du catalogue, et seuls ces types comptent
+# (même total qu'aujourd'hui). Les autres restent visibles, hors calcul.
+_LEGACY_COUNTED = frozenset({"barbell", "ez_bar", "cable_single", "machine", "bodyweight"})
+
+
+def log_variant(session_date, log_weight_type, catalogue_weight_type) -> tuple[str | None, bool]:
+    """(variante, compte) d'un log. Séance ≥ 2026-12-17 : weight_type du log (NULL = visible, hors
+    calcul). Avant : weight_type actuel du catalogue, compté seulement s'il est dans _LEGACY_COUNTED."""
+    if str(session_date or "")[:10] >= VARIANT_RULE_START:
+        return log_weight_type, log_weight_type is not None
+    return catalogue_weight_type, catalogue_weight_type in _LEGACY_COUNTED
+
+
+def tag_variant(entry: dict, log_weight_type, catalogue_weight_type) -> dict:
+    """Annote une entrée d'historique (clé `date` requise) : `variant`, `counts` (« compte / hors
+    calcul ») et `in_curve` (compte ET variante par défaut = weight_type actuel du catalogue)."""
+    v, counts = log_variant(entry.get("date"), log_weight_type, catalogue_weight_type)
+    entry["variant"] = v
+    entry["counts"] = counts
+    entry["in_curve"] = counts and v == catalogue_weight_type
+    return entry
+
+
+def curve_entries(entries) -> list:
+    """Entrées de la variante par défaut qui comptent : meilleur, courbe, tendance, plateau,
+    stagnation, surcharge. Une entrée sans annotation n'est jamais comptée."""
+    return [e for e in entries or [] if e.get("in_curve")]
+
+
+def same_variant(entries, variant) -> list:
+    """Entrées comparables à une variante donnée (régression d'un log précis). Variante inconnue →
+    aucune : pas assez de données, jamais de jugement."""
+    if variant is None:
+        return []
+    return [e for e in entries or [] if e.get("counts") and e.get("variant") == variant]
+
+
 def log_snapshot(row: dict | None) -> tuple | None:
     """(weight_type, bar_weight, input_mode) d'un log ; None = log sans instantané (avant 127)."""
     row = row or {}
@@ -391,6 +433,7 @@ def suggest_next_weight(
     avg_rir: float | None = None,
     fatigue_score: int | None = None,
     hrv_zone: str | None = None,
+    variant: str | None = None,
 ) -> tuple[float, str]:
     """
     Returns (suggested_weight, action) where action ∈ {increase, maintain, decrease}.
@@ -408,7 +451,8 @@ def suggest_next_weight(
     if history and not (avg_rir is not None and avg_rir >= 3):
         from utils import _today_mtl
         today = _today_mtl()
-        prior = sorted((e for e in history if str(e.get("date", ""))[:10] < today),
+        # Lot 2 : seulement la variante du log jugé (inconnue → aucune référence, aucun jugement).
+        prior = sorted((e for e in same_variant(history, variant) if str(e.get("date", ""))[:10] < today),
                        key=lambda e: str(e.get("date", "")), reverse=True)
         adv = regression_advice([(today, estimate_1rm(current_weight, last_reps))]
                                 + [(str(e.get("date", ""))[:10], e.get("1rm")) for e in prior], current_weight)

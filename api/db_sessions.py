@@ -6,6 +6,7 @@ import db_core
 from db_exercises import get_exercise_id, get_or_create_exercise_id
 from utils import _today_mtl
 from session_names import canonical_session_name
+from progression import tag_variant
 
 
 
@@ -769,7 +770,7 @@ def get_exercise_history_grouped_by_session(session_ids: list | None = None) -> 
         while True:
             q = (
                 db_core._client.table("exercise_logs")
-                .select("weight, reps, sets_json, session_id, occurrence_key, exercises(name)")
+                .select("weight, reps, sets_json, session_id, occurrence_key, weight_type, exercises(name, weight_type)")
                 .order("id")
                 .range(offset, offset + page_size - 1)
             )
@@ -788,6 +789,9 @@ def get_exercise_history_grouped_by_session(session_ids: list | None = None) -> 
                     "weight":   r.get("weight", 0),
                     "reps":     r.get("reps", ""),
                     "sets":     r.get("sets_json") or [],
+                    # Variante (lot 2) : l'appelant connaît la date de la séance → progression.tag_variant.
+                    "weight_type": r.get("weight_type"),
+                    "catalogue_weight_type": (r.get("exercises") or {}).get("weight_type"),
                 })
             if len(rows) < page_size:
                 break
@@ -1000,7 +1004,7 @@ def get_all_exercise_history(cutoff_days: int = 180, full_history: bool = False)
         while True:
             q = (
                 db_core._client.table("exercise_logs")
-                .select("weight, reps, sets_json, weight_type, bar_weight, input_mode, exercises(name), "
+                .select("weight, reps, sets_json, weight_type, bar_weight, input_mode, exercises(name, weight_type), "
                         "workout_sessions(date, session_type)")
             )
             if cutoff:
@@ -1025,6 +1029,7 @@ def get_all_exercise_history(cutoff_days: int = 180, full_history: bool = False)
                 if st:
                     entry["session_type"] = st
                 entry.update({k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None})
+                tag_variant(entry, r.get("weight_type"), (r.get("exercises") or {}).get("weight_type"))
                 sets_json = r.get("sets_json")
                 if sets_json:
                     if isinstance(sets_json, str):
@@ -1061,28 +1066,26 @@ def get_all_exercise_history(cutoff_days: int = 180, full_history: bool = False)
         # de get_all_exercise_history sont tous agrégatoires (Stats, PRs,
         # readiness, plateau, patterns, phoenix, season, workout_dna,
         # time_capsule, backfill_prs) — aucun ne veut l'historique brut.
+        # Lot 2 : le groupe est (date, variante) — deux variantes le même jour restent deux entrées.
         import json as _json_cmp
         for name in result:
             entries = result[name]
             if len(entries) < 2:
                 continue
             compacted = []
-            i = 0
-            while i < len(entries):
-                j = i + 1
-                while j < len(entries) and entries[j].get("date") == entries[i].get("date"):
-                    j += 1
-                group = entries[i:j]
-                if len(group) == 1:
-                    compacted.append(group[0])
-                else:
+            for d in dict.fromkeys(e.get("date") for e in entries):
+                day = [e for e in entries if e.get("date") == d]
+                for v in dict.fromkeys(e.get("variant") for e in day):
+                    group = [e for e in day if e.get("variant") == v]
+                    if len(group) == 1:
+                        compacted.append(group[0])
+                        continue
                     all_rich = all(g.get("sets") for g in group)
                     distinct = len({_json_cmp.dumps(g.get("sets"), sort_keys=True) for g in group})
                     if all_rich and distinct == len(group):
                         compacted.extend(group)
                     else:
                         compacted.append(group[0])
-                i = j
             result[name] = compacted
         return result
 
@@ -1115,12 +1118,13 @@ def get_exercise_history_bulk(exercise_names: list[str], limit_per: int = 20, *,
     def _do() -> dict:
         ex_rows = (
             db_core._client.table("exercises")
-            .select("id,name")
+            .select("id,name,weight_type")
             .in_("name", names)
             .is_("deleted_at", "null")
             .execute()
         ).data or []
         id_to_name = {r["id"]: r["name"] for r in ex_rows if r.get("id") and r.get("name")}
+        catalogue_wt = {r["id"]: r.get("weight_type") for r in ex_rows if r.get("id")}
         ex_ids = list(id_to_name.keys())
         if not ex_ids:
             return {}
@@ -1152,6 +1156,7 @@ def get_exercise_history_bulk(exercise_names: list[str], limit_per: int = 20, *,
             if r.get("notes"):
                 entry["notes"] = r.get("notes")
             entry.update({k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None})
+            tag_variant(entry, r.get("weight_type"), catalogue_wt.get(ex_id))
             lst.append(entry)
         return result
 
@@ -1302,7 +1307,7 @@ def get_exercise_logs_for_session_with_names(session_id: str, *, strict: bool = 
         while True:
             page = (db_core._client.table("exercise_logs")
                     .select("id, weight, reps, sets_json, occurrence_key, weight_type, bar_weight, input_mode, "
-                            "exercises(name)")
+                            "exercises(name, weight_type)")
                     .eq("session_id", session_id).order("id")
                     .range(offset, offset + 999).execute()).data or []
             rows.extend(page)
@@ -1314,6 +1319,8 @@ def get_exercise_logs_for_session_with_names(session_id: str, *, strict: bool = 
              "occurrence_key": r.get("occurrence_key", ""),
              "weight": r["weight"], "reps": r["reps"],
              "sets_json": r.get("sets_json") or [],
+             # Variante (lot 2) : l'appelant connaît la date de la séance → progression.tag_variant.
+             "catalogue_weight_type": r["exercises"].get("weight_type"),
              **{k: r[k] for k in SNAPSHOT_KEYS if r.get(k) is not None}}
             for r in rows if r.get("exercises")
         ]

@@ -16,6 +16,7 @@ import sys
 from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
+from progression import tag_variant  # noqa: E402  (miroir des producteurs, lot 2)
 
 # Capture les noms exposés par le vrai module db (243 fonctions/constantes en
 # 2026-07). Utilisé par _SpecGuardedMock pour filtrer les setattr des tests.
@@ -417,6 +418,9 @@ def make_store():
                     entry["sets"] = e["sets"]
                 if e.get("session_type"):
                     entry["session_type"] = e["session_type"]
+                # Miroir db_sessions (lot 2) : variante selon la règle unique, catalogue du store.
+                tag_variant(entry, e.get("weight_type"),
+                            (store.get("inventory", {}).get(name) or {}).get("weight_type"))
                 entries.append(entry)
             result[name] = entries
         return result
@@ -472,8 +476,10 @@ def make_store():
         for name in exercise_names:
             history = weights.get(name, {}).get("history", [])
             if history:
+                inv_wt = (store.get("inventory", {}).get(name) or {}).get("weight_type")
                 result[name] = [
-                    {"date": e.get("date"), "weight": e.get("weight"), "reps": e.get("reps")}
+                    tag_variant({"date": e.get("date"), "weight": e.get("weight"), "reps": e.get("reps")},
+                                e.get("weight_type"), inv_wt)   # miroir db_sessions (lot 2)
                     for e in history[:limit_per]
                 ]
         return result

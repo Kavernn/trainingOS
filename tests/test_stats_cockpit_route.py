@@ -65,6 +65,7 @@ def raw_row(log_id, day, *, weight=100, tracking_type="reps", group="Chest", set
             "muscle_group": group,
             "muscle_specific": None,
             "secondary_muscles": ["Triceps"],
+            "weight_type": "barbell",   # lot 2 : variante par défaut du catalogue
         },
     }
 

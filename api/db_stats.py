@@ -365,7 +365,8 @@ def get_one_rm_trend(days: int = 84, weights: dict | None = None,
             if pattern not in compound_patterns:
                 continue
             points = []
-            for entry in (data.get("history") or []):
+            from progression import curve_entries
+            for entry in curve_entries(data.get("history")):   # lot 2 : variante par défaut seule
                 d = str(entry.get("date", ""))[:10]
                 if not d or d < cutoff:
                     continue
@@ -863,7 +864,9 @@ def get_rpe_progression() -> dict:
         weights = load_weights()
         buckets: dict[str, list[float]] = {"<7": [], "7-8": [], "8-9": [], "9-10": []}
         for data in weights.values():
-            hist = sorted(data.get("history") or [], key=lambda x: str(x.get("date", "")))
+            from progression import curve_entries
+            # Lot 2 : variation de charge entre deux logs de la MÊME variante (celle du catalogue).
+            hist = sorted(curve_entries(data.get("history")), key=lambda x: str(x.get("date", "")))
             for i in range(len(hist) - 1):
                 d = str(hist[i].get("date", ""))[:10]
                 rpe = rpe_by_date.get(d)

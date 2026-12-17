@@ -11,10 +11,19 @@ def _sets(w, *reps, rir=None):
     return [{"weight": w, "reps": str(r), **({"rir": rir} if rir is not None else {})} for r in reps]
 
 
+def _tagged(logs, histories):
+    """Lot 2 : par défaut, exercice « barbell » au catalogue (D < 2026-12-17 → variante du catalogue)."""
+    logs = [{"catalogue_weight_type": "barbell", **l} for l in logs]
+    histories = {n: [{"variant": "barbell", "counts": True, "in_curve": True, **h} for h in hs]
+                 for n, hs in (histories or {}).items()}
+    return logs, histories
+
+
 def _build(logs, histories=None, past=None, past_logs=None, schemes=None, sessions=None):
+    logs, histories = _tagged(logs, histories)
     return engine.build(date=D, session_name="Push B", display_name="Push B",
                         sessions=sessions or [{"id": "s", "duration_min": 64, "rpe": 8}],
-                        logs=logs, tracking={}, schemes=schemes or {}, histories=histories or {},
+                        logs=logs, tracking={}, schemes=schemes or {}, histories=histories,
                         past_sessions=past or [], past_logs=past_logs or {})
 
 
@@ -55,34 +64,52 @@ class TestExerciseTitle:
     def test_comeback_after_7_months_never_regression(self):
         r = engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
                          sessions=[{"id": "s", "duration_min": 64, "rpe": 7}],
-                         logs=[{"exercise_name": "Hack Squat", "sets_json": _sets(360, 10, 10)}],
+                         logs=[{"exercise_name": "Hack Squat", "sets_json": _sets(360, 10, 10),
+                                "catalogue_weight_type": "machine"}],
                          tracking={}, schemes={}, past_sessions=[], past_logs={},
-                         histories={"Hack Squat": [{"date": "2026-05-17", "sets": _sets(450, 9, 9)},
-                                                   {"date": "2026-05-08", "sets": _sets(450, 8, 8, 8)}]})
+                         histories={"Hack Squat": [{"date": "2026-05-17", "sets": _sets(450, 9, 9),
+                                                    "variant": "machine", "counts": True},
+                                                   {"date": "2026-05-08", "sets": _sets(450, 8, 8, 8),
+                                                    "variant": "machine", "counts": True}]})
         ex = r["exercises"][0]
         assert ex["title"] == "Reprise après 7 mois"
         assert not ex["regression"] and ex["trend"] == "stable" and ex["subtitle"] is None
 
-    def test_other_input_mode_never_compared(self):
-        snap = {"weight_type": "dumbbell", "bar_weight": 0}
-        def run(prev_mode):
-            return engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
+    def test_other_variant_never_compared(self):
+        # Lot 2 : deux variantes ne se comparent jamais ; un log NULL (≥ 2026-12-17) est hors calcul.
+        def run(prev_variant, log_wt="dumbbell", date="2026-12-18"):
+            return engine.build(date=date, session_name="Push B", display_name="Push B",
                                 sessions=[{"id": "s", "duration_min": 50, "rpe": 7}],
                                 logs=[{"exercise_name": "Curl", "sets_json": _sets(30, 8, 8),
-                                       **snap, "input_mode": "per_arm"}],
+                                       "weight_type": log_wt, "catalogue_weight_type": "dumbbell"}],
                                 tracking={}, schemes={}, past_sessions=[], past_logs={},
-                                histories={"Curl": [{"date": "2026-12-04", "sets": _sets(60, 8, 8),
-                                                     **snap, "input_mode": prev_mode}]})["exercises"][0]
-        assert run("per_arm")["regression"] is True          # même contexte : comparé
-        other = run("total")                                   # 60 « total » vs 30 « par bras »
+                                histories={"Curl": [{"date": "2026-12-17", "sets": _sets(60, 8, 8),
+                                                     "variant": prev_variant, "counts": True}]})["exercises"][0]
+        assert run("dumbbell")["regression"] is True           # même variante : comparée
+        other = run("cable_single")
         assert other["regression"] is False and other["record"] is None and other["last_date"] is None
-        legacy = engine.build(date="2026-12-11", session_name="Push B", display_name="Push B",
-                              sessions=[{"id": "s", "duration_min": 50, "rpe": 7}],
-                              logs=[{"exercise_name": "Curl", "sets_json": _sets(30, 8, 8), **snap,
-                                     "input_mode": "per_arm"}],
-                              tracking={}, schemes={}, past_sessions=[], past_logs={},
-                              histories={"Curl": [{"date": "2026-12-04", "sets": _sets(60, 8, 8)}]})
-        assert legacy["exercises"][0]["regression"] is True   # ancien log sans instantané : inchangé
+        null = run("dumbbell", log_wt=None)                     # log du jour sans équipement : visible
+        assert null["sets"] and null["e1rm"] is None and null["regression"] is False
+
+    def test_hammer_curl_dumbbell_and_cable_same_day_one_line(self):
+        # Deux variantes le même jour : une ligne (l'app l'identifie par son nom), toutes les séries
+        # affichées et au volume ; comparaison sur la variante du catalogue seulement.
+        r = engine.build(date="2026-12-18", session_name="Pull", display_name="Pull",
+                         sessions=[{"id": "s", "duration_min": 50, "rpe": 7}],
+                         logs=[{"exercise_name": "Hammer Curl", "sets_json": _sets(50, 10),
+                                "weight_type": "dumbbell", "catalogue_weight_type": "dumbbell"},
+                               {"exercise_name": "Hammer Curl", "sets_json": _sets(100, 10),
+                                "weight_type": "cable_single", "catalogue_weight_type": "dumbbell"}],
+                         tracking={}, schemes={}, past_sessions=[], past_logs={},
+                         histories={"Hammer Curl": [
+                             {"date": "2026-12-17", "sets": _sets(50, 10), "variant": "dumbbell", "counts": True},
+                             {"date": "2026-12-17", "sets": _sets(120, 10), "variant": "cable_single", "counts": True}]})
+        assert len(r["exercises"]) == 1
+        ex = r["exercises"][0]
+        assert len(ex["sets"]) == 2
+        assert ex["best_set"] == {"weight": 50.0, "reps": 10}      # pas le câble à 100
+        assert ex["regression"] is False
+        assert ex["previous_e1rm"] == ex["e1rm"]                     # comparé aux 50 lb d'haltères, pas au câble
 
     def test_curve_is_chronological_e1rm_today_last(self):
         r = _build([{"exercise_name": "Row", "sets_json": _sets(100, 10)}],

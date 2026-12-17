@@ -33,7 +33,7 @@ import logging
 from typing import Optional
 
 import db
-from progression import get_increment, estimate_1rm, log_snapshot, regression_advice, REGRESSION_REFERENCE_SESSIONS
+from progression import get_increment, estimate_1rm, regression_advice, REGRESSION_REFERENCE_SESSIONS
 
 logger = logging.getLogger("trainingos.progression")
 
@@ -326,8 +326,10 @@ def _suggest_for_exercise(
     # jamais une régression.
     # Fenêtre de 60 jours (progression.e1rm_regression) : chaque séance porte sa date ; sans date → non jugée.
     # Instantané (127) : un log d'un autre mode / équipement n'est jamais une référence.
-    adv = regression_advice([(str(r.get("date") or "")[:10], _best_e1rm(r), log_snapshot(r))
-                             for r in [log, *(reference or [prev_log])]], cur_max_w)
+    # Lot 2 : la variante remplace l'instantané (le weight_type d'avant le 2026-12-17 n'est pas fiable) ;
+    # les références sont déjà filtrées sur la variante du log (_suggest_for_session).
+    adv = regression_advice([(str(r.get("date") or "")[:10], _best_e1rm(r))
+                             for r in [log, *(reference if reference is not None else [prev_log])]], cur_max_w)
     rir = log.get("rir")
     # RIR élevé = réduction intentionnelle (technique, ROM, déload auto-géré) → pas de régression
     if adv is not None and not (rir is not None and float(rir) >= 3):
@@ -505,9 +507,12 @@ def generate_exercise_suggestions_bulk(
             continue
         # Translate 'sets' key → 'sets_json' expected by _suggest_for_exercise
         logs = [{**h, "sets_json": h.get("sets")} for h in history_entries]
+        # Lot 2 : régression jugée seulement contre la variante du dernier log, s'il compte.
+        from progression import same_variant
+        ref_variant = logs[0].get("variant") if logs[0].get("counts") else None
         s = _suggest_for_exercise(ex_name, logs[0], logs[1],
                                   _with_session_scheme(info, session_schemes.get(ex_name)), logs,
-                                  reference=logs[1:2 + REGRESSION_REFERENCE_SESSIONS])
+                                  reference=same_variant(logs[1:], ref_variant)[:1 + REGRESSION_REFERENCE_SESSIONS])
         if s and s.get("suggestion_type") != "maintain":
             results[ex_name] = s
     return results
@@ -628,11 +633,15 @@ def generate_suggestions(
         if not prev_log:
             continue
         history  = history_bulk.get(name, [])
-        reference = [h for h in history if str(h.get("date", ""))[:10] < current_session["date"]]
+        # Lot 2 : références de la même variante que le log jugé, et seulement si le log compte.
+        from progression import log_variant, same_variant
+        _v, _counts = log_variant(current_session["date"], log.get("weight_type"), log.get("catalogue_weight_type"))
+        reference = [h for h in same_variant(history, _v if _counts else None)
+                     if str(h.get("date", ""))[:10] < current_session["date"]]
         s = _suggest_for_exercise(name, {**log, "date": current_session["date"]}, prev_log,
                                   _with_session_scheme(info, schemes.get(name)),
                                   history, phase=phase,
-                                  reference=reference[:1 + REGRESSION_REFERENCE_SESSIONS] or [prev_log])
+                                  reference=reference[:1 + REGRESSION_REFERENCE_SESSIONS])
         if s is None:
             continue
         if s["suggestion_type"] == "regression":

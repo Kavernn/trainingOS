@@ -127,7 +127,8 @@ def _working_sets(days: int = 28) -> tuple[dict[str, list[dict]], dict[str, dict
         if not _is_compound(ex_name, ex_type):
             continue
 
-        for entry in entries:
+        from progression import curve_entries
+        for entry in curve_entries(entries):   # lot 2 : variante par défaut, logs qui comptent
             d = str(entry.get("date", ""))[:10]
             if d < cutoff or d in deload_days:
                 continue

@@ -361,7 +361,19 @@ def adapt_analytics_rows(
             adapted.append(item)
 
     unique = _dedupe_adapted(adapted)
-    strength = tuple(item[0] for item in unique)
+    # Lot 2 : la force (e1RM, progressions, top movers, « pas d'amélioration ») ne lit que la
+    # variante par défaut des logs qui comptent (progression.log_variant) ; la charge
+    # d'entraînement (volume, tonnage, ACWR) garde tous les logs.
+    from progression import log_variant
+    in_curve = set()
+    for row in raw_rows:
+        if not isinstance(row, dict):
+            continue
+        catalogue = _nested(row, "exercises").get("weight_type")
+        v, counts = log_variant(_nested(row, "workout_sessions").get("date"), row.get("weight_type"), catalogue)
+        if counts and v == catalogue:
+            in_curve.add(row.get("id"))
+    strength = tuple(item[0] for item in unique if item[0].exposure_id in in_curve)
     load = tuple(item[1] for item in unique)
 
     assignments_by_name: dict[str, ExerciseMuscleAssignment] = {}
@@ -458,9 +470,9 @@ def fetch_raw_analytics_rows(client: Any, *, period: DateWindow) -> list[dict[st
     response = (
         client.table("exercise_logs")
         .select(
-            "id,session_id,exercise_id,weight,reps,sets_json,"
+            "id,session_id,exercise_id,weight,reps,sets_json,weight_type,"
             "workout_sessions!inner(date),"
-            "exercises!inner(name,tracking_type,muscle_group,muscle_specific,secondary_muscles)"
+            "exercises!inner(name,tracking_type,muscle_group,muscle_specific,secondary_muscles,weight_type)"
         )
         .gte("workout_sessions.date", period.start.isoformat())
         .lte("workout_sessions.date", period.end.isoformat())
