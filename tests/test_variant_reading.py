@@ -33,11 +33,20 @@ class TestRule:
         assert (e["variant"], e["counts"], e["in_curve"]) == ("barbell", True, True)
 
     def test_before_dec_17_only_same_total_types_count(self):
-        for wt in ("barbell", "ez_bar", "cable_single", "machine", "bodyweight"):
+        for wt in ("barbell", "ez_bar", "cable_single", "machine", "bodyweight", "endurance"):
             assert progression.log_variant("2026-11-01", None, wt) == (wt, True)
         for wt in ("dumbbell", "dumbbell_single", "cable_double", "smith", "plate_machine",
                    "trap_bar", "landmine", "press", None):
             assert progression.log_variant("2026-11-01", None, wt) == (wt, False)
+
+    def test_endurance_counts_before_and_after_dec_17(self):
+        # Deadhang (endurance) : compte avant et après le 17, comme les types à total identique.
+        assert progression.log_variant("2026-11-01", "endurance", "endurance") == ("endurance", True)
+        assert progression.log_variant("2026-12-18", "endurance", "endurance") == ("endurance", True)
+        old = progression.tag_variant({"date": "2026-12-10"}, None, "endurance")
+        new = progression.tag_variant({"date": "2026-12-18"}, "endurance", "endurance")
+        assert old["in_curve"] and new["in_curve"]
+        assert progression.same_variant([old, new], "endurance") == [old, new]
 
     def test_t_bar_row_before_reclassification(self):
         # Loggé « machine » avant le 17 ; catalogue maintenant plate_machine → visible, hors calcul.

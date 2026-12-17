@@ -201,7 +201,7 @@ VARIANT_RULE_START = "2026-12-17"
 # Avant le 2026-12-17, le weight_type des logs n'est pas fiable (22 valeurs du 14 au 16 décembre
 # copiées du catalogue) : variante = weight_type ACTUEL du catalogue, et seuls ces types comptent
 # (même total qu'aujourd'hui). Les autres restent visibles, hors calcul.
-_LEGACY_COUNTED = frozenset({"barbell", "ez_bar", "cable_single", "machine", "bodyweight"})
+_LEGACY_COUNTED = frozenset({"barbell", "ez_bar", "cable_single", "machine", "bodyweight", "endurance"})
 
 
 def log_variant(session_date, log_weight_type, catalogue_weight_type) -> tuple[str | None, bool]:
