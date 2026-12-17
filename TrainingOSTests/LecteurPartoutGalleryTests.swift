@@ -213,4 +213,23 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L5 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L6 — War Room
+
+    func testL6WarRoom() async throws {
+        UnitTestURLProtocol.handler = { _ in (503, Data("{}".utf8)) }
+        defer { UnitTestURLProtocol.handler = nil }
+        let hq = try WarRoomGalleryTests.hq()
+        let moment = try WarRoomGalleryTests.moment()
+        let overflow = try await render([
+            ("l6-warroom-qg", {
+                let vm = WarRoomViewModel()
+                vm.hq = hq
+                return AnyView(NavigationStack { WarRoomHQView(vm: vm) })
+            }),
+            ("l6-warroom-victoire", { AnyView(WarRoomMomentView(moment: moment, haptics: false) {}) }),
+            ("l6-warroom-trophees", { AnyView(NavigationStack { WarRoomTrophiesView(hq: hq) }) }),
+        ], height: 1800)
+        print("PARTOUT-DEBORDEMENT L6 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

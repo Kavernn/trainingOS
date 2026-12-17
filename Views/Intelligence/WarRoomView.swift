@@ -387,8 +387,18 @@ struct WarRoomCardHeader: View {
     let title: String
     var trailing: String? = nil
     var trailingAccent = false
+    /// En-tête d'une carte qui devient fenêtre (warRoomCard(windowTitle:)) : titre porté par la barre si le thème en a une.
+    var windowed = false
 
     var body: some View {
+        if windowed && AppTheme.shared.identity.hasWindowBar {
+            trailingText
+        } else {
+            standard
+        }
+    }
+
+    private var standard: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline) { titleText; Spacer(minLength: 8); trailingText }
             VStack(alignment: .leading, spacing: 4) { titleText; trailingText }
@@ -412,6 +422,23 @@ extension View {
     func warRoomCard() -> some View {
         padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard()
     }
+
+    /// Carte titrée : fenêtre (barre de titre) si le thème en a une, sinon carte d'origine.
+    @ViewBuilder func warRoomCard(windowTitle: String) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard(windowTitle: windowTitle)
+        } else {
+            warRoomCard()
+        }
+    }
+}
+
+/// readouts .lcd (Lecteur) : chiffres War Room en afficheur. Sinon rendu d'origine.
+enum WarRoomLCD {
+    static var isOn: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
 }
 
 /// Barre de progression aux jetons du thème (piste surfaceInset, remplissage accent).
@@ -432,13 +459,25 @@ struct WarRoomLevelCard: View {
     let level: WarRoomHQ.Level
     var body: some View {
         HStack(spacing: 16) {
-            VStack(spacing: 0) {
-                Text("\(level.number)").font(.appCardHero).foregroundStyle(Color.accentOnSurface)
-                Text("NIVEAU").font(.appMicro.weight(.semibold)).tracking(0.8).foregroundStyle(Color.appTextSecondary)
+            if WarRoomLCD.isOn, case .lcd(let labelFont) = AppTheme.shared.identity.readouts {
+                VStack(spacing: 2) {
+                    Text("\(level.number)").font(.themeNumber(40)).foregroundStyle(Color.appTextPrimary)
+                    Text("NIVEAU").font(labelFont.font(size: 11, weight: .regular, relativeTo: .caption2))
+                        .foregroundStyle(Color.appTextSecondary)
+                        .fixedSize()
+                }
+                .frame(minWidth: 72, minHeight: 72)
+                .lcdScreen()
+                .fixedSize()
+            } else {
+                VStack(spacing: 0) {
+                    Text("\(level.number)").font(.appCardHero).foregroundStyle(Color.accentOnSurface)
+                    Text("NIVEAU").font(.appMicro.weight(.semibold)).tracking(0.8).foregroundStyle(Color.appTextSecondary)
+                }
+                .frame(width: 72, height: 72)
+                .background(Circle().fill(Color.appSurfaceInset))
+                .overlay(Circle().strokeBorder(Color.forge, lineWidth: 3))
             }
-            .frame(width: 72, height: 72)
-            .background(Circle().fill(Color.appSurfaceInset))
-            .overlay(Circle().strokeBorder(Color.forge, lineWidth: 3))
             VStack(alignment: .leading, spacing: 6) {
                 Text(level.name).font(.appTitle).foregroundStyle(Color.appTextPrimary)
                     .minimumScaleFactor(0.7).lineLimit(1)
@@ -448,7 +487,7 @@ struct WarRoomLevelCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .warRoomCard()
+        .warRoomCard(windowTitle: "Niveau")
         .accessibilityElement(children: .combine)
     }
 }
@@ -457,7 +496,7 @@ struct WarRoomWeekCard: View {
     let week: WarRoomHQ.Week
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            WarRoomCardHeader(title: "CETTE SEMAINE", trailing: week.questText, trailingAccent: true)
+            WarRoomCardHeader(title: "CETTE SEMAINE", trailing: week.questText, trailingAccent: true, windowed: true)
             HStack(spacing: 6) {
                 ForEach(week.days) { day in
                     VStack(spacing: 4) {
@@ -469,15 +508,21 @@ struct WarRoomWeekCard: View {
                     .accessibilityLabel("\(day.date), \(Self.stateLabel(day.state))")
                 }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack { progress; Spacer(minLength: 8); last }
-                VStack(alignment: .leading, spacing: 4) { progress; last }
+            if WarRoomLCD.isOn {
+                VStack(alignment: .leading, spacing: 4) { progress; last }.lcdScreen()
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack { progress; Spacer(minLength: 8); last }
+                    VStack(alignment: .leading, spacing: 4) { progress; last }
+                }
             }
         }
-        .warRoomCard()
+        .warRoomCard(windowTitle: "Cette semaine")
     }
 
-    private var progress: some View { Text(week.progressText).font(.appLabel).foregroundStyle(Color.appTextPrimary) }
+    private var progress: some View {
+        Text(week.progressText).font(WarRoomLCD.isOn ? .themeNumber(17) : .appLabel).foregroundStyle(Color.appTextPrimary)
+    }
     private var last: some View { Text(week.lastWeekText).font(.appLabel).foregroundStyle(Color.appTextSecondary) }
 
     @ViewBuilder private func cell(_ day: WarRoomHQ.Day) -> some View {
@@ -514,7 +559,7 @@ struct WarRoomWeeksCard: View {
     let weeks: WarRoomHQ.Weeks
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            WarRoomCardHeader(title: "TES 8 DERNIÈRES SEMAINES")
+            WarRoomCardHeader(title: "TES 8 DERNIÈRES SEMAINES", windowed: true)
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(weeks.weeks) { w in
                     let h = max(6, 96 * CGFloat(min(w.victories, 7)) / 7)
@@ -534,7 +579,7 @@ struct WarRoomWeeksCard: View {
                 .font(.appLabel).foregroundStyle(Color.appTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .warRoomCard()
+        .warRoomCard(windowTitle: "Tes 8 dernières semaines")
     }
 }
 
@@ -542,14 +587,14 @@ struct WarRoomMonthCard: View {
     let month: WarRoomHQ.Month
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            WarRoomCardHeader(title: month.title)
+            WarRoomCardHeader(title: month.title, windowed: true)
             HStack(alignment: .top, spacing: 16) {
                 stat("\(month.victories)", month.victoriesLabel, accent: true)
                 stat("\(month.previousTotal)", month.previousLabel)
                 stat(month.deltaText, month.deltaLabel)
             }
         }
-        .warRoomCard()
+        .warRoomCard(windowTitle: String(month.title.prefix(1)) + month.title.dropFirst().lowercased())
     }
 
     private func stat(_ value: String, _ label: String, accent: Bool = false) -> some View {
@@ -576,6 +621,17 @@ struct WarRoomTrophiesView: View {
                 WarRoomCardHeader(title: "TES RECORDS")
                 LazyVGrid(columns: two, spacing: 10) {
                     ForEach(Array(hq.records.all.enumerated()), id: \.offset) { _, r in
+                        if WarRoomLCD.isOn {
+                            VStack(alignment: .leading, spacing: 4) {
+                                StatsReadout(value: "\(r.value)", size: 34) { EmptyView() }
+                                Text(r.label).font(.appLabel).foregroundStyle(Color.appTextPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(r.detail).font(.appCaption).foregroundStyle(Color.appTextSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .accessibilityElement(children: .combine)
+                        } else {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("\(r.value)").font(.appCardHero).foregroundStyle(Color.accentOnSurface)
                             Text(r.label).font(.appLabel).foregroundStyle(Color.appTextPrimary)
@@ -587,13 +643,14 @@ struct WarRoomTrophiesView: View {
                         .padding(14)
                         .glassCard()
                         .accessibilityElement(children: .combine)
+                        }
                     }
                 }
                 WarRoomCardHeader(title: "BADGES", trailing: hq.badgesText)
                 LazyVGrid(columns: three, spacing: 14) {
                     ForEach(hq.badges) { b in badge(b) }
                 }
-                WarRoomCardHeader(title: "PALIERS")
+                WarRoomCardHeader(title: "PALIERS", windowed: true)
                 VStack(spacing: 0) {
                     ForEach(hq.levels) { step in
                         HStack {
@@ -608,7 +665,7 @@ struct WarRoomTrophiesView: View {
                         if step.number < hq.levels.count { Divider().overlay(Color.appSeparator) }
                     }
                 }
-                .glassCard()
+                .modifier(WarRoomWindow(title: "Paliers"))
                 Text(hq.footer).font(.appCaption).foregroundStyle(Color.appTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -715,12 +772,27 @@ struct WarRoomMomentView: View {
             HStack {
                 Text(p.title).font(.appBody).foregroundStyle(Color.appTextPrimary)
                 Spacer(minLength: 8)
-                Text(p.valueText).font(.appBody.weight(.bold)).foregroundStyle(Color.accentOnSurface)
+                Text(p.valueText).font(WarRoomLCD.isOn ? .themeNumber(20) : .appBody.weight(.bold))
+                    .foregroundStyle(Color.accentOnSurface)
             }
             WarRoomBar(fraction: p.fraction)
         }
-        .padding(14)
-        .glassCard()
+        .modifier(WarRoomMomentReadout())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Moment : progression en afficheur LCD (Lecteur), sinon carte d'origine.
+private struct WarRoomMomentReadout: ViewModifier {
+    func body(content: Content) -> some View {
+        if WarRoomLCD.isOn { content.padding(6).lcdScreen() } else { content.padding(14).glassCard() }
+    }
+}
+
+/// Bloc sans marge propre : fenêtre titrée (Lecteur), sinon glassCard d'origine.
+private struct WarRoomWindow: ViewModifier {
+    let title: String
+    func body(content: Content) -> some View {
+        if AppTheme.shared.identity.hasWindowBar { content.glassCard(windowTitle: title) } else { content.glassCard() }
     }
 }
