@@ -257,4 +257,17 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L7 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L8 — Plus, Paramètres, Nutrition
+
+    func testL8Plus() async throws {
+        UnitTestURLProtocol.handler = { _ in (503, Data("{}".utf8)) }
+        defer { UnitTestURLProtocol.handler = nil }
+        let overflow = try await render([
+            ("l8-plus", { AnyView(MoreView()) }),
+            ("l8-parametres", { AnyView(NavigationStack { SettingsView() }) }),
+            ("l8-nutrition", { AnyView(NavigationStack { NutritionView() }) }),
+        ], height: 1400, settle: 20)
+        print("PARTOUT-DEBORDEMENT L8 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

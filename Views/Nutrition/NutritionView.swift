@@ -78,7 +78,7 @@ private struct KcalHeader: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(consumed)")
-                    .font(.system(size: 56, weight: .bold, design: .rounded))
+                    .font(NutritionLCD.isOn ? .themeNumber(52) : .system(size: 56, weight: .bold, design: .rounded))
                     .foregroundColor(.appTextPrimary)
                 Text("kcal")
                     .font(.appLabel)
@@ -111,9 +111,29 @@ private struct KcalHeader: View {
                     .foregroundColor(Color.appTextSecondary)
             }
         }
-        .padding(16)
-        .background(Color.appCard)
-        .cornerRadius(14)
+        .modifier(NutritionLCD(padding: 16, radius: 14))
+    }
+}
+
+/// readouts .lcd (Lecteur) : chiffres du jour dans un afficheur LCD encastré ; sinon carte d'origine.
+private struct NutritionLCD: ViewModifier {
+    let padding: CGFloat
+    let radius: CGFloat
+    var vertical: Bool = false
+
+    static var isOn: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
+
+    func body(content: Content) -> some View {
+        if Self.isOn {
+            content.padding(vertical ? .vertical : .all, padding - 8).lcdScreen()
+        } else if vertical {
+            content.padding(.vertical, padding).background(Color.appCard).cornerRadius(radius)
+        } else {
+            content.padding(padding).background(Color.appCard).cornerRadius(radius)
+        }
     }
 }
 
@@ -126,16 +146,14 @@ private struct MacroRow: View {
     private func tile(_ label: String, _ grams: Int) -> some View {
         VStack(spacing: 4) {
             Text("\(grams) g")
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .font(NutritionLCD.isOn ? .themeNumber(22) : .system(size: 22, weight: .semibold, design: .rounded))
                 .foregroundColor(.appTextPrimary)
             Text(label)
                 .font(.appCaption)
                 .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(Color.appCard)
-        .cornerRadius(12)
+        .modifier(NutritionLCD(padding: 14, radius: 12, vertical: true))
     }
 }
 

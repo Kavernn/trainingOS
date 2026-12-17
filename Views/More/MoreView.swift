@@ -111,15 +111,11 @@ struct MoreView: View {
     @ViewBuilder
     private func moreRowLabel(icon: String, color: Color, title: String, subtitle: String?) -> some View {
         HStack(spacing: 14) {
-            RoundedRectangle(cornerRadius: 9)
-                .fill(LinearGradient(colors: [color.opacity(0.25), color.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 36, height: 36)
-                .shadow(color: color.opacity(0.2), radius: 4, y: 2)
-                .overlay(
-                    Image(systemName: icon)
-                        .font(.appBody.weight(.semibold))
-                        .foregroundColor(color)
-                )
+            MoreIconTile(color: color) {
+                Image(systemName: icon)
+                    .font(.appBody.weight(.semibold))
+                    .foregroundColor(color)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.appBody.weight(.medium)).foregroundColor(.appTextPrimary)
                 if let sub = subtitle {
@@ -128,6 +124,34 @@ struct MoreView: View {
             }
         }
         .padding(.vertical, 5)
+    }
+}
+
+/// Tuile d'icône des rangées Plus / Paramètres. listStyle .playlist (Lecteur) : écran encastré (fond inset, biseau
+/// enfoncé), icône à sa couleur. Sinon : dégradé de la couleur, ombre (d'origine).
+struct MoreIconTile<Icon: View>: View {
+    let color: Color
+    /// Alignement de l'icône dans la tuile d'origine (MoreRow : haut droite, celui de son ZStack d'avant).
+    var alignment: Alignment = .center
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        if AppTheme.shared.identity.listStyle.isPlaylist {
+            let radius = AppTheme.shared.identity.fieldRadius
+            icon
+                .frame(width: 36, height: 36)
+                .background(Color.appSurfaceInset, in: RoundedRectangle(cornerRadius: radius))
+                .overlay { ThemeBevelView(bevel: AppTheme.shared.identity.button.bevel, pressed: true, cornerRadius: radius) }
+        } else {
+            ZStack(alignment: alignment) {
+                RoundedRectangle(cornerRadius: 9)
+                    .fill(LinearGradient(colors: [color.opacity(0.25), color.opacity(0.12)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 36, height: 36)
+                    .shadow(color: color.opacity(0.2), radius: 4, y: 2)
+                icon
+            }
+        }
     }
 }
 
@@ -143,18 +167,11 @@ struct MoreRow<Destination: View>: View {
         NavigationLink(destination: destination()) {
             HStack(spacing: 14) {
                 ZStack(alignment: .topTrailing) {
-                    RoundedRectangle(cornerRadius: 9)
-                        .fill(
-                            LinearGradient(
-                                colors: [color.opacity(0.25), color.opacity(0.12)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 36, height: 36)
-                        .shadow(color: color.opacity(0.2), radius: 4, y: 2)
-                    Image(systemName: icon)
-                        .font(.appBody.weight(.semibold))
-                        .foregroundColor(color)
+                    MoreIconTile(color: color, alignment: .topTrailing) {
+                        Image(systemName: icon)
+                            .font(.appBody.weight(.semibold))
+                            .foregroundColor(color)
+                    }
                     if badge {
                         Circle()
                             .fill(Color.forge)
