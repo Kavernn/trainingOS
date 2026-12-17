@@ -1038,8 +1038,9 @@ private struct IndicatorChart: View {
                 // Accent à 35 % : contraste bande/carte 1,37:1 (Blood) à 3,11:1 (Monochrome) sur les
                 // 21 thèmes, contre ≈ 1,1:1 pour l'ancien gris (calcul WCAG, lot 6i).
                 AreaMark(x: .value("Jour", pt.d), yStart: .value("Basse", pt.p.low!), yEnd: .value("Haute", pt.p.high!))
-                    // Oscilloscope : bande translucide, la trace et la grille restent lisibles dessous.
-                    .foregroundStyle(AppTheme.shared.identity.oscilloscope.map { $0.trace.opacity(0.2) } ?? Color.forge)
+                    // Oscilloscope : bande en trace atténuée du thème, translucide : la courbe et la grille restent lisibles.
+                    .foregroundStyle(AppTheme.shared.identity.oscilloscope?.traceDim ?? Color.forge)
+                    .opacity(AppTheme.shared.identity.oscilloscope == nil ? 1 : 0.45)
                     .interpolationMethod(.linear)
             }
             ForEach(pts.filter { $0.p.mean != nil }) { pt in
