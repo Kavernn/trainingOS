@@ -30,6 +30,8 @@ struct StatsReadout<Standard: View>: View {
     var label: String? = nil
     var valueColor: Color = .appTextPrimary
     var size: CGFloat = 34
+    /// LCD en rangée : écrans de même hauteur quand un libellé passe à la ligne (la rangée fixe sa hauteur).
+    var fillsHeight = false
     @ViewBuilder var standard: Standard
 
     var body: some View {
@@ -37,10 +39,10 @@ struct StatsReadout<Standard: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let label {
                     Text(label)
-                        .font(labelFont.font(size: 9, weight: .regular))
+                        // Police pixel : 11 pt minimum, Dynamic Type, jamais réduite (règle Lecteur).
+                        .font(labelFont.font(size: 11, weight: .regular, relativeTo: .caption2))
                         .foregroundColor(.appTextSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)   // retour à la ligne, jamais tronqué
                 }
                 Text(value)
                     .font(.themeNumber(size))
@@ -48,6 +50,7 @@ struct StatsReadout<Standard: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
+            .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
             .lcdScreen()
             .accessibilityElement(children: .combine)
         } else {
@@ -1209,6 +1212,7 @@ struct StatsForceProgressionHero: View {
                 metric(value: stable, label: "Stables", color: .appTextSecondary)
                 metric(value: declining, label: "En baisse", color: .appDanger)
             }
+            .fixedSize(horizontal: false, vertical: true)   // Lecteur : trois écrans de même hauteur
 
             Text(comparableLabel)
                 .font(.appMicro.weight(.semibold))
@@ -1223,7 +1227,7 @@ struct StatsForceProgressionHero: View {
     }
 
     private func metric(value: Int, label: String, color: Color) -> some View {
-        StatsReadout(value: "\(value)", label: label, valueColor: color, size: 28) {
+        StatsReadout(value: "\(value)", label: label, valueColor: color, size: 28, fillsHeight: true) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(value)")
                     .themeTitle(size: 22).font(.appTitle.weight(.bold))
