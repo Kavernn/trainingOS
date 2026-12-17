@@ -306,6 +306,7 @@ struct RecapVerdictPage: View {
                 Text(freshness).font(.appCaption).foregroundColor(.appTextSecondary)
             }
         }
+        .modifier(RecapLCDIfReadout())
         .accessibilityElement(children: .combine)
     }
 
@@ -314,6 +315,19 @@ struct RecapVerdictPage: View {
                             GridItem(.flexible(), spacing: .appCardSpacing)],
                   spacing: .appCardSpacing) {
             ForEach(kpis) { kpi in
+                if RecapLCDIfReadout.isLCD {
+                    VStack(alignment: .leading, spacing: 6) {
+                        StatsReadout(value: kpi.value, label: kpi.label, size: 28) { EmptyView() }
+                        if let detail = kpi.detail {
+                            Text(detail)
+                                .font(.appCaption.weight(kpi.detailIsAccent ? .semibold : .regular))
+                                .foregroundColor(kpi.detailIsAccent ? .forge : .appTextSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .accessibilityElement(children: .combine)
+                } else {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(kpi.label)
                         .font(.appMicro.weight(.bold))
@@ -335,6 +349,7 @@ struct RecapVerdictPage: View {
                 .padding(.appCardInsetH)
                 .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
                 .accessibilityElement(children: .combine)
+                }
             }
         }
     }
@@ -446,11 +461,13 @@ struct RecapDetailPage: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.appMicro.weight(.bold))
-            .tracking(2)
-            .foregroundColor(.appTextSecondary)
+    @ViewBuilder private func sectionTitle(_ text: String) -> some View {
+        if !AppTheme.shared.identity.hasWindowBar {
+            Text(text)
+                .font(.appMicro.weight(.bold))
+                .tracking(2)
+                .foregroundColor(.appTextSecondary)
+        }
     }
 
     @ViewBuilder
@@ -476,7 +493,7 @@ struct RecapDetailPage: View {
                     .foregroundColor(.appTextSecondary)
             }
             .padding(.appCardInsetH)
-            .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
+            .recapCard(windowTitle: "Muscles du jour")
         }
     }
 
@@ -485,7 +502,18 @@ struct RecapDetailPage: View {
         if !recap.exercises.isEmpty {
             VStack(alignment: .leading, spacing: .appCardSpacing) {
                 sectionTitle("EXERCICE PAR EXERCICE")
-                ForEach(recap.exercises, id: \.name) { RecapExerciseCard(line: $0) }
+                if AppTheme.shared.identity.listStyle.isPlaylist {
+                    // Playlist : une fenêtre, pistes numérotées sans carte propre, mêmes contenus.
+                    VStack(spacing: 0) {
+                        ForEach(Array(recap.exercises.enumerated()), id: \.element.name) { i, line in
+                            if i > 0 { Divider() }
+                            RecapExerciseCard(line: line, trackNumber: i + 1)
+                        }
+                    }
+                    .recapCard(windowTitle: "Exercice par exercice")
+                } else {
+                    ForEach(recap.exercises, id: \.name) { RecapExerciseCard(line: $0) }
+                }
                 Text("La courbe montre ta meilleure série sur tes 6 dernières séances ; le point coloré, c'est aujourd'hui.")
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
@@ -521,7 +549,29 @@ struct RecapDetailPage: View {
             }
             .padding(.appCardInsetH)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
+            .recapCard(windowTitle: "Toi vs ta dernière \(recap.sessionName)")
+        }
+    }
+}
+
+/// readouts .lcd (Lecteur) : bloc dans un afficheur LCD encastré ; sinon inchangé.
+private struct RecapLCDIfReadout: ViewModifier {
+    static var isLCD: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
+    func body(content: Content) -> some View {
+        if Self.isLCD { content.lcdScreen() } else { content }
+    }
+}
+
+private extension View {
+    /// Carte du récap : fenêtre titrée si le thème a une barre (Lecteur), sinon fond de carte d'origine.
+    @ViewBuilder func recapCard(windowTitle: String) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            glassCard(windowTitle: windowTitle)
+        } else {
+            background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
         }
     }
 }
@@ -548,11 +598,14 @@ private struct RecapMuscleBar: View {
 
 private struct RecapExerciseCard: View {
     let line: RecapExerciseLine
+    /// Playlist (Lecteur) : numéro de piste, pas de carte propre. nil = carte d'origine.
+    var trackNumber: Int? = nil
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(line.name).font(.appLabel.weight(.semibold)).foregroundColor(.appTextSecondary)
+                    Text(trackNumber.map { "\($0). \(line.name)" } ?? line.name)
+                        .font(.appLabel.weight(.semibold)).foregroundColor(.appTextSecondary)
                     if line.isBonus {
                         Text("BONUS").font(.appMicro.weight(.bold)).foregroundColor(.forge)
                     }
@@ -583,7 +636,7 @@ private struct RecapExerciseCard: View {
             }
         }
         .padding(.appCardInsetH)
-        .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(Color.appCard))
+        .background(RoundedRectangle(cornerRadius: .appCardRadius).fill(trackNumber == nil ? Color.appCard : Color.clear))
         .accessibilityElement(children: .combine)
     }
 }

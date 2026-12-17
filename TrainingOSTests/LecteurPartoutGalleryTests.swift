@@ -94,4 +94,17 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L1 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L2 — Récap de séance
+
+    func testL2Recap() async throws {
+        UnitTestURLProtocol.handler = { _ in (503, Data("{}".utf8)) }
+        defer { UnitTestURLProtocol.handler = nil }
+        let recap = try JSONDecoder().decode(SessionRecap.self, from: Data(SessionRecap.previewJSON.utf8))
+        let overflow = try await render([
+            ("l2-recap-verdict", { AnyView(SessionRecapSheet(recap: recap, haptics: false)) }),
+            ("l2-recap-detail", { AnyView(NavigationStack { RecapDetailPage(recap: recap) }) }),
+        ], height: 1400)
+        print("PARTOUT-DEBORDEMENT L2 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

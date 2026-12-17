@@ -430,6 +430,9 @@ enum ThemeCardChrome { case plain, windowTitleBar(ThemeWindowBar) }
 enum ThemeSessionDisplay { case standard, lcdPlayer }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
 enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
+extension ThemeListStyle {
+    var isPlaylist: Bool { if case .playlist = self { return true }; return false }
+}
 enum ThemeHealthIndicatorsStyle { case standard, equalizer }
 /// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
 enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont) }
