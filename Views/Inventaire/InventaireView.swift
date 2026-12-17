@@ -371,8 +371,9 @@ struct CatalogueView: View {
 
     private var itemList: some View {
         List {
-            ForEach(filtered) { entry in
-                CatalogueRow(entry: entry)
+            ForEach(Array(filtered.enumerated()), id: \.element.id) { index, entry in
+                CatalogueRow(entry: entry,
+                             trackNumber: AppTheme.shared.identity.listStyle.isPlaylist ? index + 1 : nil)
                     .listRowBackground(Color.appCard)
                     .listRowSeparatorTint(Color.appSeparator)
                     .contentShape(Rectangle())
@@ -471,6 +472,8 @@ struct CatalogueView: View {
 
 struct CatalogueRow: View {
     let entry: CatalogueListResponse.Entry
+    /// Playlist (Lecteur) : numéro de piste devant le nom. nil = inchangé.
+    var trackNumber: Int? = nil
 
     /// Couleur de présentation seulement ; le libellé vient du serveur.
     static func profileColor(_ key: String) -> Color {
@@ -519,7 +522,7 @@ struct CatalogueRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.name)
+                    Text(trackNumber.map { "\($0). \(entry.name)" } ?? entry.name)
                         .font(.appLabel.weight(.semibold))
                         .foregroundColor(.appTextPrimary)
                     if let p = entry.profile {
@@ -760,17 +763,26 @@ private struct CatalogueCardContent: View {
 
     // MARK: Sections
 
+    @ViewBuilder
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased())
-                .font(.appCaption.weight(.black)).tracking(2)
-                .foregroundColor(.appTextSecondary)
-            content()
+        if AppTheme.shared.identity.hasWindowBar {
+            // Lecteur : fenêtre, le titre passe dans la barre.
+            VStack(alignment: .leading, spacing: 10) { content() }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(windowTitle: title)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title.uppercased())
+                    .font(.appCaption.weight(.black)).tracking(2)
+                    .foregroundColor(.appTextSecondary)
+                content()
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.appCard)
+            .cornerRadius(.appFieldRadius)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appCard)
-        .cornerRadius(.appFieldRadius)
     }
 
     private func attributesSection(_ c: ExerciseCardResponse) -> some View {
@@ -789,10 +801,11 @@ private struct CatalogueCardContent: View {
                 if c.progression.count > 1 {
                     Chart(Array(c.progression.enumerated()), id: \.offset) { i, pt in
                         LineMark(x: .value("Séance", i), y: .value(label, pt.value))
-                            .foregroundStyle(Color.forge)   // segments droits, comme l'écran Indicateur
+                            .foregroundStyle(AppTheme.shared.identity.oscilloscope?.trace ?? Color.forge)   // segments droits, comme l'écran Indicateur
                     }
                     .chartXAxis(.hidden)
                     .chartYScale(domain: .automatic(includesZero: false))
+                    .oscilloscopePlot()
                     .frame(height: 90)
                     .accessibilityLabel("Progression : \(label)")
                 }

@@ -144,4 +144,33 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L3 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L4 — Catalogue et fiche exercice
+
+    static let card = #"""
+    {"id":"a1","name":"Single-Arm Cross-Body Triceps Extension","attributes":[{"label":"Prescription","value":"2×10-15 · Push A · repos 90 s"},{"label":"Équipement","value":"Câble"}],
+     "programs":[{"name":"Hiver 2027","active":true,"sessions":[{"name":"Push A","prescription":"2×10-15"}]}],
+     "merged":null,
+     "performance":{"kind":"best_load","label":"Meilleure charge","unit":"lb","current":60.0,"best":90.0,"current_text":"60 lb","best_text":"90 lb"},
+     "progression":[{"date":"2026-10-01","value":50.0},{"date":"2026-10-15","value":55.0},{"date":"2026-11-01","value":70.0},{"date":"2026-11-15","value":90.0},{"date":"2026-12-01","value":70.0},{"date":"2026-12-08","value":60.0}],
+     "last_sessions":[{"date":"2026-12-08","date_text":"8 déc.","summary":"60 lb × 12 · 60 lb × 12","from_name":null},{"date":"2026-12-01","date_text":"1 déc.","summary":"90 lb × 6 · 70 lb × 11","from_name":null}],
+     "alternatives":[{"id":"b2","name":"Overhead Triceps Extension","subtitle":"Câble · Triceps · 3×10-15"}],"form_values":{"id":"a1"}}
+    """#
+
+    func testL4Catalogue() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/catalogue": return (200, Data(ThemeGalleryFixtures.catalogue.utf8))
+            case "/api/exercises/a1": return (200, Data(Self.card.utf8))
+            default: return (503, Data("{}".utf8))
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let actions = CatalogueCardActions(edit: { _ in }, addToSession: { _ in }, createVariant: { _ in }, archive: { _ in })
+        let overflow = try await render([
+            ("l4-catalogue", { AnyView(NavigationStack { CatalogueView() }) }),
+            ("l4-fiche", { AnyView(CatalogueCardSheet(route: CatalogueCardRoute(id: "a1"), actions: actions)) }),
+        ], height: 1400, settle: 20)
+        print("PARTOUT-DEBORDEMENT L4 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }
