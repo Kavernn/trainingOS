@@ -58,12 +58,13 @@ def _variant_rows(session_id: str, exercise_id: str, side: str = "both", occurre
 _KEEP = object()   # écrivain sans équipement fourni : la ligne existante garde le sien
 
 
-def _write_keeping_variant(session_id: str, exercise_id: str, fields: dict, weight_type=_KEEP) -> bool:
+def _write_keeping_variant(session_id: str, exercise_id: str, fields: dict, weight_type=_KEEP,
+                           occurrence_key: str = "") -> bool:
     """Écrivain hors carte (édition, rejeu) : une ligne existante est mise à jour PAR ID et garde
     son weight_type, même NULL (sinon la clé 129 créerait un doublon). `weight_type` ne sert qu'à
     CHOISIR parmi plusieurs variantes, ou à créer la ligne absente. Plusieurs variantes sans choix
     possible → AmbiguousVariant, rien n'est écrit."""
-    rows = _variant_rows(session_id, exercise_id)
+    rows = _variant_rows(session_id, exercise_id, "both", occurrence_key)
     if len(rows) > 1 and weight_type is not _KEEP:
         rows = [r for r in rows if r.get("weight_type") == weight_type]
     if len(rows) > 1:
@@ -76,7 +77,7 @@ def _write_keeping_variant(session_id: str, exercise_id: str, fields: dict, weig
     if wt is None:
         db_core.logger.warning("log créé sans équipement (exercise_id=%s, session_id=%s)", exercise_id, session_id)
     payload = {**log_context(wt), "session_id": session_id, "exercise_id": exercise_id,
-               "side": "both", "occurrence_key": "", **fields}
+               "side": "both", "occurrence_key": occurrence_key, **fields}
     return bool(_upsert_variant_rows([payload]).data)
 
 def get_workout_sessions(limit: int = 100, offset: int = 0, since: str | None = None) -> List[dict]:
@@ -658,6 +659,7 @@ def upsert_exercise_log_direct(
     occurrence_key: str = "",
     variants: list[dict] | None = None,
     card_complete: bool = False,
+    keep_existing: bool = False,
 ) -> bool:
     """Écrit une carte de séance : une ligne par variante (migration 129).
 
@@ -667,6 +669,9 @@ def upsert_exercise_log_direct(
     (l'envoi contient la carte entière) et que l'upsert a réussi, les autres variantes de la MÊME
     carte (séance, exercice, côté, occurrence) sont supprimées — y compris une ancienne ligne NULL.
     Ancienne clé encore en base (129b non exécutée) + 2e variante → VariantKeyPending, rien d'écrit.
+    `keep_existing` (envoi SANS équipement : Watch, ancienne file hors ligne) : la ligne unique de la
+    carte est mise à jour par id et garde son weight_type ; aucune ligne → ligne NULL + avertissement ;
+    plusieurs → AmbiguousVariant, rien d'écrit ni supprimé. Jamais de suppression dans ce cas.
     """
     if not isinstance(occurrence_key, str) or len(occurrence_key.encode("utf-8")) > 160:
         return False
@@ -691,6 +696,16 @@ def upsert_exercise_log_direct(
             common["notes"] = notes
         if protocol_completed is not None:
             common["protocol_completed"] = protocol_completed
+        if keep_existing:
+            v = variants[0]
+            fields = {k: c for k, c in common.items()
+                      if k not in ("session_id", "exercise_id", "side", "occurrence_key")}
+            fields.update({"weight": v["weight"], "reps": v["reps"]})
+            if v.get("sets_json") is not None:
+                fields["sets_json"] = v["sets_json"]
+            if v.get("distance_m") is not None:
+                fields["distance_m"] = v["distance_m"]
+            return _write_keeping_variant(session_id, exercise_id, fields, occurrence_key=occurrence_key)
         rows = []
         for v in variants:
             row = {**common, **log_context(v.get("weight_type"), v.get("bar_weight")),
@@ -716,13 +731,13 @@ def upsert_exercise_log_direct(
 
     try:
         return _do()
-    except VariantKeyPending:
+    except (VariantKeyPending, AmbiguousVariant):
         raise
     except Exception as e:
         if db_core._is_disconnect(e) and db_core._reconnect():
             try:
                 return _do()
-            except VariantKeyPending:
+            except (VariantKeyPending, AmbiguousVariant):
                 raise
             except Exception as e2:
                 db_core.logger.error("upsert_exercise_log_direct retry error: %s", e2)

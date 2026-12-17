@@ -266,8 +266,14 @@ def api_log():
             # Une ligne par équipement (migration 129) : l'équipement de chaque série vient de
             # l'app (changement en cours de séance), jamais du catalogue.
             from progression import split_by_equipment
-            from db_sessions import VariantKeyPending
+            from db_sessions import VariantKeyPending, AmbiguousVariant
             groups = split_by_equipment(sets_data, equipment_type)
+            # Envoi SANS équipement (Watch, ancienne file hors ligne, valeur inconnue) : ni la carte
+            # ni une série n'en donne un. Un null explicite par série (ligne sans équipement relue
+            # par l'app) EST un choix de variante, il ne passe pas ici.
+            _no_equipment = (all(wt is None for wt, _ in groups)
+                             and not any("weight_type" in x and x.get("weight_type") in (None, "")
+                                         for x in sets_data))
             variants = []
             for wt, g_sets in groups:
                 if len(groups) == 1:
@@ -294,8 +300,15 @@ def api_log():
                     variants=variants,
                     # Carte entière envoyée (drapeau de l'app) : les autres variantes de la carte
                     # deviennent orphelines. Envoi vide ou partiel : rien n'est supprimé.
-                    card_complete=bool(data.get("card_complete")) and bool(sets_data),
+                    card_complete=(bool(data.get("card_complete")) and bool(sets_data)
+                                   and not _no_equipment),
+                    keep_existing=_no_equipment,
                 )
+            except AmbiguousVariant:
+                logger.warning("api/log %s : envoi sans équipement, plusieurs variantes — refusé", exercise)
+                return jsonify({"error": "variant_ambiguous",
+                                "message": "Cet exercice a plusieurs équipements dans cette séance : "
+                                           "un envoi sans équipement ne peut pas choisir. Rien n'a été écrit."}), 409
             except VariantKeyPending:
                 logger.error("api/log %s : 2e variante refusée, migration 129b non exécutée", exercise)
                 return jsonify({"error": "variant_key_pending",

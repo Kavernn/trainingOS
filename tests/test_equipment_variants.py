@@ -6,6 +6,8 @@ choix, l'ancienne clé 097 (avant 129b). Aucune base réelle.
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from conftest import BaseRouteTest
 
 import db_sessions
@@ -278,6 +280,44 @@ class TestKeepingWriters:
         assert [(r["id"], r["weight_type"], r["weight"]) for r in db.rows] == [(old["id"], None, 45)]
 
 
+class TestSendWithoutEquipment:
+    """Watch, ancienne file hors ligne : aucun équipement fourni → jamais de suppression."""
+
+    def _send(self, db, weight=60, occurrence_key=""):
+        return db_sessions.upsert_exercise_log_direct(
+            "s1", "Hammer Curl", weight, "8", occurrence_key=occurrence_key,
+            variants=[_v(None, weight, "8")], keep_existing=True)
+
+    def test_no_row_creates_null_row_with_warning(self, caplog):
+        db = FakeLogs()
+        db.add(session_id="s1", exercise_id="hc", weight=30, reps="10", weight_type="dumbbell",
+               occurrence_key="A")                                     # autre carte : ignorée
+        with _Ctx(db), caplog.at_level("WARNING"):
+            assert self._send(db)
+        assert sorted((r["occurrence_key"], r["weight_type"], r["weight"]) for r in db.rows) == [
+            ("", None, 60), ("A", "dumbbell", 30)]
+        assert "sans équipement" in caplog.text
+
+    def test_single_row_updated_by_id_keeps_equipment(self):
+        db = FakeLogs()
+        row = db.add(session_id="s1", exercise_id="hc", weight=50, reps="10", weight_type="dumbbell",
+                     bar_weight=None, input_mode="per_arm")
+        with _Ctx(db):
+            assert self._send(db, 70)
+        assert len(db.rows) == 1
+        assert (db.rows[0]["id"], db.rows[0]["weight_type"], db.rows[0]["input_mode"], db.rows[0]["weight"]) == (
+            row["id"], "dumbbell", "per_arm", 70)
+
+    def test_several_rows_refused_nothing_written_or_deleted(self):
+        db = FakeLogs()
+        db.add(session_id="s1", exercise_id="hc", weight=50, reps="10", weight_type="dumbbell")
+        db.add(session_id="s1", exercise_id="hc", weight=100, reps="10", weight_type="cable_single")
+        before = [dict(r) for r in db.rows]
+        with _Ctx(db), pytest.raises(db_sessions.AmbiguousVariant):
+            self._send(db)
+        assert db.rows == before
+
+
 class _Exercises:
     def select(self, _f): return self
     def in_(self, *_a): return self
@@ -313,6 +353,40 @@ class TestRoutes(BaseRouteTest):
         self.assertEqual(r.status_code, 200)
         self.assertEqual([v["weight_type"] for v in save.call_args.kwargs["variants"]], [None])
         self.assertFalse(save.call_args.kwargs["card_complete"])     # drapeau absent
+
+    def test_send_without_equipment_keeps_existing_never_complete(self):
+        # Watch : ni equipment_type ni weight_type par série, même avec un drapeau parasite.
+        r, save = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True,
+                             "card_complete": True, "sets": [{"weight": 80, "reps": "8"}]})
+        self.assertEqual(r.status_code, 200)
+        kw = save.call_args.kwargs
+        self.assertTrue(kw["keep_existing"])
+        self.assertFalse(kw["card_complete"])
+
+    def test_explicit_null_set_is_a_variant_choice_not_keep_existing(self):
+        r, save = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True,
+                             "equipment_type": "barbell",
+                             "sets": [{"weight": 80, "reps": "8", "weight_type": ""}]})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(save.call_args.kwargs["keep_existing"])
+
+    def test_send_without_equipment_ambiguous_is_409(self):
+        r, _ = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True},
+                         side_effect=db_sessions.AmbiguousVariant("2"))
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(self.json(r)["error"], "variant_ambiguous")
+
+    def test_old_app_legacy_vocabulary_understood(self):
+        # Ancienne app installée : equipment_type en ancien vocabulaire, séries sans weight_type,
+        # jamais de card_complete.
+        for legacy, canon in [("cable", "cable_single"), ("ez-bar", "ez_bar"), ("barbell", "barbell")]:
+            r, save = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True,
+                                 "equipment_type": legacy, "sets": [{"weight": 80, "reps": "8"}]})
+            self.assertEqual(r.status_code, 200)
+            kw = save.call_args.kwargs
+            self.assertEqual([v["weight_type"] for v in kw["variants"]], [canon])
+            self.assertFalse(kw["keep_existing"])
+            self.assertFalse(kw["card_complete"])
 
     def test_empty_send_never_complete(self):
         r, save = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True,
