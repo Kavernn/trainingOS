@@ -1239,6 +1239,8 @@ struct SessionListCard: View {
 /// Édition d'une séance PAR IDENTIFIANT : chaque action envoie session_id + id de ligne,
 /// puis le programme est relu. Aucun nom ne sert à identifier une séance ou un exercice.
 struct SessionEditView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var headerWidth: CGFloat = .infinity
     @ObservedObject var vm: ProgrammeViewModel
     let sessionId: String
     @Environment(\.dismiss) private var dismiss
@@ -1394,17 +1396,40 @@ struct SessionEditView: View {
     }
 
     private func header(_ seance: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(SessionNameFormat.display(seance).uppercased())
-                    .themeTitle(size: 22).font(.appTitle)
-                    .foregroundColor(.appTextPrimary)
-                Text(subtitle(seance))
-                    .font(.appLabel)
-                    .foregroundColor(.appTextSecondary)
+        // Contenu sous 320 pt (écran 320) ou texte d'accessibilité : boutons sous le titre au lieu de couper
+        // « Renommer ». Sinon la rangée d'origine, inchangée.
+        Group {
+            if headerWidth < 320 || dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    headerTitle(seance)
+                    HStack(spacing: 12) { headerActions(seance) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    headerTitle(seance)
+                    Spacer(minLength: 8)
+                    headerActions(seance)
+                }
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
+        .padding(.top, 8)
+    }
+
+    private func headerTitle(_ seance: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(SessionNameFormat.display(seance).uppercased())
+                .themeTitle(size: 22).font(.appTitle)
+                .foregroundColor(.appTextPrimary)
+            Text(subtitle(seance))
+                .font(.appLabel)
+                .foregroundColor(.appTextSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func headerActions(_ seance: String) -> some View {
             typeMenu(seance)
             Button {
                 renameText = SessionNameFormat.display(seance)
@@ -1419,8 +1444,6 @@ struct SessionEditView: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.appSeparator, lineWidth: 1))
             }
             .buttonStyle(.borderless)
-        }
-        .padding(.top, 8)
     }
 
     /// Type de séance (repos / entraînement, nutrition du jour) : choisi ici, jamais deviné par le nom.

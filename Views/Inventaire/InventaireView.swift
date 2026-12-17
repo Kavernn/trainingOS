@@ -711,6 +711,12 @@ private struct CatalogueCardContent: View {
             if let card {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
+                        // Nom en tête du contenu, sur plusieurs lignes : un grand titre de barre ne passe pas à la ligne.
+                        Text(card.name)
+                            .themeTitle(size: 22).font(.appTitle)
+                            .foregroundColor(.appTextPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         attributesSection(card)
                         performanceSection(card)
                         if !card.lastSessions.isEmpty { lastSessionsSection(card.lastSessions) }
@@ -729,8 +735,7 @@ private struct CatalogueCardContent: View {
                 ProgressView().tint(Color.forge)
             }
         }
-        .themeNavigationTitle(card?.name ?? "")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button { close() } label: {

@@ -44,7 +44,6 @@ struct MoreView: View {
                                          title: "Engagements", subtitle: nil)
                         }
                         .buttonStyle(.plain)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         .fullScreenCover(isPresented: $showRitual) {
                             RitualView()
                         }
