@@ -91,8 +91,9 @@ struct ExerciseRecoveryHydration {
         guard tracking == "reps", !unilateral,
               log.trackingType == nil || log.trackingType == tracking,
               log.equipmentType == equipment,
+              // Tous les équipements de ExerciseCalculator (formule de perSideInput pour chacun).
               ["machine", "bodyweight", "barbell", "trap_bar", "smith", "plate_machine", "landmine", "dumbbell",
-               "dumbbell_single", "cable_double"].contains(equipment),
+               "dumbbell_single", "cable_double", "cable_single", "ez_bar", "press", "fixed_weight"].contains(equipment),
               !log.sets.isEmpty else { return nil }
         var inputs: [SetInput] = []
         for raw in log.sets {
@@ -1218,7 +1219,13 @@ final class ExerciseViewModel: ObservableObject {
     /// Default = fatal (assert dev + logger prod + message visible) : un nouveau
     /// type non géré casse en dev, jamais silencieux en prod. Le CHECK DB est
     /// la ceinture, ce switch est la bretelle.
+    /// Carte dont un log repris existe mais ne peut pas être réaffiché : un envoi l'écraserait.
+    var restoredLogUnreadable = false
+
     func logBlockedReason() -> String? {
+        if restoredLogUnreadable {
+            return "Séries déjà enregistrées non réaffichables ici : modifie-les depuis l'historique"
+        }
         // Trap bar sans poids de barre connu : aucun total inventé.
         if trapBarWeight == nil, sets.contains(where: {
             equipment(of: $0) == "trap_bar" && !($0.weight.isEmpty && $0.reps.isEmpty) }) {
@@ -2116,6 +2123,16 @@ class SeanceViewModel: ObservableObject {
 
     /// Carte rouverte à la reprise : réhydratée avec les séries de la partie 1 (mécanisme du bonus).
     /// nil = format non relisible → la carte part vide et `mergingRestoredSets` garde la partie 1.
+    /// Exercices dont un log a été repris (serveur ou local).
+    private(set) var restoredLogNames: Set<String> = []
+
+    /// Log repris que la carte ne peut pas réafficher (unilatéral, temps, format illisible…) : envoi bloqué.
+    func restoredLogUnreadable(name: String, equipment: String, tracking: String, unilateral: Bool,
+                               displayWeight: (Double) -> Double) -> Bool {
+        restoredLogNames.contains(name) && restoredHydration(name: name, equipment: equipment, tracking: tracking,
+            unilateral: unilateral, displayWeight: displayWeight) == nil
+    }
+
     func restoredHydration(name: String, equipment: String, tracking: String, unilateral: Bool,
                            displayWeight: (Double) -> Double) -> ExerciseRecoveryHydration? {
         guard restoredServerSets[name] != nil, var log = logResults[name] else { return nil }
@@ -2160,6 +2177,7 @@ class SeanceViewModel: ObservableObject {
         let program = data.fullProgram[data.today] ?? [:]
         var restored: [String: ExerciseLogResult] = [:]
         restoredServerSets = [:]
+        restoredLogNames = []
         hydratedRestoredNames = []
         // Restauration depuis l'historique serveur : UNIQUEMENT en session matin.
         // En séance 2 (evening) ou bonus, les exos du matin ne doivent PAS remonter
@@ -2198,7 +2216,12 @@ class SeanceViewModel: ObservableObject {
                 }
             }
         }
-        restored.merge(localRecovery(date: data.todayDate)) { _, local in local }
+        let local = localRecovery(date: data.todayDate)
+        restored.merge(local) { _, local in local }
+        // Reprise locale : mêmes garanties que la reprise serveur — la carte rouverte est réhydratée avec
+        // ses séries enregistrées, sinon elles sont gardées en tête de tout renvoi (jamais écrasées).
+        for (key, log) in local where !log.sets.isEmpty { restoredServerSets[key] = log.sets }
+        restoredLogNames = Set(restored.keys)
         // Restore sessionStart BEFORE assigning logResults — persistDraftIfNeeded() fires on
         // didSet and would overwrite T0 with Date() if sessionStarted is still false at that point.
         if SessionDraftStore.loadStartedAt(date: data.todayDate, sessionType: draftSessionType) != nil {

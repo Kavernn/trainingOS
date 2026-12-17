@@ -1136,6 +1136,10 @@ struct WorkoutSeanceView: View {
                                                         tracking: trackingType(for: name),
                                                         unilateral: isUnilateral(for: name),
                                                         displayWeight: UnitSettings.shared.display),
+            restoredLogUnreadable: vm.restoredLogUnreadable(name: name, equipment: equipmentType(for: name),
+                                                            tracking: trackingType(for: name),
+                                                            unilateral: isUnilateral(for: name),
+                                                            displayWeight: UnitSettings.shared.display),
             onSkippedChanged: { skipped in
                 if skipped {
                     skippedExercises.insert(name)

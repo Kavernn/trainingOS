@@ -268,8 +268,8 @@ extension LandmineTests {
         XCTAssertFalse(merged.cardComplete)
     }
 
-    /// Reprise locale (séance 2) : carte non réhydratée, une série saisie → envoi « carte complète » des
-    /// haltères seuls, mais qui ne déclare que les haltères : le serveur garde la ligne câble.
+    /// Reprise locale (séance 2) : la carte rouvre avec TOUTES ses séries (haltères et câble) ; même une
+    /// carte restée vide ne peut plus écraser les séries enregistrées : elles restent en tête du renvoi.
     func testPointALocalReprise() throws {
         let previous = UnitSettings.shared.isKg
         UnitSettings.shared.isKg = false
@@ -291,23 +291,76 @@ extension LandmineTests {
         reopened.seanceData = data
         reopened.restoreLogResults(from: data, serverSessionType: "evening", serverCompleted: false)
         XCTAssertEqual(reopened.logResults["Hammer Curl"]?.sets.count, 4)
-        let hydration = reopened.restoredHydration(name: "Hammer Curl", equipment: "dumbbell", tracking: "reps",
-                                                   unilateral: false, displayWeight: { $0 })
-        XCTAssertNil(hydration)
+        // Carte restée vide malgré tout (ancien chemin) : une série saisie → les 4 séries restent en tête.
         let card = ExerciseViewModel(name: "Hammer Curl", scheme: "2x10", weightData: nil,
                                      equipmentType: "dumbbell", isSecondSession: true, sessionDate: date)
         card.initializeSets()
         card.beginEdit()
         card.sets[0].weight = "25"; card.sets[0].reps = "10"
         let sent = try XCTUnwrap(card.buildLogCandidate(alreadyLoggedViaBinding: true))
+        XCTAssertEqual(sent.cardVariants, ["dumbbell"])                    // le câble n'est jamais déclaré
         let merged = try XCTUnwrap(reopened.mergingRestoredSets(sent, name: "Hammer Curl"))
-        let body = WorkoutPayloadBuilder.exercise(exercise: merged.name, weight: merged.weight, reps: merged.reps,
-            rpe: nil, sets: merged.sets, force: true, isSecond: true, isBonus: false,
-            equipmentType: merged.equipmentType, painZone: "", notes: "", date: date,
-            cardComplete: merged.cardComplete, cardVariants: merged.cardVariants)
-        XCTAssertEqual(body["card_complete"] as? Bool, true)
-        XCTAssertEqual(body["card_variants"] as? [String], ["dumbbell"])        // le câble n'est pas déclaré
-        XCTAssertEqual(merged.sets.map { $0["weight_type"] as? String }, ["dumbbell"])
+        XCTAssertEqual(merged.sets.map { $0["weight_type"] as? String },
+                       ["dumbbell", "dumbbell", "cable_single", "cable_single", "dumbbell"])
+        XCTAssertFalse(merged.cardComplete)
+        let hydration = try XCTUnwrap(reopened.restoredHydration(name: "Hammer Curl", equipment: "dumbbell",
+            tracking: "reps", unilateral: false, displayWeight: { $0 }))
+        XCTAssertEqual(hydration.sets.map(\.reps), ["10", "10", "12", "12"])
+        XCTAssertEqual(hydration.sets.map(\.equipment), [nil, nil, "cable_single", "cable_single"])
+        XCTAssertFalse(reopened.restoredLogUnreadable(name: "Hammer Curl", equipment: "dumbbell", tracking: "reps",
+                                                      unilateral: false, displayWeight: { $0 }))
+    }
+
+    /// Log repris illisible (exercice au temps) : la carte ne peut pas le réafficher → envoi bloqué, message clair.
+    func testUnreadableRestoredLogBlocksSend() throws {
+        let date = "unreadable-\(UUID().uuidString)"
+        defer {
+            SessionDraftStore.clear(date: date, sessionType: "evening")
+            ExerciseDraftPersistence(date: date, sessionType: "evening", exerciseName: "Hammer Curl").clear()
+        }
+        let data = try hammerCurlData(date)
+        let owner = SeanceViewModel(draftSessionType: "evening")
+        owner.seanceData = data
+        owner.logResults = ["Hammer Curl": ExerciseLogResult(name: "Hammer Curl", weight: 0, reps: "45",
+            sets: [["weight": 0.0, "reps": "45", "duration": 45]], isSecond: true, equipmentType: "bodyweight",
+            trackingType: "time")]
+        let reopened = SeanceViewModel(draftSessionType: "evening")
+        reopened.seanceData = data
+        reopened.restoreLogResults(from: data, serverSessionType: "evening", serverCompleted: false)
+        XCTAssertTrue(reopened.restoredLogUnreadable(name: "Hammer Curl", equipment: "bodyweight", tracking: "time",
+                                                     unilateral: false, displayWeight: { $0 }))
+        // Jamais bloqué pour un exercice non repris.
+        XCTAssertFalse(reopened.restoredLogUnreadable(name: "Autre", equipment: "machine", tracking: "reps",
+                                                      unilateral: false, displayWeight: { $0 }))
+        let card = ExerciseViewModel(name: "Hammer Curl", scheme: "2x10", weightData: nil,
+                                     equipmentType: "machine", isSecondSession: true, sessionDate: date)
+        card.initializeSets()
+        card.restoredLogUnreadable = true
+        card.beginEdit()
+        card.sets[0].weight = "50"; card.sets[0].reps = "10"
+        XCTAssertNil(card.buildLogCandidate(alreadyLoggedViaBinding: true))
+        XCTAssertEqual(card.logError, "Séries déjà enregistrées non réaffichables ici : modifie-les depuis l'historique")
+    }
+
+    /// Réhydratation : chaque équipement relu avec SA formule (saisie 35 → total → saisie 35).
+    func testHydrationEveryEquipment() throws {
+        let types = ["barbell", "trap_bar", "smith", "plate_machine", "dumbbell", "cable_double", "landmine", "ez_bar",
+                     "cable_single", "machine", "dumbbell_single", "press", "fixed_weight", "bodyweight"]
+        for eq in types {
+            let total = eq == "bodyweight" ? 35 : ExerciseCalculator.totalWeight(for: 35, equipmentType: eq, barWeight: 55)
+            var log = ExerciseLogResult(name: "X", weight: total, reps: "8",
+                                        sets: [["weight": total, "reps": "8", "weight_type": eq]], equipmentType: eq)
+            if eq == "trap_bar" { log.barWeight = 55 }
+            let h = try XCTUnwrap(ExerciseRecoveryHydration.make(log, equipment: eq, tracking: "reps", unilateral: false,
+                                                                 displayWeight: { $0 }), eq)
+            XCTAssertEqual(Double(h.sets[0].weight), 35, eq)
+            XCTAssertEqual(h.sets[0].reps, "8", eq)
+        }
+        // Équipement inconnu : jamais réhydraté (pas de formule devinée).
+        let unknown = ExerciseLogResult(name: "X", weight: 35, reps: "8", sets: [["weight": 35.0, "reps": "8"]],
+                                        equipmentType: "inconnu")
+        XCTAssertNil(ExerciseRecoveryHydration.make(unknown, equipment: "inconnu", tracking: "reps", unilateral: false,
+                                                    displayWeight: { $0 }))
     }
 
     /// Même carte, même vie : une série passée des haltères au câble → les deux variantes sont déclarées,

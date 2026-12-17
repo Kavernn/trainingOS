@@ -642,6 +642,7 @@ struct ExerciseCard: View {
     var hint: String? = nil
     @Binding var logResult: ExerciseLogResult?
     private var recoveredInitialState: ExerciseRecoveryHydration?
+    private var restoredLogUnreadable = false
     var onLogged: (() -> Void)? = nil
     private let onSkippedChanged: ((Bool) -> Void)?
     private let onSetChange: ((Int, Int) -> Void)?
@@ -743,6 +744,7 @@ struct ExerciseCard: View {
          isChecked: Bool = false,
          onCheckToggle: (() -> Void)? = nil,
          sessionDate: String = "", recoveredInitialState: ExerciseRecoveryHydration? = nil,
+         restoredLogUnreadable: Bool = false,
          reconstructionMetadata: ExerciseReconstructionMetadata? = nil,
          draftAuthorization: DayComposerProvenanceStore.Authorization? = nil,
          validateLocalPersistence: (() -> LocalPersistenceResult)? = nil,
@@ -784,6 +786,7 @@ struct ExerciseCard: View {
         self.onPersistenceRefused = onPersistenceRefused
         self.requiresAcceptance = draftAuthorization != nil || onSubmitLogCandidate != nil
         self.recoveredInitialState = recoveredInitialState
+        self.restoredLogUnreadable = restoredLogUnreadable
         self.name            = name
         self.scheme          = scheme
         self.weightData      = weightData
@@ -2094,6 +2097,7 @@ struct ExerciseCard: View {
         .onAppear {
             evm.onLocalEdit = onFirstInput
             evm.reactivate()
+            evm.restoredLogUnreadable = restoredLogUnreadable
             if let recoveredInitialState {
                 evm.initializeRecovery(recoveredInitialState)
             } else {

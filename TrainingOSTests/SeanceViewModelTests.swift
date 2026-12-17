@@ -66,9 +66,9 @@ final class SeanceViewModelTests: XCTestCase {
         let vm = ReprisePayloadSpy(draftSessionType: "morning")
         vm.seanceData = data
         vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: true)
-        // Format non réhydratable (câble simple) : la carte rouverte n'a que les nouvelles séries.
-        XCTAssertNil(vm.restoredHydration(name: "Bench Press", equipment: "cable_single",
-                                          tracking: "reps", unilateral: false, displayWeight: { $0 }))
+        // Format non réhydratable (unilatéral) : la carte rouverte n'a que les nouvelles séries.
+        XCTAssertNil(vm.restoredHydration(name: "Bench Press", equipment: "machine",
+                                          tracking: "reps", unilateral: true, displayWeight: { $0 }))
         let part2 = ExerciseLogResult(name: "Bench Press", weight: 185, reps: "6,6",
                                       sets: [["weight": 185.0, "reps": "6"], ["weight": 185.0, "reps": "6"]])
         vm.logResults["Bench Press"] = vm.mergingRestoredSets(part2, name: "Bench Press")
