@@ -232,4 +232,29 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L6 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L7 — Manuel et ligne du temps
+
+    func testL7Manuel() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/manual": return (200, Data(ManualFixtures.manual.utf8))
+            case "/api/manual/progress_upper": return (200, Data(ManualFixtures.detail.utf8))
+            case "/api/life_events": return (200, Data(ManualFixtures.events.utf8))
+            default: return (503, Data("{}".utf8))
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        var c = DateComponents(year: 2026, month: 12, day: 14, hour: 9, minute: 41)
+        c.timeZone = Calendar.mtl.timeZone
+        DisplayClock.fixed = Calendar.mtl.date(from: c)
+        defer { DisplayClock.fixed = nil }
+        CacheInvalidation.lifeEventMutated.invalidate()
+        let overflow = try await render([
+            ("l7-manuel", { AnyView(NavigationStack { ManualView() }) }),
+            ("l7-manuel-detail", { AnyView(NavigationStack { ManualDetailView(key: "progress_upper") }) }),
+            ("l7-ligne-du-temps", { AnyView(NavigationStack { LifeTimelineView() }) }),
+        ], height: 1800, settle: 20)
+        print("PARTOUT-DEBORDEMENT L7 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

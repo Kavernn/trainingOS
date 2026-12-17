@@ -71,7 +71,9 @@ struct ManualContent: View {
 
             ForEach(payload.sections.filter { !$0.items.isEmpty }) { section in
                 VStack(alignment: .leading, spacing: 0) {
-                    AppSectionHeader(section.title)
+                    if !(AppTheme.shared.identity.hasWindowBar && !["established", "to_confirm"].contains(section.cls)) {
+                        AppSectionHeader(section.title)
+                    }
                     switch section.cls {
                     case "established", "to_confirm":
                         VStack(spacing: .appCardSpacing) {
@@ -83,7 +85,7 @@ struct ManualContent: View {
                             }
                         }
                     default:
-                        ManualCompactList(items: section.items)
+                        ManualCompactList(items: section.items, windowTitle: section.title)
                     }
                 }
             }
@@ -102,7 +104,7 @@ private struct ManualCounts: View {
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(section.count)")
-                        .font(.appCardMetric)
+                        .font(ManualLCD.isOn ? .themeNumber(26) : .appCardMetric)
                         .foregroundColor(.appTextPrimary)
                     Text(section.title)
                         .font(.appCaption)
@@ -112,10 +114,7 @@ private struct ManualCounts: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 10)
-                .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
-                .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
+                .modifier(ManualLCD())
                 .accessibilityElement(children: .combine)
             }
         }
@@ -162,12 +161,14 @@ private struct ManualStatementCard: View {
 /// Liste compacte (sans effet, en attente) : titre + ligne du serveur ; barre de progression en attente.
 private struct ManualCompactList: View {
     let items: [ManualStatement]
+    /// Titre de la rubrique : barre de fenêtre si le thème en a une (Lecteur).
+    var windowTitle: String = ""
 
     var body: some View {
-        VStack(spacing: 0) {
+        let list = VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 NavigationLink(destination: ManualDetailView(key: item.key)) {
-                    row(item)
+                    row(item, number: AppTheme.shared.identity.listStyle.isPlaylist ? index + 1 : nil)
                 }
                 .buttonStyle(.plain)
                 if index < items.count - 1 {
@@ -175,14 +176,19 @@ private struct ManualCompactList: View {
                 }
             }
         }
-        .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
-        .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
+        if AppTheme.shared.identity.hasWindowBar {
+            list.glassCard(windowTitle: windowTitle)
+        } else {
+            list
+                .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
+                .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
+        }
     }
 
-    private func row(_ item: ManualStatement) -> some View {
+    private func row(_ item: ManualStatement, number: Int?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(item.title)
+                Text(number.map { "\($0). \(item.title)" } ?? item.title)
                     .font(.appBody.weight(.semibold))
                     .foregroundColor(.appTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -204,6 +210,25 @@ private struct ManualCompactList: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// readouts .lcd (Lecteur) : compteur en afficheur LCD ; sinon carte d'origine.
+private struct ManualLCD: ViewModifier {
+    static var isOn: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
+    func body(content: Content) -> some View {
+        if Self.isOn {
+            content.padding(.vertical, 2).lcdScreen()
+        } else {
+            content
+                .padding(.horizontal, 8)
+                .padding(.vertical, 10)
+                .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
+                .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
+        }
     }
 }
 

@@ -130,16 +130,25 @@ struct ManualDetailContent: View {
         }
     }
 
+    @ViewBuilder
     private func card<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            AppSectionHeader(title)
+        if AppTheme.shared.identity.hasWindowBar {
             content()
+                .padding(.horizontal, .appCardInsetH)
+                .padding(.vertical, .appCardInsetV)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(windowTitle: title)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                AppSectionHeader(title)
+                content()
+            }
+            .padding(.horizontal, .appCardInsetH)
+            .padding(.vertical, .appCardInsetV)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
+            .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
         }
-        .padding(.horizontal, .appCardInsetH)
-        .padding(.vertical, .appCardInsetV)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
-        .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
     }
 }
 

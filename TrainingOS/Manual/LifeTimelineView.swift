@@ -119,10 +119,11 @@ struct LifeTimelineContent: View {
                                compact: true)
             }
             ForEach(groups, id: \.month) { group in
+                let windowed = AppTheme.shared.identity.hasWindowBar
                 VStack(alignment: .leading, spacing: 0) {
-                    AppSectionHeader(group.month)
+                    if !windowed { AppSectionHeader(group.month) }
                     ForEach(Array(group.events.enumerated()), id: \.element.id) { index, event in
-                        LifeEventRow(event: event, isLast: index == group.events.count - 1)
+                        LifeEventRow(event: event, isLast: index == group.events.count - 1, plain: windowed)
                             .contentShape(Rectangle())
                             .onTapGesture { onEdit(event) }
                             .contextMenu {
@@ -139,8 +140,18 @@ struct LifeTimelineContent: View {
                             .accessibilityAction(named: "Supprimer") { if event.isUser { onDelete(event) } }
                     }
                 }
+                .modifier(LifeMonthWindow(title: group.month, on: windowed))
             }
         }
+    }
+}
+
+/// Mois de la ligne du temps en fenêtre titrée (Lecteur) ; sinon inchangé.
+private struct LifeMonthWindow: ViewModifier {
+    let title: String
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.padding(.horizontal, 12).padding(.vertical, 4).glassCard(windowTitle: title) } else { content }
     }
 }
 
@@ -148,6 +159,8 @@ struct LifeTimelineContent: View {
 private struct LifeEventRow: View {
     let event: LifeEvent
     let isLast: Bool
+    /// Dans une fenêtre de mois (Lecteur) : pas de carte propre.
+    var plain = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -179,9 +192,9 @@ private struct LifeEventRow: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
-            .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(Color.appSeparator))
-            .padding(.bottom, 10)
+            .background(plain ? Color.clear : Color.appCard, in: RoundedRectangle(cornerRadius: .appCardRadius))
+            .overlay(RoundedRectangle(cornerRadius: .appCardRadius).strokeBorder(plain ? Color.clear : Color.appSeparator))
+            .padding(.bottom, plain ? 0 : 10)
             .accessibilityElement(children: .combine)
         }
     }
