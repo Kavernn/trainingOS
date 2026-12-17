@@ -148,14 +148,50 @@ def _days_between(earlier, later) -> int | None:
         return None
 
 
-# ── Instantané du contexte d'un log (migration 127) ──────────────────────────────────────
-# Mode de saisie de la charge, déduit de l'équipement utilisé par l'app pour calculer le total
-# (ExerciseCalculator.totalWeight) : barre = par côté + barre, haltères / poulie double = ×2.
-_INPUT_MODES = {"barbell": "per_side", "landmine": "per_side", "dumbbell": "per_arm", "cable_double": "per_arm"}
+# ── Instantané du contexte d'un log (migrations 127, 129) ────────────────────────────────
+# Mode de saisie de la charge, déduit de l'équipement envoyé par l'app pour calculer le total
+# (ExerciseCalculator.totalWeight, formule unique) : per_side = par côté ×2 + barre (barre droite,
+# trap bar) ; per_arm = ×2 sans barre (haltères, câble ×2, Smith, machine à plaques) ; total = tel
+# quel (landmine : plaques seules depuis le lot 1 du 2026-12-17, barre EZ, câble, machine, un haltère).
+_INPUT_MODES = {"barbell": "per_side", "trap_bar": "per_side", "dumbbell": "per_arm",
+                "cable_double": "per_arm", "smith": "per_arm", "plate_machine": "per_arm"}
 
 
-def input_mode(equipment_type: str | None) -> str:
-    return _INPUT_MODES.get(equipment_type or "", "total")
+def input_mode(equipment_type: str | None) -> str | None:
+    """None si l'équipement est inconnu (log sans contexte), sinon le mode de saisie."""
+    if not equipment_type:
+        return None
+    return _INPUT_MODES.get(equipment_type, "total")
+
+
+# Ancien vocabulaire (colonne `type`) envoyé par les builds iOS antérieurs au lot 1, y compris
+# les rejeux hors ligne : traduction exacte, rien d'autre n'est deviné.
+_LEGACY_LOAD_TYPES = {"cable": "cable_single", "ez-bar": "ez_bar"}
+
+
+def canonical_load_type(value) -> str | None:
+    """weight_type envoyé par l'app → valeur de la taxonomie ; absent ou inconnu → None
+    (avertissement journalisé, la séance n'est jamais perdue)."""
+    from exercise_taxonomy import LOAD_TYPES
+    if value is None or value == "":
+        return None
+    v = _LEGACY_LOAD_TYPES.get(value, value) if isinstance(value, str) else None
+    if v in LOAD_TYPES:
+        return v
+    logger.warning("weight_type inconnu reçu de l'app : %r — log enregistré sans équipement", value)
+    return None
+
+
+def split_by_equipment(sets: list, card_weight_type) -> list[tuple[str | None, list]]:
+    """Séries groupées par équipement, dans l'ordre de première apparition.
+    Une série porte son `weight_type` (changement en cours de séance) ; clé absente → celui de la
+    carte. Clé présente à null → log sans équipement (ancien log relu tel quel)."""
+    card = canonical_load_type(card_weight_type)
+    groups: dict = {}
+    for s in sets:
+        wt = canonical_load_type(s.get("weight_type")) if "weight_type" in s else card
+        groups.setdefault(wt, []).append(s)
+    return list(groups.items()) or [(card, [])]
 
 
 def log_snapshot(row: dict | None) -> tuple | None:

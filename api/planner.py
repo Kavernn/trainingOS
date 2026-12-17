@@ -289,16 +289,9 @@ def get_suggested_weights_for_today(weights: dict, program: dict | None = None, 
         last_reps = data.get("last_reps", "")
 
         # Derive input_type from inventory (source of truth) with KV fallback
+        # Équipement = weight_type (vocabulaire unique, lot 1 équipement 2026-12-17).
         inv_entry  = inventory.get(exercise, {})
-        inv_type   = inv_entry.get("type", "")
-        if inv_type == "landmine":
-            input_type = "landmine"
-        elif inv_type == "barbell":
-            input_type = "barbell"
-        elif inv_type in ("dumbbell", "cable_double"):
-            input_type = "dumbbell"
-        else:
-            input_type = data.get("input_type", "total")
+        input_type = inv_entry.get("weight_type") or data.get("input_type", "total")
 
         # Use last logged RPE from history for autoregulation
         last_history = data.get("history", [])
@@ -314,16 +307,16 @@ def get_suggested_weights_for_today(weights: dict, program: dict | None = None, 
         scheme = exercises.get(exercise) if isinstance(exercises, dict) else None
         suggested, _ = suggest_next_weight(exercise, current, last_reps, last_rpe, inventory=inventory,
                                            scheme=scheme or inv_entry.get("default_scheme"))
-        if input_type == "landmine":
-            bar = inv_entry.get("bar_weight")
-            bar = 45.0 if bar is None else float(bar)
-            end = max(0, suggested - bar)
-            display = f"{end:.1f} charge (total {suggested:.1f} lbs)"
-        elif input_type == "barbell":
-            bar    = inv_entry.get("bar_weight") or 45.0
+        # Miroir d'affichage de ExerciseCalculator.totalWeight (iOS) : barre droite 45 fixe,
+        # trap bar = barre du catalogue, Smith / machine à plaques ×2 sans barre ; landmine = plaques.
+        bar = 45.0 if input_type == "barbell" else (float(inv_entry.get("bar_weight") or 0)
+                                                    if input_type == "trap_bar" else None)
+        if bar is not None and bar > 0:
             side   = (suggested - bar) / 2 if suggested >= bar else 0
             display = f"{side:.1f} par cote (total {suggested:.1f} lbs)"
-        elif input_type == "dumbbell":
+        elif input_type in ("smith", "plate_machine"):
+            display = f"{suggested/2:.1f} par cote (total {suggested:.1f} lbs)"
+        elif input_type in ("dumbbell", "cable_double"):
             display = f"{suggested/2:.1f} par haltere"
         else:
             display = f"{suggested:.1f} lbs total"

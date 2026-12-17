@@ -451,7 +451,7 @@ def api_programme_data():
                     entry = {"type": "machine", "increment": 5, "default_scheme": scheme}
                     add_exercise(ex_name, entry)
                     inv[ex_name] = entry
-    inventory_types    = {name: info.get("type") or "machine"          for name, info in inv.items()}
+    inventory_types    = {name: info.get("weight_type") or "machine"          for name, info in inv.items()}
     inventory_tracking = {name: info.get("tracking_type", "reps")   for name, info in inv.items()}
     inventory_unilateral = {name: bool(info.get("is_unilateral"))   for name, info in inv.items()}
     inventory_rest     = {name: 120 for name in inv}

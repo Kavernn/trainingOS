@@ -263,16 +263,45 @@ def api_log():
             _slot = "bonus" if is_bonus_session else ("evening" if is_evening else "morning")
             if rpe_sent is None and _db.get_exercise_log_sets_json(today, _slot, exercise) is not None:
                 rpe = None
-            ok = _db.upsert_exercise_log_direct(
-                sid, exercise, round(weight, 1), reps,
-                occurrence_key=occurrence_key,
-                sets_json=sets_data or None,
-                rpe=rpe,
-                pain_zone=pain_zone or None,
-                notes=notes or None,
-                distance_m=_total_distance_m,
-                protocol_completed=_protocol_completed,
-            )
+            # Une ligne par équipement (migration 129) : l'équipement de chaque série vient de
+            # l'app (changement en cours de séance), jamais du catalogue.
+            from progression import split_by_equipment
+            from db_sessions import VariantKeyPending
+            groups = split_by_equipment(sets_data, equipment_type)
+            variants = []
+            for wt, g_sets in groups:
+                if len(groups) == 1:
+                    g_weight, g_reps, g_dist = round(weight, 1), reps, _total_distance_m
+                else:
+                    g_w = [float(x["weight"]) for x in g_sets if x.get("weight") and float(x["weight"]) > 0]
+                    g_weight = round(g_w[0], 1) if g_w else 0.0
+                    g_reps = ",".join(str(x.get("reps", "")) for x in g_sets)
+                    g_dist = (sum(int(x.get("distance_m") or 0) for x in g_sets)
+                              if _tracking_type == "carry" else None)
+                variants.append({"weight_type": wt, "bar_weight": data.get("bar_weight"),
+                                 "weight": g_weight, "reps": g_reps,
+                                 "sets_json": g_sets or None, "distance_m": g_dist})
+            try:
+                ok = _db.upsert_exercise_log_direct(
+                    sid, exercise, round(weight, 1), reps,
+                    occurrence_key=occurrence_key,
+                    sets_json=sets_data or None,
+                    rpe=rpe,
+                    pain_zone=pain_zone or None,
+                    notes=notes or None,
+                    distance_m=_total_distance_m,
+                    protocol_completed=_protocol_completed,
+                    variants=variants,
+                    # Carte entière envoyée (drapeau de l'app) : les autres variantes de la carte
+                    # deviennent orphelines. Envoi vide ou partiel : rien n'est supprimé.
+                    card_complete=bool(data.get("card_complete")) and bool(sets_data),
+                )
+            except VariantKeyPending:
+                logger.error("api/log %s : 2e variante refusée, migration 129b non exécutée", exercise)
+                return jsonify({"error": "variant_key_pending",
+                                "message": "Deux équipements dans cet exercice : enregistrement refusé tant que "
+                                           "la migration 129b n'est pas exécutée. Rien n'a été écrit, "
+                                           "les séries restent sur l'appareil."}), 503
             if not ok:
                 return jsonify({"error": "Échec de l'enregistrement en base"}), 500
             try:
@@ -359,7 +388,13 @@ def api_session_edit():
                     "message": f"weight ou reps requis pour '{ex_name}'",
                     "exercise": ex_name,
                 }), 422
-            resolved.append({"name": ex_name, "weight": edit.get("weight"), "reps": edit.get("reps")})
+            item = {"name": ex_name, "weight": edit.get("weight"), "reps": edit.get("reps")}
+            # Plusieurs équipements dans la séance (migration 129) : `weight_type` choisit la ligne
+            # éditée. La ligne garde toujours son propre équipement (même NULL).
+            if "weight_type" in edit:
+                from progression import canonical_load_type
+                item["weight_type"] = canonical_load_type(edit["weight_type"])
+            resolved.append(item)
 
         # 3. ÉCRITURE — meta session (rpe/comment).
         if has_meta_patch:
@@ -381,7 +416,8 @@ def api_session_edit():
             entry_reps   = str(item["reps"]) if item["reps"] is not None else None
             _exo_row = _db.get_exercise_by_name(ex_name) or {}
             _tt = _exo_row.get("tracking_type") or "reps"
-            old_sets = _db.get_exercise_log_sets_json(date, session_type, ex_name)
+            _sel = {"weight_type": item["weight_type"]} if "weight_type" in item else {}
+            old_sets = _db.get_exercise_log_sets_json(date, session_type, ex_name, **_sel)
             rebuilt  = _rebuild_sets_json(old_sets, entry_weight, entry_reps, tracking_type=_tt)
             final_sets = rebuilt if rebuilt is not None else (old_sets if old_sets is not None else [])
             # Carry : re-somme depuis final_sets (distance_m dérivé du reps CSV
@@ -392,13 +428,23 @@ def api_session_edit():
             )
             # Protocol : log = fait par définition → True constant à l'edit aussi.
             _edit_protocol_completed = True if _tt == "protocol" else None
-            if not _db.upsert_exercise_log_by_type(
-                date, session_type, ex_name,
-                entry_weight, entry_reps,
-                sets_json=final_sets,
-                distance_m=_edit_distance_m,
-                protocol_completed=_edit_protocol_completed,
-            ):
+            from db_sessions import AmbiguousVariant
+            try:
+                _saved = _db.upsert_exercise_log_by_type(
+                    date, session_type, ex_name,
+                    entry_weight, entry_reps,
+                    sets_json=final_sets,
+                    distance_m=_edit_distance_m,
+                    protocol_completed=_edit_protocol_completed,
+                    **_sel,
+                )
+            except AmbiguousVariant:
+                return jsonify({
+                    "error":   "variant_ambiguous",
+                    "message": f"'{ex_name}' a plusieurs équipements dans cette séance : indique weight_type",
+                    "exercise": ex_name,
+                }), 409
+            if not _saved:
                 return jsonify({
                     "error":   "exercise_log_upsert_failed",
                     "message": f"Échec upsert exercise_log pour '{ex_name}'",
@@ -486,6 +532,7 @@ def api_update_session():
                     "sets_json": ex_patch.get("sets"),
                     "distance_m": ex_patch.get("distance_m"),   # None hors carry (gate côté bulk_apply)
                     "protocol_completed": ex_patch.get("protocol_completed"),  # gate protocol côté bulk_apply
+                    **({"weight_type": ex_patch["weight_type"]} if "weight_type" in ex_patch else {}),
                 })
 
             if patches:

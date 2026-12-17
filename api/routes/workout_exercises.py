@@ -115,9 +115,9 @@ def api_save_exercise():
     return jsonify({"success": True, "id": created.get("id")})
 
 
-# Landmine exclu en attendant la décision de Vince : bar_weight = 0 y est une configuration
-# voulue (tests/test_landmine.py, inventory.attach_load_metadata, planner « 0 ≠ absent »).
-BAR_WEIGHT_EQUIPMENT = ("barbell",)
+# Barre droite et trap bar : poids de barre requis. Landmine = plaques seules (lot 1, 2026-12-17) :
+# aucun poids de barre dans le total.
+BAR_WEIGHT_EQUIPMENT = ("barbell", "trap_bar")
 
 
 def _is_uuid(value) -> bool:

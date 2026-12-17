@@ -72,6 +72,6 @@ def attach_load_metadata(weights: dict, inventory: dict) -> None:
     Totals and history remain untouched; no weight is inferred from a bar.
     """
     for name, info in inventory.items():
-        if info.get("type") == "landmine":
-            bar = info.get("bar_weight")
-            weights.setdefault(name, {})["bar_weight"] = 45.0 if bar is None else float(bar)
+        # Trap bar : total = ×2 + poids de la barre du catalogue (barre droite : 45 fixe côté app).
+        if info.get("weight_type") == "trap_bar" and info.get("bar_weight"):
+            weights.setdefault(name, {})["bar_weight"] = float(info["bar_weight"])

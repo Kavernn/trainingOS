@@ -11,7 +11,8 @@ from exercise_taxonomy import GROUPS, PATTERNS
 EQUIPMENT_LABELS = {
     "barbell": "Barre", "ez_bar": "Barre EZ", "landmine": "Landmine", "dumbbell": "Haltères", "cable_single": "Câble",
     "cable_double": "Câble ×2", "machine": "Machine", "press": "Presse", "fixed_weight": "Poids fixe",
-    "bodyweight": "Poids du corps", "endurance": "Sans charge",
+    "bodyweight": "Poids du corps", "endurance": "Sans charge", "trap_bar": "Trap bar", "smith": "Smith",
+    "plate_machine": "Machine à plaques", "dumbbell_single": "Un haltère",
 }
 PROFILE_LABELS = {
     "compound_heavy": "Lourd", "compound_hypertrophy": "Hypertrophie",
@@ -421,7 +422,7 @@ def form_options() -> dict:
                     for g, ms in GROUPS.items() if ms or regions.get(g)],
         "equipment": [{"key": k, "label": v} for k, v in EQUIPMENT_LABELS.items()],
         "tracking": [{"key": k, "label": v} for k, v in TRACKING_LABELS.items()],
-        "bar_weight_equipment": ["barbell", "landmine"],   # = routes.workout_exercises.BAR_WEIGHT_EQUIPMENT
+        "bar_weight_equipment": ["barbell", "trap_bar"],   # = routes.workout_exercises.BAR_WEIGHT_EQUIPMENT
         "secondary_max": SECONDARY_MAX,
         "rest": [{"seconds": s, "label": rest_text(s)} for s in (0, 30, 45, 60, 90, 120, 150, 180, 240)],
     }

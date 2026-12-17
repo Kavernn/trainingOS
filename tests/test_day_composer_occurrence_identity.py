@@ -36,7 +36,7 @@ class TestOccurrenceStorage:
             def __init__(self):
                 self.filters = {}; self.bounds = (0, 999); self.payload = None
             def upsert(self, payload, on_conflict):
-                assert on_conflict == 'session_id,exercise_id,side,occurrence_key'
+                assert on_conflict == 'session_id,exercise_id,side,occurrence_key,weight_type'
                 self.payload = payload
                 return self
             def select(self, fields):
@@ -51,10 +51,10 @@ class TestOccurrenceStorage:
                 self.bounds = (start, end); return self
             def execute(self):
                 if self.payload is not None:
-                    p = self.payload
-                    key = tuple(p.get(k, '') for k in ['session_id', 'exercise_id', 'side', 'occurrence_key'])
-                    rows[key] = {**p, 'exercises': {'name': 'Curl'}}
-                    return SimpleNamespace(data=[p])
+                    for p in self.payload:
+                        key = tuple(p.get(k, '') for k in ['session_id', 'exercise_id', 'side', 'occurrence_key'])
+                        rows[key] = {**p, 'exercises': {'name': 'Curl'}}
+                    return SimpleNamespace(data=self.payload)
                 result = [r for r in rows.values() if all(
                     r[k] in v if isinstance(v, list) else r[k] == v for k, v in self.filters.items())]
                 return SimpleNamespace(data=result[self.bounds[0]:self.bounds[1]+1])
@@ -62,15 +62,15 @@ class TestOccurrenceStorage:
         client = SimpleNamespace(table=lambda _: Query())
         with patch.object(db_sessions.db_core, '_client', client), \
              patch.object(db_sessions.db_core, 'MODE', 'ONLINE'), \
-             patch.object(db_sessions, 'get_or_create_exercise_id', return_value='curl-id'), \
-             patch.object(db_sessions, 'log_context', return_value={'weight_type': 'dumbbell', 'bar_weight': 0,
-                                                                    'input_mode': 'per_arm'}):
+             patch.object(db_sessions, 'get_or_create_exercise_id', return_value='curl-id'):
             for key, weight in [('', 10), ('', 11), ('A', 20), ('B', 30), ('A', 21)]:
-                assert db_sessions.upsert_exercise_log_direct('session-a', 'Curl', weight, '8', occurrence_key=key)
+                v = [{'weight_type': 'dumbbell', 'weight': weight, 'reps': '8', 'sets_json': None}]
+                assert db_sessions.upsert_exercise_log_direct('session-a', 'Curl', weight, '8',
+                                                              occurrence_key=key, variants=v)
             assert len(rows) == 3
             assert rows[('session-a', 'curl-id', 'both', 'A')]['weight'] == 21
             assert rows[('session-a', 'curl-id', 'both', 'B')]['weight'] == 30
-            # Instantané du contexte écrit avec chaque log (migration 127).
+            # Instantané du contexte écrit avec chaque log (127), équipement envoyé par l'app (129).
             assert rows[('session-a', 'curl-id', 'both', 'B')]['input_mode'] == 'per_arm'
             assert rows[('session-a', 'curl-id', 'both', 'B')]['weight_type'] == 'dumbbell'
             assert db_sessions.upsert_exercise_log_direct('session-b', 'Curl', 40, '8', occurrence_key='A')

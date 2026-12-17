@@ -9,17 +9,75 @@ from session_names import canonical_session_name
 
 
 
-# Instantané du contexte d'un log (migration 127) ; NULL = log antérieur.
+# Instantané du contexte d'un log (migration 127) ; NULL = log antérieur ou équipement inconnu.
 SNAPSHOT_KEYS = ("weight_type", "bar_weight", "input_mode")
 
+# Clé d'une ligne depuis la migration 129 : un log par variante (exercice, équipement) et par séance.
+VARIANT_CONFLICT = "session_id,exercise_id,side,occurrence_key,weight_type"
+_OLD_IDENTITY_KEY = "exercise_logs_occurrence_identity_key"
 
-def log_context(exercise_id: str) -> dict:
-    """Équipement + mode de saisie de l'exercice au moment du log (lu en base, rien d'envoyé par l'app)."""
+
+class VariantKeyPending(RuntimeError):
+    """L'ancienne clé (097) est encore en base (129b non exécutée) : une 2e variante de la même
+    carte est refusée. Rien n'est écrit (upsert en une seule requête)."""
+
+
+class AmbiguousVariant(ValueError):
+    """Plusieurs variantes pour (séance, exercice) et aucun équipement pour choisir : rien n'est écrit."""
+
+
+def log_context(weight_type: str | None, bar_weight: float | None = None) -> dict:
+    """Instantané écrit avec chaque log : l'équipement ENVOYÉ PAR L'APP, jamais lu au catalogue."""
     from progression import input_mode
-    ex = (db_core._client.table("exercises").select("weight_type, bar_weight")
-          .eq("id", exercise_id).single().execute()).data or {}
-    return {"weight_type": ex.get("weight_type"), "bar_weight": ex.get("bar_weight"),
-            "input_mode": input_mode(ex.get("weight_type"))}
+    return {"weight_type": weight_type,
+            "bar_weight": (45.0 if weight_type == "barbell" else
+                           float(bar_weight) if weight_type == "trap_bar" and bar_weight else None),
+            "input_mode": input_mode(weight_type)}
+
+
+def _upsert_variant_rows(rows: list[dict]):
+    """Un seul upsert (atomique) sur la clé de variante ; ancienne clé encore là → VariantKeyPending."""
+    try:
+        return (db_core._client.table("exercise_logs")
+                .upsert(rows, on_conflict=VARIANT_CONFLICT).execute())
+    except Exception as e:
+        if _OLD_IDENTITY_KEY in str(e):
+            raise VariantKeyPending(str(e)) from e
+        raise
+
+
+def _variant_rows(session_id: str, exercise_id: str, side: str = "both", occurrence_key: str = "") -> list[dict]:
+    """Toutes les variantes d'une même carte (séance, exercice, côté, occurrence)."""
+    resp = (db_core._client.table("exercise_logs")
+            .select("id, weight_type, sets_json")
+            .eq("session_id", session_id).eq("exercise_id", exercise_id)
+            .eq("side", side).eq("occurrence_key", occurrence_key).execute())
+    return resp.data or []
+
+
+_KEEP = object()   # écrivain sans équipement fourni : la ligne existante garde le sien
+
+
+def _write_keeping_variant(session_id: str, exercise_id: str, fields: dict, weight_type=_KEEP) -> bool:
+    """Écrivain hors carte (édition, rejeu) : une ligne existante est mise à jour PAR ID et garde
+    son weight_type, même NULL (sinon la clé 129 créerait un doublon). `weight_type` ne sert qu'à
+    CHOISIR parmi plusieurs variantes, ou à créer la ligne absente. Plusieurs variantes sans choix
+    possible → AmbiguousVariant, rien n'est écrit."""
+    rows = _variant_rows(session_id, exercise_id)
+    if len(rows) > 1 and weight_type is not _KEEP:
+        rows = [r for r in rows if r.get("weight_type") == weight_type]
+    if len(rows) > 1:
+        raise AmbiguousVariant(f"{len(rows)} variantes pour exercise_id={exercise_id} : équipement requis")
+    if rows:
+        resp = (db_core._client.table("exercise_logs").update(fields)
+                .eq("id", rows[0]["id"]).execute())
+        return bool(resp.data)
+    wt = None if weight_type is _KEEP else weight_type
+    if wt is None:
+        db_core.logger.warning("log créé sans équipement (exercise_id=%s, session_id=%s)", exercise_id, session_id)
+    payload = {**log_context(wt), "session_id": session_id, "exercise_id": exercise_id,
+               "side": "both", "occurrence_key": "", **fields}
+    return bool(_upsert_variant_rows([payload]).data)
 
 def get_workout_sessions(limit: int = 100, offset: int = 0, since: str | None = None) -> List[dict]:
     """Return list of workout sessions ordered by date DESC.
@@ -598,52 +656,74 @@ def upsert_exercise_log_direct(
     distance_m: float | None = None,
     protocol_completed: bool | None = None,
     occurrence_key: str = "",
+    variants: list[dict] | None = None,
+    card_complete: bool = False,
 ) -> bool:
-    """Insert/update an exercise_log row using session_id directly (bypasses date lookup)."""
+    """Écrit une carte de séance : une ligne par variante (migration 129).
+
+    `variants` = [{weight_type, bar_weight?, weight, reps, sets_json, distance_m}] (découpage par
+    équipement, /api/log) ; absent → une ligne sans équipement avec weight/reps/sets_json.
+    Toutes les lignes partent en UN upsert (tout ou rien). Ensuite seulement, si `card_complete`
+    (l'envoi contient la carte entière) et que l'upsert a réussi, les autres variantes de la MÊME
+    carte (séance, exercice, côté, occurrence) sont supprimées — y compris une ancienne ligne NULL.
+    Ancienne clé encore en base (129b non exécutée) + 2e variante → VariantKeyPending, rien d'écrit.
+    """
     if not isinstance(occurrence_key, str) or len(occurrence_key.encode("utf-8")) > 160:
         return False
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return False
+    if variants is None:
+        variants = [{"weight_type": None, "weight": weight, "reps": reps,
+                     "sets_json": sets_json, "distance_m": distance_m}]
 
     def _do() -> bool:
         exercise_id = get_or_create_exercise_id(exercise_name)
         if not exercise_id:
             db_core.logger.warning("upsert_exercise_log_direct: exercise '%s' unavailable", exercise_name)
             return False
-        payload = {
-            **log_context(exercise_id),
-            "session_id": session_id,
-            "exercise_id": exercise_id,
-            "side": "both",
-            "occurrence_key": occurrence_key,
-            "weight": weight,
-            "reps": reps,
-        }
-        if sets_json is not None:
-            payload["sets_json"] = sets_json
+        common = {"session_id": session_id, "exercise_id": exercise_id, "side": "both",
+                  "occurrence_key": occurrence_key}
         if rpe is not None:
-            payload["rpe"] = round(float(rpe), 1)
+            common["rpe"] = round(float(rpe), 1)
         if pain_zone:
-            payload["pain_zone"] = pain_zone
+            common["pain_zone"] = pain_zone
         if notes:
-            payload["notes"] = notes
-        if distance_m is not None:
-            payload["distance_m"] = distance_m
+            common["notes"] = notes
         if protocol_completed is not None:
-            payload["protocol_completed"] = protocol_completed
-        resp = (
-            db_core._client.table("exercise_logs")
-            .upsert(payload, on_conflict="session_id,exercise_id,side,occurrence_key")
-            .execute()
-        )
-        return bool(resp.data)
+            common["protocol_completed"] = protocol_completed
+        rows = []
+        for v in variants:
+            row = {**common, **log_context(v.get("weight_type"), v.get("bar_weight")),
+                   "weight": v["weight"], "reps": v["reps"]}
+            if v.get("sets_json") is not None:
+                row["sets_json"] = v["sets_json"]
+            if v.get("distance_m") is not None:
+                row["distance_m"] = v["distance_m"]
+            rows.append(row)
+        # Un upsert par lot : PostgREST exige les mêmes clés sur chaque ligne.
+        keys = set().union(*rows)
+        rows = [{k: r.get(k) for k in keys} for r in rows]
+        resp = _upsert_variant_rows(rows)
+        if not resp.data:
+            return False
+        if card_complete:
+            written = {r["weight_type"] for r in rows}
+            orphans = [r["id"] for r in _variant_rows(session_id, exercise_id, "both", occurrence_key)
+                       if r.get("weight_type") not in written]
+            if orphans:
+                db_core._client.table("exercise_logs").delete().in_("id", orphans).execute()
+        return True
 
     try:
         return _do()
+    except VariantKeyPending:
+        raise
     except Exception as e:
         if db_core._is_disconnect(e) and db_core._reconnect():
             try:
                 return _do()
+            except VariantKeyPending:
+                raise
             except Exception as e2:
                 db_core.logger.error("upsert_exercise_log_direct retry error: %s", e2)
                 return False
@@ -1510,25 +1590,15 @@ def upsert_exercise_log(
         if not session:
             db_core.logger.warning("upsert_exercise_log: no session for date %s", session_date)
             return False
-        session_id = session["id"]
-        payload = {
-            "session_id": session_id,
-            "exercise_id": exercise_id,
-            "side": "both",
-            "weight": weight,
-            "reps": reps,
-        }
+        fields = {"weight": weight, "reps": reps}
         if sets_json is not None:
-            payload["sets_json"] = sets_json
-        resp = (
-            db_core._client.table("exercise_logs")
-            .upsert(payload, on_conflict="session_id,exercise_id,side,occurrence_key")
-            .execute()
-        )
-        return bool(resp.data)
+            fields["sets_json"] = sets_json
+        return _write_keeping_variant(session["id"], exercise_id, fields)
 
     try:
         return _do()
+    except AmbiguousVariant:
+        raise
     except Exception as e:
         if db_core._is_disconnect(e) and db_core._reconnect():
             try:
@@ -1540,8 +1610,13 @@ def upsert_exercise_log(
         return False
 
 
-def get_exercise_log_sets_json(session_date: str, session_type: str, exercise_name: str) -> Optional[list]:
-    """Return sets_json for an exercise_log matched by (date, session_type, exercise_name), or None if missing."""
+def get_exercise_log_sets_json(session_date: str, session_type: str, exercise_name: str,
+                               weight_type=_KEEP) -> Optional[list]:
+    """sets_json du log (date, séance, exercice), None si aucun.
+
+    Plusieurs variantes (migration 129) : `weight_type` choisit la ligne ; sans choix, ou si le
+    choix ne correspond à aucune, les séries de toutes les variantes sont renvoyées à la suite
+    (usage « existe-t-il des séries ? »)."""
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return None
 
@@ -1554,15 +1629,16 @@ def get_exercise_log_sets_json(session_date: str, session_type: str, exercise_na
             return None
         resp = (
             db_core._client.table("exercise_logs")
-            .select("sets_json")
+            .select("sets_json, weight_type")
             .eq("session_id", session["id"])
             .eq("exercise_id", exercise_id)
-            .limit(1)
             .execute()
         )
-        if not resp.data:
+        rows = resp.data or []
+        if not rows:
             return None
-        return resp.data[0].get("sets_json") or []
+        chosen = [r for r in rows if weight_type is not _KEEP and r.get("weight_type") == weight_type]
+        return [st for r in (chosen if len(chosen) == 1 else rows) for st in (r.get("sets_json") or [])]
 
     try:
         return _do()
@@ -1586,8 +1662,11 @@ def upsert_exercise_log_by_type(
     sets_json: list | None = None,
     distance_m: float | None = None,
     protocol_completed: bool | None = None,
+    weight_type=_KEEP,
 ) -> bool:
-    """Insert/update an exercise log entry by date + session_type."""
+    """Édition d'un log par date + type de séance (/api/session/edit). La ligne existante est
+    mise à jour par id et garde son équipement ; `weight_type` choisit parmi plusieurs variantes
+    ou équipe la ligne créée. Ambiguïté → AmbiguousVariant (rien d'écrit)."""
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return False
 
@@ -1600,28 +1679,19 @@ def upsert_exercise_log_by_type(
         if not session:
             db_core.logger.warning("upsert_exercise_log_by_type: no session for date=%s type=%s", session_date, session_type)
             return False
-        payload = {
-            "session_id": session["id"],
-            "exercise_id": exercise_id,
-            "side": "both",
-            "weight": weight,
-            "reps": reps,
-        }
+        fields = {"weight": weight, "reps": reps}
         if sets_json is not None:
-            payload["sets_json"] = sets_json
+            fields["sets_json"] = sets_json
         if distance_m is not None:
-            payload["distance_m"] = distance_m
+            fields["distance_m"] = distance_m
         if protocol_completed is not None:
-            payload["protocol_completed"] = protocol_completed
-        resp = (
-            db_core._client.table("exercise_logs")
-            .upsert(payload, on_conflict="session_id,exercise_id,side,occurrence_key")
-            .execute()
-        )
-        return bool(resp.data)
+            fields["protocol_completed"] = protocol_completed
+        return _write_keeping_variant(session["id"], exercise_id, fields, weight_type)
 
     try:
         return _do()
+    except AmbiguousVariant:
+        raise
     except Exception as e:
         if db_core._is_disconnect(e) and db_core._reconnect():
             try:
@@ -1700,8 +1770,8 @@ def delete_exercise_log_entry_by_type(session_date: str, session_type: str, exer
 def bulk_upsert_exercise_logs(entries: list[dict]) -> bool:
     """Batch upsert exercise_logs. Each entry: {date, exercise_name, weight, reps, sets_json?}.
 
-    Reduces the per-exercise N+1 to 3 queries total (session lookup, exercise lookup, upsert).
-    Atomic: the single upsert call either fully succeeds or fully fails.
+    Aucun appelant en production (2026-12-17). Depuis la migration 129, chaque entrée passe par
+    _write_keeping_variant (mise à jour par id, équipement conservé) : plus atomique sur le lot.
     """
     if db_core._client is None or db_core.MODE == "OFFLINE":
         return False
@@ -1729,7 +1799,7 @@ def bulk_upsert_exercise_logs(entries: list[dict]) -> bool:
         )
         id_by_name = {e["name"]: e["id"] for e in (ex_resp.data or [])}
 
-        payloads = []
+        ok = True
         for entry in entries:
             session_id = session_by_date.get(entry["date"])
             exercise_id = id_by_name.get(entry["exercise_name"])
@@ -1739,29 +1809,17 @@ def bulk_upsert_exercise_logs(entries: list[dict]) -> bool:
                     entry["exercise_name"], entry["date"], session_id, exercise_id,
                 )
                 continue
-            row = {
-                "session_id": session_id,
-                "exercise_id": exercise_id,
-                "side": "both",
-                "weight": entry.get("weight"),
-                "reps": entry.get("reps"),
-            }
+            fields = {"weight": entry.get("weight"), "reps": entry.get("reps")}
             if entry.get("sets_json") is not None:
-                row["sets_json"] = entry["sets_json"]
-            payloads.append(row)
-
-        if not payloads:
-            return True
-
-        resp = (
-            db_core._client.table("exercise_logs")
-            .upsert(payloads, on_conflict="session_id,exercise_id,side,occurrence_key")
-            .execute()
-        )
-        return bool(resp.data)
+                fields["sets_json"] = entry["sets_json"]
+            # Ligne existante mise à jour par id, équipement conservé (migration 129).
+            ok = _write_keeping_variant(session_id, exercise_id, fields) and ok
+        return ok
 
     try:
         return _do()
+    except AmbiguousVariant:
+        raise
     except Exception as e:
         if db_core._is_disconnect(e) and db_core._reconnect():
             try:
@@ -1810,7 +1868,7 @@ def bulk_apply_session_exercise_patches(
 
         errors: list[str] = []
         delete_ids: list[str] = []
-        upsert_rows: list[dict] = []
+        upsert_rows: list[tuple[dict, dict]] = []
 
         for patch in patches:
             ex_name = patch["exercise_name"]
@@ -1823,9 +1881,7 @@ def bulk_apply_session_exercise_patches(
                 delete_ids.append(exercise_id)
             else:
                 row = {
-                    "session_id": session_id,
                     "exercise_id": exercise_id,
-                    "side": "both",
                     "weight": float(patch.get("weight") or 0),
                     "reps": str(patch.get("reps") or ""),
                 }
@@ -1843,7 +1899,7 @@ def bulk_apply_session_exercise_patches(
                 # fourni par la structure if/else L1808-1810 (exclusive). Annuler = action="delete".
                 if tt_by_name.get(ex_name) == "protocol":
                     row["protocol_completed"] = True
-                upsert_rows.append(row)
+                upsert_rows.append((row, patch))
 
         if delete_ids:
             db_core._client.table("exercise_logs") \
@@ -1852,14 +1908,17 @@ def bulk_apply_session_exercise_patches(
                 .in_("exercise_id", delete_ids) \
                 .execute()
 
-        if upsert_rows:
-            resp = (
-                db_core._client.table("exercise_logs")
-                .upsert(upsert_rows, on_conflict="session_id,exercise_id,side,occurrence_key")
-                .execute()
-            )
-            if not resp.data:
-                errors.append("batch upsert returned no data")
+        # Migration 129 : ligne existante mise à jour par id (équipement conservé, même NULL) ;
+        # `weight_type` du patch choisit parmi plusieurs variantes ou équipe une ligne créée.
+        from progression import canonical_load_type
+        for row, patch in upsert_rows:
+            ex_id = row.pop("exercise_id")
+            selector = canonical_load_type(patch["weight_type"]) if "weight_type" in patch else _KEEP
+            try:
+                if not _write_keeping_variant(session_id, ex_id, row, selector):
+                    errors.append(f"{patch['exercise_name']}: upsert returned no data")
+            except AmbiguousVariant as e:
+                errors.append(f"{patch['exercise_name']}: {e}")
 
         return len(errors) == 0, errors
 

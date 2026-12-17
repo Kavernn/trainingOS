@@ -107,7 +107,7 @@ def api_seance_data():
     inv = inventory if isinstance(inventory, dict) else {}
     from inventory import attach_load_metadata
     attach_load_metadata(weights, inv)
-    inventory_types    = {name: info.get("type") or "machine" for name, info in inv.items()}
+    inventory_types    = {name: info.get("weight_type") or "machine" for name, info in inv.items()}
     inventory_tracking = {name: info.get("tracking_type", "reps") for name, info in inv.items()}
     inventory_unilateral = {name: bool(info.get("is_unilateral")) for name, info in inv.items()}
     inventory_rest     = {name: (info.get("rest_seconds") or 120) for name, info in inv.items()}
@@ -232,7 +232,7 @@ def api_seance_soir_data():
     inv = inventory if isinstance(inventory, dict) else {}
     from inventory import attach_load_metadata
     attach_load_metadata(weights, inv)
-    inventory_types    = {name: info.get("type") or "machine" for name, info in inv.items()}
+    inventory_types    = {name: info.get("weight_type") or "machine" for name, info in inv.items()}
     inventory_tracking = {name: info.get("tracking_type", "reps") for name, info in inv.items()}
     inventory_unilateral = {name: bool(info.get("is_unilateral")) for name, info in inv.items()}
     inventory_rest     = {name: (info.get("rest_seconds") or 120) for name, info in inv.items()}
@@ -365,7 +365,7 @@ def api_seance_bonus_data():
     inv = inventory if isinstance(inventory, dict) else {}
     from inventory import attach_load_metadata
     attach_load_metadata(weights, inv)
-    inventory_types    = {name: info.get("type") or "machine" for name, info in inv.items()}
+    inventory_types    = {name: info.get("weight_type") or "machine" for name, info in inv.items()}
     inventory_tracking = {name: info.get("tracking_type", "reps") for name, info in inv.items()}
     inventory_unilateral = {name: bool(info.get("is_unilateral")) for name, info in inv.items()}
     inventory_rest     = {name: (info.get("rest_seconds") or 120) for name, info in inv.items()}

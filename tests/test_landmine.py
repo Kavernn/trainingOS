@@ -20,22 +20,27 @@ class TestLandmine(BaseRouteTest):
             self.assertEqual(entry['bar_weight'], bar)
 
     def test_metadata_and_suggestion_do_not_use_stale_barbell_input_type(self):
+        # Lot 1 équipement : landmine = plaques seules (total tel quel) ; trap bar = ×2 + barre.
         from inventory import attach_load_metadata
         from planner import get_suggested_weights_for_today
-        weights = {'Meadows Row': {'current_weight': 115, 'input_type': 'barbell'}}
-        inv = {'Meadows Row': {'type': 'landmine', 'bar_weight': 35}}
+        weights = {'Meadows Row': {'current_weight': 115, 'input_type': 'barbell'},
+                   'Trap Deadlift': {'current_weight': 245}}
+        inv = {'Meadows Row': {'type': 'landmine', 'weight_type': 'landmine', 'bar_weight': 35},
+               'Trap Deadlift': {'type': 'trap_bar', 'weight_type': 'trap_bar', 'bar_weight': 55}}
         attach_load_metadata(weights, inv)
-        self.assertEqual(weights['Meadows Row']['bar_weight'], 35)
+        self.assertNotIn('bar_weight', weights['Meadows Row'])
+        self.assertEqual(weights['Trap Deadlift']['bar_weight'], 55)
         self.assertEqual(weights['Meadows Row']['current_weight'], 115)
         with patch('inventory.load_inventory', return_value=inv), patch('planner.suggest_next_weight', return_value=(120, 'increase')):
-            values = get_suggested_weights_for_today(weights, {}, exercise_plan={'Meadows Row': '3x8'})
-        self.assertEqual(values[0]['display'], '85.0 charge (total 120.0 lbs)')
+            values = get_suggested_weights_for_today(weights, {}, exercise_plan={'Meadows Row': '3x8', 'Trap Deadlift': '3x5'})
+        self.assertEqual(values[0]['display'], '120.0 lbs total')
+        self.assertEqual(values[1]['display'], '32.5 par cote (total 120.0 lbs)')
 
     def test_weight_endpoint_carries_custom_bar_without_history(self):
-        self.store['inventory']['Meadows Row'] = dict(type='landmine', bar_weight=35)
-        response = self.get('/api/weights?exercise=Meadows%20Row')
+        self.store['inventory']['Trap Deadlift'] = dict(type='trap_bar', weight_type='trap_bar', bar_weight=55)
+        response = self.get('/api/weights?exercise=Trap%20Deadlift')
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.json(response)['Meadows Row']['bar_weight'], 35)
+        self.assertEqual(self.json(response)['Trap Deadlift']['bar_weight'], 55)
 
     def test_real_logging_volume_and_pr_receive_total(self):
         with patch('db.get_exercise_by_name', return_value={'tracking_type': 'reps'}), \

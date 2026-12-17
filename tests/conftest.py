@@ -128,12 +128,12 @@ SESSIONS = {
 }
 
 INVENTORY = {
-    "Bench Press":    {"type": "barbell", "default_scheme": "4x5-7", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
-    "Back Squat":     {"type": "barbell", "default_scheme": "4x5-7", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
-    "Barbell Row":    {"type": "barbell", "default_scheme": "4x6-8", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
-    "Overhead Press": {"type": "barbell", "default_scheme": "3x6-8", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
-    "Romanian Deadlift": {"type": "barbell", "default_scheme": "3x8-10", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
-    "Cable Fly":      {"type": "cable",   "default_scheme": "3x12-15", "increment": 5, "rest_seconds": 120},
+    "Bench Press":    {"type": "barbell", "weight_type": "barbell", "default_scheme": "4x5-7", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
+    "Back Squat":     {"type": "barbell", "weight_type": "barbell", "default_scheme": "4x5-7", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
+    "Barbell Row":    {"type": "barbell", "weight_type": "barbell", "default_scheme": "4x6-8", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
+    "Overhead Press": {"type": "barbell", "weight_type": "barbell", "default_scheme": "3x6-8", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
+    "Romanian Deadlift": {"type": "barbell", "weight_type": "barbell", "default_scheme": "3x8-10", "increment": 5, "bar_weight": 45, "rest_seconds": 120},
+    "Cable Fly":      {"type": "cable",   "weight_type": "cable_single", "default_scheme": "3x12-15", "increment": 5, "rest_seconds": 120},
 }
 
 PROFILE = {
@@ -534,7 +534,8 @@ def make_store():
         return True
 
     def upsert_exercise_log_by_type(session_date, session_type, exercise_name, weight, reps,
-                                     sets_json=None, distance_m=None, protocol_completed=None):
+                                     sets_json=None, distance_m=None, protocol_completed=None,
+                                     weight_type=None):
         # Mirror prod : upsert refusé si aucune workout_session n'existe pour
         # la date + type (db_sessions.upsert_exercise_log_by_type:1605-1608).
         # distance_m/protocol_completed ignorés par le stub (carry/protocol
@@ -959,7 +960,7 @@ def make_store():
         inv = store.get("inventory", {})
         return {n: copy.deepcopy(inv.get(n, {})) for n in exercise_names}
 
-    def get_exercise_log_sets_json(date, session_type, exercise):
+    def get_exercise_log_sets_json(date, session_type, exercise, weight_type=None):
         # Retourne les sets structurés d'un exo loggé (workout_logging garde
         # anti-fantôme). None si pas loggé.
         return None

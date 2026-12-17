@@ -156,7 +156,7 @@ def api_stats_data():
     # (fonction dédiée), PAS soustraction total−direct — cette dernière casse dès qu'un exo a
     # son muscle primaire aussi listé dans muscles[] (double-compte). Cf. dossier landmarks 2026-09.
     direct_totals    = {k: sum(v.values()) for k, v in weekly_specific.items()}
-    inventory_types  = {name: info.get("type") or "machine" for name, info in inventory.items()}
+    inventory_types  = {name: info.get("weight_type") or "machine" for name, info in inventory.items()}
 
     tracked_muscles = set(muscle_stats.keys()) | set(weekly_sets.keys())
     muscle_landmarks = {

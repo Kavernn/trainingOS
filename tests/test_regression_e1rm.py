@@ -115,9 +115,12 @@ class SnapshotContext(unittest.TestCase):
         self.assertNotIn("regression", _types(a2, b2))
 
     def test_input_mode_from_equipment(self):
-        self.assertEqual(["per_side", "per_side", "per_arm", "per_arm", "total", "total"],
+        # Lot 1 équipement : landmine = plaques seules ; Smith / machine à plaques ×2 ; inconnu → None.
+        self.assertEqual(["per_side", "per_side", "total", "per_arm", "per_arm", "per_arm", "per_arm",
+                          "total", "total", "total", None],
                          [progression.input_mode(t) for t in
-                          ("barbell", "landmine", "dumbbell", "cable_double", "machine", None)])
+                          ("barbell", "trap_bar", "landmine", "dumbbell", "cable_double", "smith",
+                           "plate_machine", "dumbbell_single", "machine", "cable_single", None)])
 
 
 class RegressionAdvice(unittest.TestCase):
