@@ -82,7 +82,8 @@ enum WorkoutPayloadBuilder {
                          sets: [[String: Any]], force: Bool, isSecond: Bool, isBonus: Bool,
                          equipmentType: String, painZone: String, notes: String,
                          date: String?, occurrenceKey: String? = nil,
-                         barWeight: Double? = nil, cardComplete: Bool = false) -> [String: Any] {
+                         barWeight: Double? = nil, cardComplete: Bool = false,
+                         cardVariants: [String] = []) -> [String: Any] {
         var body: [String: Any] = ["exercise": exercise, "weight": weight, "reps": reps]
         if let occurrenceKey { body["occurrence_key"] = occurrenceKey }
         if let date { body["session_date"] = date }
@@ -94,7 +95,7 @@ enum WorkoutPayloadBuilder {
         if !equipmentType.isEmpty { body["equipment_type"] = equipmentType }
         // Trap bar : poids de barre de l'instantané. Carte entière : le serveur retire les autres variantes.
         if let barWeight { body["bar_weight"] = barWeight }
-        if cardComplete && !sets.isEmpty { body["card_complete"] = true }
+        if cardComplete && !sets.isEmpty { body["card_complete"] = true; body["card_variants"] = cardVariants }
         if !painZone.isEmpty { body["pain_zone"] = painZone }
         if !notes.isEmpty { body["notes"] = notes }
         return body
@@ -242,7 +243,7 @@ struct NeutralExerciseSubmissionRequest {
             exercise: result.name, weight: result.weight, reps: result.reps, rpe: result.rpe,
             sets: result.sets, force: true, isSecond: result.isSecond, isBonus: false,
             equipmentType: result.equipmentType, painZone: result.painZone, notes: result.notes, date: date,
-            barWeight: result.barWeight, cardComplete: result.cardComplete))
+            barWeight: result.barWeight, cardComplete: result.cardComplete, cardVariants: result.cardVariants))
     }
 }
 
@@ -509,12 +510,12 @@ extension APIService {
                             force: Bool = false, isSecond: Bool = false, isBonus: Bool = false,
                             equipmentType: String = "", painZone: String = "", notes: String = "",
                             date: String? = nil, invalidate: Bool = true,
-                            barWeight: Double? = nil, cardComplete: Bool = false,
+                            barWeight: Double? = nil, cardComplete: Bool = false, cardVariants: [String] = [],
                             post: (([String: Any]) async throws -> Data?)? = nil) async throws -> ExerciseSaveOutcome {
         let body = WorkoutPayloadBuilder.exercise(exercise: exercise, weight: weight, reps: reps,
             rpe: rpe, sets: sets, force: force, isSecond: isSecond, isBonus: isBonus,
             equipmentType: equipmentType, painZone: painZone, notes: notes, date: date,
-            barWeight: barWeight, cardComplete: cardComplete)
+            barWeight: barWeight, cardComplete: cardComplete, cardVariants: cardVariants)
         let outcome = try await ExerciseSaveOutcome.fromOfflinePost {
             if let post { return try await post(body) }
             return try await self.offlinePost(endpoint: "/api/log", payload: body)

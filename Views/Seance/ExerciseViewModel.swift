@@ -56,6 +56,9 @@ struct ExerciseLogResult {
     /// Carte entière (lot 1 équipement) : le serveur peut retirer les autres variantes de la carte.
     /// Faux dès qu'une partie vient d'une reprise serveur (`mergingRestoredSets`).
     var cardComplete: Bool = false
+    /// Variantes (weight_type des séries, "" = ligne sans équipement) que la carte a chargées : le serveur
+    /// ne retire que celles-là. Une carte rouverte sans ses autres variantes ne les supprime donc jamais.
+    var cardVariants: [String] = []
 }
 
 /// Provenance supplied by the caller, separate from effective UI defaults.
@@ -1446,10 +1449,16 @@ final class ExerciseViewModel: ObservableObject {
             sets: setsPayload, isSecond: isSecondSession, isBonus: isBonusSession,
             equipmentType: equipmentType, painZone: painZone, notes: noteForResult)
         result.cardComplete = !setsPayload.isEmpty
+        result.cardVariants = acceptedVariants.union(setsPayload.compactMap { $0["weight_type"] as? String }).sorted()
         return withReconstructionMetadata(result)
     }
 
+    /// Variantes de cette carte déjà acceptées (envois précédents) : retirer une série de câble de la carte
+    /// retire alors la ligne câble ; une variante jamais chargée par la carte n'est jamais retirée.
+    private var acceptedVariants: Set<String> = []
+
     private func markLogAccepted(_ result: ExerciseLogResult) {
+        acceptedVariants.formUnion(result.sets.compactMap { $0["weight_type"] as? String })
         baselinePainZone = result.painZone
         isLogged = true
         isEditing = false
@@ -1838,7 +1847,7 @@ class SeanceViewModel: ObservableObject {
             sets: result.sets, force: true, isSecond: result.isSecond, isBonus: result.isBonus,
             equipmentType: result.equipmentType, painZone: result.painZone, notes: result.notes,
             date: draftSessionType == "bonus" ? nil : finishSourceDate, invalidate: false,
-            barWeight: result.barWeight, cardComplete: result.cardComplete)
+            barWeight: result.barWeight, cardComplete: result.cardComplete, cardVariants: result.cardVariants)
     }
 
     func sendMorningSession(exos: [String], rpe: Double?, comment: String, date: String,
@@ -2168,19 +2177,23 @@ class SeanceViewModel: ObservableObject {
         // sans session_type (backward-compat) matchent aussi car défaut morning.
         if draftSessionType == "morning" {
             for exerciseName in program.keys {
-                if let first = data.weights[exerciseName]?.history?.first(where: {
-                        $0.date == data.todayDate && ($0.sessionType ?? "morning") == "morning"
-                   }),
-                   let w = first.weight, let r = first.reps {
+                // Toutes les lignes du jour = toutes les variantes de la carte (Hammer Curl haltères + câble).
+                let today = data.weights[exerciseName]?.history?.filter {
+                    $0.date == data.todayDate && ($0.sessionType ?? "morning") == "morning"
+                } ?? []
+                if let first = today.first, let w = first.weight, let r = first.reps {
                     // Reprise : les vraies séries de la partie 1 (reps, non unilatéral : le seul format
                     // relu sans perte), sinon aucune — le serveur garde alors les séries en base.
                     // Chaque série relue porte l'équipement de SA ligne ("" = log sans équipement) :
                     // réenvoyée, elle retourne dans sa variante, jamais dans celle de la carte.
-                    let sets = ((data.inventoryTracking[exerciseName] ?? "reps") == "reps"
+                    let readable = (data.inventoryTracking[exerciseName] ?? "reps") == "reps"
                         && !(data.inventoryUnilateral[exerciseName] ?? false)
-                        ? Self.restorableSets(first.sets, reps: r) : [])
-                        .map { $0.merging(["weight_type": first.weightType ?? ""]) { $1 } }
-                    restored[exerciseName] = ExerciseLogResult(name: exerciseName, weight: w, reps: r, sets: sets)
+                    let sets = readable ? today.flatMap { row in
+                        Self.restorableSets(row.sets, reps: row.reps ?? "")
+                            .map { $0.merging(["weight_type": row.weightType ?? ""]) { $1 } }
+                    } : []
+                    let reps = sets.isEmpty ? r : sets.compactMap { $0.repsString() }.joined(separator: ",")
+                    restored[exerciseName] = ExerciseLogResult(name: exerciseName, weight: w, reps: reps, sets: sets)
                     if !sets.isEmpty { restoredServerSets[exerciseName] = sets }
                 }
             }

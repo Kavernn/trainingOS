@@ -224,3 +224,118 @@ final class LandmineTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Point A (lot 2) : carte à deux variantes — Hammer Curl haltères + câble le même jour
+extension LandmineTests {
+    private static let dumbbellSet: [String: Any] = ["weight": 50.0, "reps": "10", "weight_type": "dumbbell"]
+    private static let cableSet: [String: Any] = ["weight": 100.0, "reps": "12", "weight_type": "cable_single"]
+
+    private func hammerCurlData(_ date: String) throws -> SeanceData {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixtures.seanceDataJSON(
+            todayDate: date, alreadyLogged: true, exerciseName: "Hammer Curl", historyDate: date,
+            historyWeight: 50, historyReps: "10,10")) as? [String: Any])
+        var weights = try XCTUnwrap(json["weights"] as? [String: Any])
+        var hc = try XCTUnwrap(weights["Hammer Curl"] as? [String: Any])
+        hc["history"] = [
+            ["date": date, "weight": 50, "reps": "10,10", "weight_type": "dumbbell",
+             "sets": [["weight": 50, "reps": "10"], ["weight": 50, "reps": "10"]]],
+            ["date": date, "weight": 100, "reps": "12,12", "weight_type": "cable_single",
+             "sets": [["weight": 100, "reps": "12"], ["weight": 100, "reps": "12"]]]]
+        weights["Hammer Curl"] = hc
+        json["weights"] = weights
+        return try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    /// Reprise serveur : toutes les lignes du jour sont relues (haltères ET câble), la carte les réaffiche,
+    /// et un renvoi n'est jamais « complet ».
+    func testPointAServerReprise() throws {
+        let date = "pointA-server-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let data = try hammerCurlData(date)
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        vm.seanceData = data
+        vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: true)
+        let restored = try XCTUnwrap(vm.logResults["Hammer Curl"])
+        XCTAssertEqual(restored.sets.map { $0["weight_type"] as? String },
+                       ["dumbbell", "dumbbell", "cable_single", "cable_single"])
+        XCTAssertEqual(restored.reps, "10,10,12,12")
+        let hydration = try XCTUnwrap(vm.restoredHydration(name: "Hammer Curl", equipment: "dumbbell",
+            tracking: "reps", unilateral: false, displayWeight: { $0 }))
+        XCTAssertEqual(hydration.sets.map(\.reps), ["10", "10", "12", "12"])
+        var added = ExerciseLogResult(name: "Hammer Curl", weight: 50, reps: "10", sets: [Self.dumbbellSet])
+        added.cardComplete = true
+        let merged = try XCTUnwrap(vm.mergingRestoredSets(added, name: "Hammer Curl"))
+        XCTAssertFalse(merged.cardComplete)
+    }
+
+    /// Reprise locale (séance 2) : carte non réhydratée, une série saisie → envoi « carte complète » des
+    /// haltères seuls, mais qui ne déclare que les haltères : le serveur garde la ligne câble.
+    func testPointALocalReprise() throws {
+        let previous = UnitSettings.shared.isKg
+        UnitSettings.shared.isKg = false
+        defer { UnitSettings.shared.isKg = previous }
+        let date = "pointA-local-\(UUID().uuidString)"
+        defer {
+            SessionDraftStore.clear(date: date, sessionType: "evening")
+            ExerciseDraftPersistence(date: date, sessionType: "evening", exerciseName: "Hammer Curl").clear()
+        }
+        let data = try hammerCurlData(date)
+        var full = ExerciseLogResult(name: "Hammer Curl", weight: 100, reps: "10,10,12,12",
+            sets: [Self.dumbbellSet, Self.dumbbellSet, Self.cableSet, Self.cableSet],
+            isSecond: true, equipmentType: "cable_single")
+        full.cardComplete = true
+        let owner = SeanceViewModel(draftSessionType: "evening")
+        owner.seanceData = data
+        owner.logResults = ["Hammer Curl": full]
+        let reopened = SeanceViewModel(draftSessionType: "evening")
+        reopened.seanceData = data
+        reopened.restoreLogResults(from: data, serverSessionType: "evening", serverCompleted: false)
+        XCTAssertEqual(reopened.logResults["Hammer Curl"]?.sets.count, 4)
+        let hydration = reopened.restoredHydration(name: "Hammer Curl", equipment: "dumbbell", tracking: "reps",
+                                                   unilateral: false, displayWeight: { $0 })
+        XCTAssertNil(hydration)
+        let card = ExerciseViewModel(name: "Hammer Curl", scheme: "2x10", weightData: nil,
+                                     equipmentType: "dumbbell", isSecondSession: true, sessionDate: date)
+        card.initializeSets()
+        card.beginEdit()
+        card.sets[0].weight = "25"; card.sets[0].reps = "10"
+        let sent = try XCTUnwrap(card.buildLogCandidate(alreadyLoggedViaBinding: true))
+        let merged = try XCTUnwrap(reopened.mergingRestoredSets(sent, name: "Hammer Curl"))
+        let body = WorkoutPayloadBuilder.exercise(exercise: merged.name, weight: merged.weight, reps: merged.reps,
+            rpe: nil, sets: merged.sets, force: true, isSecond: true, isBonus: false,
+            equipmentType: merged.equipmentType, painZone: "", notes: "", date: date,
+            cardComplete: merged.cardComplete, cardVariants: merged.cardVariants)
+        XCTAssertEqual(body["card_complete"] as? Bool, true)
+        XCTAssertEqual(body["card_variants"] as? [String], ["dumbbell"])        // le câble n'est pas déclaré
+        XCTAssertEqual(merged.sets.map { $0["weight_type"] as? String }, ["dumbbell"])
+    }
+
+    /// Même carte, même vie : une série passée des haltères au câble → les deux variantes sont déclarées,
+    /// l'ancienne ligne haltères peut être retirée (décision lot 1, inchangée).
+    func testPointACardSwitchDeclaresBothVariants() throws {
+        let previous = UnitSettings.shared.isKg
+        UnitSettings.shared.isKg = false
+        defer { UnitSettings.shared.isKg = previous }
+        let date = "pointA-switch-\(UUID().uuidString)"
+        defer { ExerciseDraftPersistence(date: date, sessionType: "morning", exerciseName: "Hammer Curl").clear() }
+        let card = ExerciseViewModel(name: "Hammer Curl", scheme: "1x10", weightData: nil,
+                                     equipmentType: "dumbbell", sessionDate: date)
+        card.initializeSets()
+        card.sets[0].weight = "25"; card.sets[0].reps = "10"
+        let first = try XCTUnwrap(card.logExercise(alreadyLoggedViaBinding: false))
+        XCTAssertEqual(first.cardVariants, ["dumbbell"])
+        card.beginEdit()
+        card.sets[0].equipment = "cable_single"; card.sets[0].weight = "100"
+        let relog = try XCTUnwrap(card.buildLogCandidate(alreadyLoggedViaBinding: true))
+        XCTAssertEqual(relog.sets.map { $0["weight_type"] as? String }, ["cable_single"])
+        XCTAssertEqual(relog.cardVariants, ["cable_single", "dumbbell"])
+        // Payload : variantes déclarées seulement avec « carte complète ».
+        func body(_ complete: Bool) -> [String: Any] {
+            WorkoutPayloadBuilder.exercise(exercise: "X", weight: 10, reps: "5", rpe: nil, sets: [["weight": 10.0, "reps": "5"]],
+                force: true, isSecond: false, isBonus: false, equipmentType: "machine", painZone: "", notes: "",
+                date: nil, cardComplete: complete, cardVariants: ["machine"])
+        }
+        XCTAssertEqual(body(true)["card_variants"] as? [String], ["machine"])
+        XCTAssertNil(body(false)["card_variants"])
+    }
+}
