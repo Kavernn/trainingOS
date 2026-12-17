@@ -43,7 +43,9 @@ final class LecteurDashboardGalleryTests: XCTestCase {
         defer { AppTheme.shared.applyTheme(oldTheme) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
-        for theme in AppThemeOption.allCases {
+        // Dernier passage : Lecteur en Dynamic Type « Accessibilité L » (accessibility2), fichiers suffixés -axl.
+        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2)]
+        for (theme, dynamicType) in passes {
             AppTheme.shared.applyTheme(theme)
             let screens: [(String, AnyView)] = [
                 ("page", AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } })),
@@ -52,7 +54,8 @@ final class LecteurDashboardGalleryTests: XCTestCase {
             for width in theme == .lecteur ? [320.0, 375.0, 402.0] : [402.0] {
                 let size = CGSize(width: width, height: 2200)
                 for (name, view) in screens {
-                    let host = UIHostingController(rootView: view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
+                    let screen = view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true }
+                    let host = UIHostingController(rootView: dynamicType.map { AnyView(screen.environment(\.dynamicTypeSize, $0)) } ?? AnyView(screen))
                     host.overrideUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
                     let window = UIWindow(windowScene: scene)
                     window.frame = CGRect(origin: .zero, size: size)
@@ -66,7 +69,7 @@ final class LecteurDashboardGalleryTests: XCTestCase {
                     func scrolls(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrolls) }
                     for s in scrolls(host.view) where s.contentSize.width > size.width + 0.5 && s.frame.width >= size.width - 1
                         && !s.isPagingEnabled && s.alwaysBounceHorizontal == false && s.contentSize.height > s.contentSize.width {
-                        overflow.append("\(theme.rawValue)-\(name) : contenu \(Int(s.contentSize.width)) pt > \(Int(width)) pt")
+                        overflow.append("\(theme.rawValue)-\(name)\(dynamicType == nil ? "" : "-axl") : contenu \(Int(s.contentSize.width)) pt > \(Int(width)) pt")
                     }
                     let image = UIGraphicsImageRenderer(size: size).image { _ in
                         host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
@@ -74,7 +77,8 @@ final class LecteurDashboardGalleryTests: XCTestCase {
                     window.isHidden = true
                     window.rootViewController = nil
                     let index = AppThemeOption.allCases.firstIndex(of: theme)!
-                    let file = String(format: "%02d-%@-dash-%@-%d.png", index + 1, theme.rawValue, name, Int(width))
+                    let file = String(format: "%02d-%@-dash-%@-%d%@.png", index + 1, theme.rawValue, name, Int(width),
+                                      dynamicType == nil ? "" : "-axl")
                     try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent(file))
                 }
             }

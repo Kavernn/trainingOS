@@ -16,19 +16,22 @@ final class LecteurPartoutGalleryTests: XCTestCase {
     }
 
     /// Lecteur à trois largeurs, les autres thèmes à 402 pt. Hauteur ≤ 2700 pt (au-delà, × 3 > 8192 px : rendu blanc).
-    private func render(_ screens: [(String, () throws -> AnyView)], height: CGFloat = 874, settle: Int = 12) async throws -> [String] {
+    /// `dynamicType` : Lecteur seul (3 largeurs) à cette taille de texte, fichiers suffixés `-axl`.
+    private func render(_ screens: [(String, () throws -> AnyView)], height: CGFloat = 874, settle: Int = 12,
+                        dynamicType: DynamicTypeSize? = nil) async throws -> [String] {
         let dir = try galleryDir()
         let oldTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(oldTheme) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
-        for theme in AppThemeOption.allCases {
+        for theme in (dynamicType == nil ? AppThemeOption.allCases : [.lecteur]) {
             AppTheme.shared.applyTheme(theme)
             for width in (theme == .lecteur ? [320.0, 375, 402] : [402.0]) {
                 let size = CGSize(width: width, height: height)
                 for (name, make) in screens {
-                    let host = UIHostingController(rootView: try make().id(theme)
-                        .transaction { $0.animation = nil; $0.disablesAnimations = true })
+                    let screen = try make().id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true }
+                    let host = UIHostingController(rootView: dynamicType.map { AnyView(screen.environment(\.dynamicTypeSize, $0)) }
+                        ?? AnyView(screen))
                     host.overrideUserInterfaceStyle = theme.preferredColorScheme == .light ? .light : .dark
                     let window = UIWindow(windowScene: scene)
                     window.frame = CGRect(origin: .zero, size: size)
@@ -42,17 +45,17 @@ final class LecteurPartoutGalleryTests: XCTestCase {
                     func scrolls(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrolls) }
                     for s in scrolls(host.view) where s.contentSize.width > width + 0.5 && s.frame.width >= width - 1
                         && !s.isPagingEnabled && s.alwaysBounceHorizontal == false && s.contentSize.height > s.contentSize.width {
-                        overflow.append("\(theme.rawValue) \(name) \(Int(width)) : contenu \(Int(s.contentSize.width)) pt")
+                        overflow.append("\(theme.rawValue) \(name) \(Int(width))\(dynamicType == nil ? "" : " axl") : contenu \(Int(s.contentSize.width)) pt")
                     }
                     let ideal = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).width
-                    if ideal > width + 0.5 { overflow.append("\(theme.rawValue) \(name) \(Int(width)) : page \(Int(ideal)) pt") }
+                    if ideal > width + 0.5 { overflow.append("\(theme.rawValue) \(name) \(Int(width))\(dynamicType == nil ? "" : " axl") : page \(Int(ideal)) pt") }
                     let image = UIGraphicsImageRenderer(size: size).image { _ in
                         host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
                     }
                     window.isHidden = true
                     window.rootViewController = nil
                     try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent(
-                        "\(name)-\(theme.rawValue)-\(Int(width)).png"))
+                        "\(name)-\(theme.rawValue)-\(Int(width))\(dynamicType == nil ? "" : "-axl").png"))
                 }
             }
         }
@@ -286,6 +289,180 @@ final class LecteurPartoutGalleryTests: XCTestCase {
                 }.padding(16) }) }),
         ])
         print("PARTOUT-DEBORDEMENT L10 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+    // MARK: F1 — Cardio
+
+    static let cardioJSON = """
+    {"cardio_log":[
+     {"date":"2026-12-14","type":"course","duration_min":42,"distance_km":7.8,"avg_pace":"5:23","avg_hr":152,"rpe":7,"pace_avg_seconds":323},
+     {"date":"2026-12-10","type":"velo","duration_min":55,"distance_km":21.4,"avg_hr":138,"rpe":6},
+     {"date":"2026-12-06","type":"course","duration_min":35,"distance_km":6.1,"avg_pace":"5:44","avg_hr":149,"rpe":6,"pace_avg_seconds":344},
+     {"date":"2026-12-02","type":"marche","duration_min":60,"distance_km":5.2,"rpe":3}]}
+    """
+    static let hiitJSON = """
+    {"hiit_log":[{"date":"2026-12-12","session_type":"Tabata","rounds":8,"work_time":20,"rest_time":10,"rpe":8.5,"notes":"Rameur"}]}
+    """
+
+    func testF1Cardio() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/cardio_data": return (200, Data(Self.cardioJSON.utf8))
+            case "/api/hiit_data": return (200, Data(Self.hiitJSON.utf8))
+            case "/api/cardio/metrics": return (200, Data("{}".utf8))
+            default: return (503, Data("{}".utf8))
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let start = Date(timeIntervalSince1970: 1_765_800_000)
+        let done = CompletedCardioSession(type: "course", startTime: start, endTime: start.addingTimeInterval(2520),
+                                          durationSeconds: 2520, distanceKm: 7.82, paceAvgSeconds: 322,
+                                          maxPaceSecondsPerKm: 290, gpsPoints: [])
+        let overflow = try await render([
+            ("f1-cardio", { AnyView(CardioView()) }),
+            ("f1-cardio-resume", { AnyView(CardioSummaryView(session: done, onDismiss: {})) }),
+        ], height: 1800, settle: 20)
+        print("PARTOUT-DEBORDEMENT F1 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+    // MARK: F2 — Historique
+
+    static let historiqueJSON = """
+    {"has_more":true,"session_list":[
+     {"date":"2026-12-14","session_type":"morning","rpe":8,"comment":"Bonne énergie, banc solide.","exos":[
+       {"exercise":"Bench Press","weight":205,"reps":"5,5,4","sets":[{"weight":205,"reps":5},{"weight":205,"reps":5},{"weight":205,"reps":4}]},
+       {"exercise":"Single-Arm Cross-Body Triceps Extension","weight":30,"reps":"15,12","sets":[{"weight":30,"reps":15},{"weight":30,"reps":12}]}]},
+     {"date":"2026-12-12","session_type":"bonus","rpe":6.5,"comment":"","exos":[{"exercise":"Pull-Up","weight":0,"reps":"10,8"}]},
+     {"date":"2026-12-10","session_type":"morning","rpe":7,"comment":"","exos":[{"exercise":"Back Squat","weight":275,"reps":"5,5,5"}]}],
+     "hiit_list":[{"date":"2026-12-12","rpe":8.5}]}
+    """
+
+    func testF2Historique() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/historique_data": return (200, Data(Self.historiqueJSON.utf8))
+            case "/api/inventory": return (200, Data(#"{"Bench Press":{},"Pull-Up":{},"Back Squat":{}}"#.utf8))
+            default: return (503, Data("{}".utf8))
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let tabKey = "historique_selectedTab"
+        let before = UserDefaults.standard.object(forKey: tabKey)
+        defer { if let before { UserDefaults.standard.set(before, forKey: tabKey) } else { UserDefaults.standard.removeObject(forKey: tabKey) } }
+        UserDefaults.standard.set(0, forKey: tabKey)
+        let open = HistoriqueMuscu(date: "2026-12-14", sessionType: "morning", rpe: 8, comment: "Bonne énergie, banc solide.", exos: [
+            HistoriqueExo(exercise: "Bench Press", weight: 205, reps: "5,5,4",
+                          sets: [["weight": 205.0, "reps": 5], ["weight": 205.0, "reps": 5], ["weight": 205.0, "reps": 4]]),
+            HistoriqueExo(exercise: "Single-Arm Cross-Body Triceps Extension", weight: 30, reps: "15,12", sets: nil)])
+        let overflow = try await render([
+            ("f2-historique", { AnyView(HistoriqueView()) }),
+            ("f2-historique-seance", { AnyView(ZStack(alignment: .top) { Color.appBg.ignoresSafeArea()
+                MuscuSessionCard(session: open, isExpanded: true, onToggle: {}, onDelete: {}, onEdit: {}).padding(16) }) }),
+        ], height: 1400, settle: 20)
+        print("PARTOUT-DEBORDEMENT F2 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+    // MARK: F3–F9 — Timer, Récupération, Budget, Profil, XP, Notes, Accueil
+
+    static let budgetJSON = """
+    {"period_start":"2026-12-11","period_end":"2026-12-24","days_to_next_payday":7,"is_payday_today":false,
+     "envelopes":[{"key":"epicerie","label":"Épicerie","limit_cents":40000,"spent_cents":31250,"remaining_cents":8750},
+                  {"key":"sorties","label":"Sorties et restaurants du quartier","limit_cents":15000,"spent_cents":16200,"remaining_cents":-1200}],
+     "debts":[{"key":"visa","label":"Visa","is_savings":false,"balance_cents":245000,"initial_cents":400000,"interest_rate":0.1999,"attack_order":1},
+              {"key":"fonds_voyage","label":"Fonds voyage Japon","is_savings":true,"current_cents":180000,"target_cents":450000,"progress_pct":40.0,"deadline_date":"2027-06-01"}]}
+    """
+
+    /// Tableau de bord minimal : séances avec RPE, commentaire et exercices (Notes, XP).
+    private func notesDashboard() throws -> DashboardData {
+        try JSONDecoder().decode(DashboardData.self, from: Data("""
+        {"today":"Push A","today_date":"2026-12-14","week":1,"schedule":{},"goals":{},"full_program":{},
+         "nutrition_totals":{},"profile":{},"sessions":{
+           "2026-12-14":{"rpe":8,"comment":"Banc solide, dernière série dure.","exos":["Bench Press","Incline DB Press","Cable Fly"],"session_count":1},
+           "2026-12-12":{"rpe":6.5,"comment":"","exos":["Pull-Up","Seated Cable Row"],"session_count":1},
+           "2026-12-10":{"rpe":7,"comment":"Genou un peu raide à l'échauffement.","exos":["Back Squat"],"session_count":1},
+           "2026-12-08":{"rpe":7.5,"exos":["Overhead Press"],"session_count":1}}}
+        """.utf8))
+    }
+
+    func testF3aOutils() async throws {
+        UnitTestURLProtocol.handler = { request in
+            request.url?.path == "/api/budget/status" ? (200, Data(Self.budgetJSON.utf8)) : (503, Data("{}".utf8))
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let overflow = try await render([
+            ("f3-timer", { AnyView(NavigationStack { TimerView() }) }),
+            ("f4-recuperation", { AnyView(LogRecoverySheet(onSaved: {})) }),
+            ("f5-budget", { AnyView(NavigationStack { BudgetView() }) }),
+        ], height: 1600, settle: 20)
+        print("PARTOUT-DEBORDEMENT F3a \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+
+    func testF3bProfil() async throws {
+        UnitTestURLProtocol.handler = { request in
+            request.url?.path == "/api/hiit_data" ? (200, Data(Self.hiitJSON.utf8)) : (503, Data("{}".utf8))
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        let api = APIService.shared
+        let saved = api.dashboard
+        defer { api.dashboard = saved; APILoadingState.shared.isLoading = false }
+        let dash = try notesDashboard()
+        // Remis avant chaque écran : le Profil recharge le tableau de bord (échec réseau → vidé).
+        func fresh(_ make: @escaping () -> AnyView) -> () throws -> AnyView {
+            { api.dashboard = dash; APILoadingState.shared.isLoading = false; return make() }
+        }
+        let overflow = try await render([
+            ("f6-profil", fresh { AnyView(NavigationStack { ProfileView() }) }),
+            ("f7-xp", fresh { AnyView(NavigationStack { XPView() }) }),
+            ("f8-notes", fresh { AnyView(NotesView()) }),
+        ], height: 1800, settle: 20)
+        print("PARTOUT-DEBORDEMENT F3b \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+
+    func testF9Accueil() async throws {
+        UnitTestURLProtocol.handler = { _ in (503, Data("{}".utf8)) }
+        defer { UnitTestURLProtocol.handler = nil }
+        let overflow = try await render([
+            ("f9-accueil-objectif", { AnyView(OnboardingView(onComplete: {}, initialStep: 1)) }),
+            ("f9-accueil-profil", { AnyView(OnboardingView(onComplete: {}, initialStep: 3)) }),
+        ])
+        print("PARTOUT-DEBORDEMENT F9 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
+
+    // MARK: Dynamic Type « Accessibilité L » (accessibility2) — Focus et Santé, Lecteur seul
+
+    func testAXLFocusSante() async throws {
+        UnitTestURLProtocol.handler = { request in
+            switch request.url?.path {
+            case "/api/insights/correlations": return (200, Data(Self.correlationsJSON.utf8))
+            case "/api/health/journal": return (200, Data(Self.journalJSON.utf8))
+            case "/api/health/indicator/hrv": return (200, Data(Self.indicatorJSON.utf8))
+            default: return ThemeGalleryNetwork.reply(request)
+            }
+        }
+        defer { UnitTestURLProtocol.handler = nil }
+        DisplayClock.fixed = ThemeGalleryNetwork.frozenNow
+        defer { DisplayClock.fixed = nil }
+        let data = try realSeance()
+        var overflow: [String] = []
+        try await withFocusFlag(true) {
+            overflow = try await render([("axl-focus", {
+                let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
+                owner.seanceData = data
+                owner.startSession()
+                owner.currentPlanningLoader = { _, _ in ("stale", data) }
+                return AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })
+            })], height: 1400, dynamicType: .accessibility2)
+        }
+        overflow += try await render([
+            ("axl-sante-aujourdhui", { AnyView(HealthDashboardView(initialTab: 0)) }),
+            ("axl-sante-correlations", { AnyView(HealthDashboardView(initialTab: 1)) }),
+            ("axl-sante-journal", { AnyView(HealthDashboardView(initialTab: 2)) }),
+            ("axl-sante-indicateur", { AnyView(NavigationStack { HealthIndicatorView(route: HealthIndicatorRoute(key: "hrv", name: "HRV")) }) }),
+        ], height: 2700, settle: 25, dynamicType: .accessibility2)
+        print("PARTOUT-DEBORDEMENT AXL \(overflow)")
         XCTAssertEqual(overflow, [])
     }
 }

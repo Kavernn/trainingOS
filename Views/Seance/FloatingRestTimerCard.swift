@@ -400,7 +400,7 @@ struct SessionPlaylistView: View {
     private func row(_ t: Track) -> some View {
         HStack(spacing: 8) {
             Text("\(t.number). \(t.id)\(t.isCurrent ? " ▶" : "")")
-                .lineLimit(1)
+                .lineLimitUnlessAccessibility(1)
                 .truncationMode(.tail)
                 .strikethrough(t.isSkipped)
             Spacer(minLength: 8)

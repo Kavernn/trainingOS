@@ -140,7 +140,7 @@ struct DashboardHeroState: View {
                     Text(recovery?.verdictLabel ?? "—")
                         .font(.themeNumber(16))
                         .foregroundColor(recovery?.verdict == nil ? .appTextSecondary : ringColor)
-                        .lineLimit(1)
+                        .lineLimitUnlessAccessibility(1)
                         .themeMarquee()
                     if weeklyStreak > 0 {
                         Label(weeklyStreak == 1 ? "1 semaine" : "\(weeklyStreak) semaines", systemImage: "flame.fill")

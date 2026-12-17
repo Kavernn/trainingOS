@@ -33,6 +33,7 @@ private struct DomainTile: View {
                 .font(label.font(size: 11, weight: .regular, relativeTo: .caption2))
                 .foregroundColor(.appTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .pixelTypeCap()
             Text(value)
                 .font(.themeNumber(20))
                 .foregroundColor(.appTextPrimary)
@@ -155,7 +156,7 @@ struct DashboardDomainGrid: View {
 
     private var grid: some View {
         VStack(spacing: .appCardSpacing) {
-            HStack(spacing: .appCardSpacing) {
+            AccessibilityStack(spacing: .appCardSpacing) {
                 Button { onOpenSession?() } label: {
                     DomainTile(
                         icon: "dumbbell.fill",
@@ -178,7 +179,7 @@ struct DashboardDomainGrid: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: .appCardSpacing) {
+            AccessibilityStack(spacing: .appCardSpacing) {
                 Button { onOpenHealth?() } label: {
                     DomainTile(
                         icon: "heart.text.square.fill",

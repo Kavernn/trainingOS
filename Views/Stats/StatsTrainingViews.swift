@@ -604,6 +604,23 @@ struct KPICard: View {
     private var isNull: Bool { value == "—" }
 
     var body: some View {
+        // readouts .lcd (Lecteur) : afficheur LCD (libellé pixel, chiffre du thème) ; sinon carte d'origine.
+        if ThemeLCD.isOn {
+            VStack(alignment: .leading, spacing: 4) {
+                StatsReadout(value: value, label: label, valueColor: isNull ? Color.appTextSecondary : color, size: 22) {
+                    EmptyView()
+                }
+                if let sub = subtitle {
+                    Text(sub).font(.appMicro).foregroundColor(Color.appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            standardBody
+        }
+    }
+
+    private var standardBody: some View {
         VStack(spacing: 8) {
             Text(value)
                 .font(.system(size: 22, weight: .black))
@@ -794,7 +811,7 @@ struct ExerciseStatRow: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(trackNumber.map { "\($0). \(name)" } ?? name).font(.appBody.weight(.semibold))
-                    .foregroundColor(.appTextPrimary).lineLimit(1)
+                    .foregroundColor(.appTextPrimary).lineLimitUnlessAccessibility(1)
                 if let sub = subLabel {
                     Text(sub).font(.appCaption).foregroundColor(.appTextSecondary)
                 }

@@ -368,6 +368,82 @@ extension View {
     }
 }
 
+// MARK: - Fonds de carte manuels et chiffres héros selon le thème
+
+extension View {
+    /// Fond de carte manuel (`appCard` + rayon, trait facultatif). cardChrome .windowTitleBar (Lecteur) : carte du
+    /// thème (glassCard ; fenêtre titrée si `windowTitle`). Sinon fond d'origine, dans le même ordre de modificateurs.
+    @ViewBuilder func themedCard(radius: CGFloat, stroke: Color? = nil, lineWidth: CGFloat = 1,
+                                 windowTitle: String? = nil) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            glassCard(windowTitle: windowTitle)
+        } else if let stroke {
+            background(Color.appCard).cornerRadius(radius)
+                .overlay(RoundedRectangle(cornerRadius: radius).stroke(stroke, lineWidth: lineWidth))
+        } else {
+            background(Color.appCard).cornerRadius(radius)
+        }
+    }
+
+    /// Chiffre héros dans un afficheur LCD encastré (readouts .lcd, Lecteur) ; sinon inchangé.
+    @ViewBuilder func lcdReadout() -> some View {
+        if ThemeLCD.isOn { lcdScreen() } else { self }
+    }
+}
+
+/// readouts .lcd (Lecteur) : chiffres héros en afficheurs.
+enum ThemeLCD {
+    static var isOn: Bool {
+        if case .lcd = AppTheme.shared.identity.readouts { return true }
+        return false
+    }
+
+    /// Libellé d'afficheur : police pixel du thème, 11 pt minimum avec Dynamic Type (règle Lecteur) ; sinon `standard`.
+    static func label(standard: Font) -> Font {
+        if case .lcd(let font) = AppTheme.shared.identity.readouts {
+            return font.font(size: 11, weight: .regular, relativeTo: .caption2)
+        }
+        return standard
+    }
+}
+
+extension Font {
+    /// Chiffre héros : police des afficheurs (readouts .lcd), sinon `standard`.
+    static func themeHero(_ size: CGFloat, standard: Font) -> Font { ThemeLCD.isOn ? .themeNumber(size) : standard }
+}
+
+extension View {
+    /// Limite de lignes levée en tailles d'accessibilité (Dynamic Type AX1 et plus) : texte complet plutôt que
+    /// tronqué. Inchangé aux tailles ordinaires.
+    func lineLimitUnlessAccessibility(_ lines: Int) -> some View { modifier(AccessibilityLineLimit(lines: lines)) }
+
+    /// Police pixel décorative (Silkscreen) : plafonnée à xxxLarge ; au-delà un mot ne tient plus dans sa colonne
+    /// et se coupe (« EN HAU SSE »). Elle grandit encore d'environ moitié avant le plafond.
+    func pixelTypeCap() -> some View { dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+}
+
+/// Rangée d'origine (HStack) ; en tailles d'accessibilité, les mêmes éléments en colonne : un libellé large ne
+/// tient plus dans une colonne au tiers ou à la moitié de l'écran.
+struct AccessibilityStack<Content: View>: View {
+    var spacing: CGFloat? = nil
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: spacing) { content }
+        } else {
+            HStack(spacing: spacing) { content }
+        }
+    }
+}
+
+private struct AccessibilityLineLimit: ViewModifier {
+    let lines: Int
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    func body(content: Content) -> some View { content.lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : lines) }
+}
+
 extension EnvironmentValues {
     /// Titre porté par la barre de fenêtre de la carte englobante (Lecteur) : l'AppSectionHeader de même titre
     /// s'efface pour ne pas le répéter. nil hors barre de fenêtre.
@@ -399,9 +475,10 @@ struct ThemeWindowTitleBar: View {
                     .textCase(.uppercase)
                     .tracking(bar.titleSize * 0.08)
                     .foregroundColor(bar.titleColor)
-                    // Sans mini-boutons (fenêtre étroite) : retour à la ligne plutôt que titre tronqué à 11 pt.
-                    .lineLimit(buttons ? 1 : 2)
-                    .truncationMode(.tail)
+                    // Sans mini-boutons (fenêtre étroite) : retour à la ligne, jamais tronqué.
+                    .lineLimit(buttons ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: !buttons)
+                    .pixelTypeCap()
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)

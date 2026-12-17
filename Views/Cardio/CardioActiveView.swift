@@ -415,6 +415,9 @@ private struct MetricsBlock: View {
                     .padding(.top, 4)
             }
         }
+        // readouts .lcd (Lecteur) : chiffres en direct dans un afficheur LCD ; marge 0 ailleurs (inchangé).
+        .lcdReadout()
+        .padding(.horizontal, ThemeLCD.isOn ? 16 : 0)
         .padding(.top, 24)
         .padding(.bottom, 16)
     }
@@ -479,7 +482,7 @@ private struct MetricsBlock: View {
     private func primaryText(_ value: String) -> some View {
         Text(value)
             // exception assumée — lisibilité effort, KPI live hors token
-            .font(.system(size: 72, weight: .black, design: .monospaced))
+            .font(.themeHero(64, standard: .system(size: 72, weight: .black, design: .monospaced)))
             .foregroundColor(.appTextPrimary)
             .frame(maxWidth: .infinity, alignment: .center)
             .minimumScaleFactor(0.5)
@@ -488,7 +491,7 @@ private struct MetricsBlock: View {
     private func secondaryText(_ value: String, color: Color = Color.statusCyan) -> some View {
         Text(value)
             // exception assumée — lisibilité effort, KPI secondaire hors token
-            .font(.system(size: 36, weight: .bold))
+            .font(.themeHero(32, standard: .system(size: 36, weight: .bold)))
             .foregroundColor(color)
     }
 

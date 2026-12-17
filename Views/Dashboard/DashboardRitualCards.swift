@@ -403,7 +403,7 @@ struct EveningSleepCard: View {
                     Text(todayTip.body)
                         .font(.appCaption)
                         .foregroundColor(Color.appTextSecondary)
-                        .lineLimit(2)
+                        .lineLimitUnlessAccessibility(2)
                         .multilineTextAlignment(.leading)
                 }
             }

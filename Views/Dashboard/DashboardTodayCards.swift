@@ -399,7 +399,7 @@ private struct TodayExercisePreview: View {
                     Text(exercise.0)
                         .font(.appLabel.weight(.medium))
                         .foregroundColor(Color.appTextPrimary)
-                        .lineLimit(1)
+                        .lineLimitUnlessAccessibility(1)
                     Spacer()
                     Text(exercise.1)
                         .font(.appCaption)

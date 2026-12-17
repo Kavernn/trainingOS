@@ -137,7 +137,7 @@ struct LogRecoverySheet: View {
                         DatePicker("Date", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
                             .datePickerStyle(.compact)
                             .colorScheme(.dark)
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
 
                         // HealthKit auto-fill — toujours visible
                         #if !targetEnvironment(macCatalyst)
@@ -170,7 +170,7 @@ struct LogRecoverySheet: View {
                                 Text("ACTIVITÉ QUOTIDIENNE").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 RecoveryField(label: "PAS", placeholder: "8500", text: $stepsStr, keyboardType: .numberPad)
                             }
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
                             .transition(.opacity.combined(with: .move(edge: .top)))
 
                             // Sommeil complet + bedtime/wakeTime
@@ -208,7 +208,7 @@ struct LogRecoverySheet: View {
                                         .labelsHidden()
                                 }
                             }
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
                             .transition(.opacity.combined(with: .move(edge: .top)))
 
                             // Check-in subjectif — composant partagé (4 sliders 0-10)
@@ -238,7 +238,7 @@ struct LogRecoverySheet: View {
                                     Spacer().frame(maxWidth: .infinity)
                                 }
                             }
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
                             .transition(.opacity.combined(with: .move(edge: .top)))
 
                             // Fréquence cardiaque
@@ -256,7 +256,7 @@ struct LogRecoverySheet: View {
                                     Spacer().frame(maxWidth: .infinity)
                                 }
                             }
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
                             .transition(.opacity.combined(with: .move(edge: .top)))
 
                             // Notes
@@ -279,7 +279,7 @@ struct LogRecoverySheet: View {
                                 Text("SOMMEIL").font(.system(size: 10, weight: .bold)).tracking(2).foregroundColor(Color.appTextSecondary)
                                 RecoveryField(label: "DURÉE (h)", placeholder: "7.5", text: $sleepHoursStr)
                             }
-                            .padding(14).background(Color.appCard).cornerRadius(12)
+                            .padding(14).themedCard(radius: 12)
 
                             // Check-in subjectif — composant partagé (4 sliders 0-10)
                             MorningCheckInBlock(sleepQuality: $sleepQuality,
@@ -547,7 +547,7 @@ struct MorningCheckInBlock: View {
                       color: Self.energyPreColor(energyPre),
                       low: "0 = Non renseigné", high: "10 = Excellent")
         }
-        .padding(14).background(Color.appCard).cornerRadius(12)
+        .padding(14).themedCard(radius: 12)
     }
 
     @ViewBuilder

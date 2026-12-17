@@ -731,6 +731,11 @@ private struct SummaryMetric: View {
     let color: Color
 
     var body: some View {
+        // readouts .lcd (Lecteur) : afficheur LCD ; sinon carte d'origine.
+        StatsReadout(value: value, label: label, valueColor: color, size: 22) { standardBody }
+    }
+
+    private var standardBody: some View {
         VStack(spacing: 4) {
             Text(label)
                 .font(.appCaption.weight(.bold)).tracking(1.5)

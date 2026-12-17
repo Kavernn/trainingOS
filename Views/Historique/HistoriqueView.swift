@@ -431,7 +431,7 @@ struct TimelineRow: View {
             Spacer()
         }
         .padding(12)
-        .background(Color.appCard).cornerRadius(12)
+        .themedCard(radius: 12)
     }
 }
 
@@ -650,9 +650,7 @@ struct MuscuSessionCard: View {
                 }
             }
         }
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.appSurfaceInset, lineWidth: 1))
+        .themedCard(radius: 14, stroke: Color.appSurfaceInset, lineWidth: 1)
         .confirmationDialog("Supprimer cette séance ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { onDelete() }
             Button("Annuler", role: .cancel) {}

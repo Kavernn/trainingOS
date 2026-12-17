@@ -134,11 +134,23 @@ struct BudgetView: View {
 
     private func envelopesSection(_ envelopes: [BudgetEnvelope]) -> some View {
         let active = BudgetFormat.activeDebts(from: status?.debts ?? [])
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Enveloppes")
-                .themeTitle(size: 22).font(.appTitle)
-                .foregroundStyle(Color.appTextPrimary)
+        return budgetSection("Enveloppes") {
             ForEach(envelopes) { envelopeRow($0, activeDebts: active) }
+        }
+    }
+
+    /// Fenêtre titrée (cardChrome .windowTitleBar, Lecteur) ; sinon la pile d'origine (titre puis rangées), sans
+    /// conteneur intermédiaire : une pile imbriquée décale les rangées d'⅓ pt dans les autres thèmes.
+    @ViewBuilder private func budgetSection<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            VStack(alignment: .leading, spacing: 12) { rows() }.budgetWindow(title)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title)
+                    .themeTitle(size: 22).font(.appTitle)
+                    .foregroundStyle(Color.appTextPrimary)
+                rows()
+            }
         }
     }
 
@@ -171,7 +183,7 @@ struct BudgetView: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.03)))
+        .budgetRowBackground()
     }
 
     private func debtsSection(_ debts: [BudgetDebt]) -> some View {
@@ -179,10 +191,7 @@ struct BudgetView: View {
             if a.isSavings != b.isSavings { return !a.isSavings }
             return (a.attackOrder ?? Int.max) < (b.attackOrder ?? Int.max)
         }
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Dettes à rembourser")
-                .themeTitle(size: 22).font(.appTitle)
-                .foregroundStyle(Color.appTextPrimary)
+        return budgetSection("Dettes à rembourser") {
             ForEach(sorted) { d in
                 if d.isSavings { savingsRow(d) } else { debtRow(d) }
             }
@@ -215,7 +224,7 @@ struct BudgetView: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.03)))
+        .budgetRowBackground()
     }
 
     private func savingsRow(_ d: BudgetDebt) -> some View {
@@ -246,7 +255,7 @@ struct BudgetView: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.03)))
+        .budgetRowBackground()
     }
 
     // MARK: - Trajectoire
@@ -254,9 +263,11 @@ struct BudgetView: View {
     private func trajectorySection(_ s: BudgetStatus) -> some View {
         let events = BudgetTrajectory.events(from: s)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Ce qui s'en vient")
-                .themeTitle(size: 22).font(.appTitle)
-                .foregroundStyle(Color.appTextPrimary)
+            if !AppTheme.shared.identity.hasWindowBar {
+                Text("Ce qui s'en vient")
+                    .themeTitle(size: 22).font(.appTitle)
+                    .foregroundStyle(Color.appTextPrimary)
+            }
             if events.isEmpty {
                 Text("Rien à projeter pour l'instant")
                     .font(.appCaption)
@@ -268,7 +279,8 @@ struct BudgetView: View {
                     }
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.03)))
+                .budgetRowBackground()
+                .budgetWindow("Ce qui s'en vient")
             }
         }
     }
@@ -307,6 +319,19 @@ struct BudgetView: View {
     // Célébration : logique extraite dans BudgetCelebrationData.build (partagée
     // avec DashboardView pour le mode Jour de Paie).
     // activeDebt : extrait dans BudgetStatus.activeDebt (3e usage).
+}
+
+/// cardChrome .windowTitleBar (Lecteur) : section en fenêtre titrée, rangées en playlist (sans fond propre).
+/// Sinon : inchangé (titre au-dessus, rangées sur fond léger).
+private extension View {
+    @ViewBuilder func budgetWindow(_ title: String) -> some View {
+        if AppTheme.shared.identity.hasWindowBar { padding(.vertical, 4).glassCard(windowTitle: title) } else { self }
+    }
+
+    @ViewBuilder func budgetRowBackground() -> some View {
+        if AppTheme.shared.identity.hasWindowBar { self }
+        else { background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.03))) }
+    }
 }
 
 // MARK: - BudgetCard (dashboard)

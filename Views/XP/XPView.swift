@@ -208,17 +208,32 @@ struct XPView: View {
 
     private var levelCard: some View {
         VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(Color.forge.opacity(0.15))
-                    .frame(width: 100, height: 100)
+            if ThemeLCD.isOn {
+                // readouts .lcd (Lecteur) : niveau dans un afficheur LCD carré.
                 VStack(spacing: 2) {
                     Text("LVL")
-                        .font(.appCaption.weight(.bold)).tracking(2)
-                        .foregroundColor(Color.forge)
+                        .font(ThemeLCD.label(standard: .appCaption))
+                        .foregroundColor(Color.appTextSecondary)
                     Text("\(level)")
-                        .themeTitle(size: 42).font(.appHero)
+                        .font(.themeNumber(40))
                         .foregroundColor(Color.forge)
+                }
+                .frame(minWidth: 84, minHeight: 84)
+                .lcdScreen()
+                .frame(width: 110)
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(Color.forge.opacity(0.15))
+                        .frame(width: 100, height: 100)
+                    VStack(spacing: 2) {
+                        Text("LVL")
+                            .font(.appCaption.weight(.bold)).tracking(2)
+                            .foregroundColor(Color.forge)
+                        Text("\(level)")
+                            .themeTitle(size: 42).font(.appHero)
+                            .foregroundColor(Color.forge)
+                    }
                 }
             }
 
@@ -254,7 +269,7 @@ struct XPView: View {
             }
         }
         .padding(20)
-        .glassCard()
+        .glassCard(windowTitle: AppTheme.shared.identity.hasWindowBar ? "Niveau" : nil)
         .cornerRadius(20)
         .padding(.horizontal, 16)
     }
@@ -268,30 +283,42 @@ struct XPView: View {
         .padding(.horizontal, 16)
     }
 
+    private func badgeGrid(_ catBadges: [Badge]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
+            ForEach(catBadges) { b in
+                BadgeCell(badge: b)
+                    .onTapGesture { selectedBadge = b }
+            }
+        }
+    }
+
     private var badgesSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Badge.Category.allCases, id: \.self) { cat in
                 let catBadges = allBadges.filter { $0.category == cat }
                 if !catBadges.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Text(cat.rawValue.uppercased())
-                                .font(.appCaption.weight(.bold)).tracking(2)
-                                .foregroundColor(Color.appTextSecondary)
-                            Spacer()
-                            let unlocked = catBadges.filter { $0.unlocked }.count
-                            Text("\(unlocked)/\(catBadges.count)")
-                                .font(.appCaption).foregroundColor(Color.appTextSecondary)
-                        }
-                        .padding(.horizontal, 16)
-
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
-                            ForEach(catBadges) { b in
-                                BadgeCell(badge: b)
-                                    .onTapGesture { selectedBadge = b }
+                    let unlocked = catBadges.filter { $0.unlocked }.count
+                    if AppTheme.shared.identity.hasWindowBar {
+                        // Lecteur : catégorie en fenêtre titrée (nom et compte dans la barre).
+                        badgeGrid(catBadges)
+                            .padding(.vertical, 12)
+                            .glassCard(windowTitle: "\(cat.rawValue) · \(unlocked)/\(catBadges.count)")
+                            .padding(.horizontal, 16)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 6) {
+                                Text(cat.rawValue.uppercased())
+                                    .font(.appCaption.weight(.bold)).tracking(2)
+                                    .foregroundColor(Color.appTextSecondary)
+                                Spacer()
+                                Text("\(unlocked)/\(catBadges.count)")
+                                    .font(.appCaption).foregroundColor(Color.appTextSecondary)
                             }
+                            .padding(.horizontal, 16)
+
+                            badgeGrid(catBadges)
+                                .padding(.horizontal, 16)
                         }
-                        .padding(.horizontal, 16)
                     }
                 }
             }

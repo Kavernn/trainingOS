@@ -73,6 +73,7 @@ struct NotesView: View {
 
                             if displayedSessions.isEmpty {
                                 EmptyStateView(icon: "note.text", title: "Aucune séance", compact: true)
+                                    .padding(.horizontal, 16)
                                     .padding(.top, 40)
                             } else {
                                 ForEach(displayedSessions) { session in
@@ -141,11 +142,25 @@ struct NoteCard: View {
             }
         }
         .padding(14)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(session.entry.comment?.isEmpty == false ? Color.statusBlue.opacity(0.2) : Color.appSurfaceInset, lineWidth: 1)
-        )
-        .cornerRadius(12)
+        .modifier(NoteCardBackground(hasComment: session.entry.comment?.isEmpty == false))
+    }
+}
+
+/// cardChrome .windowTitleBar (Lecteur) : carte du thème ; sinon fond et trait d'origine.
+private struct NoteCardBackground: ViewModifier {
+    let hasComment: Bool
+
+    func body(content: Content) -> some View {
+        if AppTheme.shared.identity.hasWindowBar {
+            content.glassCard()
+        } else {
+            content
+                .background(Color.appCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(hasComment ? Color.statusBlue.opacity(0.2) : Color.appSurfaceInset, lineWidth: 1)
+                )
+                .cornerRadius(12)
+        }
     }
 }

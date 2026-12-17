@@ -3,7 +3,13 @@ import SwiftUI
 struct OnboardingView: View {
     let onComplete: () -> Void
 
-    @State private var step = 0
+    @State private var step: Int
+
+    /// `initialStep` : étape affichée à l'apparition (0 = accueil). Galeries.
+    init(onComplete: @escaping () -> Void, initialStep: Int = 0) {
+        self.onComplete = onComplete
+        _step = State(initialValue: initialStep)
+    }
     @State private var name = ""
     @State private var goal = "bulk"
     @State private var isSaving    = false
@@ -144,8 +150,7 @@ struct OnboardingView: View {
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, 18)
-                        .background(Color(white: 0.08))
-                        .cornerRadius(14)
+                        .modifier(OnboardingSurface(radius: 14, screen: false))
                     }
                     .buttonStyle(.plain)
                 }
@@ -178,8 +183,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .autocorrectionDisabled()
                 .padding(.vertical, 22)
-                .background(Color(white: 0.08))
-                .cornerRadius(14)
+                .modifier(OnboardingSurface(radius: 14, screen: true))
                 .padding(.horizontal, 24)
 
             Spacer()
@@ -231,14 +235,14 @@ struct OnboardingView: View {
                         .foregroundColor(Color.appTextSecondary)
                     HStack {
                         Text("\(heightInput) cm")
-                            .themeTitle(size: 22).font(.appTitle.weight(.black))
+                            .themeTitle(size: 22).font(.themeHero(22, standard: .appTitle.weight(.black)))
                             .foregroundColor(.appTextPrimary)
                         Spacer()
                         Stepper("", value: $heightInput, in: 140...220)
                             .labelsHidden()
                     }
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .background(Color(white: 0.08)).cornerRadius(12)
+                    .modifier(OnboardingSurface(radius: 12, screen: true))
                 }
 
                 // Weight
@@ -248,14 +252,14 @@ struct OnboardingView: View {
                         .foregroundColor(Color.appTextSecondary)
                     HStack {
                         Text(String(format: "%.1f %@", weightInput, isKgSelected ? "kg" : "lbs"))
-                            .themeTitle(size: 22).font(.appTitle.weight(.black))
+                            .themeTitle(size: 22).font(.themeHero(22, standard: .appTitle.weight(.black)))
                             .foregroundColor(.appTextPrimary)
                         Spacer()
                         Stepper("", value: $weightInput, in: 30...300, step: 0.5)
                             .labelsHidden()
                     }
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .background(Color(white: 0.08)).cornerRadius(12)
+                    .modifier(OnboardingSurface(radius: 12, screen: true))
                 }
             }
             .padding(.horizontal, 24)
@@ -642,5 +646,22 @@ private struct HRVAutoFeatureRow: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(Color.appSurfaceInset).cornerRadius(10)
+    }
+}
+
+/// Surfaces de l'accueil. Lecteur : choix en carte du thème (cardChrome), valeurs saisies en afficheur LCD
+/// (readouts .lcd). Sinon : fond d'origine.
+private struct OnboardingSurface: ViewModifier {
+    let radius: CGFloat
+    let screen: Bool
+
+    func body(content: Content) -> some View {
+        if screen && ThemeLCD.isOn {
+            content.padding(-8).lcdScreen()
+        } else if !screen && AppTheme.shared.identity.hasWindowBar {
+            content.glassCard()
+        } else {
+            content.background(Color(white: 0.08)).cornerRadius(radius)
+        }
     }
 }

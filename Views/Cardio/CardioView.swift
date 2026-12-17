@@ -357,9 +357,7 @@ struct ActiveSessionBanner: View {
                 Image(systemName: "chevron.right").font(.appCaption).foregroundColor(Color.appTextSecondary)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(Color.appCard)
-            .cornerRadius(12)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.appDanger.opacity(0.5), lineWidth: 1))
+            .themedCard(radius: 12, stroke: Color.appDanger.opacity(0.5), lineWidth: 1)
         }
         .buttonStyle(.plain)
     }
@@ -519,9 +517,7 @@ struct CardioMetricCard: View {
             }
         }
         .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(14)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(color.opacity(0.15), lineWidth: 1))
+        .themedCard(radius: 14, stroke: color.opacity(0.15), lineWidth: 1)
         .onTapGesture { showDetail = true }
         .sheet(isPresented: $showDetail) {
             CardioMetricDetailSheet(
@@ -602,7 +598,7 @@ struct CardioMetricDetailSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).background(Color.appCard).cornerRadius(12)
+        .padding(14).themedCard(radius: 12)
     }
 }
 
@@ -662,9 +658,7 @@ struct FCZonesSummaryCard: View {
             }
         }
         .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(14)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.statusRed.opacity(0.12), lineWidth: 1))
+        .themedCard(radius: 14, stroke: Color.statusRed.opacity(0.12), lineWidth: 1)
         .onTapGesture { showDetail = true }
         .sheet(isPresented: $showDetail) {
             CardioMetricDetailSheet(
@@ -717,9 +711,7 @@ struct PaceZonesCard: View {
             }
         }
         .padding(14)
-        .background(Color.appCard)
-        .cornerRadius(14)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.statusBlue.opacity(0.12), lineWidth: 1))
+        .themedCard(radius: 14, stroke: Color.statusBlue.opacity(0.12), lineWidth: 1)
     }
 }
 
@@ -805,7 +797,7 @@ struct CardioHistoryDetailSheet: View {
             }
             Spacer()
         }
-        .padding(16).background(Color.appCard).cornerRadius(14)
+        .padding(16).themedCard(radius: 14)
 
         // Métriques
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -825,7 +817,7 @@ struct CardioHistoryDetailSheet: View {
                 Text("Session GPS enregistrée — \(e.gpsPoints?.count ?? 0) points")
                     .font(.appLabel.weight(.regular)).foregroundColor(Color.appTextSecondary)
             }
-            .padding(12).background(Color.appCard).cornerRadius(10)
+            .padding(12).themedCard(radius: 10)
         }
 
         // Notes
@@ -852,7 +844,7 @@ struct CardioHistoryDetailSheet: View {
             }
             Spacer()
         }
-        .padding(16).background(Color.appCard).cornerRadius(14)
+        .padding(16).themedCard(radius: 14)
 
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             if let v = e.rounds   { DetailKPI(label: "Rounds",    value: "\(v)",               color: Color.appDanger) }
@@ -874,7 +866,7 @@ struct CardioHistoryDetailSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).background(Color.appCard).cornerRadius(12)
+        .padding(14).themedCard(radius: 12)
     }
 
     func cardioColor(_ type: String?) -> Color {
@@ -907,8 +899,7 @@ struct DetailKPI: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(Color.appCard)
-        .cornerRadius(10)
+        .themedCard(radius: 10)
     }
 }
 
@@ -961,9 +952,7 @@ struct HIITHistoryRow: View {
             .buttonStyle(.plain)
         }
         .padding(12)
-        .background(Color.appCard)
-        .cornerRadius(12)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.appDanger.opacity(0.08), lineWidth: 1))
+        .themedCard(radius: 12, stroke: Color.appDanger.opacity(0.08), lineWidth: 1)
         .confirmationDialog("Supprimer cette séance ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { onDelete() }
             Button("Annuler", role: .cancel) {}
@@ -1092,6 +1081,28 @@ struct CardioRow: View {
     let onDelete: () -> Void
     @State private var confirmDelete = false
 
+    @ViewBuilder private var durationPace: some View {
+        if let dur = entry.durationMin {
+            Label(String(format: "%.0f min", dur), systemImage: "clock")
+                .font(.appCaption).foregroundColor(Color.appTextSecondary).fixedSize()
+        }
+        if let pace = entry.avgPace {
+            Label(pace + "/km", systemImage: "speedometer")
+                .font(.appCaption).foregroundColor(Color.statusBlue).fixedSize()
+        }
+    }
+
+    @ViewBuilder private var cadenceCalories: some View {
+        if let cad = entry.cadence {
+            Label(String(format: "%.0f spm", cad), systemImage: "metronome")
+                .font(.appCaption).foregroundColor(Color.forge).fixedSize()
+        }
+        if let cal = entry.calories {
+            Label(String(format: "%.0f kcal", cal), systemImage: "flame.fill")
+                .font(.appCaption).foregroundColor(Color.appDanger).fixedSize()
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
@@ -1117,25 +1128,14 @@ struct CardioRow: View {
                     Text(String(format: "%.2f km", d))
                         .font(.appLabel.weight(.bold)).foregroundColor(Color.statusCyan)
                 }
-                HStack(spacing: 6) {
-                    if let dur = entry.durationMin {
-                        Label(String(format: "%.0f min", dur), systemImage: "clock")
-                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
-                    }
-                    if let pace = entry.avgPace {
-                        Label(pace + "/km", systemImage: "speedometer")
-                            .font(.appCaption).foregroundColor(Color.statusBlue)
-                    }
+                // Écran étroit : les mesures passent l'une sous l'autre au lieu de se couper (« 42 mi n »).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { durationPace }
+                    VStack(alignment: .trailing, spacing: 3) { durationPace }
                 }
-                HStack(spacing: 6) {
-                    if let cad = entry.cadence {
-                        Label(String(format: "%.0f spm", cad), systemImage: "metronome")
-                            .font(.appCaption).foregroundColor(Color.forge)
-                    }
-                    if let cal = entry.calories {
-                        Label(String(format: "%.0f kcal", cal), systemImage: "flame.fill")
-                            .font(.appCaption).foregroundColor(Color.appDanger)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { cadenceCalories }
+                    VStack(alignment: .trailing, spacing: 3) { cadenceCalories }
                 }
             }
 
@@ -1150,8 +1150,7 @@ struct CardioRow: View {
             .buttonStyle(.plain)
         }
         .padding(12)
-        .background(Color.appCard)
-        .cornerRadius(12)
+        .themedCard(radius: 12)
         .confirmationDialog("Supprimer cette séance ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) { onDelete() }
             Button("Annuler", role: .cancel) {}

@@ -267,7 +267,7 @@ struct StatsOverviewExplorerSection: View {
                 Text(subtitle)
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
-                    .lineLimit(1)
+                    .lineLimitUnlessAccessibility(1)
             }
 
             Spacer(minLength: 8)

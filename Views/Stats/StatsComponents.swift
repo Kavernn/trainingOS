@@ -41,6 +41,7 @@ struct StatsReadout<Standard: View>: View {
                     Text(label)
                         // Police pixel : 11 pt minimum, Dynamic Type, jamais réduite (règle Lecteur).
                         .font(labelFont.font(size: 11, weight: .regular, relativeTo: .caption2))
+                        .pixelTypeCap()
                         .foregroundColor(.appTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)   // retour à la ligne, jamais tronqué
                 }
@@ -1209,7 +1210,7 @@ struct StatsForceProgressionHero: View {
                 .font(.appCaption)
                 .foregroundColor(.appTextSecondary)
 
-            HStack(spacing: 12) {
+            AccessibilityStack(spacing: 12) {
                 metric(value: improving, label: "En hausse", color: .appSuccess)
                 metric(value: stable, label: "Stables", color: .appTextSecondary)
                 metric(value: declining, label: "En baisse", color: .appDanger)

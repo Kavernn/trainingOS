@@ -85,7 +85,7 @@ struct TimerView: View {
 
                     VStack(spacing: 4) {
                         Text(formatTime(remaining))
-                            .font(.system(size: 58, weight: .black, design: .rounded))
+                            .font(.themeHero(44, standard: .system(size: 58, weight: .black, design: .rounded)))
                             .foregroundColor(phaseColor)
                             .monospacedDigit()
                             .contentTransition(.numericText())
@@ -96,6 +96,9 @@ struct TimerView: View {
                                 .foregroundColor(Color.appTextSecondary)
                         }
                     }
+                    // readouts .lcd (Lecteur) : décompte dans un afficheur LCD, au centre de l'anneau.
+                    .lcdReadout()
+                    .frame(width: ThemeLCD.isOn ? 160 : nil)
                 }
 
                 // −5s / +5s ajustement du décompte actif
@@ -128,7 +131,8 @@ struct TimerView: View {
 
                 // Play / Reset / Skip
                 HStack(spacing: 20) {
-                    CircleButton(icon: "arrow.counterclockwise", size: 52, color: Color.appTextSecondary) {
+                    CircleButton(icon: "arrow.counterclockwise", size: 52, color: Color.appTextSecondary,
+                                 label: "Réinitialiser") {
                         stopTimer()
                         phase = .idle; currentRound = 1; remaining = prepareSecs
                     }
@@ -136,9 +140,11 @@ struct TimerView: View {
                         icon: running ? "pause.fill" : "play.fill",
                         size: 68,
                         color: Color.forge,
-                        filled: !running
+                        filled: !running,
+                        label: running ? "Pause" : "Démarrer"
                     ) { toggleTimer() }
-                    CircleButton(icon: "forward.end.fill", size: 52, color: Color.appTextSecondary) {
+                    CircleButton(icon: "forward.end.fill", size: 52, color: Color.appTextSecondary,
+                                 label: "Passer la phase") {
                         skipPhase()
                     }
                 }
@@ -555,7 +561,9 @@ struct TimerStepperRow: View {
                 .font(.appLabel.weight(.bold))
                 .tracking(1)
                 .foregroundColor(.appTextPrimary)
-                .frame(width: 100, alignment: .leading)
+                // Largeur au plus 100 pt : à 320 pt le libellé passe à la ligne au lieu de pousser la rangée hors écran.
+                .frame(maxWidth: 100, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
 
             Spacer()
 
@@ -572,8 +580,18 @@ struct TimerStepperRow: View {
                         .foregroundColor(value - step >= min ? Color.appTextPrimary : Color.appTextDisabled)
                 }
 
-                Text("\(value)\(step > 1 ? "s" : "")")
-                    .themeTitle(size: 22).font(.appTitle.weight(.black))
+                Group {
+                    if ThemeLCD.isOn {
+                        // Police d'afficheur : « s » collé se lit « 5 » (« 405 ») ; unité séparée, en police de texte.
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text("\(value)").font(.themeNumber(22))
+                            if step > 1 { Text("s").font(.appLabel) }
+                        }
+                    } else {
+                        Text("\(value)\(step > 1 ? "s" : "")")
+                            .themeTitle(size: 22).font(.appTitle.weight(.black))
+                    }
+                }
                     .foregroundColor(color)
                     .frame(width: 64, alignment: .center)
                     .monospacedDigit()
@@ -595,8 +613,7 @@ struct TimerStepperRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color.appCard)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .themedCard(radius: 14)
     }
 }
 
@@ -606,9 +623,48 @@ struct CircleButton: View {
     let size: CGFloat
     let color: Color
     var filled: Bool = false
+    /// Libellé VoiceOver du bouton (icône seule).
+    var label: String? = nil
     let action: () -> Void
 
     var body: some View {
+        if AppTheme.shared.identity.sessionDisplay == .lcdPlayer {
+            transportBody
+        } else {
+            standardBody
+        }
+    }
+
+    /// Lecteur : bouton de transport du thème (remplissage, encre, biseau), même taille.
+    private var transportBody: some View {
+        let button = AppTheme.shared.identity.button
+        let radius = button.radius ?? 12
+        return Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.35, weight: .semibold))
+                .frame(width: size, height: size)
+                .foregroundColor(button.ink ?? Color.onAccent)
+                .background { transportFill(button.fill) }
+                .overlay { ThemeBevelView(bevel: button.bevel, pressed: false, cornerRadius: radius) }
+                .clipShape(RoundedRectangle(cornerRadius: radius))
+        }
+        .buttonStyle(SpringButtonStyle(scale: 0.92))
+        .accessibilityLabel(label ?? "")
+    }
+
+    @ViewBuilder private func transportFill(_ fill: ThemeButton.Fill) -> some View {
+        switch fill {
+        case .accent: Color.forge
+        case .color(let color): color
+        case .gradient(let g): g.linear
+        }
+    }
+
+    @ViewBuilder private var standardBody: some View {
+        if let label { standardButton.accessibilityLabel(label) } else { standardButton }
+    }
+
+    private var standardButton: some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: size * 0.35, weight: .semibold))

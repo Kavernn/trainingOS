@@ -511,8 +511,7 @@ struct ProfileView: View {
                 }
             }
             .padding(16)
-            .background(Color.appCard)
-            .cornerRadius(16)
+            .themedCard(radius: 16)
             .padding(.horizontal, 16)
         }
     }
@@ -595,8 +594,7 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.appCard)
-        .cornerRadius(14)
+        .themedCard(radius: 14)
     }
 
     private var volumeBarchartView: some View {
@@ -799,8 +797,7 @@ struct ProfileView: View {
             }
             .buttonStyle(PlainButtonStyle())
         }
-        .background(Color.appCard)
-        .cornerRadius(16)
+        .themedCard(radius: 16)
         .padding(.horizontal, 16)
     }
 
@@ -1117,7 +1114,7 @@ struct ProfileStatSquare: View {
                 }
             }
             Text(value)
-                .font(.system(size: 26, weight: .black))
+                .font(.themeHero(24, standard: .system(size: 26, weight: .black)))
                 .foregroundColor(isRecord ? Color.statusYellow : (hasData ? Color.appOnSurface : Color.appTextDisabled))
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1131,13 +1128,7 @@ struct ProfileStatSquare: View {
                 .foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color.appCard)
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(color.opacity(hasData ? 0.2 : 0.08), lineWidth: 1)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .modifier(ProfileStatBackground(color: color, hasData: hasData))
         .opacity(hasData ? 1 : 0.7)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
@@ -1147,6 +1138,27 @@ struct ProfileStatSquare: View {
         guard hasData else { return "Aucune donnée pour \(label.lowercased())" }
         let detail = subtitle.map { ", \($0)" } ?? ""
         return "\(value), \(label.lowercased())\(detail)"
+    }
+}
+
+/// readouts .lcd (Lecteur) : carré en afficheur LCD encastré ; sinon carte d'origine (trait de la couleur).
+private struct ProfileStatBackground: ViewModifier {
+    let color: Color
+    let hasData: Bool
+
+    func body(content: Content) -> some View {
+        if ThemeLCD.isOn {
+            content.padding(6).lcdScreen()
+        } else {
+            content
+                .padding(14)
+                .background(Color.appCard)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(color.opacity(hasData ? 0.2 : 0.08), lineWidth: 1)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
 }
 
@@ -1165,7 +1177,7 @@ struct ProfileSnapshotPill: View {
             Text(label).font(.appMicro).foregroundColor(Color.appTextSecondary)
         }
         .frame(width: 76).padding(.vertical, 14)
-        .background(Color.appCard).cornerRadius(14)
+        .themedCard(radius: 14)
     }
 }
 
@@ -1182,7 +1194,7 @@ struct ProfileStatCard: View {
             Text(label).font(.appCaption).foregroundColor(Color.appTextSecondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 16)
-        .background(Color.appCard).cornerRadius(14)
+        .themedCard(radius: 14)
     }
 }
 

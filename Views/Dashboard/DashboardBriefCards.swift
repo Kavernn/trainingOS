@@ -169,13 +169,13 @@ struct LessonOfDayCard: View {
                     Text(capsule.title)
                         .font(.appHeadline.weight(.bold))
                         .foregroundColor(Color.appOnSurface)
-                        .lineLimit(2)
+                        .lineLimitUnlessAccessibility(2)
                         .multilineTextAlignment(.leading)
                     if let preview = previewLine {
                         Text(preview)
                             .font(.appLabel)
                             .foregroundColor(Color.appTextSecondary)
-                            .lineLimit(2)
+                            .lineLimitUnlessAccessibility(2)
                             .multilineTextAlignment(.leading)
                     }
                     if isRevision {
