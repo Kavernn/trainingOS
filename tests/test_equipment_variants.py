@@ -114,9 +114,12 @@ def _v(wt, weight, reps="10", sets=None):
     return {"weight_type": wt, "weight": weight, "reps": reps, "sets_json": sets}
 
 
-def _write(db, variants, complete=True, session_id="s1"):
+def _write(db, variants, complete=True, session_id="s1", loaded=None):
+    # loaded = variantes que la carte a chargées (card_variants) ; par défaut celles de l'envoi.
+    loaded = {v["weight_type"] for v in variants} if loaded is None else loaded
     return db_sessions.upsert_exercise_log_direct(session_id, "Hammer Curl", variants[0]["weight"], "10",
-                                                  variants=variants, card_complete=complete)
+                                                  variants=variants, card_complete=complete,
+                                                  card_variants=loaded)
 
 
 # ── Découpage et vocabulaire ──────────────────────────────────────────────────────────────
@@ -171,8 +174,25 @@ class TestCardWriter:
         db = FakeLogs()
         with _Ctx(db):
             _write(db, [_v("dumbbell", 50), _v("cable_single", 100)])
-            _write(db, [_v("dumbbell", 55)])
+            _write(db, [_v("dumbbell", 55)], loaded={"dumbbell", "cable_single"})   # câble retiré de la carte
         assert [(r["weight_type"], r["weight"]) for r in db.rows] == [("dumbbell", 55)]
+
+    # Point A : carte rouverte sans le câble (reprise locale, reprise serveur d'avant, file rejouée
+    # dans le désordre) → envoi « complet » des haltères seuls : le câble reste.
+    def test_complete_card_never_deletes_a_variant_it_did_not_load(self):
+        db = FakeLogs()
+        with _Ctx(db):
+            _write(db, [_v("dumbbell", 50), _v("cable_single", 100)])
+            _write(db, [_v("dumbbell", 55)], loaded={"dumbbell"})
+        assert sorted((r["weight_type"], r["weight"]) for r in db.rows) == [("cable_single", 100), ("dumbbell", 55)]
+
+    def test_complete_card_from_installed_app_deletes_nothing(self):
+        db = FakeLogs()                                   # ancien format : card_complete sans card_variants
+        with _Ctx(db):
+            _write(db, [_v("dumbbell", 50), _v("cable_single", 100)])
+            db_sessions.upsert_exercise_log_direct("s1", "Hammer Curl", 55, "10",
+                                                   variants=[_v("dumbbell", 55)], card_complete=True)
+        assert sorted(r["weight_type"] for r in db.rows) == ["cable_single", "dumbbell"]
 
     def test_partial_send_deletes_nothing(self):
         db = FakeLogs()
@@ -187,7 +207,10 @@ class TestCardWriter:
         db.add(session_id="s2", exercise_id="hc", weight=45, reps="10")          # autre séance
         db.add(session_id="s1", exercise_id="hc", weight=30, reps="10", occurrence_key="A")  # autre carte
         with _Ctx(db):
-            _write(db, [_v("dumbbell", 50)])
+            _write(db, [_v("dumbbell", 50)], loaded={"dumbbell"})               # NULL non chargée : gardée
+            assert sorted(r["weight_type"] or "" for r in db.rows if r["session_id"] == "s1"
+                          and r["occurrence_key"] == "") == ["", "dumbbell"]
+            _write(db, [_v("dumbbell", 50)], loaded={None, "dumbbell"})         # NULL relue par la carte
         assert sorted((r["session_id"], r["occurrence_key"], r["weight_type"]) for r in db.rows) == [
             ("s1", "", "dumbbell"), ("s1", "A", None), ("s2", "", None)]
 
@@ -344,8 +367,17 @@ class TestRoutes(BaseRouteTest):
         self.assertEqual(r.status_code, 200)
         kw = save.call_args.kwargs
         self.assertTrue(kw["card_complete"])
+        self.assertIsNone(kw["card_variants"])            # app installée : aucune variante déclarée
         self.assertEqual([(v["weight_type"], v["weight"], v["reps"]) for v in kw["variants"]],
                          [("dumbbell", 50.0, "10"), ("cable_single", 100.0, "10")])
+
+    def test_card_variants_forwarded_canonical_null_included(self):
+        r, save = self._log({"exercise": "Bench Press", "weight": 50, "reps": "10", "force": True,
+                             "equipment_type": "dumbbell", "card_complete": True,
+                             "card_variants": ["dumbbell", "cable", ""],
+                             "sets": [{"weight": 50, "reps": "10", "weight_type": "dumbbell"}]})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(save.call_args.kwargs["card_variants"], {"dumbbell", "cable_single", None})
 
     def test_unknown_equipment_logged_without_losing_session(self):
         r, save = self._log({"exercise": "Bench Press", "weight": 80, "reps": "8", "force": True,

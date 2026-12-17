@@ -265,7 +265,7 @@ def api_log():
                 rpe = None
             # Une ligne par équipement (migration 129) : l'équipement de chaque série vient de
             # l'app (changement en cours de séance), jamais du catalogue.
-            from progression import split_by_equipment
+            from progression import split_by_equipment, canonical_load_type
             from db_sessions import VariantKeyPending, AmbiguousVariant
             groups = split_by_equipment(sets_data, equipment_type)
             # Envoi SANS équipement (Watch, ancienne file hors ligne, valeur inconnue) : ni la carte
@@ -302,6 +302,9 @@ def api_log():
                     # deviennent orphelines. Envoi vide ou partiel : rien n'est supprimé.
                     card_complete=(bool(data.get("card_complete")) and bool(sets_data)
                                    and not _no_equipment),
+                    # Variantes que la carte a chargées : seules celles-là peuvent devenir orphelines.
+                    card_variants=({canonical_load_type(v) for v in data["card_variants"]}
+                                   if isinstance(data.get("card_variants"), list) else None),
                     keep_existing=_no_equipment,
                 )
             except AmbiguousVariant:

@@ -660,6 +660,7 @@ def upsert_exercise_log_direct(
     variants: list[dict] | None = None,
     card_complete: bool = False,
     keep_existing: bool = False,
+    card_variants: set | None = None,
 ) -> bool:
     """Écrit une carte de séance : une ligne par variante (migration 129).
 
@@ -667,7 +668,10 @@ def upsert_exercise_log_direct(
     équipement, /api/log) ; absent → une ligne sans équipement avec weight/reps/sets_json.
     Toutes les lignes partent en UN upsert (tout ou rien). Ensuite seulement, si `card_complete`
     (l'envoi contient la carte entière) et que l'upsert a réussi, les autres variantes de la MÊME
-    carte (séance, exercice, côté, occurrence) sont supprimées — y compris une ancienne ligne NULL.
+    carte (séance, exercice, côté, occurrence) sont supprimées — y compris une ancienne ligne NULL —
+    mais SEULEMENT celles que l'app déclare avoir chargées (`card_variants`, None = ligne NULL) :
+    une carte rouverte sans toutes ses variantes ne retire jamais celle qu'elle n'a pas vue.
+    `card_variants` absent (app d'avant ce correctif, file hors ligne déjà en attente) → rien supprimé.
     Ancienne clé encore en base (129b non exécutée) + 2e variante → VariantKeyPending, rien d'écrit.
     `keep_existing` (envoi SANS équipement : Watch, ancienne file hors ligne) : la ligne unique de la
     carte est mise à jour par id et garde son weight_type ; aucune ligne → ligne NULL + avertissement ;
@@ -721,10 +725,10 @@ def upsert_exercise_log_direct(
         resp = _upsert_variant_rows(rows)
         if not resp.data:
             return False
-        if card_complete:
+        if card_complete and card_variants:
             written = {r["weight_type"] for r in rows}
             orphans = [r["id"] for r in _variant_rows(session_id, exercise_id, "both", occurrence_key)
-                       if r.get("weight_type") not in written]
+                       if r.get("weight_type") not in written and r.get("weight_type") in card_variants]
             if orphans:
                 db_core._client.table("exercise_logs").delete().in_("id", orphans).execute()
         return True
