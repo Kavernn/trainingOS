@@ -270,4 +270,22 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         print("PARTOUT-DEBORDEMENT L8 \(overflow)")
         XCTAssertEqual(overflow, [])
     }
+    // MARK: L10 — États vides et chargement
+
+    func testL10EtatsVides() async throws {
+        let overflow = try await render([
+            ("l10-etats", { AnyView(ZStack { Color.appBg.ignoresSafeArea()
+                VStack(spacing: 16) {
+                    EmptyStateView(icon: "moon.zzz.fill", title: "Comment tu te sens ce matin ?",
+                                   subtitle: "30 secondes suffisent.", action: {}, actionLabel: "Logger ma récupération")
+                        .glassCard()
+                    EmptyStateView(icon: "books.vertical.fill", title: "Aucun exercice pour « Single-Arm Cross-Body »", compact: true)
+                        .glassCard()
+                    AppLoadingView()
+                    Spacer()
+                }.padding(16) }) }),
+        ])
+        print("PARTOUT-DEBORDEMENT L10 \(overflow)")
+        XCTAssertEqual(overflow, [])
+    }
 }

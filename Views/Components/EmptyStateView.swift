@@ -18,11 +18,54 @@ struct EmptyStateView: View {
     // MARK: - Body
 
     var body: some View {
-        if compact {
+        if case .lcd(let labelFont) = AppTheme.shared.identity.readouts {
+            lcdBody(labelFont)
+        } else if compact {
             compactBody
         } else {
             defaultBody
         }
+    }
+
+    // MARK: - Afficheur LCD (readouts .lcd, Lecteur) : mêmes textes, même action ; libellé court « VIDE » sans action.
+
+    private func lcdBody(_ labelFont: ThemeFont) -> some View {
+        VStack(spacing: compact ? 8 : 12) {
+            VStack(spacing: 6) {
+                if action == nil {
+                    Text("VIDE")
+                        .font(labelFont.font(size: 11, weight: .regular, relativeTo: .caption2))
+                        .foregroundColor(Color.appTextSecondary)
+                        .accessibilityHidden(true)
+                }
+                Image(systemName: resolvedIcon)
+                    .font(.system(size: compact ? 24 : 32, weight: .light))
+                    .foregroundColor(Color.appTextPrimary)
+                Text(title)
+                    .font(compact ? .appLabel : .appHeadline)
+                    .foregroundColor(Color.appTextPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !compact && !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.appCaption)
+                        .foregroundColor(Color.appTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .lcdScreen()
+            if !compact, let action {
+                PrimaryButton(title: actionLabel, action: action)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, compact ? 12 : 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(compact ? title : accessibilityText)
     }
 
     // MARK: - Default (full-page empty state)
