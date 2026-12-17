@@ -355,6 +355,9 @@ struct PostSessionEditSheet: View {
     struct ExerciseEdit {
         let name: String
         let equipmentType: String
+        /// Variante éditée : weight_type de la ligne relue ("" = ligne sans équipement) ; nil = nouveau log.
+        let variant: String?
+        let barWeight: Double?
         var sets: [SetEdit]
         var rpe: Double
     }
@@ -374,30 +377,19 @@ struct PostSessionEditSheet: View {
     private func weightLabel(_ eq: String) -> String {
         let u = UnitSettings.shared.label.uppercased()
         switch eq {
-        case "barbell":      return "PAR CÔTÉ (\(u))"
+        case "barbell", "trap_bar", "smith", "plate_machine": return "PAR CÔTÉ (\(u))"
         case "dumbbell":     return "PAR HALTÈRE (\(u))"
         case "cable_double": return "PAR CÂBLE (\(u))"
         default:             return "POIDS (\(u))"
         }
     }
 
-    private func displayWeight(_ stored: Double, eq: String) -> String {
-        let perSide: Double
-        switch eq {
-        case "barbell":                  perSide = stored > 45 ? (stored - 45) / 2 : 0
-        case "dumbbell", "cable_double": perSide = stored / 2
-        default:                         perSide = stored
-        }
+    // Formule unique : ExerciseCalculator (plus de copie locale).
+    private func displayWeight(_ stored: Double, edit: ExerciseEdit) -> String {
+        let perSide = ExerciseCalculator.perSideInput(fromTotal: stored, equipmentType: edit.equipmentType,
+                                                      barWeight: edit.barWeight ?? 45)
         let display = UnitSettings.shared.display(perSide)
         return display > 0 ? UnitSettings.decimalString(display) : ""
-    }
-
-    private func storedWeight(_ input: Double, eq: String) -> Double {
-        switch eq {
-        case "barbell":                  return input * 2 + 45
-        case "dumbbell", "cable_double": return input * 2
-        default:                         return input
-        }
     }
 
     var body: some View {
@@ -527,12 +519,16 @@ struct PostSessionEditSheet: View {
 
     private func buildEdits() {
         edits = exoNames.map { name in
-            let eq = data.inventoryTypes[name] ?? "barbell"
             let entry = data.weights[name]?.history?.first
+            // Équipement de la ligne relue (jamais celui du catalogue si la ligne en porte un).
+            let eq = entry?.weightType ?? data.inventoryTypes[name] ?? "barbell"
+            let variant = entry.map { $0.weightType ?? "" }
+            let bar = eq == "trap_bar" ? data.weights[name]?.barWeight : nil
+            var edit = ExerciseEdit(name: name, equipmentType: eq, variant: variant, barWeight: bar, sets: [], rpe: 7.0)
             let setEdits: [SetEdit]
             if let rawSets = entry?.sets, !rawSets.isEmpty {
                 setEdits = rawSets.map { s in
-                    SetEdit(weight: displayWeight(s.weight, eq: eq), reps: s.reps)
+                    SetEdit(weight: displayWeight(s.weight, edit: edit), reps: s.reps)
                 }
             } else {
                 let stored = entry?.weight ?? 0
@@ -540,13 +536,14 @@ struct PostSessionEditSheet: View {
                 let repParts = repsStr.split(separator: ",").map(String.init)
                 if repParts.count > 1 {
                     setEdits = repParts.map { r in
-                        SetEdit(weight: displayWeight(stored, eq: eq), reps: r.trimmingCharacters(in: .whitespaces))
+                        SetEdit(weight: displayWeight(stored, edit: edit), reps: r.trimmingCharacters(in: .whitespaces))
                     }
                 } else {
-                    setEdits = [SetEdit(weight: displayWeight(stored, eq: eq), reps: repsStr)]
+                    setEdits = [SetEdit(weight: displayWeight(stored, edit: edit), reps: repsStr)]
                 }
             }
-            return ExerciseEdit(name: name, equipmentType: eq, sets: setEdits, rpe: 7.0)
+            edit.sets = setEdits
+            return edit
         }
     }
 
@@ -559,8 +556,10 @@ struct PostSessionEditSheet: View {
                 guard !validSets.isEmpty else { continue }
                 let setsPayload: [[String: Any]] = validSets.map { s in
                     let input = Double(s.weight.replacingOccurrences(of: ",", with: ".")) ?? 0
-                    let stored = storedWeight(UnitSettings.shared.toStorage(input), eq: edit.equipmentType)
-                    return ["weight": stored, "reps": s.reps]
+                    let stored = ExerciseCalculator.totalWeight(for: UnitSettings.shared.toStorage(input),
+                        equipmentType: edit.equipmentType, barWeight: edit.barWeight ?? 45)
+                    // Réécrit la variante relue (même ligne), jamais une autre ; jamais « carte complète ».
+                    return ["weight": stored, "reps": s.reps, "weight_type": edit.variant ?? edit.equipmentType]
                 }
                 let weights = setsPayload.compactMap { $0["weight"] as? Double }
                 let avgStored = weights.isEmpty ? 0 : weights.reduce(0, +) / Double(weights.count)
@@ -569,7 +568,7 @@ struct PostSessionEditSheet: View {
                     try await APIService.shared.logExercise(
                         exercise: edit.name, weight: avgStored, reps: repsStr,
                         rpe: edit.rpe, sets: setsPayload, force: true,
-                        equipmentType: edit.equipmentType)
+                        equipmentType: edit.equipmentType, barWeight: edit.barWeight)
                 } catch {
                     await MainActor.run { saveError = "Erreur: \(error.localizedDescription)"; isSaving = false }
                     return

@@ -28,6 +28,9 @@ struct SetInput: Identifiable {
     var protocolCompleted: Bool = false
     /// Série validée (« Série terminée »), état EXPLICITE persisté (4.3) — plus déduit des valeurs.
     var done: Bool = false
+    /// Équipement (weight_type) figé quand l'équipement de la carte change après cette série validée.
+    /// nil = équipement courant de la carte ; "" = inconnu (série d'un ancien log relue telle quelle).
+    var equipment: String? = nil
 }
 
 enum LogStatus { case success(Double), loading, error(String) }
@@ -45,11 +48,14 @@ struct ExerciseLogResult {
     var equipmentType: String = ""
     var painZone: String = ""
     var notes: String = ""
-    // Local draft metadata only; never added to the API payload.
+    // Local draft metadata only; never added to the API payload (sauf barWeight d'une trap bar).
     var trackingType: String? = nil
     var barWeight: Double? = nil
     var scheme: String? = nil
     var isUnilateral: Bool? = nil
+    /// Carte entière (lot 1 équipement) : le serveur peut retirer les autres variantes de la carte.
+    /// Faux dès qu'une partie vient d'une reprise serveur (`mergingRestoredSets`).
+    var cardComplete: Bool = false
 }
 
 /// Provenance supplied by the caller, separate from effective UI defaults.
@@ -82,11 +88,12 @@ struct ExerciseRecoveryHydration {
         guard tracking == "reps", !unilateral,
               log.trackingType == nil || log.trackingType == tracking,
               log.equipmentType == equipment,
-              ["machine", "bodyweight", "barbell", "landmine", "dumbbell", "cable_double"].contains(equipment),
+              ["machine", "bodyweight", "barbell", "trap_bar", "smith", "plate_machine", "landmine", "dumbbell",
+               "dumbbell_single", "cable_double"].contains(equipment),
               !log.sets.isEmpty else { return nil }
         var inputs: [SetInput] = []
         for raw in log.sets {
-            guard Set(raw.keys).isSubset(of: ["weight", "reps", "rir", "rpe"]),
+            guard Set(raw.keys).isSubset(of: ["weight", "reps", "rir", "rpe", "weight_type"]),
                   let weight = raw["weight"] as? Double, weight.isFinite, weight >= 0,
                   let reps = raw.repsString(), let count = Int(reps), count > 0 else { return nil }
             // Effort optionnel (jamais inventé) : clé absente = OK ; clé présente = valeur valide exigée.
@@ -98,22 +105,26 @@ struct ExerciseRecoveryHydration {
             if raw["rpe"] != nil {
                 guard let rpe, rpe.isFinite else { return nil }
             }
+            // Série relue avec son équipement (reprise serveur, "" = ligne sans équipement) : convertie
+            // avec SA formule et gardée dans SA variante, jamais reconvertie avec celle de la carte.
+            let own = raw["weight_type"] as? String
+            let eq = own ?? equipment
             let input: Double
-            switch equipment {
-            case "landmine":
-                guard let bar = log.barWeight, bar.isFinite, bar >= 0, weight >= bar else { return nil }
-                input = ExerciseCalculator.inputHint(currentWeight: weight, equipmentType: equipment, barWeight: bar)
+            switch eq {
+            case "trap_bar":
+                guard let bar = log.barWeight, bar.isFinite, bar > 0, weight >= bar else { return nil }
+                input = ExerciseCalculator.perSideInput(fromTotal: weight, equipmentType: eq, barWeight: bar)
             case "barbell":
                 guard weight >= 45 else { return nil }
-                input = (weight - 45) / 2
-            case "dumbbell", "cable_double": input = weight / 2
-            default: input = weight
+                input = ExerciseCalculator.perSideInput(fromTotal: weight, equipmentType: eq)
+            default: input = ExerciseCalculator.perSideInput(fromTotal: weight, equipmentType: eq)
             }
             let displayed = displayWeight(input)
             guard displayed.isFinite else { return nil }
             // duration/protocol are inapplicable to this explicitly resolved reps form.
-            inputs.append(SetInput(weight: String(displayed), reps: reps,
-                                   duration: 0, rir: rir, rpe: rpe))
+            var set = SetInput(weight: String(displayed), reps: reps, duration: 0, rir: rir, rpe: rpe)
+            if own != nil && own != equipment { set.equipment = own }
+            inputs.append(set)
         }
         guard inputs.map(\.reps).joined(separator: ",") == log.reps else { return nil }
         return Self(sets: inputs, note: log.notes, painZone: log.painZone, barWeight: log.barWeight)
@@ -132,6 +143,7 @@ struct DraftSet: Codable {
     var durationRight: Int? = nil
     var protocolCompleted: Bool? = nil
     var done: Bool? = nil        // encodé seulement si true (octets inchangés pour une série non faite)
+    var equipment: String? = nil // SetInput.equipment ; absent = équipement de la carte
 }
 
 // MARK: - ExerciseDraftPersistence
@@ -355,25 +367,36 @@ enum ExerciseCalculator {
         return RPEHelper.rirToRPE(min(avgRIR, 4))
     }
 
+    /// Équipements saisis par côté (ou par bras) et comptés ×2.
+    static let doubledEquipment: Set<String> = ["barbell", "trap_bar", "smith", "plate_machine", "dumbbell", "cable_double"]
+
+    /// FORMULE UNIQUE saisie → total (lot 1 équipement, 2026-12-17) ; exercise_logs.weight = ce total.
+    /// barbell ×2 + 45 · trap_bar ×2 + barre du catalogue · smith, plate_machine (sans barre ni
+    /// chariot), dumbbell, cable_double ×2 · tel quel : landmine (plaques seules), ez_bar,
+    /// cable_single, machine, dumbbell_single (un seul haltère), press, fixed_weight, bodyweight.
     static func totalWeight(for input: Double, equipmentType: String, barWeight: Double = 45) -> Double {
         switch equipmentType {
-        case "bodyweight":               return input
-        case "landmine":                 return input + barWeight
-        case "barbell":                  return input * 2 + barWeight
-        case "dumbbell", "cable_double": return input * 2
-        default:                         return input
+        case "barbell":  return input * 2 + 45
+        case "trap_bar": return input * 2 + barWeight
+        case let e where doubledEquipment.contains(e): return input * 2
+        default:         return input
+        }
+    }
+
+    /// Inverse exact de `totalWeight` (saisie par côté depuis un total), plancher 0.
+    static func perSideInput(fromTotal w: Double, equipmentType: String, barWeight: Double = 45) -> Double {
+        switch equipmentType {
+        case "barbell":  return max(0, (w - 45) / 2)
+        case "trap_bar": return max(0, (w - barWeight) / 2)
+        case let e where doubledEquipment.contains(e): return w / 2
+        default:         return w
         }
     }
 
     static func inputHint(currentWeight: Double, equipmentType: String, barWeight: Double = 45) -> Double {
         guard currentWeight > 0 else { return 0 }
-        switch equipmentType {
-        case "landmine":                 return max(0, currentWeight - barWeight)
-        case "barbell":                  return max(0, (currentWeight - barWeight) / 2)
-        case "dumbbell", "cable_double": return currentWeight / 2
-        case "bodyweight":               return 0
-        default:                         return currentWeight
-        }
+        if equipmentType == "bodyweight" { return 0 }
+        return perSideInput(fromTotal: currentWeight, equipmentType: equipmentType, barWeight: barWeight)
     }
 
     static func warmupSets(currentWeight: Double) -> [(pct: Int, weight: Double)] {
@@ -396,15 +419,8 @@ enum ExerciseCalculator {
     static func perSideExact(for index: Int, weightData: WeightData?, equipmentType: String, barWeight: Double = 45) -> String? {
         guard let lastSets = weightData?.history?.first?.sets,
               index < lastSets.count else { return nil }
-        let w = lastSets[index].weight
-        let perSide: Double
-        switch equipmentType {
-        case "landmine":                 perSide = max(0, w - barWeight)
-        case "barbell":                  perSide = max(0, (w - barWeight) / 2)
-        case "dumbbell", "cable_double": perSide = w / 2
-        case "bodyweight":               perSide = w
-        default:                         perSide = w
-        }
+        let perSide = ExerciseCalculator.perSideInput(fromTotal: lastSets[index].weight,
+                                                      equipmentType: equipmentType, barWeight: barWeight)
         return UnitSettings.shared.inputStr(perSide)
     }
 
@@ -488,7 +504,14 @@ final class ExerciseViewModel: ObservableObject {
     let name: String
     let scheme: String
     let weightData: WeightData?
-    var barWeight: Double { equipmentType == "landmine" ? (restoredBarWeight ?? weightData?.barWeight ?? 45) : 45 }
+    /// Barre droite : 45 fixe. Trap bar : poids du catalogue (ou du brouillon) ; inconnu → log bloqué
+    /// (`logBlockedReason`), la valeur 45 ne sert alors qu'à l'affichage.
+    var barWeight: Double { restoredBarWeight ?? weightData?.barWeight ?? 45 }
+    /// Poids de trap bar connu, seulement si la carte ou une de ses séries est à la trap bar.
+    var trapBarWeight: Double? {
+        guard equipmentType == "trap_bar" || sets.contains(where: { $0.equipment == "trap_bar" }) else { return nil }
+        return restoredBarWeight ?? weightData?.barWeight
+    }
     private var restoredBarWeight: Double?
     @Published var equipmentType: String
     let trackingType: String
@@ -714,7 +737,7 @@ final class ExerciseViewModel: ObservableObject {
     var avgWeight: Double? {
         var sum = 0.0; var count = 0
         for s in sets {
-            if let v = Double(s.weight.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")), v > 0 || (equipmentType == "landmine" && v == 0) {
+            if let v = Double(s.weight.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")), v > 0 || (equipmentType == "trap_bar" && v == 0) {
                 sum += v; count += 1
             }
         }
@@ -795,9 +818,10 @@ final class ExerciseViewModel: ObservableObject {
         var total = 0.0
         for s in sets {
             let wStr = s.weight.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-            guard let wDisplay = Double(wStr), wDisplay > 0 || (equipmentType == "landmine" && wDisplay == 0) else { continue }
+            let eq = equipment(of: s)
+            guard let wDisplay = Double(wStr), wDisplay > 0 || (eq == "trap_bar" && wDisplay == 0) else { continue }
             guard let reps = Int(s.reps.trimmingCharacters(in: .whitespaces)), reps > 0 else { continue }
-            let setTotal = ExerciseCalculator.totalWeight(for: units.toStorage(wDisplay), equipmentType: equipmentType, barWeight: barWeight)
+            let setTotal = ExerciseCalculator.totalWeight(for: units.toStorage(wDisplay), equipmentType: eq, barWeight: barWeight)
             total += setTotal * Double(reps)
         }
         return total
@@ -835,7 +859,7 @@ final class ExerciseViewModel: ObservableObject {
                      intensity: $0.intensity.isEmpty ? nil : $0.intensity,
                      durationLeft: $0.durationLeft, durationRight: $0.durationRight,
                      protocolCompleted: $0.protocolCompleted ? true : nil,
-                     done: $0.done ? true : nil)
+                     done: $0.done ? true : nil, equipment: $0.equipment)
         }
     }
 
@@ -847,8 +871,9 @@ final class ExerciseViewModel: ObservableObject {
 
     private var currentDraft: ExerciseCardDraft {
         ExerciseCardDraft(sets: draftSets(sets), sessionNote: sessionNote,
-            equipmentType: equipmentType == "landmine" ? equipmentType : nil,
-            barWeight: equipmentType == "landmine" ? barWeight : nil,
+            // Équipement de la journée (changement en séance) : survit à un redémarrage de l'app.
+            equipmentType: equipmentType,
+            barWeight: trapBarWeight,
             setStateVersion: Self.setStateVersion)
     }
 
@@ -978,6 +1003,19 @@ final class ExerciseViewModel: ObservableObject {
     // MARK: - Methods
 
     func totalWeight(for input: Double) -> Double { ExerciseCalculator.totalWeight(for: input, equipmentType: equipmentType, barWeight: barWeight) }
+
+    /// Équipement d'une série : figé si elle a été validée avant un changement, sinon celui de la carte.
+    func equipment(of set: SetInput) -> String { set.equipment ?? equipmentType }
+
+    /// Changement d'équipement en séance : vaut pour les séries suivantes et pour la journée (brouillon).
+    /// Les séries déjà validées gardent leur équipement, donc leur total. Programme et catalogue intacts.
+    func switchEquipment(to value: String) {
+        guard value != equipmentType else { return }
+        for i in sets.indices where sets[i].done && sets[i].equipment == nil {
+            sets[i].equipment = equipmentType
+        }
+        equipmentType = value
+    }
     func perSetHint(for index: Int) -> String { ExerciseCalculator.perSetHint(for: index, weightData: weightData, equipmentType: equipmentType, barWeight: barWeight) }
 
     /// Reps proposées — règle UNIQUE (E point 3 / point A), placeholder de la liste et Focus :
@@ -1019,16 +1057,18 @@ final class ExerciseViewModel: ObservableObject {
         defer { establishHydratedBaseline(); isHydratingRecovery = false }
         // A real edit saved after recovery takes precedence on a later recreation.
         if let draft = draftStore.loadCard(), !draft.sets.isEmpty {
-            if draft.equipmentType == "landmine", let bar = draft.barWeight, bar.isFinite, bar >= 0 {
-                equipmentType = "landmine"
-                restoredBarWeight = bar
+            // Équipement de la journée (changement en séance) ; poids de trap bar du brouillon.
+            // Un ancien brouillon « landmine » portait sa barre : landmine = plaques seules désormais.
+            if let eq = draft.equipmentType, !eq.isEmpty {
+                equipmentType = eq
+                if eq == "trap_bar", let bar = draft.barWeight, bar.isFinite, bar > 0 { restoredBarWeight = bar }
             }
             sets = draft.sets.map {
                 SetInput(weight: $0.weight, reps: $0.reps, duration: $0.duration,
                          durationLeft: $0.durationLeft, durationRight: $0.durationRight,
                          distance: $0.distance ?? "", intensity: $0.intensity ?? "",
                          rir: $0.rir, rpe: $0.rpe, protocolCompleted: $0.protocolCompleted ?? false,
-                         done: $0.done ?? false)
+                         done: $0.done ?? false, equipment: $0.equipment)
             }
             sessionNote = draft.sessionNote ?? recovery.note
         } else {
@@ -1052,16 +1092,18 @@ final class ExerciseViewModel: ObservableObject {
             isInitializingSets = false
         }
         if let draft, !draft.sets.isEmpty {
-            if draft.equipmentType == "landmine", let bar = draft.barWeight, bar.isFinite, bar >= 0 {
-                equipmentType = "landmine"
-                restoredBarWeight = bar
+            // Équipement de la journée (changement en séance) ; poids de trap bar du brouillon.
+            // Un ancien brouillon « landmine » portait sa barre : landmine = plaques seules désormais.
+            if let eq = draft.equipmentType, !eq.isEmpty {
+                equipmentType = eq
+                if eq == "trap_bar", let bar = draft.barWeight, bar.isFinite, bar > 0 { restoredBarWeight = bar }
             }
             sets = draft.sets.map {
                 SetInput(weight: $0.weight, reps: $0.reps, duration: $0.duration,
                          durationLeft: $0.durationLeft, durationRight: $0.durationRight,
                          distance: $0.distance ?? "", intensity: $0.intensity ?? "",
                          rir: $0.rir, rpe: $0.rpe, protocolCompleted: $0.protocolCompleted ?? false,
-                         done: $0.done ?? false)
+                         done: $0.done ?? false, equipment: $0.equipment)
             }
         } else {
             sets = Array(repeating: SetInput(duration: trackingType == "mobility" ? 0 : 30), count: setsCount)
@@ -1153,7 +1195,7 @@ final class ExerciseViewModel: ObservableObject {
         switch equipmentType {
         case "bodyweight":
             return !repsTrimmed.isEmpty
-        case "landmine":
+        case "trap_bar":
             return (Double(weightStr) ?? -1) >= 0 && !repsTrimmed.isEmpty
         case "fixed_weight":
             return (Double(weightStr) ?? 0) > 0
@@ -1174,6 +1216,11 @@ final class ExerciseViewModel: ObservableObject {
     /// type non géré casse en dev, jamais silencieux en prod. Le CHECK DB est
     /// la ceinture, ce switch est la bretelle.
     func logBlockedReason() -> String? {
+        // Trap bar sans poids de barre connu : aucun total inventé.
+        if trapBarWeight == nil, sets.contains(where: {
+            equipment(of: $0) == "trap_bar" && !($0.weight.isEmpty && $0.reps.isEmpty) }) {
+            return "Trap bar : poids de la barre inconnu (à renseigner au catalogue)"
+        }
         switch trackingType {
         case "reps":
             return firstIncompleteRepsSet()
@@ -1245,7 +1292,7 @@ final class ExerciseViewModel: ObservableObject {
             switch equipmentType {
             case "bodyweight":
                 if repsTrimmed.isEmpty { return "Set \(n) : reps requises" }
-            case "landmine":
+            case "trap_bar":
                 if (Double(weightStr) ?? -1) < 0 { return "Set \(n) : charge requise" }
                 if repsTrimmed.isEmpty { return "Set \(n) : reps requises" }
             case "fixed_weight":
@@ -1263,7 +1310,7 @@ final class ExerciseViewModel: ObservableObject {
     private func withReconstructionMetadata(_ log: ExerciseLogResult) -> ExerciseLogResult {
         var result = log
         result.occurrenceKey = occurrenceKey
-        result.barWeight = equipmentType == "landmine" ? barWeight : nil
+        result.barWeight = trapBarWeight
         // Certify only values matching the configuration actually used by this VM.
         if let metadata = reconstructionMetadata {
             result.scheme = metadata.scheme == scheme ? metadata.scheme : nil
@@ -1366,7 +1413,7 @@ final class ExerciseViewModel: ObservableObject {
             }
             let result = ExerciseLogResult(name: name, weight: 0, reps: repsStr, rpe: exerciseRPE,
                 sets: setsPayload, isSecond: isSecondSession, isBonus: isBonusSession,
-                equipmentType: "bodyweight", painZone: painZone, notes: noteForResult)
+                equipmentType: equipmentType, painZone: painZone, notes: noteForResult)
             return withReconstructionMetadata(result)
         }
 
@@ -1383,18 +1430,22 @@ final class ExerciseViewModel: ObservableObject {
             var effort: [String: Any] = [:]
             if let rir = s.rir { effort["rir"] = rir }
             if let rpe = s.rpe ?? s.rir.map(RPEHelper.rirToRPE) { effort["rpe"] = rpe }
-            if equipmentType == "bodyweight" {
+            // Équipement de CETTE série (changement en cours de séance) : son total et sa variante.
+            let eq = equipment(of: s)
+            effort["weight_type"] = eq
+            if eq == "bodyweight" {
                 let lest = Double(s.weight.replacingOccurrences(of: ",", with: ".")) ?? 0
                 return ["weight": units.toStorage(lest), "reps": reps].merging(effort) { $1 }
             }
-            guard let sw = Double(s.weight.replacingOccurrences(of: ",", with: ".")), sw > 0 || (equipmentType == "landmine" && sw == 0) else { return nil }
-            let setTotal = totalWeight(for: units.toStorage(sw))
+            guard let sw = Double(s.weight.replacingOccurrences(of: ",", with: ".")), sw > 0 || (eq == "trap_bar" && sw == 0) else { return nil }
+            let setTotal = ExerciseCalculator.totalWeight(for: units.toStorage(sw), equipmentType: eq, barWeight: barWeight)
             return ["weight": setTotal, "reps": reps].merging(effort) { $1 }
         }
         let repsForResult = repsStr.isEmpty && isFixedWeight ? "0" : repsStr
-        let result = ExerciseLogResult(name: name, weight: total, reps: repsForResult, rpe: exerciseRPE,
+        var result = ExerciseLogResult(name: name, weight: total, reps: repsForResult, rpe: exerciseRPE,
             sets: setsPayload, isSecond: isSecondSession, isBonus: isBonusSession,
             equipmentType: equipmentType, painZone: painZone, notes: noteForResult)
+        result.cardComplete = !setsPayload.isEmpty
         return withReconstructionMetadata(result)
     }
 
@@ -1786,7 +1837,8 @@ class SeanceViewModel: ObservableObject {
             exercise: result.name, weight: result.weight, reps: result.reps, rpe: result.rpe,
             sets: result.sets, force: true, isSecond: result.isSecond, isBonus: result.isBonus,
             equipmentType: result.equipmentType, painZone: result.painZone, notes: result.notes,
-            date: draftSessionType == "bonus" ? nil : finishSourceDate, invalidate: false)
+            date: draftSessionType == "bonus" ? nil : finishSourceDate, invalidate: false,
+            barWeight: result.barWeight, cardComplete: result.cardComplete)
     }
 
     func sendMorningSession(exos: [String], rpe: Double?, comment: String, date: String,
@@ -2069,6 +2121,10 @@ class SeanceViewModel: ObservableObject {
     /// Reprise sans réhydratation : la carte ne montre que les nouvelles séries ; le log garde la partie 1
     /// en tête. Idempotent : la partie 1 est relue de `restoredServerSets`, jamais du log déjà fusionné.
     func mergingRestoredSets(_ log: ExerciseLogResult?, name: String) -> ExerciseLogResult? {
+        // Reprise serveur : la carte ne connaît qu'UNE ligne (variante) du jour → jamais « complète »,
+        // le serveur ne supprime donc aucune autre variante.
+        var log = log
+        if restoredServerSets[name] != nil { log?.cardComplete = false }
         guard let log, !hydratedRestoredNames.contains(name), let part1 = restoredServerSets[name],
               !log.sets.isEmpty, !Self.startsWith(log.sets, part1) else { return log }
         let all = part1 + log.sets
@@ -2118,9 +2174,12 @@ class SeanceViewModel: ObservableObject {
                    let w = first.weight, let r = first.reps {
                     // Reprise : les vraies séries de la partie 1 (reps, non unilatéral : le seul format
                     // relu sans perte), sinon aucune — le serveur garde alors les séries en base.
-                    let sets = (data.inventoryTracking[exerciseName] ?? "reps") == "reps"
+                    // Chaque série relue porte l'équipement de SA ligne ("" = log sans équipement) :
+                    // réenvoyée, elle retourne dans sa variante, jamais dans celle de la carte.
+                    let sets = ((data.inventoryTracking[exerciseName] ?? "reps") == "reps"
                         && !(data.inventoryUnilateral[exerciseName] ?? false)
-                        ? Self.restorableSets(first.sets, reps: r) : []
+                        ? Self.restorableSets(first.sets, reps: r) : [])
+                        .map { $0.merging(["weight_type": first.weightType ?? ""]) { $1 } }
                     restored[exerciseName] = ExerciseLogResult(name: exerciseName, weight: w, reps: r, sets: sets)
                     if !sets.isEmpty { restoredServerSets[exerciseName] = sets }
                 }
@@ -2166,7 +2225,8 @@ class SeanceViewModel: ObservableObject {
                 trackingType: pending.trackingType,
                 barWeight: pending.barWeight,
                 scheme: pending.scheme,
-                isUnilateral: pending.isUnilateral
+                isUnilateral: pending.isUnilateral,
+                cardComplete: pending.cardComplete ?? false
             )
         }
         return restored
@@ -2363,7 +2423,8 @@ class SeanceViewModel: ObservableObject {
                 notes: log.notes,
                 barWeight: log.barWeight,
                 scheme: log.scheme,
-                isUnilateral: log.isUnilateral, occurrenceKey: log.occurrenceKey
+                isUnilateral: log.isUnilateral, occurrenceKey: log.occurrenceKey,
+                cardComplete: log.cardComplete ? true : nil
             )
         }
     }

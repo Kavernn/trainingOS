@@ -127,7 +127,7 @@ final class ExerciseEditorPreparationController: ObservableObject {
 
     func setEquipment(_ value: String) {
         guard gate.allowsOrdinaryMutation, let vm, vm.equipmentType != value else { return }
-        vm.equipmentType = value
+        vm.switchEquipment(to: value)
         didMutatePrivateState()
     }
 

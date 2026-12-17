@@ -906,7 +906,7 @@ struct ExerciseCard: View {
     private func changeEquipment(_ value: String) {
         guard mayEdit else { return }
         if preparesEditors { editorController.setEquipment(value) }
-        else { evm.equipmentType = value }
+        else { evm.switchEquipment(to: value) }
     }
 
     private func deliverDuration(_ index: Int, side: Side, duration: Int) -> Bool {
@@ -1025,10 +1025,14 @@ struct ExerciseCard: View {
         switch evm.equipmentType {
         case "landmine":     return "Landmine"
         case "barbell":      return "Barre"
-        case "ez-bar":       return "EZ-Bar"
+        case "trap_bar":     return "Trap bar"
+        case "smith":        return "Smith"
+        case "plate_machine": return "Machine à plaques"
+        case "ez_bar":       return "EZ-Bar"
         case "dumbbell":     return "Haltères"
+        case "dumbbell_single": return "Un haltère"
         case "bodyweight":   return "Poids corps"
-        case "cable":        return "Câble"
+        case "cable_single": return "Câble"
         case "cable_double": return "Câble ×2"
         case "press":        return "Presse"
         case "fixed_weight": return "Poids fixe"
@@ -1038,12 +1042,13 @@ struct ExerciseCard: View {
 
     private var weightColumnLabel: String {
         switch evm.equipmentType {
-        case "landmine":     return "CHARGE (\(units.label.uppercased()))"
-        case "barbell":      return "POIDS PAR CÔTÉ (\(units.label.uppercased()))"
+        case "landmine":     return "PLAQUES (\(units.label.uppercased()))"
+        case "barbell", "trap_bar", "smith", "plate_machine":
+                             return "POIDS PAR CÔTÉ (\(units.label.uppercased()))"
         case "dumbbell":     return "POIDS PAR HALTÈRE (\(units.label.uppercased()))"
         case "cable_double": return "POIDS PAR CÂBLE (\(units.label.uppercased()))"
         case "bodyweight":   return "LEST (\(units.label.uppercased()))"
-        case "ez-bar":       return "POIDS TOTAL (\(units.label.uppercased()))"
+        case "ez_bar":       return "POIDS TOTAL (\(units.label.uppercased()))"
         case "press":        return "CHARGE MACHINE (\(units.label.uppercased()))"
         case "fixed_weight": return "POIDS FIXE (\(units.label.uppercased()))"
         default:             return "POIDS (\(units.label.uppercased()))"
@@ -1052,10 +1057,12 @@ struct ExerciseCard: View {
 
     private func equipmentIcon(_ type: String) -> String {
         switch type {
-        case "landmine", "barbell", "ez-bar":        return "minus.circle.fill"
+        case "landmine", "barbell", "ez_bar", "trap_bar", "smith": return "minus.circle.fill"
+        case "plate_machine":            return "square.stack.3d.up.fill"
+        case "dumbbell_single":          return "dumbbell"
         case "dumbbell":                 return "dumbbell.fill"
         case "bodyweight":               return "figure.walk"
-        case "cable":                    return "arrow.up.and.down.circle"
+        case "cable_single":             return "arrow.up.and.down.circle"
         case "cable_double":             return "arrow.left.and.right.circle"
         case "press":                    return "arrow.down.to.line.compact"
         case "fixed_weight":             return "scalemass.fill"
@@ -1292,13 +1299,13 @@ struct ExerciseCard: View {
             .frame(width: 28, alignment: .leading)
         Text(weightColumnLabel)
             .font(.appLabel).fontWeight(.bold).tracking(1).foregroundColor(headerColor)
-        if evm.equipmentType == "landmine" || evm.equipmentType == "barbell" || evm.equipmentType == "dumbbell" || evm.equipmentType == "cable_double" {
+        if ExerciseCalculator.doubledEquipment.contains(evm.equipmentType) {
             let activeIdx = evm.setBySetMode ? evm.currentSetIndex : 0
             if evm.sets.indices.contains(activeIdx) {
                 let rawVal = Double(evm.sets[activeIdx].weight.replacingOccurrences(of: ",", with: ".")) ?? 0
                 let totalLbs = evm.totalWeight(for: units.toStorage(rawVal))
                 if totalLbs > 0 {
-                    Text("= \(units.format(totalLbs, decimals: evm.equipmentType == "landmine" ? 1 : 0))")
+                    Text("= \(units.format(totalLbs, decimals: 0))")
                         .font(.appMicro).fontWeight(.medium)
                         .foregroundColor(Color.appTextSecondary)
                 }
@@ -1406,7 +1413,7 @@ struct ExerciseCard: View {
     /// (historique, PR, e1RM) ; le poids par côté n'apparaît qu'avec un suffixe explicite.
     private var perSideSuffix: String? {
         switch evm.equipmentType {
-        case "barbell":      return "/côté"
+        case "barbell", "trap_bar", "smith", "plate_machine": return "/côté"
         case "dumbbell":     return "/haltère"
         case "cable_double": return "/câble"
         default:             return nil
@@ -1910,7 +1917,7 @@ struct ExerciseCard: View {
 
     @ViewBuilder private var avgTotalRow: some View {
         switch evm.equipmentType {
-        case "landmine", "barbell", "dumbbell", "cable_double":
+        case let e where ExerciseCalculator.doubledEquipment.contains(e):
             if let avg = evm.avgWeight {
                 let avgLbs = units.toStorage(avg)
                 let total  = evm.totalWeight(for: avgLbs)
@@ -2553,10 +2560,14 @@ struct ExerciseCard: View {
             Menu {
                 Button { changeEquipment("landmine") } label: { Label("Landmine", systemImage: "minus.circle.fill") }
                 Button { changeEquipment("barbell") }      label: { Label("Barre",        systemImage: "minus.circle.fill") }
-                Button { changeEquipment("ez-bar") }       label: { Label("EZ-Bar",       systemImage: "waveform") }
+                Button { changeEquipment("trap_bar") }     label: { Label("Trap bar",     systemImage: "minus.circle.fill") }
+                Button { changeEquipment("smith") }        label: { Label("Smith",        systemImage: "minus.circle.fill") }
+                Button { changeEquipment("ez_bar") }       label: { Label("EZ-Bar",       systemImage: "waveform") }
                 Button { changeEquipment("dumbbell") }     label: { Label("Haltères",     systemImage: "dumbbell.fill") }
+                Button { changeEquipment("dumbbell_single") } label: { Label("Un haltère", systemImage: "dumbbell") }
                 Button { changeEquipment("machine") }      label: { Label("Machine",      systemImage: "gearshape.fill") }
-                Button { changeEquipment("cable") }        label: { Label("Câble",        systemImage: "arrow.up.and.down.circle") }
+                Button { changeEquipment("plate_machine") } label: { Label("Machine à plaques", systemImage: "square.stack.3d.up.fill") }
+                Button { changeEquipment("cable_single") } label: { Label("Câble",        systemImage: "arrow.up.and.down.circle") }
                 Button { changeEquipment("cable_double") } label: { Label("Câble ×2",     systemImage: "arrow.left.and.right.circle") }
                 Button { changeEquipment("bodyweight") }   label: { Label("Poids corps",  systemImage: "figure.walk") }
                 Button { changeEquipment("press") }        label: { Label("Presse",       systemImage: "arrow.down.to.line.compact") }
@@ -2642,7 +2653,11 @@ struct ExerciseCard: View {
 
     @ViewBuilder private var formView: some View {
         if evm.equipmentType == "landmine" {
-            Text("Barre \(units.format(evm.barWeight)) · charge sur une extrémité")
+            Text("Plaques seules · charge sur une extrémité")
+                .font(.appCaption).foregroundColor(.appTextSecondary)
+        } else if evm.equipmentType == "trap_bar" {
+            Text(evm.trapBarWeight.map { "Barre \(units.format($0)) · plaques par côté" }
+                 ?? "Poids de la barre inconnu · à renseigner au catalogue")
                 .font(.appCaption).foregroundColor(.appTextSecondary)
         }
         // Rappel note dernière séance

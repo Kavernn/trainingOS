@@ -838,6 +838,9 @@ struct WeightHistoryEntry: Codable {
     /// la row avec le plus de sets, indistinctement matin/soir). Optionnel :
     /// backward-compat avec caches anciens et anciens builds serveur.
     let sessionType: String?
+    /// Équipement (variante) de ce log, envoyé par l'app depuis le lot 1 (migration 127/129).
+    /// nil = log sans contexte (avant le 13 décembre 2026) ou équipement inconnu.
+    let weightType: String?
 
     struct SetEntry: Codable {
         let weight: Double
@@ -884,6 +887,7 @@ struct WeightHistoryEntry: Codable {
         case exerciseVolume = "exercise_volume"
         case sessionNotes   = "notes"
         case sessionType    = "session_type"
+        case weightType     = "weight_type"
     }
 }
 
@@ -955,9 +959,9 @@ enum EquipmentConversion: Equatable {
 
     init(from originalType: String, to replacementType: String) {
         let dumbbell  = Set(["dumbbell"])
-        let barbell   = Set(["barbell", "ez-bar"])
+        let barbell   = Set(["barbell", "ez_bar"])
         let machine   = Set(["machine"])
-        let freeTypes = Set(["barbell", "ez-bar", "dumbbell", "cable", "cable_double", "bodyweight"])
+        let freeTypes = Set(["barbell", "ez_bar", "dumbbell", "cable_single", "cable_double", "bodyweight"])
         switch (originalType, replacementType) {
         case let (a, b) where dumbbell.contains(a)  && barbell.contains(b):   self = .dumbbellToBarbell
         case let (a, b) where barbell.contains(a)   && dumbbell.contains(b):  self = .barbellToDumbbell

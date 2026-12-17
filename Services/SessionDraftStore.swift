@@ -12,6 +12,8 @@ struct PersistedSet: Codable {
     var intensity: Double? = nil
     var leftTime: Int? = nil
     var rightTime: Int? = nil
+    /// weight_type de la série (lot 1 équipement) ; nil = équipement de la carte.
+    var weightType: String? = nil
 
     // Validated log payloads, not raw UI rows. Protocol's weight-only set means "done".
     static func preserving(_ payload: [String: Any], trackingType: String) -> PersistedSet? {
@@ -29,7 +31,8 @@ struct PersistedSet: Codable {
                             rpe: payload["rpe"] as? Double,
                             distanceM: distance, intensity: payload["intensity"] as? Double,
                             leftTime: (payload["left"] as? [String: Any])?["time"] as? Int,
-                            rightTime: (payload["right"] as? [String: Any])?["time"] as? Int)
+                            rightTime: (payload["right"] as? [String: Any])?["time"] as? Int,
+                            weightType: payload["weight_type"] as? String)
     }
 
     var payload: [String: Any] {
@@ -41,6 +44,7 @@ struct PersistedSet: Codable {
         if let intensity { result["intensity"] = intensity }
         if let leftTime { result["left"] = ["time": leftTime] }
         if let rightTime { result["right"] = ["time": rightTime] }
+        if let weightType { result["weight_type"] = weightType }
         return result
     }
 }
@@ -61,6 +65,7 @@ struct PersistedExerciseLogResult: Codable {
     var scheme: String? = nil
     var isUnilateral: Bool? = nil
     var occurrenceKey: String? = nil
+    var cardComplete: Bool? = nil
 }
 
 enum SessionDraftStore {
