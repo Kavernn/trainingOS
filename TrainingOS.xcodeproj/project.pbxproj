@@ -1151,6 +1151,7 @@
 				D665E4212F5D9858002AE470 /* Sources */,
 				D665E4222F5D9858002AE470 /* Frameworks */,
 				D665E4232F5D9858002AE470 /* Resources */,
+				B51D57A3B51D57A3B51D57A3 /* Build stamp */,
 				D68A5C652FD0CE6800B824DF /* Embed Watch Content */,
 			);
 			buildRules = (
@@ -1349,6 +1350,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B51D57A3B51D57A3B51D57A3 /* Build stamp */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build stamp";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BuildStamp.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/scripts/build_stamp.sh\" \"$SRCROOT\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		D665E4212F5D9858002AE470 /* Sources */ = {
@@ -1794,6 +1814,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = UZ9DNDCX9Z;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TrainingOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = VinceSeven;
@@ -1839,6 +1860,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = UZ9DNDCX9Z;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TrainingOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = VinceSeven;

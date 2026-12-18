@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Commit compilé, écrit dans l'app par la phase « Build stamp » (scripts/build_stamp.sh).
+enum BuildStamp {
+    static func label(_ bundle: Bundle = .main) -> String {
+        guard let url = bundle.url(forResource: "BuildStamp", withExtension: "plist"),
+              let stamp = NSDictionary(contentsOf: url)?["build"] as? String else { return "build inconnu" }
+        return "build \(stamp)"
+    }
+}
+
 struct SettingsView: View {
     var body: some View {
         ZStack {
@@ -38,6 +47,12 @@ struct SettingsView: View {
                 }
                 .listRowBackground(glassRowBG(.statusBlue))
                 .listRowSeparatorTint(Color.appSeparator)
+
+                Section {
+                    StatRow(label: "Version", value: BuildStamp.label(), labelColor: .appTextSecondary, compact: true)
+                        .accessibilityElement(children: .combine)
+                }
+                .listRowBackground(glassRowBG(.statusBlue))
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
