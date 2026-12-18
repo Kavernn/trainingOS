@@ -33,7 +33,7 @@ struct SetInput: Identifiable {
     var equipment: String? = nil
 }
 
-enum LogStatus { case success(Double), loading, error(String) }
+enum LogStatus { case success(String), loading, error(String) }
 
 struct ExerciseLogResult {
     var occurrenceKey: String? = nil
@@ -59,6 +59,56 @@ struct ExerciseLogResult {
     /// Variantes (weight_type des séries, "" = ligne sans équipement) que la carte a chargées : le serveur
     /// ne retire que celles-là. Une carte rouverte sans ses autres variantes ne les supprime donc jamais.
     var cardVariants: [String] = []
+}
+
+// Récap de séance (lot 3.3) : séries regroupées par équipement, jamais de moyenne entre équipements.
+extension ExerciseLogResult {
+    struct EquipmentGroup: Equatable {
+        let equipment: String      // weight_type ; "" = inconnu
+        let sets: [RecapSet]       // charge totale, lbs
+        var tracking = "reps"
+        /// « Haltères · 50 × 10 · 10 »
+        var text: String { "\(EquipmentLabel.text(equipment)) · \(RecapFormat.sets(sets, tracking: tracking))" }
+        var averageWeight: Double { sets.map(\.weight).reduce(0, +) / Double(max(1, sets.count)) }
+    }
+
+    /// Un groupe par équipement, dans l'ordre des séries. Vide = séries sans détail de charge.
+    var equipmentGroups: [EquipmentGroup] {
+        let tracking = trackingType ?? "reps"
+        guard ["reps", "time"].contains(tracking) else { return [] }
+        var order: [String] = [], grouped: [String: [RecapSet]] = [:]
+        for set in sets {
+            guard let weight = (set["weight"] as? NSNumber)?.doubleValue,
+                  let reps = set.repsString().flatMap({ Int($0) }) else { continue }
+            let eq = set["weight_type"] as? String ?? equipmentType
+            if grouped[eq] == nil { order.append(eq) }
+            grouped[eq, default: []].append(RecapSet(weight: weight, reps: reps, rir: set["rir"] as? Int))
+        }
+        return order.map { EquipmentGroup(equipment: $0, sets: grouped[$0] ?? [], tracking: tracking) }
+    }
+
+    var isMixedEquipment: Bool { equipmentGroups.count > 1 }
+
+    /// Σ charge × reps, série par série : le poids moyen de l'exercice fausse le volume dès que l'équipement
+    /// ou la charge change. Séries sans détail lisible → charge × reps du résumé, comme avant.
+    var volume: Double {
+        let groupedSets = equipmentGroups.flatMap(\.sets)
+        if !groupedSets.isEmpty, groupedSets.count == sets.count {
+            return groupedSets.reduce(0) { $0 + $1.weight * Double($1.reps) }
+        }
+        let s = reps.trimmingCharacters(in: .whitespaces).lowercased()
+        let total: Double
+        if s.contains(",") {
+            total = s.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }.reduce(0, +)
+        } else if let rx = s.range(of: "x"),
+                  let count = Double(s[s.startIndex..<rx.lowerBound]),
+                  let rep = Double(s[rx.upperBound...]) {
+            total = count * rep
+        } else {
+            total = Double(s) ?? 0
+        }
+        return weight * total
+    }
 }
 
 /// Provenance supplied by the caller, separate from effective UI defaults.
@@ -1027,6 +1077,8 @@ final class ExerciseViewModel: ObservableObject {
 
     /// Équipement d'une série : figé si elle a été validée avant un changement, sinon celui de la carte.
     func equipment(of set: SetInput) -> String { set.equipment ?? equipmentType }
+    /// Carte à plusieurs équipements : chaque série affiche alors le sien.
+    var hasMixedEquipment: Bool { Set(sets.map(equipment(of:))).count > 1 }
 
     /// Changement d'équipement en séance : vaut pour les séries suivantes et pour la journée (brouillon).
     /// Les séries déjà validées gardent leur équipement, donc leur total. Programme et catalogue intacts.
@@ -1487,7 +1539,8 @@ final class ExerciseViewModel: ObservableObject {
         isLogged = true
         isEditing = false
         logError = nil
-        logStatus = .success(result.weight)
+        logStatus = .success(result.isMixedEquipment
+            ? result.equipmentGroups.map(\.text).joined(separator: " + ") : UnitSettings.shared.format(result.weight))
     }
 
     /// No UI side effect is allowed unless BOTH the owner and cleanup accepted.

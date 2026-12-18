@@ -47,6 +47,23 @@ struct RecapRecord: Equatable, Decodable {
     }
 }
 
+/// Séries d'un même équipement ; `equipment` nil = ancien log sans équipement enregistré.
+struct RecapEquipmentGroup: Equatable, Decodable {
+    let equipment: String?
+    let sets: [RecapSet]
+}
+
+extension RecapExerciseLine {
+    /// Un groupe par équipement ; serveur sans regroupement = toutes les séries, sans étiquette.
+    /// Mobilité / protocole : « Fait », sans équipement.
+    var displayGroups: [RecapEquipmentGroup] {
+        guard !["mobility", "protocol"].contains(tracking), let groups = equipmentGroups, !groups.isEmpty else {
+            return [RecapEquipmentGroup(equipment: nil, sets: todaySets)]
+        }
+        return groups
+    }
+}
+
 struct RecapExerciseLine: Equatable, Decodable {
     let name: String
     let tracking: String
@@ -58,10 +75,15 @@ struct RecapExerciseLine: Equatable, Decodable {
     let subtitle: String?     // ex. « 12 → 8 reps, bas de ta fourchette : normal après une hausse »
     let trend: RecapTrend?    // rouge (down) seulement sur régression e1RM (serveur)
     let curve: [Double]       // 1RM estimé, chronologique, aujourd'hui en dernier
+    /// Séries par équipement (lot 3.3). nil = réponse en cache d'avant : `todaySets` sans équipement.
+    let equipmentGroups: [RecapEquipmentGroup]?
+    /// Équipement auquel se rapportent titre, « dernière fois » et courbe.
+    let comparedEquipment: String?
     var isNew: Bool { title != nil && lastTimeSets == nil }
     enum CodingKeys: String, CodingKey {
         case name, tracking, title, subtitle, trend, curve
         case isBonus = "is_bonus", todaySets = "sets", setCount = "set_count", lastTimeSets = "last_sets"
+        case equipmentGroups = "equipment_groups", comparedEquipment = "compared_equipment"
     }
 }
 

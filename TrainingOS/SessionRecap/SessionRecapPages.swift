@@ -708,6 +708,12 @@ private struct RecapExerciseCard: View {
     let line: RecapExerciseLine
     /// Playlist (Lecteur) : numéro de piste, pas de carte propre. nil = carte d'origine.
     var trackNumber: Int? = nil
+
+    private var lastPrefix: String {
+        guard line.displayGroups.count > 1, let equipment = line.comparedEquipment else { return "dernière fois " }
+        return "dernière fois (\(equipment)) "
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
@@ -718,10 +724,15 @@ private struct RecapExerciseCard: View {
                         Text("BONUS").font(.appMicro.weight(.bold)).foregroundColor(.forge)
                     }
                 }
-                RecapSetsLine(groups: RecapFormat.groups(line.todaySets, tracking: line.tracking),
-                              font: { .appCardMetric(scale: $0) }, color: .appTextPrimary)
+                ForEach(Array(line.displayGroups.enumerated()), id: \.offset) { _, group in
+                    if let equipment = group.equipment {
+                        Text(equipment).font(.appCaption).foregroundColor(.appTextSecondary)
+                    }
+                    RecapSetsLine(groups: RecapFormat.groups(group.sets, tracking: line.tracking),
+                                  font: { .appCardMetric(scale: $0) }, color: .appTextPrimary)
+                }
                 if let last = line.lastTimeSets {
-                    RecapSetsLine(groups: RecapFormat.groups(last, tracking: line.tracking), prefix: "dernière fois ",
+                    RecapSetsLine(groups: RecapFormat.groups(last, tracking: line.tracking), prefix: lastPrefix,
                                   font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85), color: .appTextSecondary)
                 }
                 if let subtitle = line.subtitle {
@@ -875,6 +886,9 @@ extension SessionRecap {
            "trend": "up", "curve": [240, 245, 239]},
           {"name": "Overhead Press", "tracking": "reps", "is_bonus": false, "set_count": 2,
            "sets": [{"weight": 115, "reps": 10, "rir": 2}, {"weight": 115, "reps": 8, "rir": 2}],
+           "equipment_groups": [{"equipment": "Haltères", "sets": [{"weight": 115, "reps": 10, "rir": 2}]},
+                                {"equipment": "Câble", "sets": [{"weight": 115, "reps": 8, "rir": 2}]}],
+           "compared_equipment": "Haltères",
            "last_sets": [{"weight": 115, "reps": 8, "rir": 2}, {"weight": 115, "reps": 8, "rir": 2}],
            "title": "+2 reps", "subtitle": null, "trend": "up", "curve": [142, 153]},
           {"name": "Dips", "tracking": "reps", "is_bonus": false, "set_count": 2,

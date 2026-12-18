@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from datetime import date as _date
 
-from progression import comeback_label, e1rm_regression, log_variant, regression_advice, rep_range, same_variant
+from catalogue_view import EQUIPMENT_LABELS
+from progression import VARIANT_RULE_START, comeback_label, e1rm_regression, log_variant, regression_advice, rep_range, same_variant
 from smart_progression import _best_e1rm
 from volume import calc_exercise_volume
 
@@ -188,17 +189,21 @@ def _effort(sets: list[dict], rpe) -> dict | None:
     return {"kind": "rpe", "value": float(rpe)} if rpe is not None else None
 
 
-def _past_session(logs: list[dict], tracking: dict) -> dict:
+def _past_session(logs: list[dict], tracking: dict, date: str) -> dict:
+    """Volumes et séries par (exercice, variante) : jamais d'équipements mélangés (lot 3.3). Log hors
+    calcul (équipement inconnu) → absent de la comparaison."""
     volumes, counts, loaded = {}, {}, []
     for log in logs:
+        variant, ok = log_variant(date, log.get("weight_type"), log.get("catalogue_weight_type"))
         name = log.get("exercise")
         kind = tracking.get(name, "reps")
         sets = parse_sets(log, kind)
         n = len(sets) or len(log.get("sets") or [])
-        if n:
-            counts[name] = counts.get(name, 0) + n
+        if ok and n:
+            counts[name, variant] = counts.get((name, variant), 0) + n
         if kind == "reps" and sets:
-            volumes[name] = volumes.get(name, 0) + _volume(sets)
+            if ok:
+                volumes[name, variant] = volumes.get((name, variant), 0) + _volume(sets)
             loaded.extend(sets)
     return {"volumes": volumes, "set_counts": counts, "sets": loaded}
 
@@ -226,12 +231,12 @@ VERDICT_TITLES = {
 
 
 def verdict(today: dict, past: list[dict], records: int, date: str) -> dict | None:
-    """Sur le TOTAL de la séance (toutes parties), exercices communs à chaque séance comparée."""
-    if not today:
-        return None
+    """Sur le TOTAL de la séance (toutes parties), exercices communs (même équipement) à chaque séance."""
+    if not past:
+        return {"kind": "first", "weeks": None}
     pairs = [(p, c) for p in past if (c := _common(today, p["volumes"]))]
     if not pairs:
-        return {"kind": "first", "weeks": None}
+        return None      # des séances existent mais rien de comparable : aucun jugement
     last = pairs[0][1]
     if all(c[0] > c[1] for _, c in pairs):
         return {"kind": "best", "weeks": None}
@@ -260,12 +265,12 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
     """Pur (aucune I/O). `sessions` = lignes workout_sessions retenues ; `logs` = [{exercise_name,
     weight, reps, sets_json, is_bonus}] ; `past_sessions` = séances passées du même nom, plus récente
     d'abord ; `past_logs` = {session_id: [{exercise, weight, reps, sets}]}."""
-    order, merged = [], {}
+    order, merged, today_counts = [], {}, {}      # today_counts : (exercice, variante) → séries
     for log in logs:
         name = log["exercise_name"]
         if name not in merged:
             order.append(name)
-            merged[name] = {"sets": [], "raw": 0, "bonus": False, "variants": {}, "default": None}
+            merged[name] = {"sets": [], "raw": 0, "bonus": False, "variants": {}, "default": None, "groups": {}}
         kind = tracking.get(name, "reps")
         # Lot 2 : une ligne par exercice (l'app l'identifie par son nom), séries réunies pour
         # l'affichage et le volume ; comparaisons sur une seule variante (voir plus bas).
@@ -275,6 +280,14 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
             merged[name]["variants"].setdefault(v, []).extend(parse_sets(log, kind))
         merged[name]["sets"] += parse_sets(log, kind)
         merged[name]["raw"] += len(log.get("sets_json") or [])
+        # Affichage : séries regroupées par équipement du log. Ancien log sans équipement → None (rien affirmé).
+        wt = log.get("weight_type")
+        label = EQUIPMENT_LABELS.get(wt, wt) if wt else (
+            "Équipement inconnu" if date >= VARIANT_RULE_START else None)
+        merged[name]["groups"].setdefault(label, []).extend(parse_sets(log, kind))
+        if counts:
+            n = len(parse_sets(log, kind)) or len(log.get("sets_json") or [])
+            today_counts[name, v] = today_counts.get((name, v), 0) + n
         merged[name]["bonus"] |= bool(log.get("is_bonus"))
     def _variant(m: dict) -> str | None:
         """Variante comparée : celle du catalogue si elle a des séries qui comptent, sinon la première."""
@@ -288,8 +301,13 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
         v = _variant(m)
         lines.append(exercise_line(n, tracking.get(n, "reps"), m["bonus"], m["sets"], m["raw"],
                                    histories.get(n) or [], date, schemes.get(n), v, m["variants"].get(v)))
+        lines[-1]["equipment_groups"] = [{"equipment": e, "sets": s} for e, s in m["groups"].items()]
+        lines[-1]["compared_equipment"] = EQUIPMENT_LABELS.get(v, v)
 
-    today_volumes = {l["name"]: _volume(l["sets"]) for l in lines if l["tracking"] == "reps" and l["sets"]}
+    # Volume total affiché : toutes les séries. Volume comparé : par équipement, séries qui comptent.
+    total_volumes = [_volume(l["sets"]) for l in lines if l["tracking"] == "reps" and l["sets"]]
+    today_volumes = {(n, v): _volume(sets) for n in order if tracking.get(n, "reps") == "reps"
+                     for v, sets in merged[n]["variants"].items() if sets}
     loaded_sets = [s for l in lines if l["tracking"] == "reps" for s in l["sets"]]
     durations = [float(s["duration_min"]) for s in sessions if s.get("duration_min")]
     duration = sum(durations) if durations else None
@@ -299,8 +317,8 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
 
     past = []
     for s in past_sessions:
-        p = _past_session(past_logs.get(s["id"]) or [], tracking)
-        if p["volumes"]:
+        p = _past_session(past_logs.get(s["id"]) or [], tracking, str(s["date"]))
+        if p["sets"]:
             past.append({**p, "date": s["date"], "duration_min": s.get("duration_min"), "rpe": s.get("rpe")})
     last = past[0] if past else None
     pair = _common(today_volumes, last["volumes"]) if last else None
@@ -311,7 +329,7 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
         rows = []
         if pair:
             rows.append({"kind": "volume", "previous": pair[1], "today": pair[0]})
-        today_counts = {l["name"]: l["set_count"] for l in lines if l["set_count"]}
+        today_counts = {k: n for k, n in today_counts.items() if n}
         common = set(today_counts) & set(last["set_counts"])
         if common:
             rows.append({"kind": "sets", "previous": sum(last["set_counts"][n] for n in common),
@@ -327,7 +345,7 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
                       "sets_on_common_exercises": bool(common) and (len(common) != len(today_counts)
                                                                     or len(common) != len(last["set_counts"]))}
 
-    v = verdict(today_volumes, past, len(records), date)
+    v = verdict(today_volumes, past, len(records), date) if total_volumes else None
     if v:
         w = v["weeks"] or 0
         v["title"] = VERDICT_TITLES[v["kind"]].format(name=display_name, weeks=w, s="s" if w > 1 else "")
@@ -335,7 +353,7 @@ def build(*, date: str, session_name: str, display_name: str, sessions: list[dic
                                  last["duration_min"] if last else None)
     return {
         "date": date, "session_name": display_name,
-        "volume": sum(today_volumes.values()) if today_volumes else None,
+        "volume": sum(total_volumes) if total_volumes else None,
         "volume_delta_pct": delta, "volume_delta_on_common_exercises": bool(pair and pair[2]),
         "duration_min": duration, "rpe": rpe,
         "set_count": sum(l["set_count"] for l in lines),

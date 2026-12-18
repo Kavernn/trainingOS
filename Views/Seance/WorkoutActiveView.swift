@@ -292,20 +292,7 @@ struct WorkoutSeanceView: View {
         }
     }
     private var currentVolume: Double {
-        vm.logResults.values.reduce(0.0) { acc, r in
-            let s = r.reps.trimmingCharacters(in: .whitespaces).lowercased()
-            let reps: Double
-            if s.contains(",") {
-                reps = s.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }.reduce(0, +)
-            } else if let rx = s.range(of: "x"),
-                      let sets = Double(s[s.startIndex..<rx.lowerBound]),
-                      let rep  = Double(s[rx.upperBound...]) {
-                reps = sets * rep
-            } else {
-                reps = Double(s) ?? 0
-            }
-            return acc + r.weight * reps
-        }
+        vm.logResults.values.reduce(0.0) { $0 + $1.volume }
     }
 
     private struct GhostSnapshot: Codable {
@@ -390,10 +377,15 @@ struct WorkoutSeanceView: View {
                     }
                     Spacer()
                     if let r = r {
-                        VStack(alignment: .trailing, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
-                            Text(UnitSettings.shared.format(r.weight))
-                                .font(.appCaption).fontWeight(.bold).foregroundColor(Color.forge)
-                            Text(r.reps).font(.appMicro).foregroundColor(Color.appTextSecondary)
+                        if r.equipmentGroups.isEmpty {
+                            VStack(alignment: .trailing, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
+                                Text(UnitSettings.shared.format(r.weight))
+                                    .font(.appCaption).fontWeight(.bold).foregroundColor(Color.forge)
+                                Text(r.reps).font(.appMicro).foregroundColor(Color.appTextSecondary)
+                            }
+                        } else {
+                            EquipmentGroupsText(result: r, alignment: .trailing)
+                                .font(.appCaption).foregroundColor(Color.forge)
                         }
                     } else {
                         Text("—").font(.appCaption).foregroundColor(Color.appTextSecondary)

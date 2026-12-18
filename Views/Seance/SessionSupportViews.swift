@@ -72,6 +72,22 @@ struct SessionPickerSheet: View {
 
 
 // MARK: - Unlogged Warning Sheet (shown before FinishSessionSheet when exercises are missing)
+/// Séries d'un exercice, une ligne par équipement : « Haltères · 50 × 10 » puis « Câble · 100 × 10 · 9 ».
+struct EquipmentGroupsText: View {
+    let result: ExerciseLogResult
+    var alignment: HorizontalAlignment = .leading
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 2) {
+            ForEach(result.equipmentGroups, id: \.equipment) { group in
+                Text(group.text)
+                    .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct WorkoutSummarySheet: View {
     let exercises: [String]
     let logResults: [String: ExerciseLogResult]
@@ -242,9 +258,15 @@ struct FinishSessionSheet: View {
                                         .foregroundColor(result != nil ? Color.appTextPrimary : Color.appTextSecondary)
                                     Spacer()
                                     if let r = result {
-                                        Text("\(UnitSettings.shared.format(r.weight)) · \(r.reps)")
-                                            .font(.appCaption)
-                                            .foregroundColor(Color.appTextSecondary)
+                                        Group {
+                                            if r.equipmentGroups.isEmpty {
+                                                Text("\(UnitSettings.shared.format(r.weight)) · \(r.reps)")
+                                            } else {
+                                                EquipmentGroupsText(result: r, alignment: .trailing)
+                                            }
+                                        }
+                                        .font(.appCaption)
+                                        .foregroundColor(Color.appTextSecondary)
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 8)

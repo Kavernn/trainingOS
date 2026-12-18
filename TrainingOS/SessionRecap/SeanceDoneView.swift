@@ -190,9 +190,12 @@ struct SeanceDoneContent<Continuation: View>: View {
                             Text(line.name)
                                 .font(.appLabel.weight(.semibold))
                                 .foregroundColor(.appTextPrimary)
-                            RecapSetsLine(groups: RecapFormat.groups(line.todaySets, tracking: line.tracking),
-                                          font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85),
-                                          color: .appTextSecondary)
+                            ForEach(Array(line.displayGroups.enumerated()), id: \.offset) { _, group in
+                                RecapSetsLine(groups: RecapFormat.groups(group.sets, tracking: line.tracking),
+                                              prefix: group.equipment.map { "\($0) · " } ?? "",
+                                              font: { .appCaption(scale: $0) }, scales: (1, 0.92, 0.85),
+                                              color: .appTextSecondary)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                         Spacer(minLength: 8)

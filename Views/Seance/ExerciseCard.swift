@@ -1025,22 +1025,7 @@ struct ExerciseCard: View {
     }
 
     private var equipmentLabel: String {
-        switch evm.equipmentType {
-        case "landmine":     return "Landmine"
-        case "barbell":      return "Barre"
-        case "trap_bar":     return "Trap bar"
-        case "smith":        return "Smith"
-        case "plate_machine": return "Machine à plaques"
-        case "ez_bar":       return "EZ-Bar"
-        case "dumbbell":     return "Haltères"
-        case "dumbbell_single": return "Un haltère"
-        case "bodyweight":   return "Poids corps"
-        case "cable_single": return "Câble"
-        case "cable_double": return "Câble ×2"
-        case "press":        return "Presse"
-        case "fixed_weight": return "Poids fixe"
-        default:             return "Machine"
-        }
+        evm.equipmentType.isEmpty ? "Machine" : EquipmentLabel.text(evm.equipmentType)
     }
 
     private var weightColumnLabel: String {
@@ -1179,6 +1164,12 @@ struct ExerciseCard: View {
             ForEach(evm.sets.indices, id: \.self) { i in
                 let isActive = evm.setBySetMode && i == evm.currentSetIndex
                 let isDone   = evm.setBySetMode && i < evm.currentSetIndex
+                if evm.hasMixedEquipment {
+                    Text("S\(i + 1) · \(EquipmentLabel.text(evm.equipment(of: evm.sets[i])))")
+                        .font(.appCaption).fontWeight(.semibold)
+                        .foregroundColor(Color.appTextSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ViewThatFits(in: .horizontal) {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 12) {
@@ -2334,6 +2325,8 @@ struct ExerciseCard: View {
                         if isTimeBased {
                             Text(r.reps.split(separator: ",").compactMap { Int($0) }
                                     .map { evm.formatDuration($0) }.first ?? "—")
+                        } else if r.isMixedEquipment {
+                            EquipmentGroupsText(result: r, alignment: .trailing)
                         } else {
                             if r.weight > 0 {
                                 Text(units.format(r.weight))
@@ -2372,6 +2365,9 @@ struct ExerciseCard: View {
                         Text(r.reps.split(separator: ",").compactMap { Int($0) }
                                 .map { evm.formatDuration($0) }.first ?? "—")
                             .font(.appLabel).fontWeight(.black).foregroundColor(.appTextPrimary)
+                    } else if r.isMixedEquipment {
+                        EquipmentGroupsText(result: r, alignment: .trailing)
+                            .font(.appCaption).foregroundColor(Color.appTextSecondary)
                     } else {
                         Text(loggedRepsSummary(r))
                             .font(.appLabel).fontWeight(.black).foregroundColor(.appTextPrimary)
@@ -2613,6 +2609,9 @@ struct ExerciseCard: View {
                                     .map { evm.formatDuration($0) }.joined(separator: ", "))
                                 .font(.appLabel).fontWeight(.semibold).foregroundColor(.appTextPrimary)
                         }
+                    } else if r.isMixedEquipment {
+                        EquipmentGroupsText(result: r)
+                            .font(.appLabel).foregroundColor(.appTextPrimary)
                     } else {
                         HStack(spacing: 4) {
                             Image(systemName: "scalemass.fill").font(.appCaption).foregroundColor(Color.appTextSecondary)
@@ -2631,12 +2630,15 @@ struct ExerciseCard: View {
                     }
                     Spacer()
                 }
-                if !isTimeBased,
+                // Record : séries de l'équipement de la carte seulement, contre l'historique du même équipement.
+                let own = r.isMixedEquipment
+                    ? r.equipmentGroups.first { $0.equipment == evm.equipmentType }?.averageWeight : r.weight
+                if !isTimeBased, let own,
                    let previousBest = evm.equipmentData?.currentWeight,
-                   previousBest > 0, r.weight > previousBest {
+                   previousBest > 0, own > previousBest {
                     HStack(spacing: 8) {
                         Text("🏆 PR!").font(.appCaption).fontWeight(.black).foregroundColor(Color.appSuccess)
-                        Text("Nouveau record → \(units.format(r.weight))").font(.appMicro).foregroundColor(Color.appSuccess)
+                        Text("Nouveau record → \(units.format(own))").font(.appMicro).foregroundColor(Color.appSuccess)
                         Spacer()
                     }
                     .padding(.horizontal, 8).padding(.vertical, 4)
@@ -2917,9 +2919,9 @@ struct ExerciseCard: View {
         if let status = evm.logStatus {
             HStack(spacing: 8) {
                 switch status {
-                case .success(let newW):
+                case .success(let logged):
                     Image(systemName: "arrow.up.circle.fill").foregroundColor(Color.appSuccess)
-                    Text("Loggé! \(units.format(newW))")
+                    Text("Loggé! \(logged)")
                         .font(.appLabel).fontWeight(.semibold).foregroundColor(Color.appSuccess)
                 case .loading:
                     ProgressView().tint(Color.forge).scaleEffect(0.8)

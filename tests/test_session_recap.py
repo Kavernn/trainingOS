@@ -119,6 +119,44 @@ class TestExerciseTitle:
         assert len(curve) == 3 and curve == sorted(curve) and curve[-1] == r["exercises"][0]["e1rm"]
 
 
+class TestMixedEquipment:
+    """Lot 3.3 : séries regroupées par équipement, aucune comparaison entre équipements."""
+    DAY = "2026-12-18"
+
+    def _run(self, past_logs=None, logs=None):
+        logs = logs or [{"exercise_name": "Hammer Curl", "sets_json": _sets(50, 10), "weight_type": "dumbbell",
+                         "catalogue_weight_type": "dumbbell"},
+                        {"exercise_name": "Hammer Curl", "sets_json": _sets(100, 10, 9), "weight_type": "cable_single",
+                         "catalogue_weight_type": "dumbbell"}]
+        past = [{"id": "p", "date": "2026-12-17", "duration_min": 50, "rpe": 7}] if past_logs else []
+        return engine.build(date=self.DAY, session_name="Pull", display_name="Pull",
+                            sessions=[{"id": "s", "duration_min": 50, "rpe": 7}], logs=logs, tracking={}, schemes={},
+                            histories={}, past_sessions=past, past_logs={"p": past_logs or []})
+
+    def test_sets_grouped_by_equipment(self):
+        ex = self._run()["exercises"][0]
+        assert [(g["equipment"], [(s["weight"], s["reps"]) for s in g["sets"]]) for g in ex["equipment_groups"]] == [
+            ("Haltères", [(50.0, 10)]), ("Câble", [(100.0, 10), (100.0, 9)])]
+        assert ex["compared_equipment"] == "Haltères"
+
+    def test_log_without_equipment_says_so_after_rule_only(self):
+        null = [{"exercise_name": "Curl", "sets_json": _sets(30, 8), "weight_type": None, "catalogue_weight_type": "dumbbell"}]
+        assert self._run(logs=null)["exercises"][0]["equipment_groups"][0]["equipment"] == "Équipement inconnu"
+        old = _build([{"exercise_name": "Row", "sets_json": _sets(100, 10)}])["exercises"][0]
+        assert old["equipment_groups"][0]["equipment"] is None      # ancien log : rien d'affirmé
+
+    def test_session_volume_and_sets_never_cross_equipment(self):
+        def past(wt, w):
+            return [{"exercise": "Hammer Curl", "sets": _sets(w, 10), "weight_type": wt, "catalogue_weight_type": "dumbbell"}]
+        same = self._run(past("dumbbell", 50))
+        assert same["volume_delta_pct"] == 0 and same["volume_delta_on_common_exercises"] is True
+        assert [r for r in same["comparison"]["rows"] if r["kind"] == "sets"] == [{"kind": "sets", "previous": 1, "today": 1}]
+        other = self._run(past("barbell", 80))
+        assert other["volume_delta_pct"] is None
+        assert not [r for r in other["comparison"]["rows"] if r["kind"] in ("volume", "sets")]
+        assert other["verdict"] is None      # rien de comparable : ni « Première », ni « Ta meilleure »
+
+
 class TestFormats:
     def test_carry_distances_from_reps_csv(self):
         assert engine.parse_sets({"weight": 225, "reps": "40,30"}, "carry") == [
@@ -151,7 +189,7 @@ class TestTwoPartSession:
 
     def test_verdict_on_total_of_two_parts(self):
         past = [{"id": "p1", "date": "2026-12-05", "duration_min": 60, "rpe": 8}]
-        past_logs = {"p1": [{"exercise": "Bench", "sets": _sets(185, 8, 8, 8)},
+        past_logs = {"p1": [{"exercise": "Bench", "sets": _sets(185, 8, 8, 8), "catalogue_weight_type": "barbell"},
                             {"exercise": "Dips", "sets": _sets(0, 10)}]}
         # Partie 1 seule (Bench 3×8) = identique ; + partie 2 (Bench 2 séries de plus) → plus lourde.
         r = _build([{"exercise_name": "Bench", "sets_json": _sets(185, 8, 8, 8, 6, 6)}],

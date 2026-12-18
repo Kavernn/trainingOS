@@ -64,7 +64,8 @@ enum BonusRecoveryPresentation {
 
     static func summary(_ log: ExerciseLogResult) -> [String] {
         // Neutral wording: a reps field can encode duration/distance in old logs.
-        var lines = ["Charge enregistrée : \(UnitSettings.shared.format(log.weight))",
+        var lines = [log.isMixedEquipment ? log.equipmentGroups.map(\.text).joined(separator: " + ")
+                        : "Charge enregistrée : \(UnitSettings.shared.format(log.weight))",
                      "Valeur enregistrée : \(log.reps)"]
         if let rpe = log.rpe { lines.append("RPE : \(rpe)") }
         for (index, set) in log.sets.enumerated() {
@@ -76,6 +77,7 @@ enum BonusRecoveryPresentation {
                     if let weight = value as? Double { fields.append("Charge : \(UnitSettings.shared.format(weight))") }
                     else { fields.append("Charge enregistrée : \(value)") }
                 case "reps": fields.append("Valeur enregistrée : \(value)")
+                case "weight_type": fields.append(EquipmentLabel.text(value as? String ?? ""))
                 case "rir": fields.append("RIR : \(value)")
                 case "rpe": fields.append("RPE : \(value)")
                 case "distance_m": fields.append("Distance : \(value) m")

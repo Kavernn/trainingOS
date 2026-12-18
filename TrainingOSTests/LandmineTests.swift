@@ -246,6 +246,29 @@ extension LandmineTests {
         return try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
+    /// Lot 3.3 : haltères 50 + câble 100 = deux groupes, jamais 75 ; la série haltères garde son équipement
+    /// après le passage au câble.
+    func testMixedCardRecapIsGroupedByEquipment() throws {
+        let previous = UnitSettings.shared.isKg
+        UnitSettings.shared.isKg = false
+        defer { UnitSettings.shared.isKg = previous }
+        let card = ExerciseViewModel(name: "Hammer Curl", scheme: "2x10", weightData: nil,
+                                     equipmentType: "dumbbell", sessionDate: "mixed-\(UUID().uuidString)")
+        card.initializeSets()
+        card.beginEdit()
+        XCTAssertFalse(card.hasMixedEquipment)
+        card.sets[0].weight = "25"; card.sets[0].reps = "10"; card.sets[0].done = true
+        card.switchEquipment(to: "cable_single")
+        card.sets[1].weight = "100"; card.sets[1].reps = "12"
+        XCTAssertTrue(card.hasMixedEquipment)
+        XCTAssertEqual(card.sets.map { EquipmentLabel.text(card.equipment(of: $0)) }, ["Haltères", "Câble"])
+        let log = try XCTUnwrap(card.buildLogCandidate(alreadyLoggedViaBinding: false))
+        XCTAssertTrue(log.isMixedEquipment)
+        XCTAssertEqual(log.equipmentGroups.map(\.text), ["Haltères · 50 × 10", "Câble · 100 × 12"])
+        XCTAssertFalse(BonusRecoveryPresentation.summary(log).joined().contains("75"))
+        XCTAssertEqual(log.volume, 1700)   // 50 × 10 + 100 × 12, jamais 75 × 22 = 1 650
+    }
+
     /// Reprise serveur : toutes les lignes du jour sont relues (haltères ET câble), la carte les réaffiche,
     /// et un renvoi n'est jamais « complet ».
     func testPointAServerReprise() throws {

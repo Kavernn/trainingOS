@@ -1253,6 +1253,29 @@ struct HIITCompletionEntry: Codable, Identifiable {
 }
 
 /// Checklist state is independent of performed workout evidence.
+/// Libellé d'un weight_type en séance (carte, récap de fin). "" = série sans équipement enregistré.
+enum EquipmentLabel {
+    static func text(_ type: String) -> String {
+        switch type {
+        case "landmine":     return "Landmine"
+        case "barbell":      return "Barre"
+        case "trap_bar":     return "Trap bar"
+        case "smith":        return "Smith"
+        case "plate_machine": return "Machine à plaques"
+        case "ez_bar":       return "EZ-Bar"
+        case "dumbbell":     return "Haltères"
+        case "dumbbell_single": return "Un haltère"
+        case "bodyweight":   return "Poids corps"
+        case "cable_single": return "Câble"
+        case "cable_double": return "Câble ×2"
+        case "press":        return "Presse"
+        case "fixed_weight": return "Poids fixe"
+        case "":             return "Équipement inconnu"
+        default:             return "Machine"
+        }
+    }
+}
+
 enum WorkoutCompletion {
     static func tracks(_ tracking: String?) -> Bool { tracking != "mobility" }
 
