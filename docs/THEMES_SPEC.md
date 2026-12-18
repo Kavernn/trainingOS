@@ -142,3 +142,5 @@ Jetons par thème
 - Favorable = orange plein ; défavorable = rayures #C3CEDF / #6F84A6. Ils diffèrent aussi en luminosité, pas seulement en teinte.
 - Ajustement de contraste : l'orange en TEXTE sur une carte ou le fond est #FF8050 (#FB4F14 n'y fait que 4,1:1 et 3,8:1) ; l'orange exact reste pour les aplats et les chiffres sur #030B17 (5,9:1).
 - Cartes titrées de premier niveau : bande orange 24 pt (titre Saira 800, encre #041327), puis rayures 7 pt (blanc 2 · #041327 3 · blanc 2). Jamais sur les éléments imbriqués.
+- Décor : silhouette des Rocheuses au bas des onglets (massif #14396B, neige #E9EEF6, crête #FB4F14 devant), décorative et masquée à VoiceOver. Sous du texte qui défile, la neige est un trait de 2 pt et la crête un trait de 3 pt sur #041327 (des aplats #E9EEF6 ou orange rendraient ce texte illisible) ; calottes pleines là où aucun texte ne passe (carte « Maintenant »).
+- En-tête d'onglet : « MILE HIGH · 5280 PI » en orange.

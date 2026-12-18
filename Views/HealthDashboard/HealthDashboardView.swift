@@ -116,6 +116,7 @@ struct HealthDashboardView: View {
                 }
             }
             .themeNavigationTitle("Santé")
+            .themeTabHeaderTag()
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: HealthIndicatorRoute.self) { route in
                 HealthIndicatorView(route: route)

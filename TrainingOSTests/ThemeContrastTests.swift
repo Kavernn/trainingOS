@@ -64,7 +64,9 @@ final class ThemeContrastTests: XCTestCase {
         for t in Self.specThemes {
             AppTheme.shared.selectedTheme = t
             let c = t.colors, id = t.identity
+            // Montagnes (Altitude) : aplats opaques sous le texte qui défile ; neige et crête en traits de 2 à 3 pt.
             let bgs = backdrops(id.background, on: [over(rgba(c.background, t), (0, 0, 0, 1))], t)
+                + (id.mountains.map { [rgba($0.range, t), rgba($0.ridgeFill, t)] } ?? [])
             let fills = id.cardFill?.colors ?? [c.surfaceCard]
             let cards = bgs.flatMap { b in fills.map { over(rgba($0, t), b) } }
             var worst = Double.infinity

@@ -440,6 +440,16 @@ struct ThemeJerseyBand {
     var stripes: [(color: Color, height: CGFloat)]
 }
 enum ThemeCardChrome { case plain, windowTitleBar(ThemeWindowBar), jerseyBand(ThemeJerseyBand) }
+/// Silhouette de montagnes (ThemeBackgroundDecor.mountains) : massif, neige des sommets, crête au premier plan.
+struct ThemeMountains {
+    var range: Color
+    var snow: Color
+    var ridge: Color
+    /// Remplissage de la crête du premier plan, sous son trait `ridge`.
+    var ridgeFill: Color
+}
+/// Décor posé au bas de l'écran, au-dessus du fond et sous le contenu ; masqué au lecteur d'écran.
+enum ThemeBackgroundDecor { case none, mountains(ThemeMountains) }
 enum ThemeSessionDisplay { case standard, lcdPlayer }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
 enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
@@ -543,8 +553,14 @@ struct ThemeIdentity {
     /// Sélecteur d'onglets de Stats (Lecteur : boutons de transport).
     var tabBarStyle: ThemeTabBarStyle = .standard
 
+    /// Décor de bas d'écran des onglets (Altitude : montagnes). .none = rien.
+    var backgroundDecor: ThemeBackgroundDecor = .none
+    /// Mention en en-tête des onglets (Altitude : « MILE HIGH · 5280 PI »). nil = rien.
+    var headerTag: String? = nil
+
     static let standard = ThemeIdentity()
 
+    var mountains: ThemeMountains? { if case .mountains(let m) = backgroundDecor { m } else { nil } }
     /// Cartes titrées habillées (cardChrome .windowTitleBar, .jerseyBand) : leur titre interne s'efface, porté par la barre.
     var hasWindowBar: Bool { if case .plain = cardChrome { false } else { true } }
     var oscilloscope: ThemeOscilloscope? { if case .oscilloscope(let o) = chartStyle { o } else { nil } }
@@ -1182,5 +1198,9 @@ extension ThemeIdentity {
         chips: ThemeChipColors(fill: AL.navy, ink: AL.text, border: AL.edge, borderWidth: 1, activeFill: AL.accent, activeInk: AL.ink),
         numberFont: .custom(family: "Graduate", weights: [400], fallback: .serif),
         cardChrome: .jerseyBand(ThemeJerseyBand(fill: AL.accent, ink: AL.ink, titleFont: AL.saira800,
-                                                stripes: [(.white, 2), (AL.ink, 3), (.white, 2)])))
+                                                stripes: [(.white, 2), (AL.ink, 3), (.white, 2)])),
+        // contraste sur #14396B : text 10,6:1, text2 7,2:1, text3 5,2:1, orange en texte 4,6:1.
+        backgroundDecor: .mountains(ThemeMountains(range: Color(hex: "14396B"), snow: Color(hex: "E9EEF6"),
+                                                   ridge: AL.accent, ridgeFill: AL.ink)),
+        headerTag: "MILE HIGH · 5280 PI")
 }

@@ -13,7 +13,7 @@ struct SeanceView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBg.ignoresSafeArea()
+                ThemeScreenBackground()
 
                 if vm.isLoading {
                     AppLoadingView()
@@ -25,6 +25,7 @@ struct SeanceView: View {
                 }
             }
             .themeNavigationTitle("Séance")
+            .themeTabHeaderTag()
             .navigationBarTitleDisplayMode(.inline)
         }
         .task { await vm.reloadCurrentPlanning() }

@@ -37,6 +37,8 @@ final class LecteurPousseTests: XCTestCase {
                 XCTAssertTrue(on, t.rawValue)
                 XCTAssertEqual(band.height, 24); XCTAssertEqual(band.stripes.map(\.height), [2, 3, 2])
             } else { XCTAssertFalse(on, t.rawValue) }
+            XCTAssertEqual(id.mountains != nil, on, t.rawValue)
+            XCTAssertEqual(id.headerTag, on ? "MILE HIGH · 5280 PI" : nil, t.rawValue)
         }
     }
 
@@ -149,6 +151,7 @@ final class LecteurGalleryTests: XCTestCase {
                 // Repos affiché mais en pause (aucun minuteur lancé, aucune notification) : « PAUSE », bouton ⏯.
                 ("43-seance-repos", seance, true),
                 ("44-sante-complet", { AnyView(HealthDashboardView()) }, false),
+                ("45-plus", { AnyView(MoreView()) }, false),
             ]
             for (name, make, resting) in screens {
                 let size = name == "44-sante-complet" ? CGSize(width: width, height: 2600) : size

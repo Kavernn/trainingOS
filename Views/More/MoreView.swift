@@ -93,6 +93,7 @@ struct MoreView: View {
                 .scrollContentBackground(.hidden)
             }
             .themeNavigationTitle("Plus")
+            .themeTabHeaderTag()
             .navigationBarTitleDisplayMode(.large)
             .fullScreenCover(isPresented: $showNutritionDirect) { NutritionView() }
         }

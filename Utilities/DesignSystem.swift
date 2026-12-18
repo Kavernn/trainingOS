@@ -1157,8 +1157,100 @@ struct AmbientBackground: View {
                     endRadius: 220
                 )
             }
+            if let mountains = AppTheme.shared.identity.mountains {
+                // Du texte défile par-dessus : neige en trait fin, jamais en aplat clair (illisible dessous).
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    ThemeMountainsView(style: mountains, snowFilled: false).frame(height: 190)
+                }
+            }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Fond des onglets qui n'ont que `background` (Séance, Programme) : avec un décor de thème, le fond complet ;
+/// sinon la couleur unie d'origine.
+struct ThemeScreenBackground: View {
+    var body: some View {
+        if AppTheme.shared.identity.mountains != nil {
+            AmbientBackground(color: .forge)
+        } else {
+            Color.appBg.ignoresSafeArea()
+        }
+    }
+}
+
+/// Montagnes (ThemeMountains) : massif, neige des sommets, crête devant. Tracé fixe, décoratif, sans animation.
+/// `snowFilled` : calottes pleines (aucun texte dessus) ; sinon trait de 2 pt le long des sommets.
+struct ThemeMountainsView: View {
+    let style: ThemeMountains
+    var snowFilled = true
+
+    /// Contours normalisés (x, hauteur) de gauche à droite.
+    static let range: [(CGFloat, CGFloat)] = [(0, 0.42), (0.10, 0.66), (0.19, 0.48), (0.33, 0.92), (0.45, 0.56), (0.56, 0.76),
+                                              (0.66, 0.50), (0.81, 1.0), (0.93, 0.58), (1, 0.70)]
+    static let ridge: [(CGFloat, CGFloat)] = [(0, 0.20), (0.14, 0.34), (0.30, 0.16), (0.50, 0.36), (0.70, 0.15), (0.86, 0.30), (1, 0.14)]
+
+    var body: some View {
+        Canvas { ctx, size in
+            func point(_ p: (CGFloat, CGFloat)) -> CGPoint { CGPoint(x: p.0 * size.width, y: size.height * (1 - p.1)) }
+            func crest(_ points: [(CGFloat, CGFloat)]) -> Path { Path { $0.addLines(points.map(point)) } }
+            func silhouette(_ points: [(CGFloat, CGFloat)]) -> Path {
+                var path = crest(points)
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: size.height))
+                path.closeSubpath()
+                return path
+            }
+            ctx.fill(silhouette(Self.range), with: .color(style.range))
+            for i in Self.range.indices.dropFirst().dropLast() where Self.range[i].1 > Self.range[i - 1].1 && Self.range[i].1 > Self.range[i + 1].1 {
+                let (l, p, r) = (Self.range[i - 1], Self.range[i], Self.range[i + 1])
+                func down(_ side: (CGFloat, CGFloat), _ t: CGFloat) -> (CGFloat, CGFloat) {
+                    (p.0 + (side.0 - p.0) * t, p.1 + (side.1 - p.1) * t)
+                }
+                let a = down(l, 0.42), b = down(r, 0.42)
+                var cap = crest([a, p, b])
+                if snowFilled {
+                    let low = min(a.1, b.1), w = b.0 - a.0
+                    cap.addLines([b, (a.0 + w * 0.70, low + 0.07), (a.0 + w * 0.52, low - 0.03), (a.0 + w * 0.30, low + 0.06), a].map(point))
+                    ctx.fill(cap, with: .color(style.snow))
+                } else {
+                    ctx.stroke(cap, with: .color(style.snow), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                }
+            }
+            ctx.fill(silhouette(Self.ridge), with: .color(style.ridgeFill))
+            ctx.stroke(crest(Self.ridge), with: .color(style.ridge), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Mention d'en-tête d'onglet (ThemeIdentity.headerTag). Rien sans mention.
+struct ThemeHeaderTag: View {
+    var body: some View {
+        if let tag = AppTheme.shared.identity.headerTag {
+            Text(tag)
+                .font((AppTheme.shared.identity.titleFont ?? .system(.default)).font(size: 12, weight: .bold, relativeTo: .caption))
+                .tracking(0.6)
+                .foregroundColor(.accentOnSurface)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .pixelTypeCap()
+        }
+    }
+}
+
+extension View {
+    /// Mention du thème dans la barre de navigation d'un onglet, à gauche, sans capsule de verre. Rien sans mention.
+    func themeTabHeaderTag() -> some View {
+        toolbar {
+            if AppTheme.shared.identity.headerTag != nil {
+                ToolbarItem(placement: .topBarLeading) { ThemeHeaderTag().fixedSize() }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        }
     }
 }
 

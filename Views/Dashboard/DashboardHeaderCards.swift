@@ -118,6 +118,7 @@ struct DashboardBrandingBar: View {
                 Text("Do fucking more.")
                     .font(.appCaption)
                     .foregroundColor(.appTextSecondary)
+                ThemeHeaderTag()
             }
 
             Spacer(minLength: 0)

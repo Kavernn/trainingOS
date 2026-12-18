@@ -85,6 +85,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `marqueeTitles` | titre d'exercice trop long qui défile (Lecteur) | `View.themeMarquee` → `ExerciseCard` (exercice en cours) |
 | `restSpectrum` | couleurs du mini-analyseur de repos (Lecteur) | `RestSpectrumView` → `FloatingRestTimerCard` |
 | `cardChrome` | habillage des cartes titrées (`glassCard(windowTitle:)`) : `.windowTitleBar` (Lecteur), `.jerseyBand` (Altitude : bande orange + rayures) ; `hasWindowBar` = titre interne effacé | `GlassCard.chromed` |
+| `backgroundDecor`, `headerTag` | montagnes au bas des onglets, mention d'en-tête (Altitude) | `ThemeMountainsView` (`AmbientBackground`, `ThemeScreenBackground`), `ThemeHeaderTag` / `themeTabHeaderTag()` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).

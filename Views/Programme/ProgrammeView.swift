@@ -133,7 +133,7 @@ struct ProgrammeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBg.ignoresSafeArea()
+                ThemeScreenBackground()
                 if vm.isLoading {
                     ProgressView().tint(Color.forge)
                 } else {
@@ -191,6 +191,7 @@ struct ProgrammeView: View {
                 }
             }
             .themeNavigationTitle("Programme")
+            .themeTabHeaderTag()
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
