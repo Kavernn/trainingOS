@@ -185,3 +185,16 @@ def test_fiche_shows_every_log_with_variant_flag_and_default_variant():
     assert [(e["variant"], e["counts"], e["in_curve"]) for e in w["history"]] == [
         ("dumbbell", True, True), ("cable_single", True, False), (None, False, False),
         ("dumbbell", False, False)]          # décembre, type copié ignoré : haltères avant le 17 → hors calcul
+
+
+def test_catalogue_card_reads_default_variant_only_but_lists_every_log():
+    """Fiche du Catalogue (GET /api/exercises/<id>) : haltères et câble le même jour."""
+    from catalogue_view import build_detail, build_history_detail
+    row = {"id": "x", "name": "Hammer Curl", "weight_type": "dumbbell", "tracking_type": "reps"}
+    logs = [{"exercise_id": "x", "date": "2026-12-18", "weight": w, "reps": "10", "weight_type": t,
+             "sets_json": [{"weight": w, "reps": "10"}]} for w, t in ((50, "dumbbell"), (100, "cable_single"))]
+    d = build_detail("Hammer Curl", row, [], logs, [], {"Hammer Curl": row})
+    assert d["performance"]["best"] == d["performance"]["current"] == 66.7
+    assert [p["value"] for p in d["progression"]] == [66.7]
+    assert [s["variant"] for s in d["last_sessions"]] == ["dumbbell", "cable_single"]
+    assert [h["in_curve"] for h in build_history_detail(row, [], logs)] == [True, False]

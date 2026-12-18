@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date
 
 from exercise_taxonomy import GROUPS, PATTERNS
+from progression import tag_variant
 
 EQUIPMENT_LABELS = {
     "barbell": "Barre", "ez_bar": "Barre EZ", "landmine": "Landmine", "dumbbell": "Haltères", "cable_single": "Câble",
@@ -231,13 +232,20 @@ def alternative_names(name: str, row: dict, catalogue: dict) -> list[str]:
             and (r.get("muscle_specific") or r.get("muscle_group")) == key]
 
 
+def _tagged(row: dict, logs: list[dict]) -> list[dict]:
+    """Logs annotés variant / counts / in_curve, sans modifier ceux reçus."""
+    return [tag_variant(dict(log), log.get("weight_type"), row.get("weight_type")) for log in logs]
+
+
 def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
                  programs: list[dict], catalogue: dict, last_n: int = 5, active: dict | None = None) -> dict:
     """replaced [{id, name}] fusionnés dans cette fiche ; logs [{exercise_id, date, weight, reps,
-    sets_json}] plus récent d'abord ; programs [{name, active, sessions}] ; catalogue {nom: ligne}."""
+    sets_json, weight_type}] plus récent d'abord ; programs [{name, active, sessions}] ; catalogue
+    {nom: ligne}. Actuel, meilleur et courbe : variante par défaut seule ; dernières séances : toutes."""
     kind = performance_kind(row)
     from_names = {r["id"]: r["name"] for r in replaced}
-    points = [(log, log_value(kind, log)) for log in logs]
+    logs = _tagged(row, logs)
+    points = [(log, log_value(kind, log)) for log in logs if log["in_curve"]]
     valued = [(log, v) for log, v in points if v is not None]
     label, unit = _PERF[kind]
     performance = ({"kind": kind, "label": label, "unit": unit,
@@ -255,7 +263,8 @@ def build_detail(name: str, row: dict, replaced: list[dict], logs: list[dict],
         "performance": performance,
         "progression": [{"date": log["date"], "value": v} for log, v in reversed(valued)],
         "last_sessions": [{"date": log["date"], "date_text": short_date(log["date"]), "summary": log_summary(kind, log),
-                           "from_name": from_names.get(log.get("exercise_id"))} for log in logs[:last_n]],
+                           "from_name": from_names.get(log.get("exercise_id")), "variant": log["variant"],
+                           "counts": log["counts"]} for log in logs[:last_n]],
         "alternatives": alternatives,
         "form_values": {k: row.get(k) for k in FORM_FIELDS},
     }
@@ -268,11 +277,12 @@ def build_history_detail(row: dict, replaced: list[dict], logs: list[dict]) -> l
     unit = _PERF[kind][1]
     from_names = {r["id"]: r["name"] for r in replaced}
     out = []
-    for log in logs:
+    for log in _tagged(row, logs):
         v = log_value(kind, log)
         out.append({"date": log["date"], "from_name": from_names.get(log.get("exercise_id")),
                     "sets": [{"weight": w, "reps": r} for w, r in log_sets(log)],
                     "rpe": log.get("rpe"), "summary": log_summary(kind, log),
+                    "variant": log["variant"], "counts": log["counts"], "in_curve": log["in_curve"],
                     "value": v, "value_text": perf_text(kind, v, unit) if v is not None else None})
     return out
 
