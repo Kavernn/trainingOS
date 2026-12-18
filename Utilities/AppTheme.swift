@@ -593,6 +593,9 @@ struct ThemeIdentity {
     var recapStyle: ThemeRecapStyle = .standard
     /// Tableau de pointage (Altitude). nil = aucun.
     var scoreboard: ThemeScoreboard? = nil
+    /// Écusson (Altitude : image « AltitudeMark » de l'Asset Catalog, ajoutée par Vince). nil = rien d'affiché,
+    /// aucune place réservée (ThemeTeamMark).
+    var teamMark: UIImage? = nil
 
     static let standard = ThemeIdentity()
 
@@ -1215,7 +1218,10 @@ extension AppThemeColors {
         chart: [AL.accent, AL.text2, AL.text3, AL.text, AL.edge])
 }
 extension ThemeIdentity {
-    static let altitude = ThemeIdentity(
+    static let altitude = altitude(mark: UIImage(named: "AltitudeMark"))
+
+    /// `mark` : écusson ; nil (asset absent) = sans écusson.
+    static func altitude(mark: UIImage?) -> ThemeIdentity { ThemeIdentity(
         status: .spec(text: AL.text, text2: AL.text2, accent: AL.accent, warn: AL.text2, good: AL.orangeText, onGood: AL.ink,
                       accentOnSurface: AL.orangeText),
         background: .layers([
@@ -1247,5 +1253,6 @@ extension ThemeIdentity {
         recapStyle: .finalScoreboard,
         scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
                                     against: (AL.text2, Color(hex: "6F84A6")),
-                                    secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text))
+                                    secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text),
+        teamMark: mark) }
 }

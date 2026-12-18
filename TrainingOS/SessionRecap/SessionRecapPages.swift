@@ -437,9 +437,12 @@ private struct RecapFinalBoard: View {
                 .tracking(3)
                 .foregroundColor(.appTextPrimary)
             if let volume = recap.volume {
-                Text("TOI")
-                    .font(ScoreboardSessionView.labelFont(14, .bold))
-                    .foregroundColor(.appTextSecondary)
+                HStack(spacing: 8) {
+                    ThemeTeamMark(size: 36)
+                    Text("TOI")
+                        .font(ScoreboardSessionView.labelFont(14, .bold))
+                        .foregroundColor(.appTextSecondary)
+                }
                 Text(RecapFormat.units.formatTonnage(volume))
                     .font(.themeNumber(44))
                     .foregroundColor(board.digits)

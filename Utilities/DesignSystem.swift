@@ -1164,6 +1164,13 @@ struct AmbientBackground: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     ThemeMountainsView(style: mountains, snowFilled: false).frame(height: 190)
+                        // Filigrane centré sous le plus haut sommet (81 % de la largeur), au-dessus de la barre d'onglets.
+                        .overlay {
+                            GeometryReader { geo in
+                                ThemeTeamMark(size: 72).opacity(0.12)
+                                    .position(x: geo.size.width * 0.81, y: 64)
+                            }
+                        }
                 }
             }
         }
@@ -1226,6 +1233,21 @@ struct ThemeMountainsView: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Écusson du thème (ThemeIdentity.teamMark), décoratif : masqué au lecteur d'écran. Rien, sans place réservée, sans image.
+struct ThemeTeamMark: View {
+    let size: CGFloat
+    var body: some View {
+        if let mark = AppTheme.shared.identity.teamMark {
+            Image(uiImage: mark)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

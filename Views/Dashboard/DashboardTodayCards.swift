@@ -184,11 +184,17 @@ struct TodayCardView: View {
         let ink: Color = hasKickoff ? .onAccent : .appTextPrimary
         let line = hasKickoff ? Color.onAccent : .appTextSecondary
         return VStack(alignment: .leading, spacing: 6) {
-            Text(presentation.title)
-                .themeTitle(size: 30)
-                .font(ScoreboardSessionView.labelFont(30, .heavy))
-                .foregroundColor(ink)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 8) {
+                Text(presentation.title)
+                    .themeTitle(size: 30)
+                    .font(ScoreboardSessionView.labelFont(30, .heavy))
+                    .foregroundColor(ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if AppTheme.shared.identity.teamMark != nil {
+                    Spacer(minLength: 0)
+                    ThemeTeamMark(size: 44)
+                }
+            }
             if isLoggedToday {
                 Text(showGreatDayBadge ? "PARFAIT" : "COMPLÉTÉ")
                     .font(ScoreboardSessionView.labelFont(14, .bold))

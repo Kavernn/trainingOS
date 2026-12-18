@@ -126,6 +126,25 @@ final class LecteurPousseTests: XCTestCase {
         XCTAssertEqual(FloatingRestTimerCard.formatTime(65), "1:05")
     }
 
+    /// Écusson factice du bundle de test (celui de l'app, facultatif, est ajouté par Vince).
+    static func fakeMark() throws -> UIImage {
+        try XCTUnwrap(UIImage(named: "AltitudeMark", in: Bundle(for: LecteurPousseTests.self), compatibleWith: nil))
+    }
+
+    /// Écusson : présent = affiché à sa taille ; absent = aucune place prise ; jamais hors d'Altitude.
+    func testTeamMarkTakesNoSpaceWithoutAsset() throws {
+        defer { AppTheme.shared.identityOverride = nil }
+        func height(_ mark: UIImage?) throws -> Int {
+            AppTheme.shared.identityOverride = .altitude(mark: mark)
+            let r = ImageRenderer(content: VStack(spacing: 4) { ThemeTeamMark(size: 28); Color.clear.frame(width: 60, height: 40) })
+            r.scale = 1
+            return try XCTUnwrap(r.cgImage).height
+        }
+        XCTAssertEqual(try height(nil), 40)
+        XCTAssertEqual(try height(Self.fakeMark()), 72)
+        for t in AppThemeOption.allCases where t != .altitude { XCTAssertNil(t.identity.teamMark, t.rawValue) }
+    }
+
     func testChronoWithoutStartShowsDash() {
         XCTAssertEqual(WorkoutChronoViewModel().formattedElapsed, "—")
     }
@@ -175,7 +194,13 @@ final class LecteurGalleryTests: XCTestCase {
             return AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })
         }
         var overflow: [String] = []
-        for (theme, prefix) in [(AppThemeOption.lecteur, "10-lecteur"), (.altitude, "11-altitude")] {
+        defer { AppTheme.shared.identityOverride = nil }
+        // Altitude sans puis avec écusson (factice), que l'app contienne ou non le vrai.
+        let passes: [(AppThemeOption, String, ThemeIdentity?)] = [
+            (.lecteur, "10-lecteur", nil), (.altitude, "11-altitude", .altitude(mark: nil)),
+            (.altitude, "12-altitude-ecusson", .altitude(mark: try LecteurPousseTests.fakeMark()))]
+        for (theme, prefix, identity) in passes {
+        AppTheme.shared.identityOverride = identity
         AppTheme.shared.applyTheme(theme)
         for width in [320.0, 375.0, 402.0] {
             let size = CGSize(width: width, height: 874)

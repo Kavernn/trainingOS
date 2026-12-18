@@ -400,6 +400,7 @@ struct ScoreboardSessionView: View {
             let dark = !still && Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 1
             let label = resting ? (paused ? "TEMPS MORT · PAUSE" : "TEMPS MORT") : "SÉANCE"
             VStack(spacing: 4) {
+                ThemeTeamMark(size: 28)
                 HStack(alignment: .center, spacing: 8) {
                     side("SÉRIE", setNumber)
                     Spacer(minLength: 0)

@@ -44,8 +44,12 @@ final class LecteurDashboardGalleryTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
         // Dernier passage : Lecteur en Dynamic Type « Accessibilité L » (accessibility2), fichiers suffixés -axl.
-        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2), (.altitude, .accessibility2)]
-        for (theme, dynamicType) in passes {
+        // Altitude : sans écusson, puis avec (factice, fichiers -ecusson), que l'app contienne ou non le vrai.
+        let passes: [(AppThemeOption, DynamicTypeSize?, UIImage?)] = AppThemeOption.allCases.map { ($0, nil, nil) }
+            + [(.lecteur, .accessibility2, nil), (.altitude, .accessibility2, nil), (.altitude, nil, try LecteurPousseTests.fakeMark())]
+        defer { AppTheme.shared.identityOverride = nil }
+        for (theme, dynamicType, mark) in passes {
+            AppTheme.shared.identityOverride = theme == .altitude ? .altitude(mark: mark) : nil
             AppTheme.shared.applyTheme(theme)
             let screens: [(String, AnyView)] = [
                 ("page", AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } })),
@@ -78,7 +82,7 @@ final class LecteurDashboardGalleryTests: XCTestCase {
                     window.rootViewController = nil
                     let index = AppThemeOption.allCases.firstIndex(of: theme)!
                     let file = String(format: "%02d-%@-dash-%@-%d%@.png", index + 1, theme.rawValue, name, Int(width),
-                                      dynamicType == nil ? "" : "-axl")
+                                      dynamicType != nil ? "-axl" : mark != nil ? "-ecusson" : "")
                     try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent(file))
                 }
             }
