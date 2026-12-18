@@ -42,6 +42,7 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.sessionDisplay == .scoreboard, on, t.rawValue)
             XCTAssertEqual(id.listStyle.isGamePlan, on, t.rawValue)
             XCTAssertEqual(id.scoreboard != nil, on, t.rawValue)
+            XCTAssertEqual(id.healthIndicatorsStyle == .matchSheet, on, t.rawValue)
             XCTAssertEqual(id.headerTag, on ? "MILE HIGH · 5280 PI" : nil, t.rawValue)
         }
     }
@@ -72,6 +73,20 @@ final class LecteurPousseTests: XCTestCase {
     func testClockKeepsItsText() {
         XCTAssertNotEqual(ScoreboardSessionView.clock("1:05", colonHidden: true), ScoreboardSessionView.clock("1:05", colonHidden: false))
         XCTAssertEqual(ScoreboardSessionView.clock("—", colonHidden: true), ScoreboardSessionView.clock("—", colonHidden: false))
+    }
+
+    /// Feuille de match : côté = ton du serveur (pas le signe de l'écart), longueur sur l'échelle du serveur ;
+    /// sans normale ou sans mesure : aucune barre.
+    func testMatchSheetGap() throws {
+        func gap(_ extra: String) throws -> CGFloat? {
+            HealthMatchGap.signed(try JSONDecoder().decode(HealthNormalItem.self, from: Data(#"{"key":"resting_hr","name":"FC repos","unit":"bpm"\#(extra)}"#.utf8)))
+        }
+        let band = #","low":50,"high":60,"scale_min":45,"scale_max":65"#
+        XCTAssertEqual(try gap(#","value":50,"tone":"favorable"\#(band)"#), 0.5)     // FC basse = favorable → à droite
+        XCTAssertEqual(try gap(#","value":65,"tone":"unfavorable"\#(band)"#), -1)
+        XCTAssertEqual(try gap(#","value":57,"tone":"neutral"\#(band)"#), 0)
+        XCTAssertNil(try gap(#","value":57,"tone":"neutral""#))
+        XCTAssertNil(try gap(band))
     }
 
     /// Type de la séance du jour : libellé écrit par le serveur, absent → nil (aucun libellé inventé).

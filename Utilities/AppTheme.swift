@@ -458,6 +458,7 @@ struct ThemeScoreboard {
     var digits: Color
     var digitsInk: Color        // encre sur un aplat `digits`
     var line: Color             // lignes de verges, trait de la normale
+    var against: (Color, Color) // rayures d'un écart défavorable (claire, foncée)
     var secondaryFill: Color
     var secondaryBorder: Color
     var secondaryInk: Color
@@ -478,7 +479,7 @@ extension ThemeListStyle {
         }
     }
 }
-enum ThemeHealthIndicatorsStyle { case standard, equalizer }
+enum ThemeHealthIndicatorsStyle { case standard, equalizer, matchSheet }
 /// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
 enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont) }
 /// Graphiques en oscilloscope (Stats, Lecteur) : fond quadrillé, tracé principal / de comparaison, crête des barres,
@@ -1226,10 +1227,12 @@ extension ThemeIdentity {
                                                 stripes: [(.white, 2), (AL.ink, 3), (.white, 2)])),
         sessionDisplay: .scoreboard,
         listStyle: .gamePlan(highlight: AL.accent, highlightInk: AL.ink),
+        healthIndicatorsStyle: .matchSheet,
         // contraste sur #14396B : text 10,6:1, text2 7,2:1, text3 5,2:1, orange en texte 4,6:1.
         backgroundDecor: .mountains(ThemeMountains(range: Color(hex: "14396B"), snow: Color(hex: "E9EEF6"),
                                                    ridge: AL.accent, ridgeFill: AL.ink)),
         headerTag: "MILE HIGH · 5280 PI",
         scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
+                                    against: (AL.text2, Color(hex: "6F84A6")),
                                     secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text))
 }

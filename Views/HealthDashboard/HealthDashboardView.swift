@@ -572,13 +572,18 @@ private struct HealthNormalsCard: View {
         case .unavailable(let error, let reason):
             HealthSectionUnavailable(title: "Comparé à ta normale", reason: reason ?? error)
         case .data(let n):
-            let equalizer: [HealthNormalItem] = AppTheme.shared.identity.healthIndicatorsStyle == .equalizer
+            let style = AppTheme.shared.identity.healthIndicatorsStyle
+            let equalizer: [HealthNormalItem] = style != .standard
                 ? HealthEqualizer.keys.compactMap { k in n.items.first { $0.key == k && HealthNormalRow.hasBand($0) } } : []
             let rows = n.items.filter { item in !equalizer.contains { $0.key == item.key } }
             VStack(alignment: .leading, spacing: 0) {
                 AppSectionHeader("Comparé à ta normale")
                 if !equalizer.isEmpty {
-                    HealthEqualizer(items: equalizer)
+                    if style == .matchSheet, let board = AppTheme.shared.identity.scoreboard {
+                        HealthMatchSheet(items: equalizer, board: board)
+                    } else {
+                        HealthEqualizer(items: equalizer)
+                    }
                     if !rows.isEmpty { Divider() }
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.key) { idx, item in
@@ -767,6 +772,100 @@ private struct HealthEqualizerSlider: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Feuille de match (ThemeIdentity.healthIndicatorsStyle .matchSheet, Altitude) : mêmes indicateurs et même règle que
+/// l'égaliseur (pas de barre sans normale). Trait blanc = milieu de ta normale ; écart favorable : barre pleine à
+/// droite ; défavorable : barre rayée à gauche ; dans la normale : repère sur le trait. Textes du serveur tels quels.
+private struct HealthMatchSheet: View {
+    let items: [HealthNormalItem]
+    let board: ThemeScoreboard
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(items, id: \.key) { item in
+                NavigationLink(value: HealthIndicatorRoute(key: item.key, name: item.name)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(item.name)
+                                .font(.appLabel)
+                                .foregroundColor(.appTextPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            if let v = item.valueText {
+                                Text(v)
+                                    .font(.themeNumber(16))
+                                    .foregroundColor(HealthTone.valueColor(item.tone))
+                                    .fixedSize()
+                            }
+                        }
+                        bar(item).frame(height: 18)
+                        if let st = item.statusText {
+                            Text(st)
+                                .font(.appCaption)
+                                .foregroundColor(.appTextMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([item.name, item.valueText, item.statusText, item.bandText].compactMap { $0 }.joined(separator: ", "))
+                .accessibilityAddTraits(.isButton)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func bar(_ item: HealthNormalItem) -> some View {
+        let gap = HealthMatchGap.signed(item)
+        return Canvas { ctx, size in
+            let mid = size.width / 2
+            ctx.fill(Path(CGRect(x: 0, y: size.height / 2 - 1, width: size.width, height: 2)), with: .color(board.border))
+            if let gap {
+                let width = max(abs(gap) * mid, 4)
+                let rect = CGRect(x: gap >= 0 ? mid : mid - width, y: 2, width: width, height: size.height - 4)
+                if gap > 0 {
+                    ctx.fill(Path(rect), with: .color(board.digits))
+                } else if gap < 0 {
+                    var striped = ctx
+                    striped.clip(to: Path(rect))
+                    striped.fill(Path(rect), with: .color(board.against.1))
+                    var x = rect.minX - rect.height
+                    while x < rect.maxX {
+                        striped.fill(Path { $0.addLines([CGPoint(x: x, y: rect.maxY), CGPoint(x: x + rect.height, y: rect.minY),
+                                                         CGPoint(x: x + rect.height + 4, y: rect.minY), CGPoint(x: x + 4, y: rect.maxY)]) },
+                                     with: .color(board.against.0))
+                        x += 8
+                    }
+                } else {
+                    ctx.fill(Path(ellipseIn: CGRect(x: mid - 6, y: size.height / 2 - 6, width: 12, height: 12)), with: .color(board.line))
+                }
+            }
+            ctx.fill(Path(CGRect(x: mid - 1, y: 0, width: 2, height: size.height)), with: .color(board.line))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Écart dessiné par la feuille de match : longueur = distance au milieu de la normale sur l'échelle du serveur (0 à 1),
+/// signe = ton du serveur (+ favorable, − défavorable, 0 = neutre). nil = pas de normale ou pas de mesure.
+enum HealthMatchGap {
+    static func signed(_ item: HealthNormalItem) -> CGFloat? {
+        guard let value = item.value, let low = item.low, let high = item.high,
+              let scaleMin = item.scaleMin, let scaleMax = item.scaleMax else { return nil }
+        let mid = (low + high) / 2
+        let span = max(scaleMax - mid, mid - scaleMin, .ulpOfOne)
+        let length = CGFloat(min(abs(value - mid) / span, 1))
+        switch item.tone {
+        case "favorable": return max(length, 0.02)
+        case "unfavorable": return -max(length, 0.02)
+        default: return 0
+        }
     }
 }
 

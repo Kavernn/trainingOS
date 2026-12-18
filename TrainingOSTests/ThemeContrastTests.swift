@@ -142,6 +142,11 @@ final class ThemeContrastTests: XCTestCase {
                     check("\(label) / tableau", color, panel)
                 }
                 check("bouton secondaire", board.secondaryInk, [rgba(board.secondaryFill, t)])
+                // Barres de la feuille de match et trait de la normale : objets graphiques ≥ 3:1 sur la carte.
+                for (label, color) in [("favorable", board.digits), ("défavorable clair", board.against.0), ("défavorable foncé", board.against.1), ("normale", board.line)] {
+                    let m = cards.map { ratio(rgba(color, t), $0) }.min()!
+                    XCTAssertGreaterThanOrEqual(m, 3, "\(t.rawValue) : \(label) \(String(format: "%.2f", m)):1")
+                }
                 check("bouton orange", board.digitsInk, [rgba(board.digits, t)])
             }
             // Oscilloscope (Stats, Lecteur) : axes ≥ 4,5:1 sur l'écran et sur le quadrillage ; tracés et crête ≥ 3:1 (objets graphiques).
