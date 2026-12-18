@@ -502,7 +502,9 @@ def generate_exercise_suggestions_bulk(
         info = exercise_info_cache.get(ex_name)
         if not info or not info.get("load_profile"):
             continue
-        history_entries = (weights_cache.get(ex_name) or {}).get("history", [])
+        # Équipement du catalogue seulement (lot 3.1) : la suggestion devient le poids proposé.
+        from progression import curve_entries
+        history_entries = curve_entries((weights_cache.get(ex_name) or {}).get("history"))
         if len(history_entries) < 2:
             continue
         # Translate 'sets' key → 'sets_json' expected by _suggest_for_exercise
@@ -638,6 +640,10 @@ def generate_suggestions(
         _v, _counts = log_variant(current_session["date"], log.get("weight_type"), log.get("catalogue_weight_type"))
         reference = [h for h in same_variant(history, _v if _counts else None)
                      if str(h.get("date", ""))[:10] < current_session["date"]]
+        # La suggestion appliquée devient la référence de l'équipement du catalogue (lot 3.1) : jamais
+        # calculée depuis un log fait sur un autre équipement.
+        if _v is not None and _v != log.get("catalogue_weight_type"):
+            continue
         s = _suggest_for_exercise(name, {**log, "date": current_session["date"]}, prev_log,
                                   _with_session_scheme(info, schemes.get(name)),
                                   history, phase=phase,

@@ -241,8 +241,8 @@ def calculer_poids_deload(weights: dict, exercices: list[str] = None,
     for ex in cibles:
         data = weights.get(ex, {})
         poids_actuel = data.get("current_weight", data.get("weight", 0))
-        if not poids_actuel:
-            continue
+        if not poids_actuel and not data.get("history"):
+            continue                                  # jamais loggé ; poids inconnu → séries seules
 
         if presc["exclude_compound_heavy"]:
             if effective_load_profile(ex, data.get("load_profile")) == "compound_heavy":
@@ -263,8 +263,8 @@ def calculer_poids_deload(weights: dict, exercices: list[str] = None,
         if not by_session:
             continue
         result[ex] = {
-            "poids_actuel":  round(poids_actuel, 1),
-            "poids_deload":  round(poids_actuel * presc["weight_factor"], 1),
+            "poids_actuel":  round(poids_actuel, 1) if poids_actuel else None,
+            "poids_deload":  round(poids_actuel * presc["weight_factor"], 1) if poids_actuel else None,
             "sets_by_session": by_session,
             "fatigue_type":  fatigue_type,
             "duration_days": presc["duration_days"],
@@ -704,7 +704,8 @@ def analyser_deload(weights: dict) -> dict:
         "weeks_target":          planned.get("weeks_target"),
         "rpe_moyen_3":           fatigue.get("rpe_moyen"),
         "deload_prescription":   prescription,
-        "poids_deload":          {ex: data["poids_deload"] for ex, data in prescription.items()},
+        "poids_deload":          {ex: data["poids_deload"] for ex, data in prescription.items()
+                                  if data["poids_deload"] is not None},
         "fatigue_score":         fatigue_data["score"],
         "fatigue_components":    fatigue_data["components"],
         "streak_days":           fatigue_data["streak_days"],

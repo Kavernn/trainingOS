@@ -157,8 +157,8 @@ final class FocusRenderSnapshotTests: XCTestCase {
             json["exercise_order"] = ["Push": ["Bench Press", "Dips"]]
             json["exercise_supersets"] = ["Push": ["Bench Press": ["A": "Bench Press", "B": "Dips", "rest": 90]]]
             var weights = try XCTUnwrap(json["weights"] as? [String: Any])
-            weights["Dips"] = ["current_weight": 25, "last_reps": "10,10,10,10", "last_logged": "2026-11-15",
-                               "history": [["date": "2026-11-15", "weight": 25, "reps": "10,10,10,10"]]]
+            weights["Dips"] = Fixtures.withEquipment(["current_weight": 25, "last_reps": "10,10,10,10", "last_logged": "2026-11-15",
+                               "history": [["date": "2026-11-15", "weight": 25, "reps": "10,10,10,10"]]])
             json["weights"] = weights
             let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
             let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)
@@ -364,7 +364,7 @@ final class FocusRenderSnapshotTests: XCTestCase {
             row["history"] = [["date": "2026-11-15", "weight": 205, "reps": "6,7,6,6",
                                "sets": [["weight": 205, "reps": "6"], ["weight": 205, "reps": "7"],
                                         ["weight": 205, "reps": "6"], ["weight": 205, "reps": "6"]]]]
-            weights["Pendlay Row"] = row
+            weights["Pendlay Row"] = Fixtures.withEquipment(row)
             json["weights"] = weights
             let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
             let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)

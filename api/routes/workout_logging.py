@@ -246,8 +246,20 @@ def api_log():
 
         weights[exercise].setdefault("history", []).insert(0, history_entry)
         weights[exercise]["history"] = weights[exercise]["history"][:20]
-        if not _is_mobility and not (equipment_type == "bodyweight" and weight == 0):
-            weights[exercise]["current_weight"] = round(new_w, 1)
+        # Référence = équipement du catalogue seulement (lot 3.1) : un log fait sur un autre
+        # équipement, ou sans équipement connu, ne la touche jamais.
+        from progression import split_by_equipment, canonical_load_type
+        _default_wt = canonical_load_type(_exo_row.get("weight_type"))
+        _cards = dict(split_by_equipment(sets_data, equipment_type))
+        _ref_w = None
+        if not _is_mobility and _default_wt in _cards and not (equipment_type == "bodyweight" and weight == 0):
+            if len(_cards) == 1:
+                _ref_w = round(new_w, 1)
+            else:                                     # carte mixte : charge de CET équipement, sans progression
+                _ref_w = next((round(float(x["weight"]), 1) for x in _cards[_default_wt]
+                               if float(x.get("weight") or 0) > 0), None)
+        if _ref_w is not None:
+            weights[exercise]["current_weight"] = _ref_w
         weights[exercise]["last_reps"] = reps
         weights[exercise]["last_logged"]    = _now_mtl().strftime("%Y-%m-%d %H:%M")
 
@@ -270,7 +282,6 @@ def api_log():
                 rpe = None
             # Une ligne par équipement (migration 129) : l'équipement de chaque série vient de
             # l'app (changement en cours de séance), jamais du catalogue.
-            from progression import split_by_equipment, canonical_load_type
             from db_sessions import VariantKeyPending, AmbiguousVariant
             groups = split_by_equipment(sets_data, equipment_type)
             # Envoi SANS équipement (Watch, ancienne file hors ligne, valeur inconnue) : ni la carte
@@ -339,8 +350,8 @@ def api_log():
                     _db.update_workout_session_by_type(today, "evening", {"session_name": session_name})
                 else:
                     _db.update_workout_session_by_type(today, "morning", {"session_name": session_name})
-        if not _is_mobility and not (equipment_type == "bodyweight" and weight == 0):
-            _db.update_exercise_current_weight(exercise, round(new_w, 1))
+        if _ref_w is not None:
+            _db.update_exercise_current_weight(exercise, _ref_w)
         achieved = check_goals_achieved(weights)
 
         return jsonify({

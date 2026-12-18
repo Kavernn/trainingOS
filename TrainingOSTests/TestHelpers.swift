@@ -79,7 +79,9 @@ enum Fixtures {
                     "current_weight": \(historyWeight),
                     "last_reps": "\(historyReps)",
                     "last_logged": "\(historyDate ?? todayDate)",
-                    "history": \(historyJSON)
+                    "history": \(historyJSON),
+                    "by_equipment": {"machine": {"current_weight": \(historyWeight), "last_reps": "\(historyReps)",
+                                                 "history": \(historyJSON)}}
                 }
             },
             "week": 1,
@@ -88,6 +90,12 @@ enum Fixtures {
         }
         """
         return Data(json.utf8)
+    }
+
+    /// Entrée `weights` avec ses données par équipement, comme le serveur les envoie (lot 3.1).
+    static func withEquipment(_ entry: [String: Any], _ equipment: String = "machine") -> [String: Any] {
+        var out = entry; out["by_equipment"] = [equipment: entry.filter { $0.key != "by_equipment" }]
+        return out
     }
 }
 

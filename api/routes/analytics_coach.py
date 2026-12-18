@@ -66,8 +66,9 @@ def api_insights():
 
     # 3. PR PROCHE — current dans les 5% du PR historique
     if not any(i["type"] == "stagnation" for i in insights):
+        from progression import curve_entries
         for ex, data in weights.items():
-            hist = [e for e in (data.get("history") or []) if e.get("weight")]
+            hist = [e for e in curve_entries(data.get("history")) if e.get("weight")]   # même équipement
             if len(hist) < 3: continue
             pr      = max(e["weight"] for e in hist)
             current = data.get("current_weight") or hist[0].get("weight", 0)

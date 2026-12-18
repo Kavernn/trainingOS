@@ -10,7 +10,8 @@ def _captured(session_schemes):
     def fake(name, log, prev, info, hist, *a, **k):
         seen[name] = info["default_scheme"]
     info = {"Row": {"load_profile": "compound_hypertrophy", "default_scheme": "3x8-12"}}
-    weights = {"Row": {"history": [{"weight": 130, "reps": "8,8,8"}, {"weight": 110, "reps": "12,12,12"}]}}
+    weights = {"Row": {"history": [{"weight": 130, "reps": "8,8,8", "in_curve": True},
+                                   {"weight": 110, "reps": "12,12,12", "in_curve": True}]}}
     with patch.object(sp, "_suggest_for_exercise", side_effect=fake):
         sp.generate_exercise_suggestions_bulk(["Row"], weights, info, session_schemes)
     return seen["Row"]

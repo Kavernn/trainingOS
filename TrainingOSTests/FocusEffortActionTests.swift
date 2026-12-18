@@ -14,7 +14,8 @@ final class FocusEffortActionTests: XCTestCase {
 
     private func weightData(_ current: Double, lastReps: String) throws -> WeightData {
         try APIService.decoder.decode(WeightData.self, from: Data("""
-            {"current_weight": \(current), "last_reps": "\(lastReps)", "last_logged": "2026-11-01", "history": []}
+            {"current_weight": \(current), "last_reps": "\(lastReps)", "last_logged": "2026-11-01", "history": [],
+             "by_equipment": {"machine": {"current_weight": \(current), "last_reps": "\(lastReps)", "history": []}}}
             """.utf8))
     }
     private func vm(_ scheme: String = "4x6-10", weight: WeightData? = nil, equipment: String = "machine",
@@ -43,6 +44,32 @@ final class FocusEffortActionTests: XCTestCase {
         XCTAssertEqual(vm().proposedReps(for: 0), 6)                  // aucun historique → bas, jamais le haut
         XCTAssertEqual(vm("3x30s", weight: try weightData(0, lastReps: "12")).proposedReps(for: 2), 12)
         XCTAssertNil(vm("3x30s").proposedReps(for: 0))                // rien à proposer → pas de valeur inventée
+    }
+
+    /// Lot 3.1 : chaque équipement a son poids ; aucun log pour cet équipement → rien de proposé.
+    func testPrefillFollowsTheCardEquipmentOnly() throws {
+        let data = try APIService.decoder.decode(WeightData.self, from: Data("""
+            {"current_weight": 50, "last_reps": "10", "history": [
+               {"date": "2026-12-18", "weight": 100, "reps": "12", "sets": [{"weight": 100, "reps": "12"}]}],
+             "by_equipment": {
+               "dumbbell": {"current_weight": 50, "last_reps": "10", "history": [
+                 {"date": "2026-12-17", "weight": 50, "reps": "10", "sets": [{"weight": 50, "reps": "10"}]}]},
+               "cable_single": {"current_weight": 100, "last_reps": "12", "history": [
+                 {"date": "2026-12-18", "weight": 100, "reps": "12", "sets": [{"weight": 100, "reps": "12"}]}]}}}
+            """.utf8))
+        let v = vm(weight: data, equipment: "dumbbell")
+        let show: (Double) -> String = { UnitSettings.shared.inputStr($0) }
+        XCTAssertEqual(v.proposedWeightInput(for: 0), show(25))          // 50 au total, par haltère
+        XCTAssertEqual(v.lastTimeSet(at: 0)?.totalLbs, 50)
+        v.switchEquipment(to: "cable_single")
+        XCTAssertEqual(v.proposedWeightInput(for: 0), show(100))
+        XCTAssertEqual(v.lastReps, "12")
+        v.switchEquipment(to: "ez_bar")
+        XCTAssertNil(v.proposedWeightInput(for: 0))
+        XCTAssertNil(v.lastTimeSet(at: 0)); XCTAssertNil(v.overloadTargetReps)
+        XCTAssertEqual(v.currentWeight, 0)
+        v.fillFromLastSession()
+        XCTAssertTrue(v.sets.allSatisfy { $0.weight.isEmpty })
     }
 
     func testFillDisplayedValuesWritesShownValuesOnly() throws {
@@ -136,10 +163,10 @@ final class FocusEffortActionTests: XCTestCase {
     /// Source : dernière séance d'un jour ANTÉRIEUR (la séance du jour est ignorée) ; charge = SetEntry.weight (total).
     func testLastTimeSetUsesPriorDayAndTotalWeight() throws {
         let data = try APIService.decoder.decode(WeightData.self, from: Data("""
-            {"current_weight": 205, "last_reps": "9,9", "last_logged": "2026-11-29", "history": [
+            {"current_weight": 205, "last_reps": "9,9", "by_equipment": {"barbell": {"history": [
               {"date": "2026-11-29", "weight": 215, "reps": "9,9", "sets": [{"weight": 215, "reps": "9"}, {"weight": 215, "reps": "9"}]},
               {"date": "2026-11-25", "weight": 205, "reps": "7,6", "sets": [{"weight": 205, "reps": "7", "total_weight": 205}, {"weight": 200, "reps": "6"}]}
-            ]}
+            ]}}}
             """.utf8))
         let v = ExerciseViewModel(name: "Pendlay Row", scheme: "3x5-8", weightData: data, equipmentType: "barbell",
                                   sessionDate: "2026-11-29")

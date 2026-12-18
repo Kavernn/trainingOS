@@ -46,7 +46,7 @@ def fixture_rows(scenario):
         slot = next((s['session_type'] for s in sessions if s['id'] == sid), 'morning')
         return dict(id=f'{sid}-{number}', session_id=sid, user_id=user,
                     weight=weight, reps='10', sets_json=[{'weight': weight, 'reps': 10}],
-                    exercises={'name': name}, workout_sessions={'date': date, 'session_type': slot})
+                    exercises={'name': name, 'weight_type': 'barbell'}, workout_sessions={'date': date, 'session_type': slot})
 
     logs = [] if scenario in ('empty', 'no_logs') else [
         log('am', 'Bench Press'), log('pm', 'Evening only'),

@@ -368,8 +368,8 @@ final class FocusFlowTests: XCTestCase {
         if let rest { entry["rest"] = rest }
         json["exercise_supersets"] = ["Push": ["Bench": entry]]
         var weights = try XCTUnwrap(json["weights"] as? [String: Any])
-        weights["Dips"] = ["current_weight": 25, "last_reps": "10,10,10,10", "last_logged": "2026-11-15",
-                           "history": [["date": "2026-11-15", "weight": 25, "reps": "10,10,10,10"]]]
+        weights["Dips"] = Fixtures.withEquipment(["current_weight": 25, "last_reps": "10,10,10,10", "last_logged": "2026-11-15",
+                           "history": [["date": "2026-11-15", "weight": 25, "reps": "10,10,10,10"]]])
         json["weights"] = weights
         let data = try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
         let owner = SeanceViewModel(draftSessionType: "morning", followsActivePlanning: true)

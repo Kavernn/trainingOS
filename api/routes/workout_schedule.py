@@ -121,7 +121,7 @@ def api_seance_data():
     exercise_order  = {seance: list(exs.keys()) for seance, exs in flat_program.items()}
     exercise_supersets = _db.get_session_supersets(program_id_param or _db.get_active_program_id())
 
-    from weights import coaching_references, overlay_coaching_weights
+    from weights import coaching_references, overlay_coaching_weights, set_current_weight
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
     from utils import prescriptions_by_session
     by_session = prescriptions_by_session(flat_program)
@@ -136,7 +136,8 @@ def api_seance_data():
         for ex_name, sug in exercise_suggestions.items():
             if sug.get("suggestion_type") == "increase_weight" and sug.get("suggested_weight"):
                 if ex_name in weights:
-                    weights[ex_name] = {**weights[ex_name], "current_weight": sug["suggested_weight"]}
+                    weights[ex_name] = set_current_weight(weights[ex_name], sug["suggested_weight"],
+                                                          weights[ex_name].get("variant"))
 
     overlay_coaching_weights(weights, suggestions, refs)
 
@@ -261,7 +262,7 @@ def api_seance_soir_data():
         pass
 
     # Prescriptions : scope au plan du SOIR uniquement (exos affichés côté iOS).
-    from weights import coaching_references, overlay_coaching_weights
+    from weights import coaching_references, overlay_coaching_weights, set_current_weight
     refs = coaching_references({n for plan in flat_program.values() for n in plan})
     today_soir_plan = flat_program.get(today_soir) or {}
     from utils import prescriptions_by_session
@@ -278,7 +279,8 @@ def api_seance_soir_data():
         for ex_name, sug in exercise_suggestions.items():
             if sug.get("suggestion_type") == "increase_weight" and sug.get("suggested_weight"):
                 if ex_name in weights:
-                    weights[ex_name] = {**weights[ex_name], "current_weight": sug["suggested_weight"]}
+                    weights[ex_name] = set_current_weight(weights[ex_name], sug["suggested_weight"],
+                                                          weights[ex_name].get("variant"))
 
     overlay_coaching_weights(weights, suggestions, refs)
 

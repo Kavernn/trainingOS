@@ -745,8 +745,10 @@ final class ExerciseViewModel: ObservableObject {
     // MARK: - Computed
 
     var isTimeBased: Bool { trackingType == "time" }
-    var currentWeight: Double { weightData?.currentWeight ?? 0 }
-    var lastReps: String { weightData?.lastReps ?? "—" }
+    /// Données de l'équipement actuel de la carte, telles que calculées par le serveur ; nil = rien à proposer.
+    var equipmentData: WeightData? { weightData?.byEquipment?[equipmentType] }
+    var currentWeight: Double { equipmentData?.currentWeight ?? 0 }
+    var lastReps: String { equipmentData?.lastReps ?? "—" }
     var isFirstTime: Bool { weightData?.history?.isEmpty ?? true }
 
     /// Schéma absent ou illisible → aucune série proposée ; la carte affiche l'erreur (schemeUnreadable).
@@ -780,7 +782,7 @@ final class ExerciseViewModel: ObservableObject {
     /// intra-jour). Décision Vince 2026-07-13.
     /// Dégradation douce si sessionDate indisponible ("") → history.first (comportement pré-fix).
     private func firstPriorHistoryEntry() -> WeightHistoryEntry? {
-        guard let history = weightData?.history else { return nil }
+        guard let history = equipmentData?.history else { return nil }
         guard !sessionDate.isEmpty else { return history.first }
         return history.first(where: { ($0.date ?? "") < sessionDate })
     }
@@ -1035,7 +1037,7 @@ final class ExerciseViewModel: ObservableObject {
         }
         equipmentType = value
     }
-    func perSetHint(for index: Int) -> String { ExerciseCalculator.perSetHint(for: index, weightData: weightData, equipmentType: equipmentType, barWeight: barWeight) }
+    func perSetHint(for index: Int) -> String { ExerciseCalculator.perSetHint(for: index, weightData: equipmentData, equipmentType: equipmentType, barWeight: barWeight) }
 
     /// Reps proposées — règle UNIQUE (E point 3 / point A), placeholder de la liste et Focus :
     /// même série la dernière fois, sinon BAS de la fourchette du jour, sinon dernière valeur connue. Nil si rien.
@@ -1185,7 +1187,7 @@ final class ExerciseViewModel: ObservableObject {
             // la moyenne. Restituer une moyenne (currentWeight agrégé) comme "ce que tu as
             // fait" est un mensonge (crime prouvé : Bench 71,7 lbs uniformes sur 3 sets).
             // "0.0" reste une restitution valide (barre seule, bodyweight).
-            sets[i].weight = ExerciseCalculator.perSideExact(for: i, weightData: weightData, equipmentType: equipmentType, barWeight: barWeight) ?? ""
+            sets[i].weight = ExerciseCalculator.perSideExact(for: i, weightData: equipmentData, equipmentType: equipmentType, barWeight: barWeight) ?? ""
             sets[i].reps = parts.indices.contains(i) ? parts[i] : (parts.first ?? "")
         }
     }

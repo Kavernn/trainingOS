@@ -2402,7 +2402,7 @@ struct ExerciseCard: View {
                 noteIconButton
                 if !isTimeBased, evm.lastReps != "—", !evm.lastReps.isEmpty {
                     VStack(alignment: .trailing, spacing: 1) { // ponytail: micro-align, hors échelle volontaire
-                        if let sw = suggestion?.suggestedWeight, sw > 0 {
+                        if evm.equipmentType == equipmentType, let sw = suggestion?.suggestedWeight, sw > 0 {
                             HStack(spacing: 4) {
                                 Image(systemName: "bolt.fill").font(.appMicro).foregroundColor(Color.appTextSecondary)
                                 Text(units.format(sw))
@@ -2467,7 +2467,7 @@ struct ExerciseCard: View {
                         .font(.appCaption).foregroundColor(Color.appTextSecondary)
                 }
             }
-            if logResult == nil, let s = suggestion, s.suggestionType != "maintain" {
+            if logResult == nil, evm.equipmentType == equipmentType, let s = suggestion, s.suggestionType != "maintain" {
                 CoachingChip(suggestion: s)
             }
             if let h = hint, !h.isEmpty {
@@ -2632,7 +2632,7 @@ struct ExerciseCard: View {
                     Spacer()
                 }
                 if !isTimeBased,
-                   let previousBest = evm.weightData?.currentWeight,
+                   let previousBest = evm.equipmentData?.currentWeight,
                    previousBest > 0, r.weight > previousBest {
                     HStack(spacing: 8) {
                         Text("🏆 PR!").font(.appCaption).fontWeight(.black).foregroundColor(Color.appSuccess)
@@ -3141,8 +3141,8 @@ struct ExerciseCard: View {
             return units.display(totalLbs)
         }
         // Fallback: last logged total weight
-        if let current = weightData?.currentWeight, current > 0 {
-            return units.display(current)
+        if evm.currentWeight > 0 {
+            return units.display(evm.currentWeight)
         }
         return 0
     }

@@ -81,7 +81,6 @@ struct WorkoutSeanceView: View {
     @State private var weightFetchFailed: Set<String> = []  // exos dont fetchExerciseWeightData a échoué → "Poids précédent indisponible"
     @State private var weightFetchRetryFailed: Set<String> = []  // bouton "Réessayer" a échoué → libellé explicite au lieu du générique
     @State private var inventoryLoadError: String? = nil  // /api/programme_data échec → sélecteur affiche erreur + Réessayer
-    @State private var swapWeightEstimated: Set<String> = []  // exos remplacés dont le poids affiché vient d'une CONVERSION (pas de l'historique réel)
     // W-C3 — showGhost persists per session so the dismissed banner doesn't reappear
     @State private var showGhost: Bool = {
         // Default: show. Will be corrected in onAppear with session-specific key.
@@ -114,7 +113,6 @@ struct WorkoutSeanceView: View {
     // Swap d'exercice à la volée
     @State private var swappedExercises: [String: String] = [:]   // replacementName → originalName
     @State private var swapWeightData: [String: WeightData] = [:]
-    @State private var swapConversions: [String: EquipmentConversion] = [:]
     @State private var swapPending: String? = nil                  // original name awaiting swap
     @State private var showSwapSheet = false
     @State private var showCreateVariant = false
@@ -1172,22 +1170,17 @@ struct WorkoutSeanceView: View {
             focusRestIsDefault: presentation == .focus && sessionSupersets.values.contains { $0.b == name && $0.rest == nil }
         )
 
-        // Row sous la carte selon la SOURCE réelle du poids affiché :
+        // Ligne sous la carte selon la source réelle du poids affiché :
         //  - Historique réel → rien.
-        //  - Estimé (conversion) → "estimé" + "Réessayer" uniquement si le fetch a raté.
         //  - Aucun poids + fetch raté → "Poids précédent indisponible · Réessayer".
         //  - Aucun poids + pas de fetch raté → rien (branche "no weight at all").
-        let isEstimated = swapWeightEstimated.contains(name)
         let fetchFailed = weightFetchFailed.contains(name)
         let hasWeight   = (effectiveWeightData?.currentWeight ?? 0) > 0
-        let showEstimatedBadge      = isEstimated
-        let showUnavailableRow      = fetchFailed && !hasWeight && !isEstimated
+        let showUnavailableRow = fetchFailed && !hasWeight
 
         VStack(spacing: 4) {
             card
-            if showEstimatedBadge {
-                estimatedWeightRow(for: name, showRetry: fetchFailed)
-            } else if showUnavailableRow {
+            if showUnavailableRow {
                 weightFetchFailedRow(for: name)
             }
         }
@@ -1211,31 +1204,6 @@ struct WorkoutSeanceView: View {
             .animation(.spring(response: 0.28, dampingFraction: 0.82), value: shift)
             .animation(.spring(response: 0.2, dampingFraction: 0.9), value: isDragging)
             .transition(.opacity.combined(with: .scale(scale: 0.92)))
-    }
-
-    @ViewBuilder
-    private func estimatedWeightRow(for name: String, showRetry: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "sparkles")
-                .font(.appMicro).foregroundColor(Color.appTextSecondary)
-            Text("estimé")
-                .font(.appMicro).foregroundColor(Color.appTextSecondary)
-            Spacer(minLength: 4)
-            if showRetry {
-                Button {
-                    Task { await retryWeightFetch(for: name) }
-                } label: {
-                    Text("Réessayer")
-                        .font(.appMicro.weight(.semibold))
-                        .foregroundColor(Color.forge)
-                        .frame(minWidth: 44, minHeight: 32)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 4)
-        .background(Color.appSurfaceInset)
-        .cornerRadius(6)
     }
 
     @ViewBuilder
@@ -1270,12 +1238,7 @@ struct WorkoutSeanceView: View {
         do {
             let fetched = try await APIService.shared.fetchExerciseWeightData(name: name)
             await MainActor.run {
-                // Succès avec historique RÉEL → remplace l'estimation + badge disparaît.
-                // Succès sans historique → on garde l'estimation existante si elle existe.
-                if let fetched, (fetched.currentWeight ?? 0) > 0 {
-                    swapWeightData[name] = fetched
-                    swapWeightEstimated.remove(name)
-                }
+                if let fetched { swapWeightData[name] = fetched }
                 weightFetchFailed.remove(name)
                 weightFetchRetryFailed.remove(name)
             }
@@ -2900,13 +2863,9 @@ struct WorkoutSeanceView: View {
 
     func performSwap(original: String, replacement: String) async {
         let scheme = localProgram[original] ?? ""   // absent → erreur visible sur la carte
-        let originalType = inventoryTypes[original] ?? "machine"
-        let replacementType = inventoryTypes[replacement] ?? "machine"
-        let originalWeight = data.weights[original]?.currentWeight ?? 0
 
         // Fetch weight history for the replacement exercise. do-catch : succès
-        // nil distinct de l'échec réseau pour signaler correctement au user
-        // (badge "estimé · Réessayer" uniquement si l'appel a VRAIMENT échoué).
+        // nil distinct de l'échec réseau pour signaler correctement au user.
         var fetchFailed = false
         var fetchedData: WeightData? = nil
         do {
@@ -2916,19 +2875,8 @@ struct WorkoutSeanceView: View {
             logger.error("performSwap: fetchExerciseWeightData failed for \(replacement) — \(error.localizedDescription)")
         }
 
-        let conversion = EquipmentConversion(from: originalType, to: replacementType)
-        let effectiveWeightData: WeightData
-        var usedEstimation = false
-        if let fetched = fetchedData, (fetched.currentWeight ?? 0) > 0 {
-            effectiveWeightData = fetched
-        } else if let converted = conversion.convert(originalWeight), converted > 0 {
-            effectiveWeightData = WeightData(currentWeight: converted,
-                                             lastReps: nil, lastLogged: nil, history: nil)
-            usedEstimation = true
-        } else {
-            effectiveWeightData = fetchedData ?? WeightData(currentWeight: nil,
-                                                            lastReps: nil, lastLogged: nil, history: nil)
-        }
+        // Aucun poids converti depuis l'exercice remplacé (lot 3.1) : sans log, rien n'est proposé.
+        let effectiveWeightData = fetchedData ?? WeightData(currentWeight: nil, lastReps: nil, lastLogged: nil, history: nil)
 
         await MainActor.run {
             // Update local program (session only — programme original intact)
@@ -2942,16 +2890,6 @@ struct WorkoutSeanceView: View {
             // Record swap
             swappedExercises[replacement] = original
             swapWeightData[replacement]   = effectiveWeightData
-            swapConversions[replacement]  = conversion
-            // Marque la SOURCE réelle du poids affiché : estimé (conversion)
-            // → badge "estimé" persistant sur la carte. Fetch raté → bouton
-            // "Réessayer" en plus. Ni l'un ni l'autre ne concerne les cas
-            // "historique réel" (fetched + currentWeight > 0) ou "aucun poids".
-            if usedEstimation {
-                swapWeightEstimated.insert(replacement)
-            } else {
-                swapWeightEstimated.remove(replacement)
-            }
             if fetchFailed {
                 weightFetchFailed.insert(replacement)
             } else {
@@ -2960,16 +2898,7 @@ struct WorkoutSeanceView: View {
             // Clear any in-progress log for the original
             vm.logResults.removeValue(forKey: original)
             // Show toast + undo banner (Fix #11)
-            // W-D4 — if a weight conversion was applied, show conversion details in toast
-            if let conv = conversion.convert(originalWeight), conv > 0 && (fetchedData?.currentWeight ?? 0) == 0 {
-                let u = UnitSettings.shared
-                toast = ToastMessage(
-                    message: "Charge convertie : \(u.format(originalWeight)) → \(u.format(conv))",
-                    style: .info
-                )
-            } else {
-                toast = ToastMessage(message: "Remplacé : \(original) → \(replacement)", style: .info)
-            }
+            toast = ToastMessage(message: "Remplacé : \(original) → \(replacement)", style: .info)
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                 lastSwap = (old: original, new: replacement)
             }

@@ -813,6 +813,9 @@ struct WeightData: Codable {
     let lastReps: String?
     let lastLogged: String?
     let history: [WeightHistoryEntry]?
+    /// Poids actuel, reps et dernières séances PAR ÉQUIPEMENT, calculés par le serveur (lot 3.1).
+    /// Équipement absent → aucun pré-remplissage, jamais le poids d'un autre.
+    var byEquipment: [String: WeightData]? = nil
 
     enum CodingKeys: String, CodingKey {
         case barWeight = "bar_weight"
@@ -820,6 +823,7 @@ struct WeightData: Codable {
         case lastReps = "last_reps"
         case lastLogged = "last_logged"
         case history
+        case byEquipment = "by_equipment"
     }
 }
 
@@ -945,69 +949,6 @@ struct HIITEntry: Codable, Identifiable {
         case sessionType = "session_type"
         case workTime    = "work_time"
         case restTime    = "rest_time"
-    }
-}
-
-// MARK: - Equipment Conversion
-
-enum EquipmentConversion: Equatable {
-    case dumbbellToBarbell
-    case barbellToDumbbell
-    case machineToFree
-    case freeToMachine
-    case sameType
-
-    init(from originalType: String, to replacementType: String) {
-        let dumbbell  = Set(["dumbbell"])
-        let barbell   = Set(["barbell", "ez_bar"])
-        let machine   = Set(["machine"])
-        let freeTypes = Set(["barbell", "ez_bar", "dumbbell", "cable_single", "cable_double", "bodyweight"])
-        switch (originalType, replacementType) {
-        case let (a, b) where dumbbell.contains(a)  && barbell.contains(b):   self = .dumbbellToBarbell
-        case let (a, b) where barbell.contains(a)   && dumbbell.contains(b):  self = .barbellToDumbbell
-        case let (a, b) where machine.contains(a)   && freeTypes.contains(b): self = .machineToFree
-        case let (a, b) where freeTypes.contains(a) && machine.contains(b):   self = .freeToMachine
-        default: self = .sameType
-        }
-    }
-
-    /// Returns an estimated converted weight, or nil when types are not comparable.
-    /// All cross-equipment conversions are estimates — never use for progression decisions.
-    /// Progression is always tracked per (exercise, equipment) pair.
-    func convert(_ weight: Double) -> Double? {
-        switch self {
-        case .dumbbellToBarbell:
-            // Dumbbells demand ~15% more stabilisation effort than a barbell.
-            // Applying a 0.85 correction yields a more realistic barbell equivalent.
-            return (weight * 2) * 0.85
-        case .barbellToDumbbell:
-            return (weight / 2) * (1.0 / 0.85)
-        default:
-            return nil
-        }
-    }
-
-    /// True for any conversion that is an estimate (not an exact equivalence).
-    var isEstimate: Bool {
-        self != .sameType
-    }
-
-    var requiresWarning: Bool {
-        self == .machineToFree || self == .freeToMachine
-    }
-
-    /// User-facing note explaining conversion limitations.
-    var conversionNote: String? {
-        switch self {
-        case .dumbbellToBarbell:
-            return "Estimation — les haltères exigent plus de stabilisation que la barre"
-        case .barbellToDumbbell:
-            return "Estimation — barre et haltères ne sont pas directement comparables"
-        case .machineToFree, .freeToMachine:
-            return "Conversion impossible — patterns neuromusculaires différents"
-        default:
-            return nil
-        }
     }
 }
 
