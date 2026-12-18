@@ -49,6 +49,10 @@ struct DashboardHeroState: View {
     var body: some View {
         let hasPhoto = moodImage != nil
         return VStack(alignment: .leading, spacing: 10) {
+            // Altitude : statut de récupération dans la bande de maillot.
+            if isScoreboard, case .jerseyBand(let band) = AppTheme.shared.identity.cardChrome {
+                ThemeJerseyBandView(band: band, title: ["Récupération", recovery?.verdictLabel].compactMap { $0 }.joined(separator: " · "))
+            }
             // Haut : photo libre, salutation posée dessus (ombre légère pour le contraste).
             Text(greeting)
                 .themeTitle(size: 22).font(.appTitle.weight(.bold))
@@ -175,11 +179,47 @@ struct DashboardHeroState: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var isScoreboard: Bool { if case .scoreboard = AppTheme.shared.identity.readouts { true } else { false } }
+
+    /// Altitude (readouts .scoreboard) : score en grand, HRV et sommeil dans un tableau ; mêmes textes du serveur.
+    private var scoreboardReadout: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
+                Button(action: onRingTap) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(recovery?.score.map(String.init) ?? "—")
+                            .font(.themeNumber(56))
+                            .foregroundColor(.appTextPrimary)
+                            .modifier(TextOutline(color: recovery?.score == nil ? .clear : AppTheme.shared.identity.scoreboard?.digits ?? .forge))
+                        if recovery?.score != nil { Text("/100").font(.themeNumber(14)).foregroundColor(.appTextSecondary) }
+                    }
+                    .fixedSize()
+                }
+                .buttonStyle(.plain)
+                .disabled(recovery == nil)
+                .accessibilityLabel(recovery?.score.map { "Récupération \($0) sur 100, détails" } ?? "Récupération indisponible, détails")
+                Spacer(minLength: 0)
+                if weeklyStreak > 0 {
+                    Label(weeklyStreak == 1 ? "1 semaine" : "\(weeklyStreak) semaines", systemImage: "flame.fill")
+                        .font(.appCaption)
+                        .foregroundColor(.appTextSecondary)
+                }
+            }
+            if let hrv { statCell(icon: "waveform.path.ecg", value: hrv.valueText ?? "—", label: hrv.statusText) }
+            if let sleep { statCell(icon: "moon.zzz.fill", value: sleep.valueText ?? "—", label: sleep.statusText) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(ScoreboardPanel())
+    }
+
     /// Anneau, verdict, semaines, HRV / sommeil, check-in et résumé.
     private var bottomBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
             if case .lcd = AppTheme.shared.identity.readouts {
                 lcdReadout
+            } else if isScoreboard {
+                scoreboardReadout
             } else {
                 standardReadout
             }
@@ -265,6 +305,22 @@ struct DashboardHeroState: View {
     }
 }
 
+
+/// Contour de 1 pt autour d'un texte : copies décalées derrière lui (SwiftUI n'a pas de contour de texte).
+private struct TextOutline: ViewModifier {
+    let color: Color
+    private static let offsets: [(CGFloat, CGFloat)] = [(-1, 0), (1, 0), (0, -1), (0, 1), (-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)]
+    func body(content: Content) -> some View {
+        content.background {
+            ZStack {
+                ForEach(Self.offsets.indices, id: \.self) { i in
+                    color.mask(content).offset(x: Self.offsets[i].0, y: Self.offsets[i].1)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+}
 
 /// Photo d'ambiance traitée selon le thème (ThemePhotoTreatment). `.none` = Image redimensionnable d'avant.
 struct ThemePhotoView: View {

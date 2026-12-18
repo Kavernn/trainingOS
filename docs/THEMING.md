@@ -88,6 +88,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `backgroundDecor`, `headerTag` | montagnes au bas des onglets, mention d'en-tête (Altitude) | `ThemeMountainsView` (`AmbientBackground`, `ThemeScreenBackground`), `ThemeHeaderTag` / `themeTabHeaderTag()` |
 | `sessionDisplay`, `listStyle`, `scoreboard` | séance active : `.lcdPlayer` (Lecteur), `.scoreboard` (Altitude, couleurs `ThemeScoreboard`) ; listes `.playlist` / `.gamePlan` (`current` = fond et encre de la ligne en cours) | `WorkoutActiveView` → `LecteurPlayerView`, `ScoreboardSessionView`, `SessionPlaylistView` |
 | `healthIndicatorsStyle` | `.equalizer` (Lecteur), `.matchSheet` (Altitude) | `HealthNormalsCard` → `HealthEqualizer`, `HealthMatchSheet` |
+| `readouts`, `heroStyle` | chiffres du Dashboard `.lcd` (Lecteur) / `.scoreboard` (Altitude) ; carte « Maintenant » `.gameDay` (Altitude) | `DashboardHeroState`, `DomainTile`, `TodayCardView` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).

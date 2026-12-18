@@ -481,7 +481,11 @@ extension ThemeListStyle {
 }
 enum ThemeHealthIndicatorsStyle { case standard, equalizer, matchSheet }
 /// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
-enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont) }
+/// .scoreboard (Altitude) : mini-tableaux de pointage, couleurs de ThemeIdentity.scoreboard.
+enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont), scoreboard }
+/// Carte « Maintenant » du Dashboard. .gameDay (Altitude) : en-tête plein en accent les jours de séance à faire,
+/// montagnes derrière le bouton « COUP D'ENVOI ▶ ».
+enum ThemeHeroStyle { case standard, gameDay }
 /// Graphiques en oscilloscope (Stats, Lecteur) : fond quadrillé, tracé principal / de comparaison, crête des barres,
 /// libellés d'axes en chiffres du thème. Couleurs pleines (ThemeContrastTests). Les couleurs porteuses de sens
 /// (statut, zone, couverture partielle) restent les leurs.
@@ -581,6 +585,8 @@ struct ThemeIdentity {
     /// Mention en en-tête des onglets (Altitude : « MILE HIGH · 5280 PI »). nil = rien.
     var headerTag: String? = nil
 
+    /// Carte « Maintenant » du Dashboard (Altitude : jour de match).
+    var heroStyle: ThemeHeroStyle = .standard
     /// Tableau de pointage (Altitude). nil = aucun.
     var scoreboard: ThemeScoreboard? = nil
 
@@ -1228,10 +1234,12 @@ extension ThemeIdentity {
         sessionDisplay: .scoreboard,
         listStyle: .gamePlan(highlight: AL.accent, highlightInk: AL.ink),
         healthIndicatorsStyle: .matchSheet,
+        readouts: .scoreboard,
         // contraste sur #14396B : text 10,6:1, text2 7,2:1, text3 5,2:1, orange en texte 4,6:1.
         backgroundDecor: .mountains(ThemeMountains(range: Color(hex: "14396B"), snow: Color(hex: "E9EEF6"),
                                                    ridge: AL.accent, ridgeFill: AL.ink)),
         headerTag: "MILE HIGH · 5280 PI",
+        heroStyle: .gameDay,
         scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
                                     against: (AL.text2, Color(hex: "6F84A6")),
                                     secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text))

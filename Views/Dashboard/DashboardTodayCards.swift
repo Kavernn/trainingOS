@@ -171,6 +171,67 @@ struct TodayCardView: View {
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
     }
 
+    /// Jour de match (heroStyle .gameDay, Altitude).
+    private var isGameDay: Bool { AppTheme.shared.identity.heroStyle == .gameDay }
+    /// Séance à faire ou à reprendre : même condition que le bouton principal.
+    private var hasKickoff: Bool { !isLoggedToday && (plannedMorning != "Repos" || hasPartialLogs) }
+
+    private func openSession() { if let onOpenSession { onOpenSession() } else { showSeanceView = true } }
+
+    /// En-tête jour de match : aplat accent et montagnes s'il reste une séance à lancer, sinon fond de carte. Montagnes
+    /// en bas, derrière le bouton opaque : aucun texte ne passe dessus.
+    private var gameDayHeader: some View {
+        let ink: Color = hasKickoff ? .onAccent : .appTextPrimary
+        let line = hasKickoff ? Color.onAccent : .appTextSecondary
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(presentation.title)
+                .themeTitle(size: 30)
+                .font(ScoreboardSessionView.labelFont(30, .heavy))
+                .foregroundColor(ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if isLoggedToday {
+                Text(showGreatDayBadge ? "PARFAIT" : "COMPLÉTÉ")
+                    .font(ScoreboardSessionView.labelFont(14, .bold))
+                    .foregroundColor(.accentOnSurface)
+            }
+            if !nowPlayingLine.isEmpty {
+                Text(nowPlayingLine)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(line)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if hasKickoff, let board = AppTheme.shared.identity.scoreboard {
+                Button(action: openSession) {
+                    Text(hasPartialLogs ? "REPRENDRE ▶\u{FE0E}" : "COUP D'ENVOI ▶\u{FE0E}")
+                        .font(ScoreboardSessionView.labelFont(20, .heavy))
+                        .tracking(0.8)
+                        .foregroundColor(board.secondaryInk)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(board.secondaryFill)
+                        .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).strokeBorder(board.line, lineWidth: 2))
+                        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SpringButtonStyle())
+                .accessibilityLabel(presentation.action ?? "Ouvrir ma séance")
+                .navigationDestination(isPresented: $showSeanceView) { SeanceView() }
+                .padding(.top, 56)   // sommets visibles au-dessus du bouton
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .bottom) {
+            if hasKickoff {
+                ZStack(alignment: .bottom) {
+                    Color.forge
+                    if let mountains = AppTheme.shared.identity.mountains {
+                        ThemeMountainsView(style: mountains).frame(height: 120)
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var plannedList: some View {
         if let current = AppTheme.shared.identity.listStyle.current {
             VStack(alignment: .leading, spacing: 0) {
@@ -257,9 +318,13 @@ struct TodayCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if isNowPlaying { nowPlayingHeader } else { standardHeader }
+            if isGameDay {
+                gameDayHeader
+            } else {
+                if isNowPlaying { nowPlayingHeader } else { standardHeader }
 
-            Divider().background(Color.appSeparator).padding(.horizontal, 16)
+                Divider().background(Color.appSeparator).padding(.horizontal, 16)
+            }
 
             if isLoggedToday {
                 // ── Récap séance loggée ───────────────────────────────────
@@ -304,12 +369,12 @@ struct TodayCardView: View {
                 // Loggé sans séance 2 planifiée → Seance3BonusStrip (fin de VStack) fournit l'accès bonus.
             } else {
                 // Jour de repos → pas de CTA principal ici, Seance3BonusStrip (fin VStack) suffit.
-                if plannedMorning != "Repos" || hasPartialLogs {
+                if plannedMorning != "Repos" || hasPartialLogs, !isGameDay {   // jour de match : bouton dans l'en-tête
                     // Build 3c : ouvre directement la séance (la fiche readiness s'ouvre en touchant
                     // l'anneau du hero). Bouton principal du thème ; sans onOpenSession : navigation locale.
                     // Lecteur : bouton de transport du thème, dont le préfixe « ▶ » remplace l'icône (sinon « ▶ ▶ »).
                     PrimaryButton(title: presentation.action ?? "Ouvrir ma séance", icon: isNowPlaying ? nil : "play.fill") {
-                        if let onOpenSession { onOpenSession() } else { showSeanceView = true }
+                        openSession()
                     }
                     .navigationDestination(isPresented: $showSeanceView) { SeanceView() }
                     .padding([.horizontal, .bottom], 16)
@@ -319,6 +384,7 @@ struct TodayCardView: View {
                     Text("Une saisie est à reprendre. Le contexte et les exercices seront vérifiés à l’ouverture. Planning du jour : \(plannedMorning).")
                         .font(.appCaption).foregroundStyle(Color.appTextSecondary)
                         .padding(.horizontal, 16).padding(.bottom, 12)
+                        .padding(.top, isGameDay ? 12 : 0)
                 }
                 // ── Programme prévu (pas encore loggé) ───────────────────
                 if !hasPartialLogs, !exercises.isEmpty {

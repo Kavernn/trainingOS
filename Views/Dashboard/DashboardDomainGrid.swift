@@ -11,6 +11,8 @@ private struct DomainTile: View {
     var body: some View {
         if case .lcd(let label) = AppTheme.shared.identity.readouts {
             lcdTile(label: label)
+        } else if case .scoreboard = AppTheme.shared.identity.readouts, let board = AppTheme.shared.identity.scoreboard {
+            scoreboardTile(board)
         } else {
             standardTile
         }
@@ -46,6 +48,37 @@ private struct DomainTile: View {
                 .minimumScaleFactor(0.8)
         }
         .lcdScreen()
+    }
+
+    /// Altitude (readouts .scoreboard) : mini-tableau, bord haut 4 pt et valeur en chiffres du thème.
+    private func scoreboardTile(_ board: ThemeScoreboard) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(title)
+                    .font(ScoreboardSessionView.labelFont(13, .bold))
+                    .foregroundColor(.appTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.appMicro.weight(.semibold))
+                    .foregroundColor(.appTextTertiary)
+            }
+            Text(value)
+                .font(.themeNumber(20))
+                .foregroundColor(board.digits)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+            Text(subtext)
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .lineLimitUnlessAccessibility(2)
+        }
+        .padding(10)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(ScoreboardPanel())
+        .overlay(alignment: .top) { Rectangle().fill(board.digits).frame(height: 4) }
+        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
     }
 
     private var standardTile: some View {

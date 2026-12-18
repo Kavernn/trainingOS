@@ -43,6 +43,8 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.listStyle.isGamePlan, on, t.rawValue)
             XCTAssertEqual(id.scoreboard != nil, on, t.rawValue)
             XCTAssertEqual(id.healthIndicatorsStyle == .matchSheet, on, t.rawValue)
+            XCTAssertEqual(id.heroStyle == .gameDay, on, t.rawValue)
+            if case .scoreboard = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.headerTag, on ? "MILE HIGH · 5280 PI" : nil, t.rawValue)
         }
     }
