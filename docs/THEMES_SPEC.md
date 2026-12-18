@@ -144,6 +144,7 @@ Jetons par thème
 - Cartes titrées de premier niveau : bande orange 24 pt (titre Saira 800, encre #041327), puis rayures 7 pt (blanc 2 · #041327 3 · blanc 2). Jamais sur les éléments imbriqués.
 - Décor : silhouette des Rocheuses au bas des onglets (massif #14396B, neige #E9EEF6, crête #FB4F14 devant), décorative et masquée à VoiceOver. Sous du texte qui défile, la neige est un trait de 2 pt et la crête un trait de 3 pt sur #041327 (des aplats #E9EEF6 ou orange rendraient ce texte illisible) ; calottes pleines là où aucun texte ne passe (carte « Maintenant »).
 - En-tête d'onglet : « MILE HIGH · 5280 PI » en orange.
+- Nom affiché : constante unique `AltitudeDisplayName` (AppTheme.swift).
 - Écusson facultatif : image « AltitudeMark » de l'Asset Catalog, ajoutée par Vince, jamais téléchargée. Absente = rien d'affiché, mise en page inchangée. Carte « Maintenant » en haut à droite 44 pt ; tableau de séance, centré au-dessus du chrono, 28 pt ; tableau FINAL, à côté de « TOI », 36 pt ; filigrane à 12 % sur les montagnes des onglets (72 pt). Masqué à VoiceOver.
 - Variante rétro, seulement avec l'écusson : bord des tableaux, ligne de 50 et bord des boutons secondaires en bleu royal #0C5DC5 (#0A4DA2 ne fait que 2,30:1 sur #041327 ; éclairci à 3,00:1). Terrain en #041327 : sur #1D3A66, la ligne de 50 ne ferait que 1,8:1. Orange, petits textes et fond inchangés.
 - Filigrane sur le massif, pire cas (partie blanche de l'image) : text 7,5:1, text2 5,1:1, text3 3,7:1, orange en texte 3,3:1 — ces deux derniers sous 4,5:1 à cet endroit.

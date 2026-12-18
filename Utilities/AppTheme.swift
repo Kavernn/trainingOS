@@ -3,6 +3,9 @@ import Combine
 
 // MARK: - Theme Option
 
+/// Nom affiché du thème Altitude : seul endroit à changer (la valeur enregistrée reste « altitude »).
+let AltitudeDisplayName = "Altitude"
+
 enum AppThemeOption: String, CaseIterable {
     case noir = "noir"
     case ring = "ring"
@@ -64,7 +67,7 @@ enum AppThemeOption: String, CaseIterable {
         case .patinoire: return "Patinoire"
         case .gameboy: return "Gameboy"
         case .lecteur: return "Lecteur"
-        case .altitude: return "Altitude"
+        case .altitude: return AltitudeDisplayName
         }
     }
 
