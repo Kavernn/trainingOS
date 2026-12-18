@@ -144,3 +144,6 @@ Jetons par thème
 - Cartes titrées de premier niveau : bande orange 24 pt (titre Saira 800, encre #041327), puis rayures 7 pt (blanc 2 · #041327 3 · blanc 2). Jamais sur les éléments imbriqués.
 - Décor : silhouette des Rocheuses au bas des onglets (massif #14396B, neige #E9EEF6, crête #FB4F14 devant), décorative et masquée à VoiceOver. Sous du texte qui défile, la neige est un trait de 2 pt et la crête un trait de 3 pt sur #041327 (des aplats #E9EEF6 ou orange rendraient ce texte illisible) ; calottes pleines là où aucun texte ne passe (carte « Maintenant »).
 - En-tête d'onglet : « MILE HIGH · 5280 PI » en orange.
+- Séance : tableau #030B17 ; chrono de repos Graduate orange (deux-points qui battent), SÉRIE n à gauche, À FAIRE (exercices restants) à droite, « TEMPS MORT » qui clignote pendant le repos, ligne défilante exercice · série · charge · RPE (champs existants seulement). Progression = terrain : zone orange au départ, lignes tous les 10 %, ligne de 50 orange, ballon orange, zone des buts rayée orange / marine. Boutons RECUL · TEMPS MORT (orange, repos en cours) · SNAP ▶ (orange, repos en pause) · FIN, seulement si l'action existe.
+- Listes : numéros Graduate en dossard (01, 02…), exercice en cours en bande orange, faits en text3 avec ✓.
+- Animations (deux-points, TEMPS MORT, défilement) : coupées par « Réduire les animations ».

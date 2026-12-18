@@ -568,10 +568,12 @@ struct ThemeBevelView: View {
 /// Il tient, ou levier absent, Réduire les animations, horloge figée (galerie) : contenu inchangé.
 struct MarqueeModifier: ViewModifier {
     var enabled = true
+    /// Défile même sans ThemeIdentity.marqueeTitles (ligne du tableau de pointage).
+    var always = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if enabled, AppTheme.shared.identity.marqueeTitles, !reduceMotion, !DisplayClock.isFrozen {
+        if enabled, always || AppTheme.shared.identity.marqueeTitles, !reduceMotion, !DisplayClock.isFrozen {
             ViewThatFits(in: .horizontal) {
                 content.fixedSize(horizontal: true, vertical: false)
                 MarqueeTrack(content: content)
@@ -608,7 +610,7 @@ private struct MarqueeTrack<Content: View>: View {
 
 extension View {
     /// Défilement du titre (Lecteur) ; voir MarqueeModifier.
-    func themeMarquee(_ enabled: Bool = true) -> some View { modifier(MarqueeModifier(enabled: enabled)) }
+    func themeMarquee(_ enabled: Bool = true, always: Bool = false) -> some View { modifier(MarqueeModifier(enabled: enabled, always: always)) }
 }
 
 /// Lecteur : mini-analyseur de spectre (ThemeIdentity.restSpectrum). Décoratif ; `animated` seulement pendant le

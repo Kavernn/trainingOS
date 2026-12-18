@@ -650,7 +650,7 @@ struct StatsAllExercisesSection: View {
 
     /// Lecteur (listStyle .playlist) : exercices numérotés dans une seule fenêtre « Tous les exercices ».
     private var asPlaylist: Bool {
-        if case .playlist = AppTheme.shared.identity.listStyle { return !exercises.isEmpty }
+        if AppTheme.shared.identity.listStyle.isPlaylist { return !exercises.isEmpty }
         return false
     }
 

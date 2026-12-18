@@ -450,11 +450,33 @@ struct ThemeMountains {
 }
 /// Décor posé au bas de l'écran, au-dessus du fond et sous le contenu ; masqué au lecteur d'écran.
 enum ThemeBackgroundDecor { case none, mountains(ThemeMountains) }
-enum ThemeSessionDisplay { case standard, lcdPlayer }
+/// Tableau de pointage (Altitude) : panneau, chiffres, terrain de progression, boutons secondaires.
+/// Couleurs communes à la séance, aux tuiles du Dashboard et au récap.
+struct ThemeScoreboard {
+    var panel: Color
+    var border: Color
+    var digits: Color
+    var digitsInk: Color        // encre sur un aplat `digits`
+    var line: Color             // lignes de verges, trait de la normale
+    var secondaryFill: Color
+    var secondaryBorder: Color
+    var secondaryInk: Color
+}
+enum ThemeSessionDisplay { case standard, lcdPlayer, scoreboard }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
-enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
+/// Plan de match (Altitude) : numéros en dossard (01, 02…), jeu en cours sur `highlight`, faits en textMuted avec ✓.
+enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color), gamePlan(highlight: Color, highlightInk: Color) }
 extension ThemeListStyle {
-    var isPlaylist: Bool { if case .playlist = self { return true }; return false }
+    /// Liste numérotée (playlist ou plan de match).
+    var isPlaylist: Bool { current != nil }
+    var isGamePlan: Bool { if case .gamePlan = self { return true }; return false }
+    /// Ligne en cours : fond et encre. nil = liste standard.
+    var current: (fill: Color, ink: Color)? {
+        switch self {
+        case .standard: return nil
+        case .playlist(let fill, let ink), .gamePlan(let fill, let ink): return (fill, ink)
+        }
+    }
 }
 enum ThemeHealthIndicatorsStyle { case standard, equalizer }
 /// Lectures chiffrées du Dashboard (hero, tuiles Ma journée). .lcd : mini-écrans LCD, libellés en `label`.
@@ -557,6 +579,9 @@ struct ThemeIdentity {
     var backgroundDecor: ThemeBackgroundDecor = .none
     /// Mention en en-tête des onglets (Altitude : « MILE HIGH · 5280 PI »). nil = rien.
     var headerTag: String? = nil
+
+    /// Tableau de pointage (Altitude). nil = aucun.
+    var scoreboard: ThemeScoreboard? = nil
 
     static let standard = ThemeIdentity()
 
@@ -1199,8 +1224,12 @@ extension ThemeIdentity {
         numberFont: .custom(family: "Graduate", weights: [400], fallback: .serif),
         cardChrome: .jerseyBand(ThemeJerseyBand(fill: AL.accent, ink: AL.ink, titleFont: AL.saira800,
                                                 stripes: [(.white, 2), (AL.ink, 3), (.white, 2)])),
+        sessionDisplay: .scoreboard,
+        listStyle: .gamePlan(highlight: AL.accent, highlightInk: AL.ink),
         // contraste sur #14396B : text 10,6:1, text2 7,2:1, text3 5,2:1, orange en texte 4,6:1.
         backgroundDecor: .mountains(ThemeMountains(range: Color(hex: "14396B"), snow: Color(hex: "E9EEF6"),
                                                    ridge: AL.accent, ridgeFill: AL.ink)),
-        headerTag: "MILE HIGH · 5280 PI")
+        headerTag: "MILE HIGH · 5280 PI",
+        scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
+                                    secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text))
 }

@@ -172,16 +172,16 @@ struct TodayCardView: View {
     }
 
     @ViewBuilder private var plannedList: some View {
-        if case .playlist(let highlight, let ink) = AppTheme.shared.identity.listStyle {
+        if let current = AppTheme.shared.identity.listStyle.current {
             VStack(alignment: .leading, spacing: 0) {
                 SessionPlaylistView(
                     tracks: exercises.prefix(5).enumerated().map { index, ex in
                         SessionPlaylistView.Track(id: ex.0, number: index + 1, prescription: ex.1, isCurrent: false, isDone: false, isSkipped: false)
                     },
-                    highlight: highlight, highlightInk: ink, onSelect: nil, embedded: true, total: exercises.count)
+                    highlight: current.fill, highlightInk: current.ink, onSelect: nil, embedded: true, total: exercises.count)
                 if exercises.count > 5 {
                     Text("+ \(exercises.count - 5) exercices")
-                        .font(.themeNumber(13))
+                        .font(.themeListText(13))
                         .foregroundColor(Color.appTextSecondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 8)

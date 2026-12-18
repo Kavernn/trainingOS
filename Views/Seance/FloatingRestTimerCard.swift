@@ -227,6 +227,8 @@ struct LecteurPlayerView: View {
         /// Libellé du lecteur d'écran (unique dans la barre).
         let id: String
         let systemImage: String
+        /// Libellé affiché par le tableau de pointage (RECUL, TEMPS MORT, SNAP ▶, FIN).
+        var play = ""
         var accent = false
         var disabled = false
         let action: () -> Void
@@ -343,6 +345,198 @@ struct LecteurPlayerView: View {
 }
 
 
+// MARK: - Altitude : tableau de pointage de la séance (ThemeIdentity.sessionDisplay .scoreboard)
+
+/// Panneau du tableau (ThemeScoreboard) : fond sombre, bord 2 pt.
+struct ScoreboardPanel: ViewModifier {
+    var border: Color? = nil
+    var borderWidth: CGFloat = 2
+    func body(content: Content) -> some View {
+        if let board = AppTheme.shared.identity.scoreboard {
+            content
+                .background(board.panel)
+                .overlay(RoundedRectangle(cornerRadius: .appFieldRadius).strokeBorder(border ?? board.border, lineWidth: borderWidth))
+                .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
+        } else {
+            content
+        }
+    }
+}
+
+/// Séance en tableau de pointage : mêmes valeurs et mêmes actions que LecteurPlayerView. Deux-points, « TEMPS MORT »
+/// et ligne défilante immobiles sous Réduire les animations (ou horloge figée de la galerie).
+struct ScoreboardSessionView: View {
+    let title: String
+    /// Numéro de la série en cours ; nil = colonne masquée.
+    let setNumber: Int?
+    let ticker: String
+    let done: Int
+    let total: Int
+    @ObservedObject var chrono: WorkoutChronoViewModel
+    let transport: [LecteurPlayerView.Transport]
+    let board: ThemeScoreboard
+    @ObservedObject private var timer = RestTimerManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var still: Bool { reduceMotion || DisplayClock.isFrozen }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            readout
+            if total > 0 { ScoreboardField(done: done, total: total, board: board) }
+            if !transport.isEmpty { transportBar }
+        }
+        .padding(8)
+        .glassCard(windowTitle: title)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+
+    private var readout: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+            let resting = timer.isVisible
+            let time = resting ? FloatingRestTimerCard.formatTime(timer.remaining(at: ctx.date)) : chrono.formattedElapsed
+            let paused = resting && !timer.isRunning && !timer.isFinished
+            let dark = !still && Int(ctx.date.timeIntervalSinceReferenceDate * 2) % 2 == 1
+            let label = resting ? (paused ? "TEMPS MORT · PAUSE" : "TEMPS MORT") : "SÉANCE"
+            VStack(spacing: 4) {
+                HStack(alignment: .center, spacing: 8) {
+                    side("SÉRIE", setNumber)
+                    Spacer(minLength: 0)
+                    Self.clock(time, colonHidden: dark && resting && timer.isRunning)
+                        .font(.themeNumber(44))
+                        .foregroundColor(board.digits)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityLabel(resting ? (paused ? "Repos en pause" : "Repos") : "Durée de la séance")
+                        .accessibilityValue(time)
+                    Spacer(minLength: 0)
+                    side("À FAIRE", total > 0 ? max(0, total - done) : nil)
+                }
+                Text(label)
+                    .font(Self.labelFont(14, .heavy))
+                    .tracking(1)
+                    .foregroundColor(board.digits)
+                    .opacity(dark && resting && timer.isRunning ? 0 : 1)
+                    .accessibilityHidden(true)
+                Text(ticker)
+                    .font(Self.labelFont(14, .semibold))
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1)
+                    .themeMarquee(always: true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .modifier(ScoreboardPanel())
+        }
+    }
+
+    /// Même largeur deux-points allumés ou éteints : caractère transparent, jamais retiré.
+    static func clock(_ time: String, colonHidden: Bool) -> Text {
+        var text = AttributedString(time)
+        if colonHidden {
+            for range in text.characters.indices where text.characters[range] == ":" {
+                text[range..<text.characters.index(after: range)].foregroundColor = .clear
+            }
+        }
+        return Text(text)
+    }
+
+    /// Libellé du tableau : police des titres ; 800 = celle de la bande de maillot.
+    static func labelFont(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        if weight == .heavy, case .jerseyBand(let band) = AppTheme.shared.identity.cardChrome {
+            return band.titleFont.font(size: size, weight: weight, relativeTo: .caption)
+        }
+        return (AppTheme.shared.identity.titleFont ?? .system(.default)).font(size: size, weight: weight, relativeTo: .caption)
+    }
+
+    @ViewBuilder private func side(_ label: String, _ value: Int?) -> some View {
+        VStack(spacing: 2) {
+            if let value {
+                Text(label).font(Self.labelFont(12, .bold)).foregroundColor(.appTextSecondary).lineLimit(1)
+                Text("\(value)").font(.themeNumber(22)).foregroundColor(.appTextPrimary)
+            }
+        }
+        .frame(minWidth: 48)
+        .pixelTypeCap()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var transportBar: some View {
+        AccessibilityStack(spacing: 6) {
+            ForEach(transport) { t in
+                Button(action: t.action) {
+                    Text(t.play)
+                        .font(Self.labelFont(16, .bold))
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(t.accent ? board.digitsInk : board.secondaryInk)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(t.accent ? board.digits : board.secondaryFill)
+                        .overlay(RoundedRectangle(cornerRadius: .appFieldRadius)
+                            .strokeBorder(t.accent ? board.digits : board.secondaryBorder, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: .appFieldRadius))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SpringButtonStyle())
+                .disabled(t.disabled)
+                .opacity(t.disabled ? 0.45 : 1)
+                .accessibilityLabel(t.id)
+            }
+        }
+    }
+}
+
+/// Progression de la séance en terrain : zone orange au départ, ligne tous les 10 %, ligne de 50 orange, ballon à la
+/// position, zone des buts rayée au bout. Dessiné seulement si `total` > 0.
+struct ScoreboardField: View {
+    let done: Int
+    let total: Int
+    let board: ThemeScoreboard
+
+    /// Part de la séance faite (0 à 1).
+    static func fraction(done: Int, total: Int) -> CGFloat {
+        total > 0 ? CGFloat(min(max(done, 0), total)) / CGFloat(total) : 0
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let zone = size.width * 0.08
+            let play = size.width - zone * 2
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(board.secondaryFill))
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: zone, height: size.height)), with: .color(board.digits))
+            for i in 0...10 {
+                let mid = i == 5
+                let width: CGFloat = mid ? 3 : 1
+                ctx.fill(Path(CGRect(x: zone + play * CGFloat(i) / 10 - width / 2, y: 0, width: width, height: size.height)),
+                         with: .color(mid ? board.digits : board.line))
+            }
+            // Zone des buts : rayures obliques orange et marine.
+            var goal = ctx
+            goal.clip(to: Path(CGRect(x: size.width - zone, y: 0, width: zone, height: size.height)))
+            goal.fill(Path(CGRect(x: size.width - zone, y: 0, width: zone, height: size.height)), with: .color(board.digitsInk))
+            var x = size.width - zone - size.height
+            while x < size.width {
+                goal.fill(Path { $0.addLines([CGPoint(x: x, y: size.height), CGPoint(x: x + size.height, y: 0),
+                                              CGPoint(x: x + size.height + 5, y: 0), CGPoint(x: x + 5, y: size.height)]) }, with: .color(board.digits))
+                x += 10
+            }
+            // Ballon : ovale orange cerné de marine (visible aussi sur la ligne de 50 et les zones), couture blanche.
+            let center = CGPoint(x: zone + play * Self.fraction(done: done, total: total), y: size.height / 2)
+            let ball = CGRect(x: center.x - 11, y: center.y - 7, width: 22, height: 14)
+            ctx.fill(Path(ellipseIn: ball.insetBy(dx: -2, dy: -2)), with: .color(board.digitsInk))
+            ctx.fill(Path(ellipseIn: ball), with: .color(board.digits))
+            ctx.fill(Path(CGRect(x: center.x - 5, y: center.y - 0.75, width: 10, height: 1.5)), with: .color(board.line))
+        }
+        .frame(height: 24)
+        .clipShape(RoundedRectangle(cornerRadius: 2))
+        .accessibilityElement()
+        .accessibilityLabel("Progression de la séance")
+        .accessibilityValue("\(done) exercice\(done > 1 ? "s" : "") sur \(total)")
+    }
+}
+
 /// Playlist (ThemeIdentity.listStyle .playlist) : exercices de la séance numérotés, piste en cours surlignée,
 /// prescription du programme à droite. Toucher une piste = même action que les puces de navigation.
 struct SessionPlaylistView: View {
@@ -369,13 +563,16 @@ struct SessionPlaylistView: View {
         AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)
     }
 
+    private var gamePlan: Bool { AppTheme.shared.identity.listStyle.isGamePlan }
+
     var body: some View {
         if embedded {
             list
         } else {
             list
                 .padding(8)
-                .glassCard(windowTitle: "Playlist · \(tracks.count) piste\(tracks.count > 1 ? "s" : "")")
+                .glassCard(windowTitle: gamePlan ? "Plan de match · \(tracks.count) exercice\(tracks.count > 1 ? "s" : "")"
+                           : "Playlist · \(tracks.count) piste\(tracks.count > 1 ? "s" : "")")
                 .padding(.horizontal, 16)
         }
     }
@@ -390,14 +587,40 @@ struct SessionPlaylistView: View {
                         row(t).accessibilityElement(children: .ignore)
                     }
                 }
-                .accessibilityLabel("Piste \(t.number) sur \(total ?? tracks.count), \(t.id), \(t.prescription)")
+                .accessibilityLabel("\(gamePlan ? "Exercice" : "Piste") \(t.number) sur \(total ?? tracks.count), \(t.id), \(t.prescription)")
                 .accessibilityValue(t.isDone ? "Terminé" : t.isSkipped ? "Sauté" : (t.isCurrent ? "En cours" : "À faire"))
                 .accessibilityAddTraits(t.isCurrent ? .isSelected : [])
             }
         }
     }
 
-    private func row(_ t: Track) -> some View {
+    @ViewBuilder private func row(_ t: Track) -> some View {
+        if gamePlan { playRow(t) } else { trackRow(t) }
+    }
+
+    /// Plan de match (.gamePlan) : dossard, nom, prescription ; ✓ devant un exercice fait.
+    private func playRow(_ t: Track) -> some View {
+        let over = t.isDone || t.isSkipped
+        return HStack(spacing: 10) {
+            Text(String(format: "%02d", t.number))
+                .font(Self.font(17))
+                .frame(minWidth: 30, alignment: .leading)
+            Text("\(t.isDone ? "✓ " : "")\(t.id)")
+                .font(.appLabel.weight(t.isCurrent ? .bold : .medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .strikethrough(t.isSkipped)
+            Spacer(minLength: 8)
+            Text(t.prescription).font(Self.font(13)).fixedSize()
+        }
+        .foregroundColor(t.isCurrent ? highlightInk : (over ? Color.appTextMuted : Color.appTextPrimary))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(t.isCurrent ? highlight : Color.clear)
+        .contentShape(Rectangle())
+    }
+
+    private func trackRow(_ t: Track) -> some View {
         HStack(spacing: 8) {
             Text("\(t.number). \(t.id)\(t.isCurrent ? " ▶" : "")")
                 .lineLimitUnlessAccessibility(1)
@@ -432,6 +655,13 @@ extension View {
 }
 
 extension Font {
+    /// Nom dans une liste numérotée : afficheur du thème (Lecteur) ; plan de match : police de texte, les chiffres seuls
+    /// étant en numberFont.
+    static func themeListText(_ size: CGFloat) -> Font {
+        AppTheme.shared.identity.listStyle.isGamePlan
+            ? AppTheme.shared.identity.bodyFont.font(size: size + 1, weight: .medium) : .themeNumber(size)
+    }
+
     /// Chiffres et afficheurs du thème (Lecteur : Share Tech Mono) ; sinon monospace système.
     static func themeNumber(_ size: CGFloat) -> Font {
         AppTheme.shared.identity.numberFont?.font(size: size, weight: .regular) ?? .system(size: size, design: .monospaced)

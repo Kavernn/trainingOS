@@ -12,6 +12,7 @@ final class LecteurPousseTests: XCTestCase {
             if case .windowTitleBar = id.cardChrome { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.sessionDisplay == .lcdPlayer, on, t.rawValue)
             if case .playlist = id.listStyle { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
+            XCTAssertEqual(id.listStyle.isPlaylist, on || t == .altitude, t.rawValue)
             XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
             XCTAssertEqual(id.hasWindowBar, on || t == .altitude, t.rawValue)   // Altitude : bande de maillot
             if case .lcd = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
@@ -38,6 +39,9 @@ final class LecteurPousseTests: XCTestCase {
                 XCTAssertEqual(band.height, 24); XCTAssertEqual(band.stripes.map(\.height), [2, 3, 2])
             } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.mountains != nil, on, t.rawValue)
+            XCTAssertEqual(id.sessionDisplay == .scoreboard, on, t.rawValue)
+            XCTAssertEqual(id.listStyle.isGamePlan, on, t.rawValue)
+            XCTAssertEqual(id.scoreboard != nil, on, t.rawValue)
             XCTAssertEqual(id.headerTag, on ? "MILE HIGH · 5280 PI" : nil, t.rawValue)
         }
     }
@@ -54,6 +58,20 @@ final class LecteurPousseTests: XCTestCase {
         }
         XCTAssertEqual(try height(nil), 60)
         XCTAssertEqual(try height("Titre"), 60 + 24 + 7)
+    }
+
+    /// Terrain : ballon au départ, à mi-terrain, à la zone des buts ; jamais hors du terrain, rien d'inventé sans total.
+    func testFieldPosition() {
+        XCTAssertEqual(ScoreboardField.fraction(done: 0, total: 6), 0)
+        XCTAssertEqual(ScoreboardField.fraction(done: 3, total: 6), 0.5)
+        XCTAssertEqual(ScoreboardField.fraction(done: 9, total: 6), 1)
+        XCTAssertEqual(ScoreboardField.fraction(done: 2, total: 0), 0)
+    }
+
+    /// Deux-points éteints : même texte (même largeur, même lecture), seul le caractère devient transparent.
+    func testClockKeepsItsText() {
+        XCTAssertNotEqual(ScoreboardSessionView.clock("1:05", colonHidden: true), ScoreboardSessionView.clock("1:05", colonHidden: false))
+        XCTAssertEqual(ScoreboardSessionView.clock("—", colonHidden: true), ScoreboardSessionView.clock("—", colonHidden: false))
     }
 
     /// Type de la séance du jour : libellé écrit par le serveur, absent → nil (aucun libellé inventé).

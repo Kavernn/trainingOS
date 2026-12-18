@@ -86,6 +86,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `restSpectrum` | couleurs du mini-analyseur de repos (Lecteur) | `RestSpectrumView` → `FloatingRestTimerCard` |
 | `cardChrome` | habillage des cartes titrées (`glassCard(windowTitle:)`) : `.windowTitleBar` (Lecteur), `.jerseyBand` (Altitude : bande orange + rayures) ; `hasWindowBar` = titre interne effacé | `GlassCard.chromed` |
 | `backgroundDecor`, `headerTag` | montagnes au bas des onglets, mention d'en-tête (Altitude) | `ThemeMountainsView` (`AmbientBackground`, `ThemeScreenBackground`), `ThemeHeaderTag` / `themeTabHeaderTag()` |
+| `sessionDisplay`, `listStyle`, `scoreboard` | séance active : `.lcdPlayer` (Lecteur), `.scoreboard` (Altitude, couleurs `ThemeScoreboard`) ; listes `.playlist` / `.gamePlan` (`current` = fond et encre de la ligne en cours) | `WorkoutActiveView` → `LecteurPlayerView`, `ScoreboardSessionView`, `SessionPlaylistView` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).
@@ -117,6 +118,8 @@ clignote (`ThemeButton.blinkingPrefix`) — fixe sous Réduire les animations ou
 Lecteur : titre qui défile (`MarqueeModifier`), analyseur de spectre pendant le repos (`RestSpectrumView`), bouton
 biseauté qui s'enfonce de 1 pt (`ThemeButton.bevel`, `SpringButtonStyle`) — défilement et analyseur absents sous Réduire
 les animations ou horloge figée, bouton sans déplacement (le biseau inversé reste : c'est l'état appuyé).
+Altitude : deux-points et « TEMPS MORT » qui battent, ligne défilante (`ScoreboardSessionView`) — fixes sous Réduire les
+animations ou horloge figée.
 Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`, `testLecteurLevers`.
 
 ---

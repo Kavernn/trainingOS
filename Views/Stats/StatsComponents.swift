@@ -1687,7 +1687,7 @@ struct StatsPRTimelineView: View {
     }
 
     @ViewBuilder private var detailList: some View {
-        if case .playlist = AppTheme.shared.identity.listStyle {
+        if AppTheme.shared.identity.listStyle.isPlaylist {
             playlist
         } else {
             standardDetailList
@@ -1710,9 +1710,9 @@ struct StatsPRTimelineView: View {
                             .foregroundColor(Color.forge)
                             .fixedSize()
                     }
-                    .font(.themeNumber(13))
+                    .font(.themeListText(13))
                     Text(formattedDate(pr.date))
-                        .font(.themeNumber(11))
+                        .font(.themeListText(11))
                         .foregroundColor(.appTextSecondary)
                 }
                 .padding(.horizontal, 8)

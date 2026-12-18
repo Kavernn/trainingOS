@@ -1475,9 +1475,35 @@ struct WorkoutSeanceView: View {
         if let scheme = exercises.first(where: { $0.0 == name })?.1 {
             parts.append(prescription(for: name, scheme: scheme)?.label ?? scheme)
         }
+        return LecteurPlayerView(title: "Séance · \(data.today)", marquee: parts.joined(separator: " · "),
+                                 done: progressDone, total: progressTotal, chrono: vm.chrono, transport: sessionTransport)
+    }
+
+    /// Tableau de pointage (Altitude) : exercice · série · charge · RPE, chaque champ seulement s'il existe.
+    private func scoreboard(_ board: ThemeScoreboard) -> some View {
+        let name = currentExerciseName
+        var parts = [name.uppercased()]
+        if let counter = setCounter { parts.append("SÉRIE \(counter)") }
+        // Charge saisie aujourd'hui, sinon dernière charge enregistrée (dite comme telle).
+        if let logged = vm.logResults[name]?.weight, logged > 0 {
+            parts.append(UnitSettings.shared.format(logged).uppercased())
+        } else if let last = data.weights[name]?.currentWeight, last > 0 {
+            parts.append("DERNIÈRE CHARGE \(UnitSettings.shared.format(last).uppercased())")
+        }
+        if let rpe = vm.logResults[name]?.rpe {
+            parts.append("RPE \(rpe.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "fr_CA"))))")
+        }
+        return ScoreboardSessionView(title: "Séance · \(data.today)",
+                                     setNumber: activeSetProgress.setCount > 0 ? min(activeSetProgress.setIndex + 1, activeSetProgress.setCount) : nil,
+                                     ticker: parts.joined(separator: " · "), done: progressDone, total: progressTotal,
+                                     chrono: vm.chrono, transport: sessionTransport, board: board)
+    }
+
+    /// Actions existantes de la séance (afficheur Lecteur, tableau Altitude) ; action absente → bouton absent.
+    private var sessionTransport: [LecteurPlayerView.Transport] {
         var transport: [LecteurPlayerView.Transport] = []
         if let prev = previousExerciseName {
-            transport.append(.init(id: "Exercice précédent", systemImage: "backward.end.fill") {
+            transport.append(.init(id: "Exercice précédent", systemImage: "backward.end.fill", play: "RECUL") {
                 // Même geste que toucher l'en-tête de la carte : ouverte et courante, puis amenée à l'écran.
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
                     expandedExercises.insert(prev)
@@ -1488,13 +1514,13 @@ struct WorkoutSeanceView: View {
         }
         if timer.isVisible && !timer.isFinished {
             transport.append(.init(id: timer.isRunning ? "Mettre le repos en pause" : "Reprendre le repos",
-                                   systemImage: timer.isRunning ? "pause.fill" : "play.fill", accent: true) {
+                                   systemImage: timer.isRunning ? "pause.fill" : "play.fill",
+                                   play: timer.isRunning ? "TEMPS MORT" : "SNAP ▶\u{FE0E}", accent: true) {
                 if timer.isRunning { timer.stop() } else { timer.resume() }
             })
         }
-        transport.append(.init(id: "Terminer la séance", systemImage: "stop.fill", disabled: finishBlocked, action: requestFinish))
-        return LecteurPlayerView(title: "Séance · \(data.today)", marquee: parts.joined(separator: " · "),
-                                 done: progressDone, total: progressTotal, chrono: vm.chrono, transport: transport)
+        transport.append(.init(id: "Terminer la séance", systemImage: "stop.fill", play: "FIN", disabled: finishBlocked, action: requestFinish))
+        return transport
     }
 
     /// Amène un exercice à l'écran (puces, playlist, transport) : section Complétés dépliée si besoin, défilement.
@@ -1518,7 +1544,7 @@ struct WorkoutSeanceView: View {
 
     /// Playlist (Lecteur) : exercices numérotés, prescription du programme à droite (même source que la vue résumé).
     @ViewBuilder private var sessionPlaylist: some View {
-        if case .playlist(let highlight, let ink) = AppTheme.shared.identity.listStyle,
+        if let current = AppTheme.shared.identity.listStyle.current,
            !isEditMode, !showSummary, !exercises.isEmpty {
             SessionPlaylistView(
                 tracks: exercises.enumerated().map { index, ex in
@@ -1526,7 +1552,7 @@ struct WorkoutSeanceView: View {
                     return .init(id: ex.0, number: index + 1, prescription: prescription(for: ex.0, scheme: ex.1)?.label ?? ex.1,
                                  isCurrent: st.current, isDone: st.logged, isSkipped: st.skipped)
                 },
-                highlight: highlight, highlightInk: ink, onSelect: revealExercise)
+                highlight: current.fill, highlightInk: current.ink, onSelect: revealExercise)
         }
     }
 
@@ -2604,6 +2630,8 @@ struct WorkoutSeanceView: View {
                 VStack(spacing: 0) {
                     if AppTheme.shared.identity.sessionDisplay == .lcdPlayer {
                         lecteurPlayer
+                    } else if AppTheme.shared.identity.sessionDisplay == .scoreboard, let board = AppTheme.shared.identity.scoreboard {
+                        scoreboard(board)
                     } else if showStickyHeader {
                         stickyHeader
                             .contentShape(Rectangle())

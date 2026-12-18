@@ -132,8 +132,17 @@ final class ThemeContrastTests: XCTestCase {
             if case .jerseyBand(let band) = id.cardChrome {
                 check("titre sur la bande de maillot", band.ink, [rgba(band.fill, t)])
             }
-            if case .playlist(let highlight, let ink) = id.listStyle {
-                check("piste en cours", ink, [rgba(highlight, t)])
+            if let current = id.listStyle.current {
+                check("ligne en cours", current.ink, [rgba(current.fill, t)])
+            }
+            // Tableau de pointage (Altitude) : chiffres et textes sur le panneau, boutons secondaires.
+            if let board = id.scoreboard {
+                let panel = [rgba(board.panel, t)]
+                for (label, color) in [("chiffres", board.digits), ("texte", c.textPrimary), ("text2", c.textSecondary), ("text3", c.textMuted)] {
+                    check("\(label) / tableau", color, panel)
+                }
+                check("bouton secondaire", board.secondaryInk, [rgba(board.secondaryFill, t)])
+                check("bouton orange", board.digitsInk, [rgba(board.digits, t)])
             }
             // Oscilloscope (Stats, Lecteur) : axes ≥ 4,5:1 sur l'écran et sur le quadrillage ; tracés et crête ≥ 3:1 (objets graphiques).
             if let o = id.oscilloscope {
