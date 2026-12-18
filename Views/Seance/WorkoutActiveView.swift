@@ -281,7 +281,7 @@ struct WorkoutSeanceView: View {
         let loggedToday = data.loggedTodayNames
         return (ordered + extra).compactMap { name -> (String, String)? in
             guard let scheme = localProgram[name] else { return nil }
-            if loggedToday.contains(name) { return nil }
+            if WorkoutCompletion.loggedElsewhere(name, loggedToday: loggedToday, own: vm.logResults) { return nil }
             // Soir : localProgram = _day_plan["evening"] (union plan PM seedé + poussés
             // matin→soir, planner.py:227+284). Aucun filtre vue — override manuel OU
             // héritage, on affiche tout. Absorbe l'ancien cas isSecondSession && isOverride.
@@ -2118,6 +2118,37 @@ struct WorkoutSeanceView: View {
         }
     }
 
+    /// « Réessayer la clôture » : même feuille de fin, donc effort redemandé (le RPE échoué n'a pas été enregistré).
+    private func retryClosure() {
+        if trackedExercises.contains(where: { trackedResults[$0.0] == nil }) { requestFinish() } else { showFinish = true }
+    }
+
+    /// Clôture échouée : état réel, jamais « sans exercice loggé » quand des séries existent.
+    private var closurePendingBanner: some View {
+        let sets = vm.keptSetsCount, done = trackedResults.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.appBody).foregroundColor(Color.appWarning)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Séance non clôturée")
+                        .font(.appLabel).fontWeight(.semibold).foregroundColor(Color.appTextPrimary)
+                    Text("\(sets) série\(sets > 1 ? "s" : "") conservée\(sets > 1 ? "s" : "") · \(done) exercice\(done > 1 ? "s" : "") sur \(max(done, trackedExercises.count))")
+                        .font(.appCaption).foregroundColor(Color.appTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            PrimaryButton(title: "Réessayer la clôture", size: .medium, isLoading: vm.isFinishing,
+                          isDisabled: finishBlocked, action: retryClosure)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Color.appSurfaceInset)
+        .cornerRadius(8)
+        .padding(.horizontal, 16)
+    }
+
     private var finishBlocked: Bool {
         (trackedResults.isEmpty && !canFinishChecklist) || vm.isFinishing || showFinishConfirm || showUnloggedWarning
             || showFinish || showPartialSecondDialog
@@ -2279,7 +2310,7 @@ struct WorkoutSeanceView: View {
                 // Bandeaux pré-séance AU-DESSUS de la liste : ils servent avant le 1er
                 // exercice ; sous une liste longue ils restaient hors écran.
                 // Resume banner — shown when exercises were already logged (partial prior session)
-                resumeBanner
+                if vm.closurePending { closurePendingBanner } else { resumeBanner }
 
                 // Ghost mode banner — suppressed while resume banner is active to avoid header clutter
                 ghostBanner

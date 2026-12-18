@@ -1655,6 +1655,17 @@ final class WorkoutChronoViewModel: ObservableObject {
         return netDurationMinutes
     }
 
+    /// Après un arrêt non suivi d'une clôture : pause à l'heure d'arrêt, persistée (relance comprise).
+    func freezeAtStop() {
+        guard let end = lastStop?.end, startTime != nil, !isPaused else { return }
+        pausedAt = end
+        isPaused = true
+        if let d = persistDate, let st = persistSessionType {
+            SessionDraftStore.saveChronoIsPaused(date: d, sessionType: st, isPaused: true)
+            SessionDraftStore.saveChronoPausedAt(date: d, sessionType: st, pausedAt: end)
+        }
+    }
+
     private func resumeTimer() {
         timer?.invalidate()
         let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -1816,6 +1827,22 @@ class SeanceViewModel: ObservableObject {
     }
     @Published var submitError: String?
     @Published var isResuming = false
+    /// Séries de cette séance déjà en base mais séance non terminée : clôture échouée (ou remise à plus tard).
+    /// Vu du serveur à la reprise, ou constaté quand l'envoi de clôture échoue ; jamais déduit d'un état inconnu.
+    @Published var closurePending = false
+
+    /// Séries conservées sur l'appareil ou relues du serveur (une ligne sans détail compte ses reps).
+    var keptSetsCount: Int {
+        WorkoutCompletion.performed(logResults, tracking: seanceData?.inventoryTracking ?? [:]).values
+            .reduce(0) { $0 + max($1.sets.count, $1.reps.split(separator: ",").count) }
+    }
+
+    /// Clôture échouée : le chrono reste arrêté à la fin réelle ; une nouvelle tentative plus tard
+    /// n'allonge pas la durée.
+    func closureFailed() {
+        closurePending = true
+        chrono.freezeAtStop()
+    }
     @Published var commitWarning: String?
     @Published var commitWarningStyle: ToastStyle = .error
     // private(set) retiré : les overrides finish() des sous-classes
@@ -2254,6 +2281,11 @@ class SeanceViewModel: ObservableObject {
             sessionStarted = true
         }
         isResuming = !restored.isEmpty
+        closurePending = serverCompleted == false && restored.keys.contains { name in
+            data.weights[name]?.history?.contains {
+                $0.date == data.todayDate && ($0.sessionType ?? "morning") == draftSessionType
+            } ?? false
+        }
         if serverSessionType == draftSessionType, serverCompleted == true,
            SessionDraftStore.isAutomaticCleanupAllowed(date: data.todayDate, sessionType: draftSessionType) {
             SessionDraftStore.clear(date: data.todayDate, sessionType: draftSessionType)
@@ -2379,6 +2411,7 @@ class SeanceViewModel: ObservableObject {
         } catch APIError.serverError(409, _) {
             if isMorning {
                 submitError = "La tentative n’est pas confirmée. Les données locales sont conservées."
+                closureFailed()
                 return
             }
             let confirmed = handleFinishConflict()
@@ -2387,6 +2420,7 @@ class SeanceViewModel: ObservableObject {
             return
         } catch {
             submitError = "Erreur lors de l'enregistrement : \(error.localizedDescription)"
+            closureFailed()
             // Draft conservé intentionnellement : les données restent restaurables au redémarrage.
             // Une completion observée plus tard n'acquitte pas ces données locales.
             await APIService.shared.fetchDashboard()
@@ -2414,7 +2448,9 @@ class SeanceViewModel: ObservableObject {
         await APIService.shared.fetchDashboard()
         if !verified || (isMorning && seanceData?.todayDate != date) {
             submitError = "Séance non confirmée en base — vérifie ta connexion et réessaie."
+            closurePending = true
         } else {
+            closurePending = false
             applyCompletedSessionRecoveryPolicy()
             BehaviorTracker.shared.record(.sessionEnd)
             if hasPerformedTrackedWork { await saveStrengthWorkoutToHealth() }

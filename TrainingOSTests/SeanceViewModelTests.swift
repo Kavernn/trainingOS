@@ -2433,6 +2433,68 @@ final class SeanceViewModelTests: XCTestCase {
         XCTAssertFalse(vm.showSuccess)
     }
 
+    // MARK: - Lot 3.2 : clôture échouée puis app rouverte
+
+    private final class ClosureFailureStub: SeanceViewModel {
+        override func sendExerciseForFinish(_ result: ExerciseLogResult) async throws -> ExerciseSaveOutcome {
+            .confirmed(LogExerciseResponse(success: true, newWeight: nil, oneRM: nil, isPR: false, baselineCount: nil, confidence: nil))
+        }
+        override func sendMorningSession(exos: [String], rpe: Double?, comment: String, date: String,
+                                         durationMin: Double?, energyPre: Int?, sessionName: String?,
+                                         exerciseLogs: [[String: Any]]) async throws -> SessionSaveOutcome {
+            throw APIError.serverError(503, "panne")
+        }
+    }
+
+    private func closureData(_ date: String, completed: Bool) throws -> SeanceData {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(repriseData(date))) as? [String: Any])
+        json["already_logged"] = completed
+        json["logged_today_names"] = ["Bench Press"]
+        return try APIService.decoder.decode(SeanceData.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    /// Les séries sont en base, la séance non terminée : état « non clôturée », séries comptées, exercice visible.
+    func testClosureFailedThenReopenedShowsRealState() throws {
+        let date = "cloture-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let data = try closureData(date, completed: false)
+        XCTAssertTrue(data.loggedTodayNames.contains("Bench Press"))
+        let vm = SeanceViewModel(draftSessionType: "morning")
+        vm.seanceData = data
+        vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: false)
+        XCTAssertTrue(vm.closurePending)
+        XCTAssertEqual(vm.keptSetsCount, 3)
+        XCTAssertFalse(WorkoutCompletion.loggedElsewhere("Bench Press", loggedToday: data.loggedTodayNames, own: vm.logResults),
+                       "exercice loggé masqué : « aucun exercice tracké »")
+        // Loggé dans une autre séance : toujours masqué.
+        XCTAssertTrue(WorkoutCompletion.loggedElsewhere("Bench Press", loggedToday: data.loggedTodayNames, own: [:]))
+        // Terminée, ou état serveur inconnu : jamais annoncée « non clôturée ».
+        for completed in [true, nil] as [Bool?] {
+            vm.restoreLogResults(from: data, serverSessionType: "morning", serverCompleted: completed)
+            XCTAssertFalse(vm.closurePending)
+        }
+    }
+
+    /// L'échec d'envoi marque la séance et fige le chrono à la fin réelle : réouverte plus tard, la durée n'a pas grandi.
+    func testClosureFailureMarksSessionAndFreezesChrono() async throws {
+        let date = "cloture-chrono-\(UUID().uuidString)"
+        defer { SessionDraftStore.clear(date: date, sessionType: "morning") }
+        let vm = ClosureFailureStub(draftSessionType: "morning")
+        vm.seanceData = try closureData(date, completed: false)
+        vm.logResults["Bench Press"] = ExerciseLogResult(name: "Bench Press", weight: 185, reps: "8",
+                                                         sets: [["weight": 185.0, "reps": "8"]])
+        vm.chrono.start(date: date, sessionType: "morning")
+        _ = vm.chrono.stop()
+        await vm.finish(rpe: 8, comment: "", durationMin: 30)
+        XCTAssertNotNil(vm.submitError)
+        XCTAssertFalse(vm.showSuccess)
+        XCTAssertTrue(vm.closurePending)
+        let reopened = WorkoutChronoViewModel()
+        reopened.restore(date: date, sessionType: "morning")
+        XCTAssertTrue(reopened.isPaused, "le chrono repart pendant que la séance attend sa clôture")
+        _ = reopened.stop()
+    }
+
     // MARK: - Point 1 : reprise « Finir la séance » — durée = somme des parties
 
     private final class PartRecordingStub: SeanceViewModel {

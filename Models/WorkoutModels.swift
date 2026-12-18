@@ -1264,6 +1264,12 @@ enum WorkoutCompletion {
         results.filter { tracks($0.value.trackingType) && tracks(tracking[$0.value.name]) }
     }
 
+    /// Exercice loggé aujourd'hui dans une AUTRE séance (matin / soir / bonus) : masqué ici. Loggé dans celle-ci
+    /// (repris du serveur ou du brouillon) : toujours affiché et compté, même si la clôture a échoué (lot 3.2).
+    static func loggedElsewhere(_ name: String, loggedToday: Set<String>, own: [String: ExerciseLogResult]) -> Bool {
+        loggedToday.contains(name) && own[name] == nil
+    }
+
     static func missing(_ names: [String], results: [String: ExerciseLogResult], tracking: [String: String]) -> [String] {
         trackedNames(names, tracking: tracking).filter { results[$0] == nil }
     }

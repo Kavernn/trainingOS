@@ -113,7 +113,7 @@ class SeanceSoirViewModel: SeanceViewModel {
         // On SKIP logSession → workout_sessions.completed reste false → showEveningBlock
         // (SeanceView.swift:132) reste vrai → Vince peut rouvrir. On SKIP aussi le
         // clear du draft (safety net local si logExercise a échoué offline). Restitution
-        // à la reprise = hide-done via loggedTodayNames (WorkoutActiveView L199-202).
+        // à la reprise : exercices de CETTE séance affichés comme faits (WorkoutCompletion.loggedElsewhere).
         if !closeSession {
             await refreshEveningDashboard()
             acceptPartialSave()
@@ -133,16 +133,19 @@ class SeanceSoirViewModel: SeanceViewModel {
             }
         } catch {
             submitError = "Erreur lors de l'enregistrement : \(error.localizedDescription)"
+            closureFailed()
             await refreshEveningDashboard()
             return
         }
 
         guard await observeEveningCompletion(date: date), seanceData?.todayDate == date else {
             saveStatusMessage = "Réponse serveur reçue. La clôture n’est pas confirmée. Les données locales sont conservées."
+            closurePending = true
             return
         }
         await refreshEveningDashboard()
         guard seanceData?.todayDate == date else { return }
+        closurePending = false
         if hasPerformedTrackedWork { await recordEveningWorkout() }
         // completed is server status only. Never retire unacknowledged local content.
         if SessionDraftStore.isAutomaticCleanupAllowed(date: date, sessionType: draftSessionType) {
@@ -248,7 +251,7 @@ struct SeanceSoirView: View {
     private func seanceContent(data: SeanceData) -> some View {
         // Séance 2 : on n'affiche JAMAIS AlreadyLoggedSeanceView — ce récap appartient
         // à séance 1. data.alreadyLogged reflète le statut matin (backend ne distingue
-        // pas séance 2). Les exos déjà loggués sont filtrés via loggedTodayNames.
+        // pas séance 2). Les exos loggués dans une autre séance sont masqués (WorkoutCompletion.loggedElsewhere).
         if data.isRecoveryWithoutExercises {
             SpecialSeanceView(sessionType: data.today, vm: vm)
         } else {
