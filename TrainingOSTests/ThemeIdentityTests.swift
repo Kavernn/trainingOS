@@ -63,6 +63,8 @@ final class ThemeIdentityTests: XCTestCase {
             "ChakraPetch": [400, 500, 600, 700], "ShareTechMono": [400],
         ]
         XCTAssertEqual(ThemeFontRegistry.registered.count, 57)
+        // Police modifiée et renommée : sa licence OFL doit être livrée avec elle.
+        XCTAssertNotNil(Bundle.main.url(forResource: "OFL-altuscondensed", withExtension: "txt"))
         for (family, weights) in spec {
             for w in weights {
                 let weight: Font.Weight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][w]!

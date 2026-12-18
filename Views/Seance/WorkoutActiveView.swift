@@ -1515,7 +1515,7 @@ struct WorkoutSeanceView: View {
         if timer.isVisible && !timer.isFinished {
             transport.append(.init(id: timer.isRunning ? "Mettre le repos en pause" : "Reprendre le repos",
                                    systemImage: timer.isRunning ? "pause.fill" : "play.fill",
-                                   play: timer.isRunning ? "TEMPS MORT" : "SNAP ▶\u{FE0E}", accent: true) {
+                                   play: timer.isRunning ? "TEMPS MORT" : "REPRISE ▶\u{FE0E}", accent: true) {
                 if timer.isRunning { timer.stop() } else { timer.resume() }
             })
         }

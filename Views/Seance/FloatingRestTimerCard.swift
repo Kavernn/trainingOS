@@ -227,7 +227,7 @@ struct LecteurPlayerView: View {
         /// Libellé du lecteur d'écran (unique dans la barre).
         let id: String
         let systemImage: String
-        /// Libellé affiché par le tableau de pointage (RECUL, TEMPS MORT, SNAP ▶, FIN).
+        /// Libellé affiché par le tableau de pointage (RECUL, TEMPS MORT, REPRISE ▶, FIN).
         var play = ""
         var accent = false
         var disabled = false
