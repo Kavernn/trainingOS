@@ -462,6 +462,8 @@ struct ThemeScoreboard {
     var secondaryFill: Color
     var secondaryBorder: Color
     var secondaryInk: Color
+    var field: Color            // terrain de progression
+    var midfield: Color         // ligne de 50
 }
 enum ThemeSessionDisplay { case standard, lcdPlayer, scoreboard }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
@@ -1197,6 +1199,8 @@ private enum AL {
     static let panel = Color(hex: "030B17")
     static let navy = Color(hex: "1D3A66")    // boutons secondaires, bord des tableaux
     static let edge = Color(hex: "3A5C8F")
+    /// Variante rétro (écusson présent). Bleu royal demandé #0A4DA2 : 2,30:1 sur #041327 → éclairci à 3,00:1 (même teinte).
+    static let royal = Color(hex: "0C5DC5")
     static let text = Color(hex: "F4F6FA")
     static let text2 = Color(hex: "C3CEDF")
     static let text3 = Color(hex: "9DB0CC")
@@ -1220,8 +1224,9 @@ extension AppThemeColors {
 extension ThemeIdentity {
     static let altitude = altitude(mark: UIImage(named: "AltitudeMark"))
 
-    /// `mark` : écusson ; nil (asset absent) = sans écusson.
-    static func altitude(mark: UIImage?) -> ThemeIdentity { ThemeIdentity(
+    /// `mark` : écusson ; nil (asset absent) = sans écusson. Présent = variante rétro : bords et ligne de 50 en bleu
+    /// royal, terrain #041327 (sur le marine #1D3A66, la ligne de 50 ne ferait que 1,8:1).
+    static func altitude(mark: UIImage?) -> ThemeIdentity { let retro = mark != nil; return ThemeIdentity(
         status: .spec(text: AL.text, text2: AL.text2, accent: AL.accent, warn: AL.text2, good: AL.orangeText, onGood: AL.ink,
                       accentOnSurface: AL.orangeText),
         background: .layers([
@@ -1251,8 +1256,9 @@ extension ThemeIdentity {
         headerTag: "MILE HIGH · 5280 PI",
         heroStyle: .gameDay,
         recapStyle: .finalScoreboard,
-        scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
+        scoreboard: ThemeScoreboard(panel: AL.panel, border: retro ? AL.royal : AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
                                     against: (AL.text2, Color(hex: "6F84A6")),
-                                    secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text),
+                                    secondaryFill: AL.navy, secondaryBorder: retro ? AL.royal : AL.edge, secondaryInk: AL.text,
+                                    field: retro ? AL.ink : AL.navy, midfield: retro ? AL.royal : AL.accent),
         teamMark: mark) }
 }

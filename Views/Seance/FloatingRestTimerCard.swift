@@ -489,7 +489,7 @@ struct ScoreboardSessionView: View {
     }
 }
 
-/// Progression de la séance en terrain : zone orange au départ, ligne tous les 10 %, ligne de 50 orange, ballon à la
+/// Progression de la séance en terrain : zone orange au départ, ligne tous les 10 %, ligne de 50 (`midfield`), ballon à la
 /// position, zone des buts rayée au bout. Dessiné seulement si `total` > 0.
 struct ScoreboardField: View {
     let done: Int
@@ -505,13 +505,13 @@ struct ScoreboardField: View {
         Canvas { ctx, size in
             let zone = size.width * 0.08
             let play = size.width - zone * 2
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(board.secondaryFill))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(board.field))
             ctx.fill(Path(CGRect(x: 0, y: 0, width: zone, height: size.height)), with: .color(board.digits))
             for i in 0...10 {
                 let mid = i == 5
                 let width: CGFloat = mid ? 3 : 1
                 ctx.fill(Path(CGRect(x: zone + play * CGFloat(i) / 10 - width / 2, y: 0, width: width, height: size.height)),
-                         with: .color(mid ? board.digits : board.line))
+                         with: .color(mid ? board.midfield : board.line))
             }
             // Zone des buts : rayures obliques orange et marine.
             var goal = ctx

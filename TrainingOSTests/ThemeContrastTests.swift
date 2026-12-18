@@ -162,6 +162,30 @@ final class ThemeContrastTests: XCTestCase {
         print("CONTRASTE " + report.joined(separator: " · "))
     }
 
+    /// Altitude rétro (écusson présent) : bleu royal ≥ 3:1 sur #041327 et sur ses surfaces porteuses d'information ;
+    /// sans écusson, couleurs d'origine. Filigrane à 12 % (pire cas : blanc) : textes principaux ≥ 4,5:1, autres ≥ 3:1.
+    func testAltitudeRetroContrast() throws {
+        let t = AppThemeOption.altitude
+        let plain = try XCTUnwrap(ThemeIdentity.altitude(mark: nil).scoreboard)
+        let id = ThemeIdentity.altitude(mark: try LecteurPousseTests.fakeMark())
+        let retro = try XCTUnwrap(id.scoreboard)
+        func same(_ a: Color, _ hex: String) -> Bool { rgba(a, t) == rgba(Color(hex: hex), t) }
+        XCTAssertTrue(same(plain.border, "1D3A66") && same(plain.secondaryBorder, "3A5C8F") && same(plain.midfield, "FB4F14") && same(plain.field, "1D3A66"))
+        for line in [retro.border, retro.secondaryBorder, retro.midfield] {
+            XCTAssertTrue(same(line, "0C5DC5"))
+            XCTAssertGreaterThanOrEqual(ratio(rgba(line, t), rgba(Color(hex: "041327"), t)), 3)
+        }
+        XCTAssertGreaterThanOrEqual(ratio(rgba(retro.midfield, t), rgba(retro.field, t)), 3)
+        XCTAssertGreaterThanOrEqual(ratio(rgba(retro.border, t), rgba(retro.panel, t)), 3)
+        XCTAssertTrue(same(retro.digits, "FB4F14"))
+        let mountains = try XCTUnwrap(id.mountains), c = t.colors
+        for surface in [mountains.range, mountains.ridgeFill, Color(hex: "0B2950")] {
+            let marked = over((1, 1, 1, 0.12), rgba(surface, t))
+            for text in [c.textPrimary, c.textSecondary] { XCTAssertGreaterThanOrEqual(ratio(rgba(text, t), marked), 4.5) }
+            for text in [c.textMuted, Color(hex: "FF8050")] { XCTAssertGreaterThanOrEqual(ratio(rgba(text, t), marked), 3) }
+        }
+    }
+
     /// Fonds de mood fixes (ne suivent pas le thème) : texte secondaire fixe ≥ 4,5:1.
     func testMoodTextSecondaryMeetsWCAGOnFixedMoodBackgrounds() {
         for (label, bg) in [("voidBg", Color.voidBg), ("pssBg", Color.pssBg), ("ritualEveningBg", Color.ritualEveningBg)] {
