@@ -32,6 +32,16 @@ def test_clean_dirty_and_no_repository(tmp_path):
     assert _stamp(repo, out) == f"{short}+ · 2026-12-18 07:05"     # modifié
     _git(repo, "checkout", "-q", "a.swift")
     (repo / "b.swift").write_text("3")
-    assert _stamp(repo, out) == f"{short}+ · 2026-12-18 07:05"     # fichier non suivi : compilé aussi
+    assert _stamp(repo, out) == f"{short} · 2026-12-18 07:05"      # fichier non suivi : pas de « + »
+    _git(repo, "add", "b.swift")
+    assert _stamp(repo, out) == f"{short}+ · 2026-12-18 07:05"     # ajouté à l'index : suivi
     (repo / ".git").rename(tmp_path / "parti")
     assert _stamp(repo, out) is None                     # l'ancienne valeur ne survit pas
+
+
+def test_phase_runs_sandboxed():
+    pbx = (SCRIPT.parent.parent / "TrainingOS.xcodeproj" / "project.pbxproj").read_text()
+    assert "ENABLE_USER_SCRIPT_SANDBOXING = NO" not in pbx
+    phase = pbx.split("/* Build stamp */ = {", 1)[1].split("};", 1)[0]
+    for path in ('"$(SRCROOT)/.git/HEAD"', '"$(SRCROOT)/.git/refs"', '"$(SRCROOT)"'):
+        assert path in phase
