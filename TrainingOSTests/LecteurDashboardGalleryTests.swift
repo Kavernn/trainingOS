@@ -44,14 +44,14 @@ final class LecteurDashboardGalleryTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
         // Dernier passage : Lecteur en Dynamic Type « Accessibilité L » (accessibility2), fichiers suffixés -axl.
-        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2)]
+        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2), (.altitude, .accessibility2)]
         for (theme, dynamicType) in passes {
             AppTheme.shared.applyTheme(theme)
             let screens: [(String, AnyView)] = [
                 ("page", AnyView(ZStack { AmbientBackground(color: .forge); ScrollView { DashboardView(api: api).pageContent } })),
                 ("cartes", AnyView(ScrollView { Self.cards(dash: dash, plan: plan) }.background(Color.appBg))),
             ]
-            for width in theme == .lecteur ? [320.0, 375.0, 402.0] : [402.0] {
+            for width in [.lecteur, .altitude].contains(theme) ? [320.0, 375.0, 402.0] : [402.0] {
                 let size = CGSize(width: width, height: 2200)
                 for (name, view) in screens {
                     let screen = view.id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true }

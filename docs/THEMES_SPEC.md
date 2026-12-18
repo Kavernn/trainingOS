@@ -131,3 +131,14 @@ Jetons par thème
 - Bouton : dégradé #7C8296 → #4A4F61, encre blanche, MAJUSCULES, bord 1 pt #15161C, biseau (reflet haut-gauche blanc 45 %, ombre bas-droite noir 55 %), libellé préfixé « ▶ » ; enfoncé = biseau inversé
 - tagF #FFC21A/#14110A · tagH #3DFF6E/#06140A · puces rayon 2
 - Animation : titre d'exercice trop long qui défile (marquee), mini-analyseur de spectre pendant la minuterie de repos, bouton qui s'enfonce ; tout coupé par « Réduire les animations ». Photo : barres de spectre (dégradé vert → jaune → rouge sous un masque de barres verticales).
+
+## 11 Altitude — maillot orange et marine, tableau de pointage (SOMBRE) — ajouté le 17 déc. 2026, planches 11 et 11b validées par Vince
+- Interdit : logo, cheval, nom d'équipe ou de stade. « Mile High » et « 5280 PI » sont permis.
+- Police : Saira Condensed 500–800 (titres et libellés en MAJUSCULES) · Graduate (chiffres : chrono, scores, dossards) · Barlow 400–600 (texte courant) — embarquées, licences OFL
+- bg dégradé vertical #0B2950 → #041327, lignes horizontales blanches 4 % tous les 48 pt
+- card #0E2C55, rayon 4, ombre 0 6 16 noir 45 %
+- text #F4F6FA · text2 #C3CEDF · text3 #9DB0CC · accent #FB4F14 / encre TOUJOURS #041327 (jamais blanc : ≈3:1, échoue)
+- Panneau tableau #030B17, bord 2 pt #1D3A66 · boutons secondaires #1D3A66, bord #3A5C8F
+- Favorable = orange plein ; défavorable = rayures #C3CEDF / #6F84A6. Ils diffèrent aussi en luminosité, pas seulement en teinte.
+- Ajustement de contraste : l'orange en TEXTE sur une carte ou le fond est #FF8050 (#FB4F14 n'y fait que 4,1:1 et 3,8:1) ; l'orange exact reste pour les aplats et les chiffres sur #030B17 (5,9:1).
+- Cartes titrées de premier niveau : bande orange 24 pt (titre Saira 800, encre #041327), puis rayures 7 pt (blanc 2 · #041327 3 · blanc 2). Jamais sur les éléments imbriqués.

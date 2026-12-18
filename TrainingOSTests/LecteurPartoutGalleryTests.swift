@@ -24,9 +24,9 @@ final class LecteurPartoutGalleryTests: XCTestCase {
         defer { AppTheme.shared.applyTheme(oldTheme) }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
-        for theme in (dynamicType == nil ? AppThemeOption.allCases : [.lecteur]) {
+        for theme in (dynamicType == nil ? AppThemeOption.allCases : [.lecteur, .altitude]) {
             AppTheme.shared.applyTheme(theme)
-            for width in (theme == .lecteur ? [320.0, 375, 402] : [402.0]) {
+            for width in ([.lecteur, .altitude].contains(theme) ? [320.0, 375, 402] : [402.0]) {
                 let size = CGSize(width: width, height: height)
                 for (name, make) in screens {
                     let screen = try make().id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true }

@@ -14,6 +14,7 @@ enum AppThemeOption: String, CaseIterable {
     case patinoire = "patinoire"
     case gameboy = "gameboy"
     case lecteur = "lecteur"
+    case altitude = "altitude"
 
     /// Thème enregistré avant la bascule 21 → 8 (8 déc. 2026) → nouveau thème (THEMES_SPEC, positions de galerie ;
     /// « aurora » nommée en L2C6 par la spec → verre, tokyo (L2C6 réel) → terminal). nil = valeur inconnue.
@@ -47,7 +48,7 @@ enum AppThemeOption: String, CaseIterable {
     var preferredColorScheme: ColorScheme? {
         switch self {
         case .expedition, .patinoire, .gameboy: return .light
-        case .noir, .ring, .forge, .verre, .terminal, .arcade, .lecteur: return .dark
+        case .noir, .ring, .forge, .verre, .terminal, .arcade, .lecteur, .altitude: return .dark
         }
     }
 
@@ -63,6 +64,7 @@ enum AppThemeOption: String, CaseIterable {
         case .patinoire: return "Patinoire"
         case .gameboy: return "Gameboy"
         case .lecteur: return "Lecteur"
+        case .altitude: return "Altitude"
         }
     }
 
@@ -78,6 +80,7 @@ enum AppThemeOption: String, CaseIterable {
         case .patinoire: return Color(hex: "1F4FA8")
         case .gameboy: return Color(hex: "0F380F")
         case .lecteur: return Color(hex: "3DFF6E")
+        case .altitude: return Color(hex: "FB4F14")
         }
     }
 
@@ -94,6 +97,7 @@ enum AppThemeOption: String, CaseIterable {
         case .patinoire: return .patinoire
         case .gameboy: return .gameboy
         case .lecteur: return .lecteur
+        case .altitude: return .altitude
         }
     }
 
@@ -426,7 +430,16 @@ struct ThemeWindowBar {
     var buttonBorder: Color
     var height: CGFloat = 20
 }
-enum ThemeCardChrome { case plain, windowTitleBar(ThemeWindowBar) }
+/// Bande de maillot (ThemeCardChrome.jerseyBand) : bande pleine portant le titre, puis rayures horizontales
+/// (de haut en bas). Cartes titrées de premier niveau seulement, comme la barre de fenêtre.
+struct ThemeJerseyBand {
+    var fill: Color
+    var ink: Color
+    var titleFont: ThemeFont
+    var height: CGFloat = 24
+    var stripes: [(color: Color, height: CGFloat)]
+}
+enum ThemeCardChrome { case plain, windowTitleBar(ThemeWindowBar), jerseyBand(ThemeJerseyBand) }
 enum ThemeSessionDisplay { case standard, lcdPlayer }
 /// Playlist : piste en cours sur `highlight`, encre `highlightInk`.
 enum ThemeListStyle { case standard, playlist(highlight: Color, highlightInk: Color) }
@@ -532,8 +545,8 @@ struct ThemeIdentity {
 
     static let standard = ThemeIdentity()
 
-    /// Cartes titrées en fenêtres (cardChrome .windowTitleBar) : leur titre interne s'efface, porté par la barre.
-    var hasWindowBar: Bool { if case .windowTitleBar = cardChrome { true } else { false } }
+    /// Cartes titrées habillées (cardChrome .windowTitleBar, .jerseyBand) : leur titre interne s'efface, porté par la barre.
+    var hasWindowBar: Bool { if case .plain = cardChrome { false } else { true } }
     var oscilloscope: ThemeOscilloscope? { if case .oscilloscope(let o) = chartStyle { o } else { nil } }
 
 
@@ -554,6 +567,7 @@ extension AppThemeOption {
         case .patinoire: return .patinoire
         case .gameboy: return .gameboy
         case .lecteur: return .lecteur
+        case .altitude: return .altitude
         }
     }
 
@@ -731,7 +745,7 @@ final class AppTheme {
     }
 }
 
-// MARK: - Les 10 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
+// MARK: - Les 11 thèmes (docs/THEMES_SPEC.md, validée le 8 déc. 2026)
 // Jetons de la spec → champs : card → surfaceCard ; text → textPrimary / onBackground / onSurface ;
 // text2 → textSecondary ET textMuted (≥ 4,5:1, ThemeContrastTests) ; piste → surfaceInset ;
 // segment → surfaceElevated ; icône → accentMuted ; warn → danger / warning / « ce qui pèse » ;
@@ -739,7 +753,7 @@ final class AppTheme {
 
 extension AppThemeColors {
     static func spec(bg: Color, card: Color, border: Color, borderWidth: CGFloat = 1, radius: CGFloat,
-                     text: Color, text2: Color, accent: Color, ink: Color, warn: Color, good: Color,
+                     text: Color, text2: Color, text3: Color? = nil, accent: Color, ink: Color, warn: Color, good: Color,
                      track: Color, segment: Color, icon: Color, separator: Color, toggle: Color,
                      shadow: (color: Color, radius: CGFloat, offset: CGSize)? = nil,
                      heroSize: CGFloat = 36, cardStyle: CardStyle? = nil, chart: [Color]? = nil) -> AppThemeColors {
@@ -747,7 +761,7 @@ extension AppThemeColors {
             accent: accent, accentLight: accent, accentMuted: icon, onAccent: ink, onDanger: bg,
             selectedControlBackground: accent, selectedControlForeground: ink, toggleTint: toggle,
             background: bg, surfaceCard: card, surfaceElevated: segment, surfaceInset: track,
-            textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text2, textDisabled: text2,
+            textPrimary: text, onBackground: text, onSurface: text, textSecondary: text2, textMuted: text3 ?? text2, textDisabled: text2,
             separator: separator, separatorSubtle: separator, separatorStrong: separator,
             danger: warn, success: good, warning: warn, info: accent,
             cardCornerRadius: radius, cardBorderWidth: borderWidth, cardBorderColor: border,
@@ -1118,4 +1132,55 @@ extension ThemeIdentity {
         chartStyle: .oscilloscope(ThemeOscilloscope(trace: LC.text, traceDim: Color(hex: "1E8C3C"), crest: Color(hex: "C8FFD6"),
                                                     grid: Color(hex: "1B3A24"), axis: LC.text2)),
         tabBarStyle: .transport)
+}
+
+// 11 Altitude — maillot orange et marine, tableau de pointage (SOMBRE)
+private enum AL {
+    static let top = Color(hex: "0B2950")
+    static let ink = Color(hex: "041327")     // bas du fond ; encre sur orange (jamais blanc : 3,4:1)
+    static let card = Color(hex: "0E2C55")
+    static let panel = Color(hex: "030B17")
+    static let navy = Color(hex: "1D3A66")    // boutons secondaires, bord des tableaux
+    static let edge = Color(hex: "3A5C8F")
+    static let text = Color(hex: "F4F6FA")
+    static let text2 = Color(hex: "C3CEDF")
+    static let text3 = Color(hex: "9DB0CC")
+    static let accent = Color(hex: "FB4F14")
+    // contraste : #FB4F14 en TEXTE = 4,13:1 sur la carte, 3,83:1 sur le fond → #FF8050 (≥ 4,5:1 partout, montagnes
+    // comprises). L'orange exact reste pour les aplats, et pour le texte sur le panneau #030B17 (5,85:1).
+    static let orangeText = Color(hex: "FF8050")
+    static let saira = ThemeFont.custom(family: "SairaCondensed", weights: [500, 600, 700], fallback: .default)
+    /// Saira Condensed 800, embarquée sous un autre nom : dans la même famille, iOS la prenait pour `.weight(.black)`
+    /// sur les titres de Patinoire (500 à 700), dont le rendu changeait.
+    static let saira800 = ThemeFont.custom(family: "AltusCondensed", weights: [800], fallback: .default)
+}
+extension AppThemeColors {
+    // piste (non fixée par la spec) = #041327 ; carte sans bord.
+    static let altitude: AppThemeColors = .spec(bg: AL.top, card: AL.card, border: .clear, borderWidth: 0, radius: 4,
+        text: AL.text, text2: AL.text2, text3: AL.text3, accent: AL.accent, ink: AL.ink, warn: AL.text2, good: AL.orangeText,
+        track: AL.ink, segment: AL.navy, icon: AL.navy, separator: AL.navy, toggle: AL.accent,
+        shadow: (Color.black.opacity(0.45), 16, CGSize(width: 0, height: 6)),
+        chart: [AL.accent, AL.text2, AL.text3, AL.text, AL.edge])
+}
+extension ThemeIdentity {
+    static let altitude = ThemeIdentity(
+        status: .spec(text: AL.text, text2: AL.text2, accent: AL.accent, warn: AL.text2, good: AL.orangeText, onGood: AL.ink,
+                      accentOnSurface: AL.orangeText),
+        background: .layers([
+            .gradient(ThemeGradient(colors: [AL.top, AL.ink], start: .top, end: .bottom)),
+            .texture(.scanlines(color: Color.white.opacity(0.04), spacing: 48, lineWidth: 1))]),
+        ambientHalos: false,
+        bodyFont: .custom(family: "Barlow", weights: [400, 500, 600, 700], fallback: .default),
+        titleFont: AL.saira,
+        chipRadius: 4, fieldRadius: 4,
+        button: ThemeButton(ink: AL.ink, radius: 4, textCase: .uppercase),
+        tags: ThemeTagColors(forceBackground: AL.accent, forceInk: AL.ink, hypertrophyBackground: AL.text2, hypertrophyInk: AL.ink),
+        weighs: AL.text2, holds: AL.orangeText,
+        sectionLabel: ThemeSectionLabel(color: AL.text2, trackingEm: 0.08),
+        photo: .tint(Color(hex: "9DB0CC"), amount: 1),
+        titleCase: .uppercase,
+        chips: ThemeChipColors(fill: AL.navy, ink: AL.text, border: AL.edge, borderWidth: 1, activeFill: AL.accent, activeInk: AL.ink),
+        numberFont: .custom(family: "Graduate", weights: [400], fallback: .serif),
+        cardChrome: .jerseyBand(ThemeJerseyBand(fill: AL.accent, ink: AL.ink, titleFont: AL.saira800,
+                                                stripes: [(.white, 2), (AL.ink, 3), (.white, 2)])))
 }

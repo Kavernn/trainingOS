@@ -251,6 +251,11 @@ struct GlassCard: ViewModifier {
                 ThemeWindowTitleBar(bar: bar, title: windowTitle).padding([.top, .horizontal], inset)
                 content.environment(\.cardWindowTitle, windowTitle)
             }
+        } else if case .jerseyBand(let band) = AppTheme.shared.identity.cardChrome, let windowTitle {
+            VStack(spacing: 0) {
+                ThemeJerseyBandView(band: band, title: windowTitle)
+                content.environment(\.cardWindowTitle, windowTitle)
+            }
         } else {
             content
         }
@@ -371,7 +376,7 @@ extension View {
 // MARK: - Fonds de carte manuels et chiffres héros selon le thème
 
 extension View {
-    /// Fond de carte manuel (`appCard` + rayon, trait facultatif). cardChrome .windowTitleBar (Lecteur) : carte du
+    /// Fond de carte manuel (`appCard` + rayon, trait facultatif). cardChrome titré (Lecteur, Altitude) : carte du
     /// thème (glassCard ; fenêtre titrée si `windowTitle`). Sinon fond d'origine, dans le même ordre de modificateurs.
     @ViewBuilder func themedCard(radius: CGFloat, stroke: Color? = nil, lineWidth: CGFloat = 1,
                                  windowTitle: String? = nil) -> some View {
@@ -491,6 +496,31 @@ struct ThemeWindowTitleBar: View {
                     }
                 }
                 .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// Bande de maillot (ThemeJerseyBand) : titre à gauche sur la bande, rayures dessous. Grandit avec Dynamic Type ;
+/// titre long : retour à la ligne, jamais tronqué.
+struct ThemeJerseyBandView: View {
+    let band: ThemeJerseyBand
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(band.titleFont.font(size: 14, weight: .heavy, relativeTo: .caption))
+                .textCase(.uppercase)
+                .tracking(0.8)
+                .foregroundColor(band.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: band.height, alignment: .leading)
+                .background(band.fill)
+            ForEach(band.stripes.indices, id: \.self) { i in
+                Rectangle().fill(band.stripes[i].color).frame(height: band.stripes[i].height)
             }
         }
     }

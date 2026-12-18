@@ -7,7 +7,7 @@
 
 ## Thèmes disponibles
 
-`AppTheme.swift:6` — enum `AppThemeOption` — **10 cas**, dans l'ordre de la galerie :
+`AppTheme.swift:6` — enum `AppThemeOption` — **11 cas**, dans l'ordre de la galerie :
 
 | Clé | Nom affiché | Schéma |
 |---|---|---|
@@ -21,6 +21,7 @@
 | `.patinoire` | Patinoire | clair |
 | `.gameboy` | Gameboy | clair (ajouté le 13 déc. 2026) |
 | `.lecteur` | Lecteur | sombre (ajouté le 13 déc. 2026) |
+| `.altitude` | Altitude | sombre (ajouté le 17 déc. 2026) |
 
 `preferredColorScheme` impose `.light` ou `.dark` pour chaque thème.
 
@@ -46,7 +47,7 @@ Construite par `AppThemeColors.spec(…)` à partir des jetons de la spec :
 | bg | `background` |
 | card | `surfaceCard` (+ `cardBorderColor`, `cardBorderWidth`, `cardCornerRadius`, ombre) |
 | text | `textPrimary`, `onBackground`, `onSurface` |
-| text2 | `textSecondary` **et** `textMuted` (contraste ≥ 4,5:1) |
+| text2 | `textSecondary` **et** `textMuted` (contraste ≥ 4,5:1) ; `text3` facultatif → `textMuted` (Altitude) |
 | accent / encre | `accent`, `accentLight`, `onAccent`, `selectedControlBackground` / `Foreground`, `info` |
 | warn | `danger`, `warning` |
 | good | `success` |
@@ -83,6 +84,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `cardOuterFrame`, `cardInnerShadow` | cadres autour de la carte, ombre intérieure (Lecteur) | `themeCardHardShadow` (`ThemeOuterFrameView`), `GlassCard` |
 | `marqueeTitles` | titre d'exercice trop long qui défile (Lecteur) | `View.themeMarquee` → `ExerciseCard` (exercice en cours) |
 | `restSpectrum` | couleurs du mini-analyseur de repos (Lecteur) | `RestSpectrumView` → `FloatingRestTimerCard` |
+| `cardChrome` | habillage des cartes titrées (`glassCard(windowTitle:)`) : `.windowTitleBar` (Lecteur), `.jerseyBand` (Altitude : bande orange + rayures) ; `hasWindowBar` = titre interne effacé | `GlassCard.chromed` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).
@@ -96,7 +98,7 @@ graisse embarquée la plus proche ; police absente → police système `fallback
 Fichiers : `TrainingOS/Fonts/` (`.ttf` statiques + licences OFL), enregistrés au lancement par
 `ThemeFontRegistry`. Familles : Inter, InterTight, Anton, BarlowCondensed, Barlow, BigShouldersDisplay,
 IBMPlexSans, Sora, Manrope, JetBrainsMono, PressStart2P, Rubik, Fraunces72pt, WorkSans, SairaCondensed,
-Silkscreen, PixelifySans, ChakraPetch, ShareTechMono (Pixelify Sans : instances statiques figées avec fontTools depuis la police variable).
+Silkscreen, PixelifySans, ChakraPetch, ShareTechMono, Graduate, AltusCondensed (= Saira Condensed 800 renommée : dans la famille Saira, iOS la choisissait pour les titres `.weight(.black)` de Patinoire ; nom changé car « Saira » est réservé par l’OFL ; Pixelify Sans : instances statiques figées avec fontTools depuis la police variable).
 
 ---
 
@@ -121,14 +123,14 @@ Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`, 
 ## Contraste
 
 `TrainingOSTests/ThemeContrastTests.swift` : texte ≥ 4,5:1 sur sa surface **réelle** (fond composé avec chaque
-élément du fond, cartes composées dessus), pour les 10 thèmes. Les couleurs de la spec ajustées pour passer
+élément du fond, cartes composées dessus), pour les 11 thèmes. Les couleurs de la spec ajustées pour passer
 sont commentées « contraste : » dans `AppTheme.swift`.
 
 ---
 
 ## Galerie
 
-`TrainingOSTests/ThemeGalleryTests.swift` : 10 thèmes × 3 écrans (+ photo du hero) (Dashboard, Santé, Catalogue), date figée
+`TrainingOSTests/ThemeGalleryTests.swift` : 11 thèmes × 3 écrans (+ photo du hero) (Dashboard, Santé, Catalogue), date figée
 (`DisplayClock`), animations coupées. Lancée seulement si `TEST_RUNNER_THEME_GALLERY_DIR` est défini.
 Comparaison : `scripts/theme_gallery_diff.py <avant> <après>` (seuil 2/255 par canal).
 

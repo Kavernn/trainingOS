@@ -26,7 +26,7 @@ final class LecteurStatsGalleryTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         var overflow: [String] = []
         // Dernier passage : Lecteur en Dynamic Type « Accessibilité L » (accessibility2), fichiers suffixés -axl.
-        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2)]
+        let passes: [(AppThemeOption, DynamicTypeSize?)] = AppThemeOption.allCases.map { ($0, nil) } + [(.lecteur, .accessibility2), (.altitude, .accessibility2)]
         for (theme, dynamicType) in passes {
             AppTheme.shared.applyTheme(theme)
             let screens: [(String, AnyView)] = [
@@ -34,7 +34,7 @@ final class LecteurStatsGalleryTests: XCTestCase {
                 ("force", AnyView(Self.page { f.force })),
                 ("charge", AnyView(Self.page { f.charge })),
             ]
-            for width in theme == .lecteur ? [320.0, 375.0, 402.0] : [402.0] {
+            for width in [.lecteur, .altitude].contains(theme) ? [320.0, 375.0, 402.0] : [402.0] {
                 // Fenêtre ≤ 2700 pt : au-delà (× 3 > 8192 px), le rendu sort blanc.
                 let size = CGSize(width: width, height: 2700)
                 for (name, view) in screens {

@@ -13,11 +13,45 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.sessionDisplay == .lcdPlayer, on, t.rawValue)
             if case .playlist = id.listStyle { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.healthIndicatorsStyle == .equalizer, on, t.rawValue)
-            XCTAssertEqual(id.hasWindowBar, on, t.rawValue)
+            XCTAssertEqual(id.hasWindowBar, on || t == .altitude, t.rawValue)   // Altitude : bande de maillot
             if case .lcd = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.oscilloscope != nil, on, t.rawValue)
             XCTAssertEqual(id.tabBarStyle == .transport, on, t.rawValue)
         }
+    }
+
+    /// Saira 800 (Altitude) hors de la famille « Saira Condensed » : sinon iOS la prend pour `.weight(.black)` sur les
+    /// titres de Patinoire (500 à 700), dont le rendu changeait.
+    func testExtraBoldStaysOutOfPatinoireFamily() throws {
+        _ = ThemeFontRegistry.isAvailable("AltusCondensed-ExtraBold")
+        XCTAssertEqual(try XCTUnwrap(UIFont(name: "SairaCondensed-Bold", size: 20)).familyName, "Saira Condensed")
+        XCTAssertEqual(UIFont.fontNames(forFamilyName: "Saira Condensed").count, 3)
+        XCTAssertEqual(try XCTUnwrap(UIFont(name: "AltusCondensed-ExtraBold", size: 20)).familyName, "Altus Condensed")
+    }
+
+    /// Altitude (planches 11, 11b) : capacités propres, seul Altitude les active.
+    func testAltitudeCapabilitiesOnlyOnAltitude() {
+        for t in AppThemeOption.allCases {
+            let id = t.identity, on = t == .altitude
+            if case .jerseyBand(let band) = id.cardChrome {
+                XCTAssertTrue(on, t.rawValue)
+                XCTAssertEqual(band.height, 24); XCTAssertEqual(band.stripes.map(\.height), [2, 3, 2])
+            } else { XCTAssertFalse(on, t.rawValue) }
+        }
+    }
+
+    /// Bande de maillot : 24 pt + 7 pt de rayures au-dessus du contenu d'une carte titrée ; rien sans titre.
+    func testJerseyBandOnlyOnTitledCards() throws {
+        let saved = AppTheme.shared.selectedTheme
+        defer { AppTheme.shared.applyTheme(saved) }
+        AppTheme.shared.applyTheme(.altitude)
+        func height(_ title: String?) throws -> Int {
+            let r = ImageRenderer(content: Color.clear.frame(width: 160, height: 60).glassCard(windowTitle: title))
+            r.scale = 1
+            return try XCTUnwrap(r.cgImage).height
+        }
+        XCTAssertEqual(try height(nil), 60)
+        XCTAssertEqual(try height("Titre"), 60 + 24 + 7)
     }
 
     /// Type de la séance du jour : libellé écrit par le serveur, absent → nil (aucun libellé inventé).
@@ -59,7 +93,7 @@ final class LecteurPousseTests: XCTestCase {
     }
 }
 
-/// Galerie Lecteur (Dashboard, Santé, Séance en liste, Séance repos en pause) à 320, 375 et 402 pt + débordement
+/// Galerie Lecteur et Altitude (Dashboard, Santé, Séance en liste, Séance repos en pause) à 320, 375 et 402 pt + débordement
 /// horizontal. Ne tourne que si THEME_GALLERY_DIR est défini. Fixtures et réseau : ceux de ThemeGalleryTests.
 @MainActor
 final class LecteurGalleryTests: XCTestCase {
@@ -92,7 +126,6 @@ final class LecteurGalleryTests: XCTestCase {
 
         let oldTheme = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(oldTheme); RestTimerManager.shared.isVisible = false }
-        AppTheme.shared.applyTheme(.lecteur)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
 
         func seance() -> AnyView {
@@ -104,6 +137,8 @@ final class LecteurGalleryTests: XCTestCase {
             return AnyView(NavigationStack { WorkoutSeanceView(data: data, vm: owner, isOverride: true) })
         }
         var overflow: [String] = []
+        for (theme, prefix) in [(AppThemeOption.lecteur, "10-lecteur"), (.altitude, "11-altitude")] {
+        AppTheme.shared.applyTheme(theme)
         for width in [320.0, 375.0, 402.0] {
             let size = CGSize(width: width, height: 874)
             // Hauteur 2 600 pt pour « 44-sante-complet » : l'égaliseur (Comparé à ta normale) est sous la ligne de flottaison.
@@ -118,7 +153,7 @@ final class LecteurGalleryTests: XCTestCase {
             for (name, make, resting) in screens {
                 let size = name == "44-sante-complet" ? CGSize(width: width, height: 2600) : size
                 RestTimerManager.shared.isVisible = resting
-                let host = UIHostingController(rootView: make().transaction { $0.animation = nil; $0.disablesAnimations = true })
+                let host = UIHostingController(rootView: make().id(theme).transaction { $0.animation = nil; $0.disablesAnimations = true })
                 host.overrideUserInterfaceStyle = .dark
                 let window = UIWindow(windowScene: scene)
                 window.frame = CGRect(origin: .zero, size: size)
@@ -132,15 +167,16 @@ final class LecteurGalleryTests: XCTestCase {
                 func scrolls(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(scrolls) }
                 for s in scrolls(host.view) where s.contentSize.width > size.width + 0.5 && s.frame.width >= size.width - 1
                     && !s.isPagingEnabled && s.alwaysBounceHorizontal == false && s.contentSize.height > s.contentSize.width {
-                    overflow.append("\(name) : contenu \(Int(s.contentSize.width)) pt > \(Int(width)) pt")
+                    overflow.append("\(prefix)-\(name) : contenu \(Int(s.contentSize.width)) pt > \(Int(width)) pt")
                 }
                 let image = UIGraphicsImageRenderer(size: size).image { _ in
                     host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
                 }
                 window.isHidden = true
                 window.rootViewController = nil
-                try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent("10-lecteur-\(name)-\(Int(width)).png"))
+                try XCTUnwrap(image.pngData()).write(to: dir.appendingPathComponent("\(prefix)-\(name)-\(Int(width)).png"))
             }
+        }
         }
         print("LECTEUR-DEBORDEMENT \(overflow)")
         XCTAssertEqual(overflow, [], "débordement horizontal")

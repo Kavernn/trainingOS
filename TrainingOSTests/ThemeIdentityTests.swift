@@ -58,11 +58,11 @@ final class ThemeIdentityTests: XCTestCase {
             "BigShouldersDisplay": [700, 800], "IBMPlexSans": [400, 500, 600, 700], "Sora": [500, 600, 700],
             "Manrope": [400, 500, 600, 700], "JetBrainsMono": [400, 500, 700], "PressStart2P": [400],
             "Rubik": [400, 500, 600, 700], "Fraunces72pt": [500, 600, 700], "WorkSans": [400, 500, 600, 700],
-            "SairaCondensed": [500, 600, 700], "Barlow": [400, 500, 600, 700],
+            "SairaCondensed": [500, 600, 700], "AltusCondensed": [800], "Graduate": [400], "Barlow": [400, 500, 600, 700],
             "Silkscreen": [400, 700], "PixelifySans": [400, 500, 600, 700],
             "ChakraPetch": [400, 500, 600, 700], "ShareTechMono": [400],
         ]
-        XCTAssertEqual(ThemeFontRegistry.registered.count, 55)
+        XCTAssertEqual(ThemeFontRegistry.registered.count, 57)
         for (family, weights) in spec {
             for w in weights {
                 let weight: Font.Weight = [400: .regular, 500: .medium, 600: .semibold, 700: .bold, 800: .heavy][w]!
@@ -173,7 +173,7 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.sectionLabel?.typewriter == true }, [.terminal])
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.photoOverlay != nil }, [.terminal, .expedition])
         // Titres : MAJUSCULES en Ring, Forge, Patinoire, Lecteur ; −0,02 em en Noir, +0,04 em en Lecteur (THEMES_SPEC).
-        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire, .lecteur])
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleCase == .uppercase }, [.ring, .forge, .patinoire, .lecteur, .altitude])
         XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.titleTrackingEm != 0 }, [.noir, .lecteur])
         XCTAssertEqual(AppThemeOption.lecteur.identity.titleTrackingEm, 0.04)
         XCTAssertEqual(AppThemeOption.noir.identity.titleTrackingEm, -0.02)
@@ -215,7 +215,7 @@ final class ThemeIdentityTests: XCTestCase {
         let saved = AppTheme.shared.selectedTheme
         defer { AppTheme.shared.applyTheme(saved) }
         let expected: [AppThemeOption: CGFloat] = [.noir: 4, .ring: 0, .forge: 6, .verre: 22, .terminal: 0,
-                                                   .arcade: 14, .expedition: 10, .patinoire: 18, .gameboy: 4, .lecteur: 3]
+                                                   .arcade: 14, .expedition: 10, .patinoire: 18, .gameboy: 4, .lecteur: 3, .altitude: 4]
         for t in AppThemeOption.allCases {
             AppTheme.shared.applyTheme(t)
             XCTAssertEqual(CGFloat.appCardRadius, expected[t], t.rawValue)
@@ -274,7 +274,7 @@ final class ThemeIdentityTests: XCTestCase {
     // Bascule 21 → 8 : un test par ancien rawValue (THEMES_SPEC, positions de galerie).
     func testMigrationCoversExactlyTheTwentyOneLegacyThemes() {
         XCTAssertEqual(AppThemeOption.allCases.map(\.rawValue),
-                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire", "gameboy", "lecteur"])
+                       ["noir", "ring", "forge", "verre", "terminal", "arcade", "expedition", "patinoire", "gameboy", "lecteur", "altitude"])
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: ""), "nouvelle installation → défaut ring dans AppTheme.init")
         XCTAssertNil(AppThemeOption.migrated(fromLegacy: "ring"), "valeur déjà nouvelle : pas de migration")
     }
@@ -321,7 +321,7 @@ final class ThemeIdentityTests: XCTestCase {
         let textSurfaces = [gb.background, gb.surfaceCard, gb.surfaceInset, gb.surfaceElevated, gb.accentMuted, gb.accent,
                             id.chips!.fill, id.chips!.activeFill, id.tags!.forceBackground, id.tags!.hypertrophyBackground]
         XCTAssertFalse(textSurfaces.contains(mid))
-        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.chips != nil || $0.identity.ringTrack != nil }, [.gameboy])
+        XCTAssertEqual(AppThemeOption.allCases.filter { $0.identity.chips != nil || $0.identity.ringTrack != nil }, [.gameboy, .altitude])
 
         // 4 pas : valeur tenue 0, ¼, ½, ¾ puis fin (nil = valeur finale).
         let step = SteppedAnimation(steps: 4, duration: 0.24)
@@ -361,11 +361,12 @@ final class ThemeIdentityTests: XCTestCase {
         XCTAssertEqual(id.cardInnerShadow?.radius, 6); XCTAssertEqual(id.cardInnerShadow?.y, 2)
         for t in AppThemeOption.allCases where t != .lecteur {
             AppTheme.shared.applyTheme(t)
-            XCTAssertEqual(Font.appCardMetricTitle, Font.appCardMetric, "\(t.rawValue) : titre d'exercice inchangé")
+            if t != .altitude { XCTAssertEqual(Font.appCardMetricTitle, Font.appCardMetric, "\(t.rawValue) : titre d'exercice inchangé") }
             let other = t.identity
             XCTAssertNil(other.button.bevel, t.rawValue); XCTAssertTrue(other.cardOuterFrame.isEmpty, t.rawValue)
             XCTAssertNil(other.cardInnerShadow, t.rawValue); XCTAssertFalse(other.marqueeTitles, t.rawValue)
-            XCTAssertNil(other.restSpectrum, t.rawValue); XCTAssertNil(other.numberFont, t.rawValue)
+            XCTAssertNil(other.restSpectrum, t.rawValue)
+            if t != .altitude { XCTAssertNil(other.numberFont, t.rawValue) }
         }
 
         // Chiffres : Share Tech Mono ; titres : Chakra Petch.

@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 final class ThemeContrastTests: XCTestCase {
 
-    static let specThemes: [AppThemeOption] = [.noir, .ring, .forge, .verre, .terminal, .arcade, .expedition, .patinoire, .gameboy, .lecteur]
+    static let specThemes: [AppThemeOption] = [.noir, .ring, .forge, .verre, .terminal, .arcade, .expedition, .patinoire, .gameboy, .lecteur, .altitude]
 
     private typealias RGBA = (r: Double, g: Double, b: Double, a: Double)
 
@@ -126,6 +126,9 @@ final class ThemeContrastTests: XCTestCase {
             // Barre de titre de fenêtre (Lecteur) : titre sur chaque arrêt du dégradé ; piste en cours de la playlist.
             if case .windowTitleBar(let bar) = id.cardChrome {
                 check("titre de fenêtre", bar.titleColor, bar.colors.map { rgba($0, t) })
+            }
+            if case .jerseyBand(let band) = id.cardChrome {
+                check("titre sur la bande de maillot", band.ink, [rgba(band.fill, t)])
             }
             if case .playlist(let highlight, let ink) = id.listStyle {
                 check("piste en cours", ink, [rgba(highlight, t)])
