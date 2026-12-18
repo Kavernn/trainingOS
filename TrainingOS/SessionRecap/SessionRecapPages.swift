@@ -213,6 +213,14 @@ struct RecapVerdictPage: View {
     var haptics: Bool = true
     /// Vibration succès une seule fois par ouverture (l'état survit au push/pop de la page 2).
     @State private var recordsShown = false
+    /// Confettis (tableau final) : une fois par ouverture.
+    @State private var confetti = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Tableau final (ThemeIdentity.recapStyle .finalScoreboard, Altitude). nil = récap standard.
+    private var finalBoard: ThemeScoreboard? {
+        AppTheme.shared.identity.recapStyle == .finalScoreboard ? AppTheme.shared.identity.scoreboard : nil
+    }
 
     private struct KPI: Identifiable {
         let id: String
@@ -251,9 +259,22 @@ struct RecapVerdictPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: .appSectionSpacing) {
                 header
-                verdict
-                kpiGrid
-                records
+                if let board = finalBoard {
+                    RecapFinalBoard(recap: recap, board: board)
+                    verdict
+                    if let best = recap.records.first {
+                        RecapPlayerCard(record: best, board: board)
+                            .onAppear { if haptics { recordsShown = true } }
+                            .sensoryFeedback(.success, trigger: recordsShown) { _, shown in shown }
+                    }
+                    ForEach(Array(recap.records.dropFirst().enumerated()), id: \.offset) { _, record in
+                        RecapRecordCard(record: record, featured: false)
+                    }
+                } else {
+                    verdict
+                    kpiGrid
+                    records
+                }
             }
             .padding(.horizontal, .appPagePadding)
             .padding(.top, 12)
@@ -261,6 +282,12 @@ struct RecapVerdictPage: View {
         }
         .background(Color.appBg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) { detailButton }
+        .overlay {
+            if confetti, let board = finalBoard {
+                ConfettiView(colors: [board.digits, board.line]).allowsHitTesting(false).accessibilityHidden(true).ignoresSafeArea()
+            }
+        }
+        .onAppear { if finalBoard != nil, !reduceMotion, !DisplayClock.isFrozen { confetti = true } }
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -285,7 +312,7 @@ struct RecapVerdictPage: View {
                     .tracking(2)
                     .foregroundColor(.forge)
                 Text(title.uppercased())
-                    .font(.appHero)
+                    .font(finalBoard == nil ? .appHero : ScoreboardSessionView.labelFont(40, .heavy))
                     .fontWidth(.condensed)
                     .foregroundColor(.appTextPrimary)
                     .minimumScaleFactor(0.6)
@@ -388,15 +415,96 @@ struct RecapVerdictPage: View {
     }
 }
 
+/// Tableau « FINAL » (Altitude) : volume du jour, puis durée · exercices · effort (champs présents seulement).
+/// Le récap ne reçoit aucune normale de volume : TOI seul, sans pointage ni bandeau de victoire.
+private struct RecapFinalBoard: View {
+    let recap: SessionRecap
+    let board: ThemeScoreboard
+
+    private var line: String {
+        var parts: [String] = []
+        if let duration = recap.durationMin { parts.append("\(Int(duration)) min") }
+        if recap.exerciseCount > 0 { parts.append("\(recap.exerciseCount) exercice\(recap.exerciseCount > 1 ? "s" : "")") }
+        if recap.setCount > 0 { parts.append("\(recap.setCount) série\(recap.setCount > 1 ? "s" : "")") }
+        if let effort = recap.effort { parts.append(RecapFormat.effort(effort)) }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("FINAL")
+                .font(ScoreboardSessionView.labelFont(22, .heavy))
+                .tracking(3)
+                .foregroundColor(.appTextPrimary)
+            if let volume = recap.volume {
+                Text("TOI")
+                    .font(ScoreboardSessionView.labelFont(14, .bold))
+                    .foregroundColor(.appTextSecondary)
+                Text(RecapFormat.units.formatTonnage(volume))
+                    .font(.themeNumber(44))
+                    .foregroundColor(board.digits)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityLabel("Volume total \(RecapFormat.units.formatTonnage(volume))")
+            }
+            if !line.isEmpty {
+                Text(line)
+                    .font(.appLabel)
+                    .foregroundColor(.appTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .modifier(ScoreboardPanel(border: board.digits, borderWidth: 3))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// « Joueur du match » (Altitude) : premier record signalé par le récap, son meilleur set. Aucun record → pas de carte
+/// (le récap ne calcule pas de meilleur set à l'échelle de la séance).
+private struct RecapPlayerCard: View {
+    let record: RecapRecord
+    let board: ThemeScoreboard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(record.exercise)
+                .font(.appHeadline)
+                .foregroundColor(.appTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(RecapFormat.units.inputStr(record.weight)) × \(record.reps)")
+                .font(.themeNumber(30))
+                .foregroundColor(.appTextPrimary)
+            Text("TOUCHÉ ! \(RecapRecordCard.kindLabel(record))")
+                .font(ScoreboardSessionView.labelFont(16, .heavy))
+                .foregroundColor(board.digitsInk)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(board.digits)
+                .clipShape(RoundedRectangle(cornerRadius: .appPillRadius))
+            Text(RecapRecordCard.previous(record))
+                .font(.appCaption)
+                .foregroundColor(.appTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.appCardInsetH)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(windowTitle: "Joueur du match")
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct RecapRecordCard: View {
     let record: RecapRecord
     let featured: Bool
 
-    private var kindLabel: String { record.kind == .weight ? "RECORD DE CHARGE" : "RECORD DE REPS" }
+    static func kindLabel(_ record: RecapRecord) -> String { record.kind == .weight ? "RECORD DE CHARGE" : "RECORD DE REPS" }
     private var main: String {
         "\(record.exercise) · \(RecapFormat.units.inputStr(record.weight)) × \(record.reps)"
     }
-    private var previous: String {
+    static func previous(_ record: RecapRecord) -> String {
         let old = "\(RecapFormat.units.inputStr(record.previousWeight)) × \(record.previousReps) · \(RecapFormat.dayLabel(record.previousDate))"
         if let gain = record.gainLbs { return "+\(RecapFormat.units.format(gain)) sur ton meilleur (\(old))" }
         return "Ancien record \(old)"
@@ -410,14 +518,14 @@ private struct RecapRecordCard: View {
                 .foregroundColor(featured ? .onAccent : .forge)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(kindLabel)
+                Text(Self.kindLabel(record))
                     .font(.appMicro.weight(.bold))
                     .tracking(1.5)
                     .foregroundColor(fg.opacity(0.8))
                 Text(main)
                     .font(.appHeadline)
                     .foregroundColor(fg)
-                Text(previous)
+                Text(Self.previous(record))
                     .font(.appCaption)
                     .foregroundColor(fg.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)

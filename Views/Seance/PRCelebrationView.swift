@@ -237,7 +237,7 @@ struct ConfettiPiece: Identifiable {
 }
 
 struct ConfettiView: View {
-    private let colors: [Color] = [Color.appWarning, Color.appSuccess, Color.statusCyan, Color.statusYellow, Color.statusRed, Color.statusPurple]
+    var colors: [Color] = [Color.appWarning, Color.appSuccess, Color.statusCyan, Color.statusYellow, Color.statusRed, Color.statusPurple]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pieces: [ConfettiPiece] = []
     @State private var animate = false

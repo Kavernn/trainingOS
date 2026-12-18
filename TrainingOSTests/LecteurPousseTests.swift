@@ -44,6 +44,7 @@ final class LecteurPousseTests: XCTestCase {
             XCTAssertEqual(id.scoreboard != nil, on, t.rawValue)
             XCTAssertEqual(id.healthIndicatorsStyle == .matchSheet, on, t.rawValue)
             XCTAssertEqual(id.heroStyle == .gameDay, on, t.rawValue)
+            XCTAssertEqual(id.recapStyle == .finalScoreboard, on, t.rawValue)
             if case .scoreboard = id.readouts { XCTAssertTrue(on, t.rawValue) } else { XCTAssertFalse(on, t.rawValue) }
             XCTAssertEqual(id.headerTag, on ? "MILE HIGH · 5280 PI" : nil, t.rawValue)
         }
@@ -186,6 +187,7 @@ final class LecteurGalleryTests: XCTestCase {
                 // Repos affiché mais en pause (aucun minuteur lancé, aucune notification) : « PAUSE », bouton ⏯.
                 ("43-seance-repos", seance, true),
                 ("44-sante-complet", { AnyView(HealthDashboardView()) }, false),
+                ("46-recap", { AnyView(NavigationStack { RecapVerdictPage(recap: .preview, close: {}, haptics: false) }) }, false),
                 ("45-plus", { AnyView(MoreView()) }, false),
             ]
             for (name, make, resting) in screens {

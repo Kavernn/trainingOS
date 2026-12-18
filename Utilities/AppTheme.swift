@@ -486,6 +486,8 @@ enum ThemeReadoutStyle { case standard, lcd(label: ThemeFont), scoreboard }
 /// Carte « Maintenant » du Dashboard. .gameDay (Altitude) : en-tête plein en accent les jours de séance à faire,
 /// montagnes derrière le bouton « COUP D'ENVOI ▶ ».
 enum ThemeHeroStyle { case standard, gameDay }
+/// Récap de séance, page 1. .finalScoreboard (Altitude) : tableau « FINAL », joueur du match, confettis.
+enum ThemeRecapStyle { case standard, finalScoreboard }
 /// Graphiques en oscilloscope (Stats, Lecteur) : fond quadrillé, tracé principal / de comparaison, crête des barres,
 /// libellés d'axes en chiffres du thème. Couleurs pleines (ThemeContrastTests). Les couleurs porteuses de sens
 /// (statut, zone, couverture partielle) restent les leurs.
@@ -587,6 +589,8 @@ struct ThemeIdentity {
 
     /// Carte « Maintenant » du Dashboard (Altitude : jour de match).
     var heroStyle: ThemeHeroStyle = .standard
+    /// Récap de séance (Altitude : tableau final).
+    var recapStyle: ThemeRecapStyle = .standard
     /// Tableau de pointage (Altitude). nil = aucun.
     var scoreboard: ThemeScoreboard? = nil
 
@@ -1240,6 +1244,7 @@ extension ThemeIdentity {
                                                    ridge: AL.accent, ridgeFill: AL.ink)),
         headerTag: "MILE HIGH · 5280 PI",
         heroStyle: .gameDay,
+        recapStyle: .finalScoreboard,
         scoreboard: ThemeScoreboard(panel: AL.panel, border: AL.navy, digits: AL.accent, digitsInk: AL.ink, line: .white,
                                     against: (AL.text2, Color(hex: "6F84A6")),
                                     secondaryFill: AL.navy, secondaryBorder: AL.edge, secondaryInk: AL.text))

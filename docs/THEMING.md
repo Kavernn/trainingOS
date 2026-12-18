@@ -89,6 +89,7 @@ système), `sectionTitleTracking` / `sectionTitleUppercased` (repli si `sectionL
 | `sessionDisplay`, `listStyle`, `scoreboard` | séance active : `.lcdPlayer` (Lecteur), `.scoreboard` (Altitude, couleurs `ThemeScoreboard`) ; listes `.playlist` / `.gamePlan` (`current` = fond et encre de la ligne en cours) | `WorkoutActiveView` → `LecteurPlayerView`, `ScoreboardSessionView`, `SessionPlaylistView` |
 | `healthIndicatorsStyle` | `.equalizer` (Lecteur), `.matchSheet` (Altitude) | `HealthNormalsCard` → `HealthEqualizer`, `HealthMatchSheet` |
 | `readouts`, `heroStyle` | chiffres du Dashboard `.lcd` (Lecteur) / `.scoreboard` (Altitude) ; carte « Maintenant » `.gameDay` (Altitude) | `DashboardHeroState`, `DomainTile`, `TodayCardView` |
+| `recapStyle` | `.finalScoreboard` (Altitude) | `RecapVerdictPage` → `RecapFinalBoard`, `RecapPlayerCard` |
 | `photo: ThemePhotoTreatment`, `photoOverlay` | traitement de la photo d'ambiance du Dashboard, motif posé dessus | `ThemePhotoView`, `ThemeTextureView` (`DashboardHeroState.swift`) |
 
 Sous `DEBUG`, `AppTheme.identityOverride` remplace l'identité (tests de rendu seulement).
@@ -120,7 +121,7 @@ clignote (`ThemeButton.blinkingPrefix`) — fixe sous Réduire les animations ou
 Lecteur : titre qui défile (`MarqueeModifier`), analyseur de spectre pendant le repos (`RestSpectrumView`), bouton
 biseauté qui s'enfonce de 1 pt (`ThemeButton.bevel`, `SpringButtonStyle`) — défilement et analyseur absents sous Réduire
 les animations ou horloge figée, bouton sans déplacement (le biseau inversé reste : c'est l'état appuyé).
-Altitude : deux-points et « TEMPS MORT » qui battent, ligne défilante (`ScoreboardSessionView`) — fixes sous Réduire les
+Altitude : deux-points et « TEMPS MORT » qui battent, ligne défilante (`ScoreboardSessionView`), confettis du récap — fixes sous Réduire les
 animations ou horloge figée.
 Tests : `ThemeIdentityTests.testReduceMotionStopsEffectsAndFadesForEveryTheme`, `testLecteurLevers`.
 
