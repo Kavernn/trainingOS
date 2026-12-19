@@ -837,11 +837,11 @@ extension APIService {
         CacheInvalidation.programmeMutated.invalidate()
     }
 
-    /// Corps du sélecteur de séance : changement daté d'aujourd'hui sur le créneau de l'écran.
-    /// Le serveur refuse (409, message affiché tel quel) un créneau déjà entamé.
-    static func todaySessionChange(date: String, evening: Bool, session: String) -> [String: Any] {
+    /// Corps de « Choisir la séance » : UN changement daté, sur ce créneau seulement (nil = repos).
+    /// Le serveur refuse (409, message affiché tel quel) une date passée ou un créneau déjà entamé.
+    static func sessionChange(date: String, evening: Bool, session: String?) -> [String: Any] {
         ["action": "set", "scope": "week", "date": date,
-         "slot": evening ? "evening" : "morning", "session": session]
+         "slot": evening ? "evening" : "morning", "session": session ?? NSNull()]
     }
 
     /// Réponse = semaine effective relue, ou aperçu (shift_week dry_run, rien d'écrit).

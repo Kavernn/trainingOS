@@ -50,7 +50,7 @@ struct SeanceView: View {
         } else if data.isRecoveryWithoutExercises {
             SpecialSeanceView(sessionType: data.today, vm: vm)
         } else if (data.fullProgram[data.today] ?? [:]).isEmpty {
-            NoProgramEmptyState()
+            NoProgramEmptyState(data: data, vm: vm)
         } else {
             WorkoutSeanceView(data: data, vm: vm)
         }
@@ -920,6 +920,9 @@ struct FinishRemainingSheet: View {
 // MARK: - Empty state shown when no program is configured for today
 
 struct NoProgramEmptyState: View {
+    let data: SeanceData
+    @ObservedObject var vm: SeanceViewModel
+    @State private var showSessionChoice = false
     @State private var showFreePicker = false
     @State private var freeExercises: [(name: String, scheme: String)] = []
     @State private var showFreeWorkout = false
@@ -964,6 +967,12 @@ struct NoProgramEmptyState: View {
                 }
                 .buttonStyle(.plain)
 
+                if !vm.sessionChoice(for: data).sessions.isEmpty {
+                    PrimaryButton(title: "Choisir une séance", icon: "calendar", style: .outlined) {
+                        showSessionChoice = true
+                    }
+                }
+
                 NavigationLink(destination: ProgrammeView()) {
                     Text("Créer mon programme")
                         .font(.appBody.weight(.medium))
@@ -980,6 +989,9 @@ struct NoProgramEmptyState: View {
             .padding(.bottom, 40)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showSessionChoice) {
+            SessionChoiceSheet(choice: vm.sessionChoice(for: data)) { await vm.chooseTodaySession($0) }
+        }
         // Séance libre : sélecteur unique (contexte bonus), puis la séance une fois le choix fait.
         .sheet(isPresented: $showFreePicker, onDismiss: { showFreeWorkout = !freeExercises.isEmpty }) {
             ExercisePickerSheet(context: .bonus, sessionId: nil) { list in freeExercises = list.map { (name: $0.0, scheme: $0.1) } }

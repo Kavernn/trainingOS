@@ -24,6 +24,48 @@ final class SeanceCurrentPlanningTests: XCTestCase {
             }
         }
     }
+    /// Aujourd'hui = repos → « Choisir une séance » → Push B, depuis l'écran Séance.
+    private func restDay() -> SeanceData {
+        SeanceData(today: "Repos", todayDate: DateFormatter.isoDate.string(from: date), alreadyLogged: false,
+                   schedule: [:], fullProgram: ["Push B": ["Dips": SafeString("3x8")], "Pull B": [:]],
+                   weights: [:], week: 1, inventoryTypes: [:], exerciseOrder: [:])
+    }
+    func testRestDayChoosePushBWritesTodayOnlyThenShowsIt() async throws {
+        let vm = owner()
+        var posted: [[String: Any]] = []
+        vm.currentPlanningLoader = { date, _ in
+            ("active", posted.isEmpty ? self.restDay() : self.data("Push B", date: date))
+        }
+        await vm.load()
+        let choice = vm.sessionChoice(for: try XCTUnwrap(vm.seanceData))
+        XCTAssertNil(choice.current, "repos")
+        XCTAssertEqual(choice.options, ["Pull B", "Push B", "Repos"])
+        vm.planningPoster = { posted.append($0) }
+        let failure = await vm.chooseTodaySession("Push B")
+        XCTAssertNil(failure)
+        XCTAssertEqual(posted.count, 1)
+        XCTAssertEqual(posted.first as NSDictionary?,
+                       ["action": "set", "scope": "week", "date": "2088-09-26", "slot": "morning", "session": "Push B"])
+        XCTAssertEqual(vm.seanceData?.today, "Push B")
+    }
+    func testChooseFailureKeepsRestDayAndReturnsServerMessage() async {
+        let vm = owner()
+        vm.currentPlanningLoader = { _, _ in ("active", self.restDay()) }
+        await vm.load()
+        vm.planningPoster = { _ in throw APIError.serverError(409, "refus") }
+        let failure = await vm.chooseTodaySession("Push B")
+        XCTAssertEqual(failure, "refus")
+        XCTAssertEqual(vm.seanceData?.today, "Repos")
+    }
+    func testRestOfferedOnlyWithoutLoggedSets() async throws {
+        let vm = owner()
+        vm.currentPlanningLoader = { date, _ in ("active", self.data("A", date: date)) }
+        await vm.load()
+        let data = try XCTUnwrap(vm.seanceData)
+        XCTAssertEqual(vm.sessionChoice(for: data).options, ["A", "Repos"])
+        vm.logResults = ["Dips": ExerciseLogResult(name: "Dips", weight: 0, reps: "8", sets: [])]
+        XCTAssertEqual(vm.sessionChoice(for: data).options, ["A"])
+    }
     func testPassiveCardInitializationDoesNotFreezePlanning() async {
         let vm = owner()
         vm.currentPlanningLoader = { date, _ in ("active", self.data("A", date: date)) }

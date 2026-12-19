@@ -2198,6 +2198,34 @@ class SeanceViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// Écriture du planning. Injectable pour les tests.
+    var planningPoster: ([String: Any]) async throws -> Void = { try await APIService.shared.postPlanningChange($0) }
+
+    /// Choix de la séance d'aujourd'hui sur le créneau de cet écran (feuille partagée avec Semaine).
+    /// « Repos » proposé seulement sans série enregistrée ; le serveur refuse de toute façon (409).
+    func sessionChoice(for data: SeanceData) -> SessionChoice {
+        let planned = data.today != SessionChoice.rest && data.fullProgram[data.today] != nil
+        return SessionChoice(date: data.todayDate, evening: draftSessionType == "evening",
+                             current: planned ? data.today : nil, sessions: data.fullProgram.keys.sorted(),
+                             week: APIService.shared.dashboardPlan?.programme.effective_week,
+                             today: data.todayDate, allowsRest: logResults.isEmpty)
+    }
+
+    /// nil = enregistré et séance relue ; sinon message d'échec. Un seul créneau écrit.
+    func chooseTodaySession(_ session: String?) async -> String? {
+        guard draftSessionType != "bonus" else { return "Une séance bonus n'est pas au planning : rien à changer." }
+        guard let date = seanceData?.todayDate else { return "Séance du jour non chargée : rien n'a été modifié." }
+        do {
+            try await planningPoster(APIService.sessionChange(date: date, evening: draftSessionType == "evening",
+                                                              session: session))
+        } catch {
+            return APIError.userMessage(for: error)
+        }
+        cacheService.clear(for: "seance_data")
+        await load()
+        return nil
+    }
+
     /// Completion must describe the source session, not merely the existence of a log.
     /// Unknown completion preserves the draft; callers must supply the source context.
     /// Reprise : séries de la partie 1 relues depuis le serveur, par exercice.

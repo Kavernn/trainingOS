@@ -815,8 +815,70 @@ struct WeekRow: Equatable, Identifiable {
     let isModifiedThisWeek: Bool
     /// Jour futur ou aujourd'hui sans séries enregistrées, avec une séance.
     let canMove: Bool
+    /// Aujourd'hui (sans séries) ou jour futur, repos compris : séance au choix.
+    let canChoose: Bool
     var id: String { "\(date)-\(evening ? "pm" : "am")" }
     var slot: String { evening ? "evening" : "morning" }
+}
+
+/// « Choisir la séance » d'un créneau daté — règles communes aux écrans Semaine et Séance.
+struct SessionChoice: Identifiable, Equatable {
+    static let rest = "Repos"
+    let date: String
+    let evening: Bool
+    /// Séance actuelle du créneau ; nil = repos.
+    let current: String?
+    /// Séances du programme actif.
+    let sessions: [String]
+    /// nil = semaine non chargée (le doublon n'est alors pas vérifiable : dit tel quel).
+    let week: EffectiveWeek?
+    let today: String
+    var allowsRest = true
+
+    var id: String { "\(date)-\(evening)" }
+    var options: [String] { sessions.filter { $0 != Self.rest } + (allowsRest ? [Self.rest] : []) }
+
+    var dayLabel: String {
+        let key = DateFormatter.isoDate.date(from: date).map { TrainingDoctrine.dayName(on: $0) } ?? ""
+        return (ProgrammeViewModel.dayNamesFR[key] ?? date) + (evening ? " soir" : "")
+    }
+
+    /// Effet du choix, en clair : la séance remplacée n'est jamais replacée.
+    func preview(_ option: String) -> String {
+        let day = dayLabel
+        let old = current.map { SessionNameFormat.display($0) }
+        if option == Self.rest {
+            return "\(day.capitalizedFirst) devient un jour de repos."
+                + (old.map { " \($0) n'est pas replacée ailleurs." } ?? "")
+        }
+        let new = SessionNameFormat.display(option)
+        guard let old else { return "\(new) est ajoutée \(day)." }
+        return "\(new) remplace \(old) \(day). \(old) n'est pas replacée ailleurs."
+    }
+
+    /// Avertissement si la séance est déjà ailleurs dans la même semaine (lun → dim) ; nil sinon.
+    func duplicateWarning(_ option: String) -> String? {
+        guard option != Self.rest else { return nil }
+        guard let days = week?.days, let index = days.firstIndex(where: { $0.date == date }) else {
+            return "Semaine non chargée : impossible de vérifier si cette séance est déjà prévue un autre jour."
+        }
+        let monday = index - index % 7
+        let found = days[monday..<min(monday + 7, days.count)].flatMap { day in
+            [(false, day.morning), (true, day.evening)].compactMap { isEvening, slot -> String? in
+                guard day.date != date || isEvening != evening,
+                      ProgrammeViewModel.displayedSession(slot, date: day.date, today: today) == option else { return nil }
+                let name = (ProgrammeViewModel.dayNamesFR[day.day] ?? day.day) + (isEvening ? " soir" : "")
+                guard day.date < today, let done = slot.done else { return name }
+                return name + (done ? " (faite)" : " (pas faite)")
+            }
+        }
+        return found.isEmpty ? nil
+            : "\(SessionNameFormat.display(option)) est déjà dans ta semaine : \(found.joined(separator: ", "))."
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// Portée d'un déplacement. Défaut : cette semaine seulement (changement daté).
@@ -850,7 +912,7 @@ extension ProgrammeViewModel {
 
     /// Séance affichée d'un créneau — règle UNIQUE (écran Semaine, feuilles) : jour passé
     /// fait = séance réellement faite (actual) ; sinon séance effective.
-    static func displayedSession(_ slot: EffectiveSlot, date: String, today: String) -> String? {
+    nonisolated static func displayedSession(_ slot: EffectiveSlot, date: String, today: String) -> String? {
         date < today && slot.done == true ? (slot.actual ?? slot.session) : slot.session
     }
 
@@ -871,7 +933,8 @@ extension ProgrammeViewModel {
                                exerciseCount: shown.flatMap { program[$0]?.count },
                                isToday: day.date == today, isPast: isPast, isDone: isDone,
                                isModifiedThisWeek: slot.modified,
-                               canMove: !isPast && !started && slot.session != nil)
+                               canMove: !isPast && !started && slot.session != nil,
+                               canChoose: !isPast && !started)
             }
         }
     }
@@ -940,6 +1003,21 @@ extension ProgrammeViewModel {
     func move(from row: WeekRow, to date: String, allWeeks: Bool) async -> Bool {
         await planningWrite(moveBody(from: row, to: date, allWeeks: allWeeks),
                             failure: "\(SessionNameFormat.display(row.session ?? "")) non déplacée")
+    }
+
+    // MARK: Choisir la séance
+
+    func sessionChoice(for row: WeekRow) -> SessionChoice {
+        SessionChoice(date: row.date, evening: row.evening, current: row.session,
+                      sessions: orderedSeances, week: effectiveWeek, today: todayISO)
+    }
+
+    /// Écrit CE créneau seulement (aucun autre jour déplacé). nil = enregistré, sinon message d'échec.
+    func choose(_ session: String?, for choice: SessionChoice) async -> String? {
+        let ok = await planningWrite(
+            APIService.sessionChange(date: choice.date, evening: choice.evening, session: session),
+            failure: "\(choice.dayLabel.capitalizedFirst) non modifié")
+        return ok ? nil : (mutationError ?? "Planning non enregistré")
     }
 
     @discardableResult

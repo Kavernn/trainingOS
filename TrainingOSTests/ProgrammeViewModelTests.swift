@@ -355,13 +355,13 @@ final class ProgrammeViewModelTests: XCTestCase {
     // MARK: - Lot 1 correctif 3 : créneau d'aujourd'hui déjà entamé
 
     func test_sessionPicker_writesDatedChangeOnScreenSlot() {
-        let morning = APIService.todaySessionChange(date: "2026-11-30", evening: false, session: "Libre 2")
+        let morning = APIService.sessionChange(date: "2026-11-30", evening: false, session: "Libre 2")
         XCTAssertEqual(morning["action"] as? String, "set")
         XCTAssertEqual(morning["scope"] as? String, "week")
         XCTAssertEqual(morning["date"] as? String, "2026-11-30")
         XCTAssertEqual(morning["slot"] as? String, "morning")
         XCTAssertEqual(morning["session"] as? String, "Libre 2")
-        XCTAssertEqual(APIService.todaySessionChange(date: "2026-11-30", evening: true, session: "Core")["slot"] as? String,
+        XCTAssertEqual(APIService.sessionChange(date: "2026-11-30", evening: true, session: "Core")["slot"] as? String,
                        "evening")
     }
 
@@ -835,6 +835,54 @@ final class ProgrammeViewModelTests: XCTestCase {
             "Samedi : Legs B → repos",
             "Dimanche : repos → Legs B",
         ])
+    }
+
+    func test_choose_availableTodayAndLater_restIncluded_neverPastOrStarted() {
+        let rows = lot5VM().weekRows
+        XCTAssertEqual(rows.filter(\.canChoose).map(\.id),
+                       ["2026-12-02-pm", "2026-12-03-am", "2026-12-04-am", "2026-12-05-am", "2026-12-06-am"],
+                       "passé et créneau entamé exclus ; jours de repos inclus")
+    }
+
+    func test_choose_listsWholeProgrammePlusRest_andWarns() throws {
+        let vm = lot5VM()
+        let friday = vm.sessionChoice(for: try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-04-am" }))
+        XCTAssertEqual(Set(friday.options), Set(vm.fullProgram.keys).union(["Repos"]))
+        XCTAssertEqual(friday.options.last, "Repos")
+        XCTAssertNil(friday.current)
+        XCTAssertEqual(friday.preview("Pull A"), "Pull A est ajoutée vendredi.")
+        XCTAssertNil(friday.duplicateWarning("Pull A"))
+        XCTAssertEqual(friday.duplicateWarning("Push A"), "Push A est déjà dans ta semaine : mardi (pas faite).")
+        XCTAssertEqual(friday.duplicateWarning("Libre 2"), "Libre 2 est déjà dans ta semaine : lundi (faite).")
+        XCTAssertEqual(friday.duplicateWarning("Push B"), "Push B est déjà dans ta semaine : jeudi.")
+        XCTAssertEqual(friday.duplicateWarning("Core"), "Core est déjà dans ta semaine : mercredi soir.")
+        let saturday = vm.sessionChoice(for: try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-05-am" }))
+        XCTAssertNil(saturday.duplicateWarning("Legs B"), "le créneau modifié n'est pas un doublon")
+        XCTAssertEqual(saturday.preview("Push A"), "Push A remplace Legs B samedi. Legs B n'est pas replacée ailleurs.")
+        XCTAssertEqual(saturday.preview("Repos"), "Samedi devient un jour de repos. Legs B n'est pas replacée ailleurs.")
+        let unloaded = SessionChoice(date: "2026-12-04", evening: false, current: nil, sessions: ["Push B"],
+                                     week: nil, today: "2026-12-02")
+        XCTAssertTrue(try XCTUnwrap(unloaded.duplicateWarning("Push B")).hasPrefix("Semaine non chargée"))
+    }
+
+    func test_choose_yesterdaysMissedSession_postsOneSetForThatDayOnly() async throws {
+        var posted: [[String: Any]] = []
+        let vm = lot5VM { posted.append($0); return Data() }
+        let friday = vm.sessionChoice(for: try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-04-am" }))
+        let failure = await vm.choose("Push A", for: friday)   // prévue mardi (passé), pas faite
+        XCTAssertNil(failure)
+        XCTAssertEqual(posted.count, 1)
+        XCTAssertEqual(posted.first as NSDictionary?,
+                       ["action": "set", "scope": "week", "date": "2026-12-04", "slot": "morning", "session": "Push A"])
+        _ = await vm.choose(nil, for: friday)
+        XCTAssertTrue(posted.last?["session"] is NSNull, "repos = null explicite")
+    }
+
+    func test_choose_failureIsReturnedToTheSheet() async throws {
+        let vm = lot5VM { _ in throw APIError.serverError(409, "refus") }
+        let friday = vm.sessionChoice(for: try XCTUnwrap(vm.weekRows.first { $0.id == "2026-12-04-am" }))
+        let failure = await vm.choose("Push B", for: friday)
+        XCTAssertEqual(failure, "Vendredi non modifié — refus")
     }
 
     func test_restoreWeek_postsThenReloads_failureExplicit() async {

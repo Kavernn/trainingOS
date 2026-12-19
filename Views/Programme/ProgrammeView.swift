@@ -51,6 +51,7 @@ struct ProgrammeView: View {
     // Écran Semaine (lot 5)
     @State private var confirmRestoreWeek = false
     @State private var moveRow: WeekRow?
+    @State private var sessionChoice: SessionChoice?
     @State private var showShiftSheet = false
     // Écran Séances (lot 6)
     @State private var editingSessionId: String?
@@ -512,6 +513,9 @@ struct ProgrammeView: View {
         .sheet(item: $moveRow) { row in
             MoveSessionSheet(vm: vm, row: row)
         }
+        .sheet(item: $sessionChoice) { choice in
+            SessionChoiceSheet(choice: choice) { await vm.choose($0, for: choice) }
+        }
         .sheet(isPresented: $showShiftSheet) {
             ShiftWeekSheet(vm: vm)
         }
@@ -613,7 +617,8 @@ struct ProgrammeView: View {
                 if index > 0 {
                     Rectangle().fill(Color.appTextSecondary.opacity(0.10)).frame(height: .appHairline)
                 }
-                WeekScreenRow(row: row, onMove: { moveRow = row })
+                WeekScreenRow(row: row, onMove: { moveRow = row },
+                              onChoose: { sessionChoice = vm.sessionChoice(for: row) })
             }
         }
         .padding(.horizontal, .appCardInsetH)
@@ -2318,54 +2323,28 @@ private enum DayMoment {
 private struct WeekScreenRow: View {
     let row: WeekRow
     let onMove: (() -> Void)?
+    let onChoose: () -> Void
 
     private var title: String { row.session.map { SessionNameFormat.display($0) } ?? "Repos" }
     private var dayNumber: String { String(Int(row.date.suffix(2)) ?? 0) }
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(spacing: 0) {
-                Text(row.day.uppercased()).font(.appMicro.weight(.bold))
-                Text(dayNumber).font(.appLabel.weight(.semibold)).monospacedDigit()
-            }
-            .frame(width: 44, height: 44)
-            .foregroundColor(row.isToday ? .forge : .appTextPrimary)
-            .background((row.isToday ? Color.forge : Color.appTextSecondary).opacity(row.isToday ? 0.15 : 0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .opacity(row.evening ? 0 : 1)       // soir : même jour, pastille non répétée
-            .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    if row.evening {
-                        Image(systemName: "moon.stars.fill").font(.appCaption).foregroundColor(.statusBlue)
-                            .accessibilityHidden(true)
+            if row.canChoose {
+                Button(action: onChoose) {
+                    HStack(spacing: 12) {
+                        summary
+                        Image(systemName: "chevron.right")
+                            .font(.appCaption.weight(.semibold))
+                            .foregroundColor(.appTextSecondary)
                     }
-                    Text(title)
-                        .font(.appLabel.weight(.semibold))
-                        .foregroundColor(row.session == nil ? .appTextSecondary : .appTextPrimary)
-                        .lineLimit(1)
-                    if row.isModifiedThisWeek {
-                        Text("Cette semaine")
-                            .font(.appMicro.weight(.bold))
-                            .foregroundColor(.forge)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.forge.opacity(0.12))
-                            .cornerRadius(5)
-                    }
+                    .contentShape(Rectangle())
                 }
-                if row.session != nil, let count = row.exerciseCount {
-                    Text("\(count) exercice\(count > 1 ? "s" : "")")
-                        .font(.appCaption)
-                        .foregroundColor(.appTextSecondary)
-                }
-            }
-            Spacer(minLength: 8)
-            if row.isDone {
-                Label("Faite", systemImage: "checkmark.circle.fill")
-                    .font(.appCaption.weight(.semibold))
-                    .foregroundColor(.appSuccess)
+                .buttonStyle(.plain)
+                .accessibilityLabel(accessibilityText)
+                .accessibilityHint("Choisir une autre séance ou un repos")
+            } else {
+                summary
             }
             if row.canMove, let onMove {
                 Button(action: onMove) {
@@ -2383,6 +2362,54 @@ private struct WeekScreenRow: View {
         .opacity(row.isPast && !row.isDone ? 0.55 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityText)
+    }
+
+    /// Pastille du jour, séance, coche : contenu de la ligne (bouton « Choisir la séance » si modifiable).
+    @ViewBuilder
+    private var summary: some View {
+        VStack(spacing: 0) {
+            Text(row.day.uppercased()).font(.appMicro.weight(.bold))
+            Text(dayNumber).font(.appLabel.weight(.semibold)).monospacedDigit()
+        }
+        .frame(width: 44, height: 44)
+        .foregroundColor(row.isToday ? .forge : .appTextPrimary)
+        .background((row.isToday ? Color.forge : Color.appTextSecondary).opacity(row.isToday ? 0.15 : 0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .opacity(row.evening ? 0 : 1)       // soir : même jour, pastille non répétée
+        .accessibilityHidden(true)
+
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                if row.evening {
+                    Image(systemName: "moon.stars.fill").font(.appCaption).foregroundColor(.statusBlue)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(row.session == nil ? .appTextSecondary : .appTextPrimary)
+                    .lineLimit(1)
+                if row.isModifiedThisWeek {
+                    Text("Cette semaine")
+                        .font(.appMicro.weight(.bold))
+                        .foregroundColor(.forge)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.forge.opacity(0.12))
+                        .cornerRadius(5)
+                }
+            }
+            if row.session != nil, let count = row.exerciseCount {
+                Text("\(count) exercice\(count > 1 ? "s" : "")")
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+            }
+        }
+        Spacer(minLength: 8)
+        if row.isDone {
+            Label("Faite", systemImage: "checkmark.circle.fill")
+                .font(.appCaption.weight(.semibold))
+                .foregroundColor(.appSuccess)
+        }
     }
 
     private var accessibilityText: String {
@@ -2489,7 +2516,7 @@ private struct WeekChoiceRow: View {
         .disabled(blockedReason != nil)
         .opacity(blockedReason == nil ? 1 : 0.5)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, detail, blockedReason].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([title, detail, blockedReason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -2576,6 +2603,65 @@ private struct MoveSessionSheet: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(scope == option ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// « Choisir la séance » : feuille UNIQUE des écrans Semaine et Séance. Toutes les séances du
+/// programme actif + « Repos », effet et doublon annoncés avant d'enregistrer. Jamais optimiste.
+struct SessionChoiceSheet: View {
+    let choice: SessionChoice
+    /// Séance choisie (nil = repos) → nil si enregistré, sinon message d'échec.
+    let save: (String?) async -> String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var picked: String?
+    @State private var isSaving = false
+    @State private var failure: String?
+
+    var body: some View {
+        WeekSheetScaffold(title: "Choisir la séance", actionTitle: "Enregistrer",
+                          actionEnabled: picked != nil, isSaving: isSaving, action: submit) {
+            // Effet annoncé en tête : visible sans défiler, quelle que soit la longueur de la liste.
+            VStack(alignment: .leading, spacing: 6) {
+                Text(picked.map { choice.preview($0) } ?? "Pour \(choice.dayLabel), cette semaine seulement.")
+                    .font(.appLabel.weight(.semibold))
+                    .foregroundColor(.appTextPrimary)
+                if let warning = picked.flatMap({ choice.duplicateWarning($0) }) {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.appCaption)
+                        .foregroundColor(.appWarning)
+                }
+                if let failure {
+                    Text(failure).font(.appLabel).foregroundColor(.appDanger)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, .appCardInsetH)
+            .padding(.vertical, 12)
+            .glassCard()
+            weekSheetSection("Séances du programme") {
+                ForEach(choice.options, id: \.self) { option in
+                    WeekChoiceRow(title: option == SessionChoice.rest ? option : SessionNameFormat.display(option),
+                                  detail: "", selected: picked == option,
+                                  blockedReason: option == (choice.current ?? SessionChoice.rest) ? "actuelle" : nil) {
+                        picked = option
+                        failure = nil
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func submit() {
+        guard let picked else { return }
+        isSaving = true
+        failure = nil
+        Task {
+            failure = await save(picked == SessionChoice.rest ? nil : picked)
+            isSaving = false
+            if failure == nil { dismiss() }
+        }
     }
 }
 

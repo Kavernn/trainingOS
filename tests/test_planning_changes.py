@@ -73,6 +73,22 @@ class TestChanges(PlanningBase):
         # Le planning hebdomadaire n'est pas touché.
         self.assertEqual({"Sam": "A", "Dim": "B", "Lun": "A"}, self.store["morning_schedule"])
 
+    def test_missed_session_of_yesterday_assigned_today_leaves_yesterday_as_is(self):
+        """Repos pris vendredi 13 au lieu de « Libre » ; « Libre » assignée au samedi 14."""
+        self.store["morning_schedule"]["Ven"] = "Libre"
+        before = self.week()
+        self.assertFalse(self.day(before, "2026-03-13")["morning"]["done"])
+        r = self.change({"action": "set", "scope": "week", "date": "2026-03-14",
+                         "slot": "morning", "session": "Libre"})
+        self.assertEqual(200, r.status_code)
+        after = self.json(r)
+        self.assertEqual("Libre", self.day(after, "2026-03-14")["morning"]["session"])
+        # Une seule ligne écrite ; tous les autres jours (dont J-1) identiques.
+        self.assertEqual({("test-program-id", "2026-03-14", "morning"): "Libre"}, self.store["planning_changes"])
+        self.assertEqual([d for d in before["days"] if d["date"] != "2026-03-14"],
+                         [d for d in after["days"] if d["date"] != "2026-03-14"])
+        self.assertEqual({"Ven": "Libre", "Sam": "A", "Dim": "B", "Lun": "A"}, self.store["morning_schedule"])
+
     def test_next_week_is_untouched(self):
         self.change({"action": "set", "scope": "week", "date": "2026-03-14",
                      "slot": "morning", "session": "Libre"})

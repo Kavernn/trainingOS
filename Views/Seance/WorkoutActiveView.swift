@@ -127,7 +127,6 @@ struct WorkoutSeanceView: View {
     @State private var orderSaveError: String? = nil
     @State private var addError: String? = nil
     @State private var editError: String? = nil
-    @State private var sessionOverrideError: String? = nil
     @State private var expandedExercises: Set<String> = []
     @State private var skippedExercises: Set<String> = []
     @State private var collapsedCompleted = false   // D1 — section Complétés (repli manuel)
@@ -489,12 +488,6 @@ struct WorkoutSeanceView: View {
         if let msg = editError {
             inlineMutationError(label: "Modification exercice échouée", detail: msg) {
                 editError = nil
-            }
-        }
-
-        if let msg = sessionOverrideError {
-            inlineMutationError(label: "Changement de séance échoué", detail: msg) {
-                sessionOverrideError = nil
             }
         }
 
@@ -1847,15 +1840,12 @@ struct WorkoutSeanceView: View {
     }
 
     private var sessionPickerSheet: some View {
-        SessionPickerSheet(
-            currentSession: data.today,
-            availableSessions: Array(data.fullProgram.keys).sorted()
-        ) { selected in
-            Task {
-                await changeTodaySession(selected)
-            }
+        SessionChoiceSheet(choice: vm.sessionChoice(for: data)) { session in
+            let failure = await vm.chooseTodaySession(session)
+            // Soir devenu repos : plus de séance à afficher ici (le matin passe à l'état vide).
+            if failure == nil, session == nil, isSecondSession { onDidFinish?() }
+            return failure
         }
-        .presentationDetents([.medium])
     }
 
     @ViewBuilder
@@ -2976,26 +2966,6 @@ struct WorkoutSeanceView: View {
             let msg = mutationErrorMessage(error)
             await MainActor.run { editError = msg }
         }
-    }
-
-    /// Change la séance d'aujourd'hui = changement daté du planning effectif (cette
-    /// semaine), sur le créneau de cet écran. Rechargement uniquement après succès.
-    private func changeTodaySession(_ session: String) async {
-        guard !isBonusSession else {
-            await MainActor.run { sessionOverrideError = "Une séance bonus n'est pas au planning : rien à changer." }
-            return
-        }
-        do {
-            try await APIService.shared.postPlanningChange(
-                APIService.todaySessionChange(date: data.todayDate, evening: isSecondSession, session: session))
-        } catch {
-            let msg = mutationErrorMessage(error)
-            await MainActor.run { sessionOverrideError = msg }
-            return
-        }
-        await MainActor.run { sessionOverrideError = nil }
-        CacheService.shared.clear(for: "seance_data")
-        await vm.load()
     }
 }
 
