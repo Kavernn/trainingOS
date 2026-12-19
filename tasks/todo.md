@@ -611,5 +611,6 @@ unifiée, transparence). Reste :
 
 ## 🧹 Carnet de ménage
 
+- [ ] **Historique sans étiquette d'équipement** — une ligne par variante (ex. Hammer Curl haltères et câble) sans dire laquelle. Le serveur envoie déjà `variant` (`api/routes/data_views.py:591`) ; `HistoriqueExo` (`Views/Historique/HistoriqueView.swift:22`) ne le lit pas, et son `id` (exercice + poids) est le même pour deux variantes au même poids : corriger les deux ensemble. Logs sans `variant` = aucune étiquette, ne rien inventer (2026-12-18)
 - [ ] **BudgetView.swift ~600 lignes** — extraire `BudgetCelebrationView`, `BudgetCard` et `BudgetFormat` dans leurs fichiers en Tranche 4, avec ajout au target Xcode fait proprement une fois (2026-07-11)
 - [ ] **Séance du soir ouverte avec un nom imposé** — après « Changer de séance », `SeanceSoirViewModel.load()` (`Views/Seance/SeanceSoirView.swift`) relit `overrideSessionName` et recharge l'ancienne séance ; le changement est bien enregistré au planning. Latent au 2026-12-18 : tous les écrans ouvrent `SeanceSoirView()` sans nom. À corriger avant d'utiliser `SeanceSoirView(sessionName:)` (2026-12-18)
