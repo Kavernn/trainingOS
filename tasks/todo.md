@@ -612,3 +612,4 @@ unifiée, transparence). Reste :
 ## 🧹 Carnet de ménage
 
 - [ ] **BudgetView.swift ~600 lignes** — extraire `BudgetCelebrationView`, `BudgetCard` et `BudgetFormat` dans leurs fichiers en Tranche 4, avec ajout au target Xcode fait proprement une fois (2026-07-11)
+- [ ] **Séance du soir ouverte avec un nom imposé** — après « Changer de séance », `SeanceSoirViewModel.load()` (`Views/Seance/SeanceSoirView.swift`) relit `overrideSessionName` et recharge l'ancienne séance ; le changement est bien enregistré au planning. Latent au 2026-12-18 : tous les écrans ouvrent `SeanceSoirView()` sans nom. À corriger avant d'utiliser `SeanceSoirView(sessionName:)` (2026-12-18)
