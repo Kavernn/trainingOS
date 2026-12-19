@@ -2397,9 +2397,6 @@ struct WorkoutSeanceView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .planOverridesDidChange),
                    perform: handlePlanOverridesChanged)
-        .fullScreenCover(isPresented: $showSeanceSoir) {
-            SeanceSoirView()
-        }
         .onChange(of: showSeanceSoir) { isPresented in
             if !isPresented {
                 // Au retour de la sheet, resynchroniser depuis le payload — le parent
@@ -2413,7 +2410,6 @@ struct WorkoutSeanceView: View {
             confirmedFromWarning = false
             showFinish = true
         }
-        .sheet(isPresented: $showFinish) { finishSheet }
         .onChange(of: finishRequested.wrappedValue) { _, requested in
             guard requested else { return }
             finishRequested.wrappedValue = false
@@ -2646,6 +2642,12 @@ struct WorkoutSeanceView: View {
             }
         }
         } // end ScrollViewReader
+        // Hors du ScrollViewReader : sur iOS 26.5, la feuille attachée à son contenu est recréée quand sa
+        // confirmation s'ouvre, et « Enregistrer » se perd (même défaut que la ZStack de SeanceView).
+        .sheet(isPresented: $showFinish) { finishSheet }
+        .fullScreenCover(isPresented: $showSeanceSoir) {
+            SeanceSoirView()
+        }
     }
 
     // Opaque view boundary: keep the large body modifier chain tractable for Swift's

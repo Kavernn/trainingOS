@@ -12,18 +12,23 @@ struct SeanceView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                ThemeScreenBackground()
-
+            // Pas de ZStack ici : sur iOS 26.5, la feuille de fin attachée à un enfant d'une ZStack est recréée
+            // quand sa confirmation s'ouvre, et « Enregistrer » se perd. Le fond passe en .background.
+            Group {
                 if vm.isLoading {
                     AppLoadingView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)   // fond plein écran
                 } else if let data = vm.seanceData {
                     seanceContent(data: data)
                         .id(vm.contentIdentity)
                 } else if let err = vm.error {
                     ErrorView(message: err) { Task { await vm.reloadCurrentPlanning() } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)   // fond plein écran
+                } else {
+                    Color.clear   // avant le premier chargement : le fond seul
                 }
             }
+            .background { ThemeScreenBackground() }
             .themeNavigationTitle("Séance")
             .themeTabHeaderTag()
             .navigationBarTitleDisplayMode(.inline)

@@ -188,15 +188,16 @@ struct SeanceSoirView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.appBg.ignoresSafeArea()
-
+            // Pas de ZStack : même défaut iOS 26.5 que SeanceView (feuille de fin recréée, « Enregistrer » perdu).
+            Group {
                 if vm.isLoading {
                     ProgressView().tint(.statusBlue)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)   // fond plein écran
                 } else if let data = vm.seanceData {
                     seanceContent(data: data)
                 } else if let err = vm.error {
                     ErrorView(message: err) { Task { await vm.load() } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "moon.zzz.fill")
@@ -204,8 +205,10 @@ struct SeanceSoirView: View {
                         Text("Pas de séance du soir ce soir")
                             .foregroundColor(Color.appTextSecondary)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .background { Color.appBg.ignoresSafeArea() }
             .themeNavigationTitle(seanceTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
